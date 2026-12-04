@@ -63,5 +63,5 @@ Abans de donar la fase 1 per tancada, verificar tots els punts del ROADMAP.
 L'API exposa GET /api/communities/{communityId} amb DTO de dades generals.
 Comprova la pertinença a la base de dades o el rol global. Retorna 404 tant
 per comunitats inaccessibles com inexistents. Les proves cobreixen accés
-propi, accés creuat denegat i consulta global. Pendent de confirmar permisos
-de creació i edició amb l'usuari abans d'afegir aquests endpoints.
+propi, accés creuat denegat i consulta global. L'usuari ha confirmat creació per globals i edició per administradors locals.
+POST i PUT implementats. Les pantalles de creació i edició encara estan pendents.

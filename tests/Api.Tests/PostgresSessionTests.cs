@@ -80,6 +80,16 @@ public sealed class PostgresSessionTests
             using var missingDetails = await client.GetAsync($"/api/communities/{Guid.NewGuid()}");
             Assert.Equal(HttpStatusCode.NotFound, missingDetails.StatusCode);
 
+            var update = new { name = $"Updated {index}", timeZoneId = "Europe/Madrid" };
+            using var ownUpdate = await SendWithCsrfAsync(client,
+                $"/api/communities/{communities[index]}", update, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.NoContent, ownUpdate.StatusCode);
+            using var otherUpdate = await SendWithCsrfAsync(client,
+                $"/api/communities/{communities[1 - index]}", update, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.NotFound, otherUpdate.StatusCode);
+            using var localCreate = await SendWithCsrfAsync(client, "/api/communities", update);
+            Assert.Equal(HttpStatusCode.Forbidden, localCreate.StatusCode);
+
             using var crossCommunity = await SendWithCsrfAsync(client,
                 $"/api/communities/{communities[1 - index]}/invitations", new { email = invitedEmail });
             Assert.Equal(HttpStatusCode.Forbidden, crossCommunity.StatusCode);
@@ -128,6 +138,13 @@ public sealed class PostgresSessionTests
         using var globalDetails = await globalClient.GetAsync($"/api/communities/{communities[0]}");
         Assert.Equal(HttpStatusCode.OK, globalDetails.StatusCode);
 
+        using var createdCommunity = await SendWithCsrfAsync(globalClient, "/api/communities",
+            new { name = "Created community", timeZoneId = "Europe/Madrid" });
+        Assert.Equal(HttpStatusCode.Created, createdCommunity.StatusCode);
+        using var invalidCommunity = await SendWithCsrfAsync(globalClient, "/api/communities",
+            new { name = "Invalid", timeZoneId = "invalid/timezone" });
+        Assert.Equal(HttpStatusCode.BadRequest, invalidCommunity.StatusCode);
+
         using var globalInvitation = await SendWithCsrfAsync(globalClient,
             $"/api/communities/{communities[0]}/invitations", new { email = invitedEmail });
         Assert.Equal(HttpStatusCode.Forbidden, globalInvitation.StatusCode);
@@ -139,9 +156,9 @@ public sealed class PostgresSessionTests
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }
 
-    private static async Task<HttpResponseMessage> SendWithCsrfAsync(HttpClient client, string path, object body)
+    private static async Task<HttpResponseMessage> SendWithCsrfAsync(HttpClient client, string path, object body, HttpMethod? method = null)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        using var request = new HttpRequestMessage(method ?? HttpMethod.Post, path) { Content = JsonContent.Create(body) };
         await AddCsrfTokenAsync(client, request);
         return await client.SendAsync(request);
     }

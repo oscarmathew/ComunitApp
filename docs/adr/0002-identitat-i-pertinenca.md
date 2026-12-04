@@ -29,3 +29,10 @@ L'alta inicial es fa amb una ordre local de l'operador sobre una base de dades
 sense usuaris. Requereix declarar explícitament la verificació externa de la
 titularitat del correu. La creació del compte i l'assignació global comparteixen
 transacció i bloqueig PostgreSQL. La resta d'altes continua pel flux d'invitacions.
+
+El 4 de desembre de 2026 l'usuari confirma que els administradors globals
+poden crear comunitats i els administradors locals poden editar les dades
+generals de les seves comunitats. L'API exposa POST /api/communities i
+PUT /api/communities/{communityId}, amb CSRF i validació del nom i la zona
+horària. L'edició comprova la pertinença administrativa dins de la consulta
+d'actualització. La creació no assigna automàticament administració local.
