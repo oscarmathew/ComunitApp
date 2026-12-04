@@ -30,12 +30,13 @@ Les migracions estan versionades. El README descriu l'arrencada HTTPS.
 
 ## Treball pendent de la fase 1
 
-1. Repetir el flux d'invitacions en navegador amb dos contextos independents:
-   administrador local crea codi, convidat accepta, inicia sessió i veu la comunitat.
-   Verificar també rebuig de reutilització del codi i vista mòbil.
-2. El primer intent va detectar que el formulari de creació no emetia ngSubmit.
-   S'ha connectat a FormGroup i s'ha afegit una prova de regressió que passa.
-   El flux complet en navegador encara no està validat després d'aquesta correcció.
+1. Flux d'invitacions validat en Chromium el 4 de desembre de 2026:
+   dos contextos independents, creació per administrador local, acceptació en
+   vista mòbil de 390 × 844, accés del convidat a la comunitat, absència del
+   formulari d'administració per al membre i rebuig de reutilització del codi.
+   No s'ha detectat desbordament horitzontal en aquesta vista.
+2. La correcció de FormGroup resol l'enviament del formulari de creació.
+   La prova de regressió del frontend també passa.
 3. Preparar lliurament de correus, confirmació i recuperació de comptes.
    Proveïdor i configuració externa pendents. No enviar correus sense autorització.
 4. CRUD de comunitats, finques, persones, titularitats, coeficients i càrrecs.
