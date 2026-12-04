@@ -1,0 +1,58 @@
+# Continuïtat del desenvolupament
+
+Actualitzat el 4 de desembre de 2026.
+
+## Punt d'entrada
+
+Llegiu AGENTS.md, PROJECT.md, ROADMAP.md i els ADR abans de modificar el projecte.
+La fase 0 està aprovada. La fase activa és la 1. Weblate queda per a més endavant.
+
+## Estat verificat
+
+El repositori remot és https://github.com/oscarmathew/ComunitApp, branca main.
+El commit inicial és bf143b7. La primera CI de GitHub ha superat els passos de
+build i tests de frontend i backend amb PostgreSQL.
+
+Hi ha Identity, cookies Secure, CSRF, límit d'intents, llista de comunitats,
+administració global i local, invitacions d'un sol ús i alta local del primer
+administrador. Angular té formularis d'accés i invitacions i preferències amb Signals.
+Les migracions estan versionades. El README descriu l'arrencada HTTPS.
+
+## Decisions del producte
+
+- L'alta ordinària és per invitació.
+- Diversos administradors globals poden veure totes les comunitats.
+- Cada comunitat pot tenir diversos administradors locals.
+- Actualment un administrador global només pot convidar si també té administració local.
+  L'ampliació d'aquest permís requereix acord explícit.
+- Les invitacions creen membres. L'assignació d'administració es fa amb una ordre local.
+- PWA, Capacitor i Weblate queden per a fases posteriors.
+
+## Treball pendent de la fase 1
+
+1. Repetir el flux d'invitacions en navegador amb dos contextos independents:
+   administrador local crea codi, convidat accepta, inicia sessió i veu la comunitat.
+   Verificar també rebuig de reutilització del codi i vista mòbil.
+2. El primer intent va detectar que el formulari de creació no emetia ngSubmit.
+   S'ha connectat a FormGroup i s'ha afegit una prova de regressió que passa.
+   El flux complet en navegador encara no està validat després d'aquesta correcció.
+3. Preparar lliurament de correus, confirmació i recuperació de comptes.
+   Proveïdor i configuració externa pendents. No enviar correus sense autorització.
+4. CRUD de comunitats, finques, persones, titularitats, coeficients i càrrecs.
+   Encara no hi ha aquests fluxos ni les seves proves d'aïllament per ID i escriptures.
+5. Configuració pilot amb vuit finques i dades personals fictícies.
+6. Auditoria de canvis de permisos i gestió operativa d'administradors.
+
+## Entorn i proves
+
+La CI proveeix PostgreSQL i activa les proves d'integració amb
+COMUNITAPP_TEST_POSTGRES. Localment cal una base dedicada de proves.
+Les eines instal·lades sota /tmp i els processos dels torns anteriors són temporals.
+Cal comprovar-los abans de reutilitzar-los. No dependre dels certificats, comptes
+de prova, ports o bases de dades temporals d'una sessió anterior.
+
+Les proves de navegador anteriors d'accés, recàrrega i sortida van passar.
+El proxy local apunta a HTTPS perquè CSRF requereix una connexió segura.
+La previsualització estàtica necessita un proxy d'API per utilitzar autenticació.
+
+Abans de donar la fase 1 per tancada, verificar tots els punts del ROADMAP.
