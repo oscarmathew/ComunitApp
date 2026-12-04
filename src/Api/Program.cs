@@ -74,6 +74,7 @@ app.UseAuthorization();
 app.UseRateLimiter();
 app.MapSessionEndpoints();
 app.MapInvitationEndpoints();
+app.MapCommunityEndpoints();
 
 if (app.Environment.IsDevelopment())
 {

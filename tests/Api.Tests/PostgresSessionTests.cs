@@ -73,6 +73,13 @@ public sealed class PostgresSessionTests
             var rows = await client.GetFromJsonAsync<JsonElement[]>("/api/session/communities");
             Assert.Equal(communities[index], Assert.Single(rows!).GetProperty("id").GetGuid());
 
+            using var ownDetails = await client.GetAsync($"/api/communities/{communities[index]}");
+            Assert.Equal(HttpStatusCode.OK, ownDetails.StatusCode);
+            using var otherDetails = await client.GetAsync($"/api/communities/{communities[1 - index]}");
+            Assert.Equal(HttpStatusCode.NotFound, otherDetails.StatusCode);
+            using var missingDetails = await client.GetAsync($"/api/communities/{Guid.NewGuid()}");
+            Assert.Equal(HttpStatusCode.NotFound, missingDetails.StatusCode);
+
             using var crossCommunity = await SendWithCsrfAsync(client,
                 $"/api/communities/{communities[1 - index]}/invitations", new { email = invitedEmail });
             Assert.Equal(HttpStatusCode.Forbidden, crossCommunity.StatusCode);
@@ -117,6 +124,9 @@ public sealed class PostgresSessionTests
         var globalRows = await globalClient.GetFromJsonAsync<JsonElement[]>("/api/session/communities");
         foreach (var community in communities)
             Assert.Contains(globalRows!, row => row.GetProperty("id").GetGuid() == community);
+
+        using var globalDetails = await globalClient.GetAsync($"/api/communities/{communities[0]}");
+        Assert.Equal(HttpStatusCode.OK, globalDetails.StatusCode);
 
         using var globalInvitation = await SendWithCsrfAsync(globalClient,
             $"/api/communities/{communities[0]}/invitations", new { email = invitedEmail });
