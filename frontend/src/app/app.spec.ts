@@ -8,6 +8,7 @@ describe('Community shell', () => {
       providers: [{
         provide: SessionService,
         useValue: {
+          capabilities: async () => ({ canCreateCommunity: false }),
           communities: async () => [
             { id: 'demo-a', name: 'Comunitat de mostra A' },
             { id: 'demo-b', name: 'Comunitat de mostra B' },

@@ -17,13 +17,18 @@ export class SessionService {
     return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities'));
   }
 
+  capabilities(): Promise<{ canCreateCommunity: boolean }> {
+    return firstValueFrom(this.http.get<{ canCreateCommunity: boolean }>('/api/session/capabilities'));
+  }
+
   async changeSession(action: 'login' | 'logout', body: object = {}): Promise<void> {
     await this.post('/api/session/' + action, body);
   }
 
-  async post<T>(path: string, body: object): Promise<T> {
+  async post<T>(path: string, body: object, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
     const { token } = await firstValueFrom(this.http.get<{ token: string }>('/api/session/csrf'));
-    return firstValueFrom(this.http.post<T>(path, body, {
+    return firstValueFrom(this.http.request<T>(method, path, {
+      body,
       headers: { 'X-CSRF-TOKEN': token },
     }));
   }

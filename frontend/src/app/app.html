@@ -34,7 +34,13 @@
         <p class="mt-2 text-sm" i18n>Encara no tens cap comunitat assignada.</p>
       }
     </section>
+    @if (canCreateCommunity()) {
+      <app-community-form (saved)="communitySaved($event)" />
+    }
     @for (selected of [selectedCommunity()]; track selected?.id) {
+      @if (selected?.canInvite) {
+        <app-community-form [community]="selected" (saved)="communitySaved($event)" />
+      }
       <app-invitations [signedIn]="true" [communityId]="selected?.canInvite ? selected?.id : undefined"
         (accepted)="restore()" />
     }

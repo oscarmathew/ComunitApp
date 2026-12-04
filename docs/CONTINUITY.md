@@ -64,4 +64,4 @@ L'API exposa GET /api/communities/{communityId} amb DTO de dades generals.
 Comprova la pertinença a la base de dades o el rol global. Retorna 404 tant
 per comunitats inaccessibles com inexistents. Les proves cobreixen accés
 propi, accés creuat denegat i consulta global. L'usuari ha confirmat creació per globals i edició per administradors locals.
-POST i PUT implementats. Les pantalles de creació i edició encara estan pendents.
+POST i PUT implementats. Angular inclou formularis de creació i edició amb proves de POST/PUT i refresc del selector. La capacitat global es consulta a GET /api/session/capabilities. Pendent de validar aquests formularis en navegador real.

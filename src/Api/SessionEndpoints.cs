@@ -19,6 +19,13 @@ internal static class SessionEndpoints
             return TypedResults.Ok(new CsrfToken(tokens.RequestToken!));
         });
 
+        session.MapGet("/capabilities", async (HttpContext http, UserManager<ApplicationUser> users) =>
+        {
+            var user = await users.GetUserAsync(http.User);
+            return TypedResults.Ok(new { canCreateCommunity = user is not null &&
+                await users.IsInRoleAsync(user, "GlobalAdministrator") });
+        }).RequireAuthorization();
+
         session.MapPost("/login", LoginAsync).RequireRateLimiting("login");
         session.MapPost("/logout", LogoutAsync).RequireAuthorization();
         session.MapGet("/communities", ListCommunitiesAsync).RequireAuthorization();

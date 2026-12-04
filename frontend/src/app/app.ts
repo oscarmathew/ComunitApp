@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { CommunityForm } from './community-form';
 import { Invitations } from './invitations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionService, CommunitySummary } from './session.service';
@@ -10,12 +11,13 @@ import { UiPreferencesStore } from './ui-preferences.store';
 
 @Component({
   selector: 'app-root',
-  imports: [ReactiveFormsModule, ZardButtonComponent, Invitations],
+  imports: [ReactiveFormsModule, ZardButtonComponent, Invitations, CommunityForm],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class App {
   private readonly session = inject(SessionService);
+  protected readonly canCreateCommunity = signal(false);
   protected readonly communities = signal<CommunitySummary[]>([]);
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(true);
@@ -51,7 +53,11 @@ export class App {
   }
   protected async restore(): Promise<void> {
     try {
-      this.communities.set(await this.session.communities());
+      const [communities, capabilities] = await Promise.all([
+        this.session.communities(), this.session.capabilities(),
+      ]);
+      this.communities.set(communities);
+      this.canCreateCommunity.set(capabilities.canCreateCommunity);
       this.signedIn.set(true);
     } catch (error) {
       this.communities.set([]);
@@ -62,6 +68,11 @@ export class App {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected async communitySaved(id: string): Promise<void> {
+    this.preferences.setLastCommunity(id);
+    await this.restore();
   }
 
   protected async login(): Promise<void> {
