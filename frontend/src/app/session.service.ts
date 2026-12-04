@@ -1,0 +1,30 @@
+import { inject, Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
+
+export interface CommunitySummary {
+  id: string;
+  name: string;
+  timeZoneId: string;
+  canInvite: boolean;
+}
+
+@Injectable({ providedIn: 'root' })
+export class SessionService {
+  private readonly http = inject(HttpClient);
+
+  communities(): Promise<CommunitySummary[]> {
+    return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities'));
+  }
+
+  async changeSession(action: 'login' | 'logout', body: object = {}): Promise<void> {
+    await this.post('/api/session/' + action, body);
+  }
+
+  async post<T>(path: string, body: object): Promise<T> {
+    const { token } = await firstValueFrom(this.http.get<{ token: string }>('/api/session/csrf'));
+    return firstValueFrom(this.http.post<T>(path, body, {
+      headers: { 'X-CSRF-TOKEN': token },
+    }));
+  }
+}

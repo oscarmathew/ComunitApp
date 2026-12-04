@@ -1,0 +1,70 @@
+# ComunitAPP — Definició del producte
+
+**Visió:** La gestió de la teva comunitat, fàcil i transparent. Plataforma web per autogestió de comunitats de propietaris, amb futur portal del propietari i app mòbil. Primer pilot: Carrer del Teatre 8, Valls. Producte genèric multicomunitat des del principi.
+
+## Perfils i domini
+Una persona pot ser propietària de diverses finques i pertànyer a diverses comunitats. Una finca pot tenir diversos titulars. Un propietari no necessita tenir un usuari de l'aplicació. Cal conservar l'històric de titularitats, coeficients, càrrecs i regles amb vigència temporal. Distingir propietat, drets de vot, representació i permisos informàtics.
+
+Entitats candidates (no esquema definitiu): Community, CommunityMembership, User, Property, Person, Ownership, GovernanceAppointment, ParticipationQuota, ExpenseCategory, AllocationRule, Budget, BudgetLine, Assessment, Fee, Receipt, Expense, Income, BankAccount, BankTransaction, SepaMandate, CollectionBatch, CollectionBatchItem, Meeting, AgendaItem, Attendance, Proxy, Vote, Resolution, Minute, Incident, Supplier, Contract, InsurancePolicy, Document, CalendarEvent, Announcement, AuditLog.
+
+## Mòduls funcionals
+| Mòdul | Abast |
+|---|---|
+| Tauler | Saldo, pressupost vs. real, rebuts pendents, incidències i agenda |
+| Comunitats i finques | Dades generals, habitatges, locals, coeficients, titularitats, càrrecs i regles |
+| Comptabilitat | Ingressos/despeses, pressupost anual, fons de reserva, repartiments, quotes i derrames, saldos i exportació |
+| Rebuts i remeses | Mandats, rebuts, lots SEPA, fitxer bancari, devolucions i conciliació |
+| Juntes | Convocatòria, ordre del dia, assistència, representació, votacions, acords i actes PDF |
+| Incidències | Alta, fotos, responsable, estat, historial i seguiment |
+| Proveïdors | Contactes, pressupostos, contractes, assegurances i venciments |
+| Documents | Factures, actes, estatuts, contractes, permisos i classificació |
+| Agenda | Juntes, manteniment, venciments i recordatoris |
+| Comunicacions | Avisos, correu, historial i eventual confirmació de lectura |
+| Portal propietari | Consulta autoritzada de rebuts, documents, avisos i incidències pròpies |
+
+## Comptabilitat comunitària
+Construir una capa econòmica específica, no un ERP de comptabilitat empresarial complet. Separar pressupost, obligació de pagament, rebut i moviment bancari. Permetre quotes ordinàries i extraordinàries, categories de despesa, regles de repartiment configurables i amb vigència. Conservar snapshots del repartiment i titularitat quan es consolida una obligació. El saldo bancari prové dels moviments conciliats, no dels rebuts emesos. El fons de reserva s'ha de poder seguir separadament.
+
+Proposta de repartiment: normalitzar els coeficients dels participants elegibles quan la regla ho estableixi, arrodonir a cèntims i assignar el residu de manera determinista. Confirmar política amb la comunitat abans de producció. Tests de totals, exempcions, canvis de titularitat i rectificacions.
+
+## SEPA
+Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presentació manual al banc → conciliació i devolucions. Inicialment no cal connexió bancària directa.
+- Mandat: referència, creditor, deutor, IBAN, data de signatura, esquema, estat, document acreditatiu i historial.
+- Validar mandats i imports, duplicats, dates, identificador de creditor i format bancari. Confirmar versió pain.008 i requisits del banc abans de generar fitxers reals.
+- Interfície ISepaFileGenerator; valorar ConversorSEPA API o generador natiu després d'avaluar costos, privacitat i compatibilitat. No és una integració ja decidida ni verificada.
+- Estats proposats del lot: Draft, Validated, Generated, Downloaded, Submitted, Completed, Cancelled. Generació immutable amb hash i snapshot; rectificar amb un nou lot. Descarregar no equival a presentar, presentar no equival a cobrar. Estat individual de rebut i resultat bancari separats. Evitar dobles càrrecs.
+
+## Pilot: estatuts del carrer del Teatre 8
+Font: document aportat «v.3 ESTATUTS CP8 MODIFICATS(1).pdf», articles 2–11. Dades de configuració del pilot, no normes globals ni verificació de vigència jurídica.
+
+| Finca | Coeficient |
+|---|---:|
+| Local 1 | 17,17% |
+| Local 2 | 11,40% |
+| 1r 1a | 11,72% |
+| 1r 2a | 12,09% |
+| 2n 1a | 11,72% |
+| 2n 2a | 12,09% |
+| 3r 1a | 11,72% |
+| 3r 2a | 12,09% |
+| Total | 100,00% |
+
+- Art. 3: sis terrats d'ús privatiu tenen consideració d'element comú.
+- Art. 4: fons de reserva del 12% del pressupost ordinari.
+- Art. 5: pòlissa de responsabilitat civil de l'edifici.
+- Art. 6: Junta, President, Vicepresident, Secretari i Administrador. Càrrecs d'un any; presidència rotatòria si no hi ha voluntaris; secretari per votació; vicepresident següent en el torn.
+- Art. 7: assistència personal o representada, representant de copropietaris pro indivís i particularitats de l'usdefruit.
+- Art. 8–9: convocatòria amb lloc, data, hores, assumptes i propietaris amb deutes vençuts. El document preveu primera i segona convocatòria separades per mitja hora, i terminis de 8 dies per ordinària i 4 per extraordinària. Preveu notificació per correu electrònic. No reproduïm les adreces personals.
+- Art. 10: locals exempts de gas, electricitat, aigua i ascensor; resta de despeses segons coeficient.
+- Art. 11: compte titularitat de la comunitat; president i secretari únics legitimats per retirar diners. Això no implica necessàriament signatura mancomunada ni permisos informàtics idèntics.
+
+El document conté referències tant a la LPH com al Codi civil de Catalunya. Abans d'automatitzar convocatòries, majories, votacions, morositat o altres efectes jurídics, validar la normativa catalana vigent i els estatuts aplicables. No donar per vàlides automàticament totes les clàusules del PDF.
+
+## Experiència d'usuari
+Interfície responsive amb menú lateral, selector de comunitat, taules filtrables, estats clars i formularis accessibles. Identitat visual pendent de definir. Idioma inicial català. PWA i eventual app Capacitor amb la mateixa API. Accessibilitat i ús mòbil des del primer dia.
+
+## Infraestructura proposada
+VPS Linux, Docker Compose, Caddy, frontend Angular estàtic, API ASP.NET Core i PostgreSQL privat. Documents en emmagatzematge privat, preferiblement S3 compatible quan calgui. Entorns separats, CI amb build/tests, migracions controlades i backups externs. Proveïdor, domini, correu transaccional i pressupost pendents de decidir.
+
+## Fora de l'MVP
+OCR/IA, actes automàtiques, conciliació intel·ligent, connexió bancària directa, votació remota amb efectes jurídics, app nativa i comercialització. No comprometre aquestes funcionalitats fins a validar el pilot.

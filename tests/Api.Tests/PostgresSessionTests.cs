@@ -1,0 +1,153 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using ComunitApp.Domain.Communities;
+using ComunitApp.Infrastructure;
+using ComunitApp.Infrastructure.Identity;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace ComunitApp.Api.Tests;
+
+public sealed class PostgresSessionTests
+{
+    internal const string ConnectionVariable = "COMUNITAPP_TEST_POSTGRES";
+
+    [PostgresFact]
+    public async Task AdministrationAndInvitationsRespectCommunityBoundaries()
+    {
+        const string password = "Test-password!428";
+        var connectionString = Environment.GetEnvironmentVariable(ConnectionVariable)!;
+        using var factory = new WebApplicationFactory<Program>()
+            .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Postgres", connectionString));
+
+        var communities = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var emails = communities.Select(id => $"{id:N}@example.test").ToArray();
+        var globalEmail = $"{Guid.NewGuid():N}@example.test";
+        var invitedEmail = $"{Guid.NewGuid():N}@example.test";
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var database = scope.ServiceProvider.GetRequiredService<CommunityDbContext>();
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            await database.Database.MigrateAsync();
+            var roles = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+            const string globalRole = "GlobalAdministrator";
+            if (!await roles.RoleExistsAsync(globalRole))
+                Assert.True((await roles.CreateAsync(new IdentityRole<Guid>(globalRole))).Succeeded);
+
+            var global = new ApplicationUser
+            {
+                Id = Guid.NewGuid(), UserName = globalEmail, Email = globalEmail, EmailConfirmed = true,
+            };
+            Assert.True((await users.CreateAsync(global, password)).Succeeded);
+            Assert.True((await users.AddToRoleAsync(global, globalRole)).Succeeded);
+            for (var index = 0; index < communities.Length; index++)
+            {
+                var user = new ApplicationUser
+                {
+                    Id = Guid.NewGuid(), UserName = emails[index], Email = emails[index], EmailConfirmed = true,
+                };
+                var created = await users.CreateAsync(user, password);
+                Assert.True(created.Succeeded);
+                database.Communities.Add(new Community
+                {
+                    Id = communities[index], Name = $"Example {index}", TimeZoneId = "Europe/Madrid",
+                });
+                database.CommunityMemberships.Add(new CommunityMembership
+                {
+                    CommunityId = communities[index], UserId = user.Id, IsAdministrator = true,
+                });
+            }
+
+            await database.SaveChangesAsync();
+        }
+
+        for (var index = 0; index < communities.Length; index++)
+        {
+            using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+            await SignInAsync(client, emails[index], password);
+
+            var rows = await client.GetFromJsonAsync<JsonElement[]>("/api/session/communities");
+            Assert.Equal(communities[index], Assert.Single(rows!).GetProperty("id").GetGuid());
+
+            using var crossCommunity = await SendWithCsrfAsync(client,
+                $"/api/communities/{communities[1 - index]}/invitations", new { email = invitedEmail });
+            Assert.Equal(HttpStatusCode.Forbidden, crossCommunity.StatusCode);
+
+            if (index == 0)
+            {
+                using var invitation = await SendWithCsrfAsync(client,
+                    $"/api/communities/{communities[index]}/invitations", new { email = invitedEmail });
+                Assert.Equal(HttpStatusCode.OK, invitation.StatusCode);
+                var issued = await invitation.Content.ReadFromJsonAsync<JsonElement>();
+                var token = issued.GetProperty("token").GetString();
+
+                using var invited = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+                using var invalidPassword = await SendWithCsrfAsync(invited,
+                    "/api/invitations/accept", new { token, password = "weak" });
+                Assert.Equal(HttpStatusCode.BadRequest, invalidPassword.StatusCode);
+
+                using var accepted = await SendWithCsrfAsync(invited,
+                    "/api/invitations/accept", new { token, password });
+                Assert.Equal(HttpStatusCode.NoContent, accepted.StatusCode);
+                using var replayed = await SendWithCsrfAsync(invited,
+                    "/api/invitations/accept", new { token, password });
+                Assert.Equal(HttpStatusCode.NotFound, replayed.StatusCode);
+
+                await SignInAsync(invited, invitedEmail, password);
+                var invitedRows = await invited.GetFromJsonAsync<JsonElement[]>("/api/session/communities");
+                Assert.Equal(communities[index], Assert.Single(invitedRows!).GetProperty("id").GetGuid());
+                using var memberInvitation = await SendWithCsrfAsync(invited,
+                    $"/api/communities/{communities[index]}/invitations", new { email = emails[1] });
+                Assert.Equal(HttpStatusCode.Forbidden, memberInvitation.StatusCode);
+            }
+
+            using var logout = new HttpRequestMessage(HttpMethod.Post, "/api/session/logout");
+            await AddCsrfTokenAsync(client, logout);
+            using var signedOut = await client.SendAsync(logout);
+            Assert.Equal(HttpStatusCode.NoContent, signedOut.StatusCode);
+            using var denied = await client.GetAsync("/api/session/communities");
+            Assert.Equal(HttpStatusCode.Unauthorized, denied.StatusCode);
+        }
+        using var globalClient = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
+        await SignInAsync(globalClient, globalEmail, password);
+        var globalRows = await globalClient.GetFromJsonAsync<JsonElement[]>("/api/session/communities");
+        foreach (var community in communities)
+            Assert.Contains(globalRows!, row => row.GetProperty("id").GetGuid() == community);
+
+        using var globalInvitation = await SendWithCsrfAsync(globalClient,
+            $"/api/communities/{communities[0]}/invitations", new { email = invitedEmail });
+        Assert.Equal(HttpStatusCode.Forbidden, globalInvitation.StatusCode);
+    }
+
+    private static async Task SignInAsync(HttpClient client, string email, string password)
+    {
+        using var response = await SendWithCsrfAsync(client, "/api/session/login", new { email, password });
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+    }
+
+    private static async Task<HttpResponseMessage> SendWithCsrfAsync(HttpClient client, string path, object body)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };
+        await AddCsrfTokenAsync(client, request);
+        return await client.SendAsync(request);
+    }
+
+    private static async Task AddCsrfTokenAsync(HttpClient client, HttpRequestMessage request)
+    {
+        var csrf = await client.GetFromJsonAsync<JsonElement>("/api/session/csrf");
+        request.Headers.Add("X-CSRF-TOKEN", csrf.GetProperty("token").GetString());
+    }
+}
+
+internal sealed class PostgresFactAttribute : FactAttribute
+{
+    public PostgresFactAttribute()
+    {
+        if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable(PostgresSessionTests.ConnectionVariable)))
+            Skip = "Set COMUNITAPP_TEST_POSTGRES to run against a dedicated PostgreSQL database.";
+    }
+}

@@ -1,0 +1,55 @@
+# ComunitAPP — Full de ruta proposat
+
+La fase 0 està implementada, verificada localment i aprovada el 3 de desembre de 2026.
+
+## Fase 0 — Fonaments (primera tasca per a Codex)
+- [x] Inspeccionar repositori i versions disponibles; confirmar compatibilitat Angular/ZardUI.
+- [x] Crear solució .NET amb Domain, Application, Infrastructure, Api i tests; frontend Angular standalone amb Signals i ZardUI.
+- [x] Docker Compose de desenvolupament amb PostgreSQL; configuració d'exemple sense secrets.
+- [x] Health endpoint, OpenAPI en desenvolupament, logging i tractament d'errors.
+- [x] Shell responsive amb menú i selector de comunitat provisional, sense dades reals.
+- [x] README amb instruccions de setup, build i tests; CI inicial.
+- [x] Validar build i arrencada local.
+
+Verificació local amb .NET SDK 10.0.404, Node.js 24, Angular 21.2.27, Tailwind CSS 4.3.5 i PostgreSQL 17. Han passat 3 proves d'API i 2 de frontend. PostgreSQL ha arrencat amb Compose i l'API ha retornat HTTP 200 a `/health`, `/health/ready` i `/openapi/v1.json` en desenvolupament. El build d'Angular i l'extracció de 9 missatges i18n també han finalitzat correctament. El workflow de CI queda preparat per a la primera execució a GitHub.
+
+## Fase 1 — Identitat i comunitats
+
+Primer increment d'API: model de comptes, comunitats i pertinences, migració inicial, sessions amb cookies i antifalsificació, i llista de comunitats de l'usuari autenticat. El backend també inclou administradors globals amb visibilitat del catàleg, administradors locals i alta només per invitació. Angular incorpora inici i tancament de sessió i consulta les comunitats de l'API. Queden pendents el lliurament i la recuperació per correu, i la validació operativa del lliurament de credencials inicials. Hi ha formularis per crear i acceptar invitacions, una ordre local per assignar administració a comptes confirmats i una alta transaccional del primer administrador global en una base de dades sense usuaris.
+
+- [ ] Identity, sessions segures, pertinença i permisos per comunitat.
+- [ ] CRUD comunitats, finques, persones, titularitats, coeficients i càrrecs.
+- [ ] Configuració pilot amb vuit finques i dades personals fictícies.
+- [ ] Tests d'aïllament entre dues comunitats, incloses escriptures i accessos directes per ID.
+
+## Fase 2 — Economia
+- [ ] Categories, regles de repartiment, pressupost, reserva, quotes i derrames.
+- [ ] Ingressos/despeses, rebuts, moviments i conciliació manual.
+- [ ] Tauler econòmic i exportacions; auditoria i rectificacions.
+- [ ] Tests de precisió, totals, exempcions i històric.
+
+## Fase 3 — Remeses
+- [ ] Mandats i dades bancàries protegides.
+- [ ] Confirmar banc, esquema SEPA, format, proveïdor i privacitat.
+- [ ] Generació de fitxer, validació, immutabilitat, descàrrega i conciliació de devolucions.
+- [ ] Proves amb dades fictícies i validació bancària abans de cobrament real.
+
+## Fase 4 — Operativa
+- [ ] Documents privats, proveïdors, pressupostos, contractes i assegurances.
+- [ ] Incidències, fotos, agenda i recordatoris.
+- [ ] Juntes, convocatòries, assistència, representació, acords i actes PDF; revisió jurídica prèvia a automatitzacions.
+- [ ] Comunicacions i correu transaccional.
+
+## Fase 5 — Pilot de producció
+- [ ] Revisió de seguretat i RGPD, MFA, backups i restauració, monitoratge.
+- [ ] Desplegament controlat i importació autoritzada de dades reals.
+- [ ] Validar processos amb la comunitat abans de substituir l'administració externa.
+
+## Fase 6 — Evolució
+- [ ] Portal propietari, PWA, notificacions i eventual Capacitor.
+- [ ] Automatitzacions i integracions segons necessitats reals.
+
+## Prompt inicial per a Codex
+Llegeix AGENTS.md, PROJECT.md i ROADMAP.md. Inspecciona el repositori. Proposa un pla per a la fase 0 i implementa únicament els fonaments tècnics, sense dades reals ni lògica financera. Si el repositori ja conté codi, preserva'l i adapta el pla. Comprova compatibilitats, executa els builds i tests disponibles, documenta com arrencar l'entorn i indica qualsevol bloqueig. No comencis la fase 1 fins que validem la fase 0.
+
+Verificació del 3 de desembre de 2026 amb Chromium i PostgreSQL aïllat: inici de sessió amb administrador fictici, restauració després de recarregar i tancament de sessió correctes. Corregit el proxy local perquè connecti amb l'API per HTTPS. Encara pendent de verificar en navegador el recorregut d'invitacions.

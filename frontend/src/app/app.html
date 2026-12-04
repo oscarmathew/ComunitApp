@@ -1,0 +1,65 @@
+@if (error()) { <p role="alert" class="p-4 text-red-800">{{ error() }}</p> }
+@if (signedIn()) {
+<a class="sr-only focus:not-sr-only" href="#main" i18n>Ves al contingut</a>
+<div class="min-h-dvh md:grid md:grid-cols-[17rem_1fr]">
+  <header class="border-b border-border bg-white px-5 py-5 md:border-r md:border-b-0 md:px-6">
+    <div class="flex items-center justify-between gap-4">
+      <span class="text-xl font-semibold tracking-tight">ComunitAPP</span>
+      <button z-button zType="outline" type="button" class="md:hidden"
+        [attr.aria-expanded]="menuOpen()" aria-controls="sidebar"
+        (click)="menuOpen.set(!menuOpen())" i18n>Menú</button>
+    </div>
+    <div id="sidebar" class="mt-8 space-y-8 md:block" [class.hidden]="!menuOpen()">
+      <div>
+        <label for="community" class="mb-2 block text-sm font-medium" i18n>Comunitat</label>
+        <select id="community" class="w-full rounded-lg border border-border bg-white p-2 text-sm"
+          [formControl]="community">
+          @for (option of communities(); track option.id) {
+            <option [value]="option.id">{{ option.name }}</option>
+          }
+        </select>
+      </div>
+      <nav aria-label="Navegació principal" i18n-aria-label>
+        <a href="#main" aria-current="page" class="block rounded-lg bg-accent px-3 py-2 text-sm font-semibold"
+          (click)="menuOpen.set(false)" i18n>Inici</a>
+      </nav>
+      <button z-button zType="outline" type="button" [disabled]="busy()" (click)="logout()" i18n>Tanca la sessió</button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" class="px-5 py-9 md:px-12 md:py-14">
+    <h1 class="text-3xl font-semibold tracking-tight" i18n>Inici</h1>
+    <section class="mt-7 max-w-2xl rounded-xl border border-border bg-white p-6" aria-labelledby="selected">
+      <h2 id="selected" class="text-lg font-semibold" aria-live="polite">{{ communityName() }}</h2>
+      @if (!communities().length) {
+        <p class="mt-2 text-sm" i18n>Encara no tens cap comunitat assignada.</p>
+      }
+    </section>
+    @for (selected of [selectedCommunity()]; track selected?.id) {
+      <app-invitations [signedIn]="true" [communityId]="selected?.canInvite ? selected?.id : undefined"
+        (accepted)="restore()" />
+    }
+  </main>
+</div>
+
+} @else {
+  <main class="mx-auto max-w-md px-6 py-16">
+    <p class="mb-8 text-xl font-semibold">ComunitAPP</p>
+    <h1 class="text-3xl font-semibold" i18n>Inicia la sessió</h1>
+    <form [formGroup]="loginForm" (ngSubmit)="login()" class="mt-8 space-y-5">
+      <div>
+        <label for="email" class="mb-2 block" i18n>Correu electrònic</label>
+        <input id="email" type="email" autocomplete="username" formControlName="email"
+          class="w-full rounded-lg border border-border bg-white p-3" required>
+      </div>
+      <div>
+        <label for="password" class="mb-2 block" i18n>Contrasenya</label>
+        <input id="password" type="password" autocomplete="current-password" formControlName="password"
+          class="w-full rounded-lg border border-border bg-white p-3" required>
+      </div>
+      <button z-button type="submit" [disabled]="busy() || loginForm.invalid" i18n>Entra</button>
+      @if (busy()) { <p role="status" i18n>Carregant…</p> }
+      <p class="text-sm" i18n>L'accés a ComunitAPP és per invitació.</p>
+    </form>
+    <app-invitations />
+  </main>
+}
