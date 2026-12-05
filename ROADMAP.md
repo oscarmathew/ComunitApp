@@ -65,3 +65,5 @@ Refactorització arquitectònica del 5 de desembre de 2026: casos d'ús extrets
 a Application amb interfícies de persistència i Identity implementades a
 Infrastructure. Endpoints HTTP simplificats. Projecte de proves unitàries
 Application.Tests i proves d'arquitectura afegits. Vegeu ADR 0004.
+
+Classes base incorporades i aplicades segons ADR 0005: BaseController, BaseLogic i BaseRepository<TEntity>. Migració a controladors ASP.NET Core amb rutes explícites i verificació HTTP/CSRF amb PostgreSQL.

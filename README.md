@@ -125,3 +125,5 @@ dotnet test tests/Application.Tests --configuration Release
 Per executar també totes les proves HTTP amb base real, defineix
 COMUNITAPP_TEST_POSTGRES amb una cadena de connexió a una base de dades dedicada
 i executa la solució completa. La CI ja proporciona aquesta configuració.
+
+Les classes base i la migració a controladors ASP.NET Core es documenten a [ADR 0005](docs/adr/0005-classes-base.md).

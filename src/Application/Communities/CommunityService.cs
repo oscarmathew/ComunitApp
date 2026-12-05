@@ -4,11 +4,11 @@ using ComunitApp.Domain.Communities;
 
 namespace ComunitApp.Application.Communities;
 
-public sealed class CommunityService(ICommunityRepository communities, ICurrentAccount current)
+public sealed class CommunityService(ICommunityRepository communities, ICurrentAccount current) : BaseLogic(current)
 {
     public async Task<Outcome<IReadOnlyList<CommunitySummary>>> ListAsync(CancellationToken cancellationToken)
     {
-        var account = await current.GetAsync(cancellationToken);
+        var account = await GetAccountAsync(cancellationToken);
         return account is null ? Outcome<IReadOnlyList<CommunitySummary>>.Fail(Failure.Unauthorized) :
             Outcome<IReadOnlyList<CommunitySummary>>.Success(await communities.ListAsync(
                 account.Id, account.IsGlobalAdministrator, cancellationToken));
@@ -16,7 +16,7 @@ public sealed class CommunityService(ICommunityRepository communities, ICurrentA
 
     public async Task<Outcome<CommunityDetails>> GetAsync(Guid id, CancellationToken cancellationToken)
     {
-        var account = await current.GetAsync(cancellationToken);
+        var account = await GetAccountAsync(cancellationToken);
         if (account is null) return Outcome<CommunityDetails>.Fail(Failure.Unauthorized);
         var community = await communities.GetAsync(id, account.Id, account.IsGlobalAdministrator, cancellationToken);
         return community is null ? Outcome<CommunityDetails>.Fail(Failure.NotFound) :
@@ -25,7 +25,7 @@ public sealed class CommunityService(ICommunityRepository communities, ICurrentA
 
     public async Task<Outcome<CommunityDetails>> CreateAsync(CommunityInput input, CancellationToken cancellationToken)
     {
-        var account = await current.GetAsync(cancellationToken);
+        var account = await GetAccountAsync(cancellationToken);
         if (account?.IsGlobalAdministrator != true) return Outcome<CommunityDetails>.Fail(Failure.Forbidden);
         if (!Valid(input)) return Invalid();
         var community = new Community { Id = Guid.NewGuid(), Name = input.Name.Trim(), TimeZoneId = input.TimeZoneId };
@@ -35,9 +35,9 @@ public sealed class CommunityService(ICommunityRepository communities, ICurrentA
 
     public async Task<Outcome<CommunityDetails>> UpdateAsync(Guid id, CommunityInput input, CancellationToken cancellationToken)
     {
-        if (!current.UserId.HasValue) return Outcome<CommunityDetails>.Fail(Failure.Unauthorized);
+        if (!CurrentUserId.HasValue) return Outcome<CommunityDetails>.Fail(Failure.Unauthorized);
         if (!Valid(input)) return Invalid();
-        return await communities.UpdateAsAdministratorAsync(id, current.UserId.Value,
+        return await communities.UpdateAsAdministratorAsync(id, CurrentUserId.Value,
             input with { Name = input.Name.Trim() }, cancellationToken)
             ? Outcome<CommunityDetails>.Success(new(id, input.Name.Trim(), input.TimeZoneId))
             : Outcome<CommunityDetails>.Fail(Failure.NotFound);

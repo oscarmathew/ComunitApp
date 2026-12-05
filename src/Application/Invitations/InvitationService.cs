@@ -7,12 +7,12 @@ using ComunitApp.Domain.Communities;
 namespace ComunitApp.Application.Invitations;
 
 public sealed class InvitationService(IInvitationRepository invitations, IInvitationAccounts accounts,
-    ICommunityRepository communities, ICurrentAccount current, IInvitationTokens tokens, TimeProvider time)
+    ICommunityRepository communities, ICurrentAccount current, IInvitationTokens tokens, TimeProvider time) : BaseLogic(current)
 {
     public async Task<Outcome<IssuedInvitation>> IssueAsync(Guid communityId, string? email, CancellationToken cancellationToken)
     {
-        if (!current.UserId.HasValue || !await communities.IsAdministratorAsync(
-                communityId, current.UserId.Value, cancellationToken))
+        if (!CurrentUserId.HasValue || !await communities.IsAdministratorAsync(
+                communityId, CurrentUserId.Value, cancellationToken))
             return Outcome<IssuedInvitation>.Fail(Failure.Forbidden);
         email = email?.Trim();
         if (string.IsNullOrEmpty(email) || email.Length > 256 || !new EmailAddressAttribute().IsValid(email))
@@ -20,7 +20,7 @@ public sealed class InvitationService(IInvitationRepository invitations, IInvita
         var token = tokens.Create();
         var invitation = new CommunityInvitation
         {
-            Id = Guid.NewGuid(), CommunityId = communityId, IssuedByUserId = current.UserId.Value,
+            Id = Guid.NewGuid(), CommunityId = communityId, IssuedByUserId = CurrentUserId.Value,
             Email = email, TokenHash = tokens.Hash(token), ExpiresAt = time.GetUtcNow().AddDays(3),
         };
         await invitations.AddAsync(invitation, cancellationToken);
@@ -35,7 +35,7 @@ public sealed class InvitationService(IInvitationRepository invitations, IInvita
         var invitation = await invitations.FindEligibleAsync(hash, now, cancellationToken);
         if (invitation is null || !invitation.CanBeAcceptedAt(now)) return Outcome<bool>.Fail(Failure.NotFound);
         var userId = await accounts.FindByEmailAsync(invitation.Email, cancellationToken);
-        if (userId.HasValue && current.UserId != userId) return Outcome<bool>.Fail(Failure.Forbidden);
+        if (userId.HasValue && CurrentUserId != userId) return Outcome<bool>.Fail(Failure.Forbidden);
 
         await using var transaction = await invitations.BeginAsync(cancellationToken);
         if (!await invitations.ConsumeEligibleAsync(hash, now, cancellationToken))
@@ -44,7 +44,7 @@ public sealed class InvitationService(IInvitationRepository invitations, IInvita
         {
             if (!userId.HasValue)
             {
-                if (current.IsAuthenticated || string.IsNullOrEmpty(password) || password.Length > 1024)
+                if (IsAuthenticated || string.IsNullOrEmpty(password) || password.Length > 1024)
                     return Outcome<bool>.Fail(Failure.Invalid);
                 var created = await accounts.CreateAsync(invitation.Email, password, cancellationToken);
                 if (!created.UserId.HasValue) return Outcome<bool>.Invalid("account", created.Errors);

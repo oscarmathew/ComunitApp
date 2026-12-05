@@ -1,0 +1,49 @@
+using ComunitApp.Application.Communities;
+using ComunitApp.Application.Identity;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+
+namespace ComunitApp.Api;
+
+[Route("api/session")]
+public sealed class SessionController(SessionService sessions, CommunityService communities,
+    ICurrentAccount current, IAntiforgery antiforgery) : BaseController(antiforgery)
+{
+    [HttpGet("csrf")]
+    public IResult Csrf() =>
+        TypedResults.Ok(new CsrfToken(CsrfService.GetAndStoreTokens(HttpContext).RequestToken!));
+
+    [Authorize]
+    [HttpGet("capabilities")]
+    public async Task<IResult> CapabilitiesAsync(CancellationToken cancellationToken)
+    {
+        var account = await current.GetAsync(cancellationToken);
+        return TypedResults.Ok(new { canCreateCommunity = account?.IsGlobalAdministrator == true });
+    }
+
+    [Authorize]
+    [HttpGet("communities")]
+    public async Task<IResult> CommunitiesAsync(CancellationToken cancellationToken) =>
+        Respond(await communities.ListAsync(cancellationToken));
+
+    [HttpPost("login")]
+    [EnableRateLimiting("login")]
+    public Task<IResult> LoginAsync(LoginRequest input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => sessions.LoginAsync(input.Email, input.Password, cancellationToken),
+            _ => TypedResults.NoContent());
+
+    [Authorize]
+    [HttpPost("logout")]
+    public async Task<IResult> LogoutAsync(CancellationToken cancellationToken)
+    {
+        if (!await IsCsrfValidAsync())
+            return TypedResults.Problem(statusCode: StatusCodes.Status400BadRequest);
+        await sessions.LogoutAsync(cancellationToken);
+        return TypedResults.NoContent();
+    }
+
+    public sealed record LoginRequest(string Email, string Password);
+    public sealed record CsrfToken(string Token);
+}

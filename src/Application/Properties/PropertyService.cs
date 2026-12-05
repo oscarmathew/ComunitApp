@@ -5,11 +5,11 @@ using ComunitApp.Domain.Communities;
 
 namespace ComunitApp.Application.Properties;
 
-public sealed class PropertyService(IPropertyRepository properties, ICommunityRepository communities, ICurrentAccount current)
+public sealed class PropertyService(IPropertyRepository properties, ICommunityRepository communities, ICurrentAccount current) : BaseLogic(current)
 {
     private async Task<bool> CanReadAsync(Guid communityId, CancellationToken cancellationToken)
     {
-        var account = await current.GetAsync(cancellationToken);
+        var account = await GetAccountAsync(cancellationToken);
         return account is not null && await communities.GetAsync(
             communityId, account.Id, account.IsGlobalAdministrator, cancellationToken) is not null;
     }
@@ -30,8 +30,8 @@ public sealed class PropertyService(IPropertyRepository properties, ICommunityRe
 
     public async Task<Outcome<PropertyDetails>> CreateAsync(Guid communityId, PropertyInput input, CancellationToken cancellationToken)
     {
-        if (!current.UserId.HasValue || !await communities.IsAdministratorAsync(
-                communityId, current.UserId.Value, cancellationToken))
+        if (!CurrentUserId.HasValue || !await communities.IsAdministratorAsync(
+                communityId, CurrentUserId.Value, cancellationToken))
             return Outcome<PropertyDetails>.Fail(Failure.NotFound);
         if (!Valid(input)) return Outcome<PropertyDetails>.Fail(Failure.Invalid);
         var property = new Property
@@ -46,8 +46,8 @@ public sealed class PropertyService(IPropertyRepository properties, ICommunityRe
         PropertyInput input, CancellationToken cancellationToken)
     {
         if (!Valid(input)) return Outcome<PropertyDetails>.Fail(Failure.Invalid);
-        if (!current.UserId.HasValue) return Outcome<PropertyDetails>.Fail(Failure.Unauthorized);
-        return await properties.UpdateAsAdministratorAsync(communityId, propertyId, current.UserId.Value,
+        if (!CurrentUserId.HasValue) return Outcome<PropertyDetails>.Fail(Failure.Unauthorized);
+        return await properties.UpdateAsAdministratorAsync(communityId, propertyId, CurrentUserId.Value,
             input with { Name = input.Name.Trim() }, cancellationToken)
             ? Outcome<PropertyDetails>.Success(new(propertyId, input.Name.Trim(), input.Kind))
             : Outcome<PropertyDetails>.Fail(Failure.NotFound);

@@ -11,6 +11,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSerilog((_, logger) => logger.WriteTo.Console());
 builder.Services.AddProblemDetails();
+builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
@@ -68,10 +69,7 @@ app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
-app.MapSessionEndpoints();
-app.MapInvitationEndpoints();
-app.MapCommunityEndpoints();
-app.MapPropertyEndpoints();
+app.MapControllers();
 
 if (app.Environment.IsDevelopment())
 {

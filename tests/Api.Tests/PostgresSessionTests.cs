@@ -90,6 +90,31 @@ public sealed class PostgresSessionTests
             using var localCreate = await SendWithCsrfAsync(client, "/api/communities", update);
             Assert.Equal(HttpStatusCode.Forbidden, localCreate.StatusCode);
 
+            // Every write action must still reject requests without CSRF after controller migration.
+            var writes = new (HttpMethod Method, string Path, object Body)[]
+            {
+                (HttpMethod.Post, "/api/communities", new { name = "Example", timeZoneId = "Europe/Madrid" }),
+                (HttpMethod.Put, $"/api/communities/{communities[index]}",
+                    new { name = "Example", timeZoneId = "Europe/Madrid" }),
+                (HttpMethod.Post, $"/api/communities/{communities[index]}/properties",
+                    new { name = "Example", kind = "Residential" }),
+                (HttpMethod.Put, $"/api/communities/{communities[index]}/properties/{Guid.NewGuid()}",
+                    new { name = "Example", kind = "Residential" }),
+                (HttpMethod.Post, $"/api/communities/{communities[index]}/invitations",
+                    new { email = "person@example.test" }),
+                (HttpMethod.Post, "/api/invitations/accept", new { token = new string('A', 64), password }),
+                (HttpMethod.Post, "/api/session/logout", new { }),
+            };
+            foreach (var write in writes)
+            {
+                using var requestWithoutCsrf = new HttpRequestMessage(write.Method, write.Path)
+                {
+                    Content = JsonContent.Create(write.Body),
+                };
+                using var deniedWrite = await client.SendAsync(requestWithoutCsrf);
+                Assert.Equal(HttpStatusCode.BadRequest, deniedWrite.StatusCode);
+            }
+
             var propertyBody = new { name = "Example property", kind = "Residential" };
             var propertyPath = $"/api/communities/{communities[index]}/properties/";
             using var newProperty = await SendWithCsrfAsync(client, propertyPath, propertyBody);

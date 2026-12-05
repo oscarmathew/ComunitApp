@@ -6,14 +6,18 @@ namespace ComunitApp.Api.Tests;
 public sealed class ArchitectureTests
 {
     [Fact]
-    public void EndpointHandlersDoNotDependOnPersistenceOrIdentityImplementations()
+    public void ControllersInheritBaseAndDoNotDependOnPersistenceOrIdentityImplementations()
     {
-        var endpoints = typeof(Program).Assembly.GetTypes().Where(type => type.Name.EndsWith("Endpoints") ||
-            type.DeclaringType?.Name.EndsWith("Endpoints") == true);
-        foreach (var endpoint in endpoints)
+        var controllers = typeof(Program).Assembly.GetTypes()
+            .Where(type => !type.IsAbstract && type.IsSubclassOf(typeof(ComunitApp.Api.BaseController)))
+            .ToArray();
+        Assert.Equal(4, controllers.Length);
+        foreach (var controller in controllers)
         {
-            var parameterTypes = endpoint.GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
-                .SelectMany(method => method.GetParameters()).Select(parameter => parameter.ParameterType);
+            var parameterTypes = controller.GetMethods(BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
+                .SelectMany(method => method.GetParameters()).Select(parameter => parameter.ParameterType)
+                .Concat(controller.GetConstructors().SelectMany(constructor => constructor.GetParameters())
+                    .Select(parameter => parameter.ParameterType));
             Assert.DoesNotContain(parameterTypes, type =>
                 type.Assembly.GetName().Name == "ComunitApp.Infrastructure" ||
                 type.Namespace?.StartsWith("Microsoft.EntityFrameworkCore") == true ||

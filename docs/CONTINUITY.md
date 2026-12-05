@@ -89,3 +89,12 @@ L'aprovisionament local també delega a Application. No hi ha canvis d'esquema
 en aquesta refactorització.
 
 Verificació local de la refactorització: 22 proves unitàries i 8 proves HTTP/arquitectura, totes correctes, amb PostgreSQL real i cap prova omesa.
+
+## Classes base
+
+ADR 0005 introdueix BaseController, BaseLogic i BaseRepository<TEntity>.
+Les rutes de negoci ara es registren amb AddControllers/MapControllers.
+Els quatre controladors hereten de BaseController. Els serveis i repositoris
+concrets reutilitzen les bases a les capes corresponents, amb els permisos
+i filtres de tenant explícits. Verificació local: 22 proves unitàries i
+8 HTTP/arquitectura correctes amb PostgreSQL real i cap prova omesa.

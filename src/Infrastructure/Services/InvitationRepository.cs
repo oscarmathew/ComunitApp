@@ -15,24 +15,23 @@ public sealed class InvitationTokens : IInvitationTokens
     public string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 }
 
-public sealed class InvitationRepository(CommunityDbContext db) : IInvitationRepository
+public sealed class InvitationRepository(CommunityDbContext db) : BaseRepository<CommunityInvitation>(db), IInvitationRepository
 {
     private IQueryable<CommunityInvitation> Eligible(string hash, DateTimeOffset now) =>
-        db.CommunityInvitations.Where(item => item.TokenHash == hash && item.AcceptedAt == null &&
-            item.ExpiresAt > now && db.CommunityMemberships.Any(member =>
+        Context.CommunityInvitations.Where(item => item.TokenHash == hash && item.AcceptedAt == null &&
+            item.ExpiresAt > now && Context.CommunityMemberships.Any(member =>
                 member.CommunityId == item.CommunityId && member.UserId == item.IssuedByUserId && member.IsAdministrator));
 
     public async Task AddAsync(CommunityInvitation invitation, CancellationToken cancellationToken)
     {
-        db.CommunityInvitations.Add(invitation);
-        await db.SaveChangesAsync(cancellationToken);
+        await SaveNewAsync(invitation, cancellationToken);
     }
 
     public Task<CommunityInvitation?> FindEligibleAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken) =>
         Eligible(tokenHash, now).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
 
     public async Task<IApplicationTransaction> BeginAsync(CancellationToken cancellationToken) =>
-        new InvitationTransaction(await db.Database.BeginTransactionAsync(cancellationToken));
+        new InvitationTransaction(await Context.Database.BeginTransactionAsync(cancellationToken));
 
     public async Task<bool> ConsumeEligibleAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken) =>
         await Eligible(tokenHash, now).ExecuteUpdateAsync(update => update.SetProperty(item => item.AcceptedAt, now),
@@ -40,12 +39,12 @@ public sealed class InvitationRepository(CommunityDbContext db) : IInvitationRep
 
     public async Task EnsureMembershipAsync(Guid communityId, Guid userId, CancellationToken cancellationToken)
     {
-        if (await db.CommunityMemberships.AnyAsync(item => item.CommunityId == communityId &&
+        if (await Context.CommunityMemberships.AnyAsync(item => item.CommunityId == communityId &&
             item.UserId == userId, cancellationToken)) return;
-        db.CommunityMemberships.Add(new CommunityMembership { CommunityId = communityId, UserId = userId });
+        Context.CommunityMemberships.Add(new CommunityMembership { CommunityId = communityId, UserId = userId });
         try
         {
-            await db.SaveChangesAsync(cancellationToken);
+            await Context.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateException exception) when (
             exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
