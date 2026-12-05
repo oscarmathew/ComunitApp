@@ -153,7 +153,9 @@ d'aplicació ComunitApp. Totes les instàncies comparteixen aquest repositori.
 | DataProtection__PreviousCertificatePath | Certificat anterior durant la rotació |
 | DataProtection__PreviousCertificatePassword | Contrasenya del certificat anterior |
 
-Un nombre d'instàncies superior a 1 exigeix certificat a l'arrencada.
+El nombre d'instàncies és com a mínim 1. Un valor superior a 1 exigeix
+certificat a l'arrencada. Els certificats actual i anterior han de contenir
+clau privada. Configurar el certificat anterior exigeix també l'actual.
 El desenvolupament local amb una instància pot utilitzar claus persistides
 sense certificat. La configuració de producció proporciona el certificat
 i la gestió de secrets corresponents.

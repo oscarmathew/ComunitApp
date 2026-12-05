@@ -118,3 +118,12 @@ Les tasques en segon pla i els tipus econòmics s'implementaran amb les seves
 garanties abans d'habilitar aquelles funcionalitats. La validació operativa
 de producció correspon a la fase de desplegament. El treball funcional roman
 subjecte a la validació de l'usuari després d'aquest tancament arquitectònic.
+
+## Revisió final abans de reprendre funcionalitats
+
+El 5 de desembre de 2026 s'ha fet la revisió final dels ADR contra el codi.
+S'han afegit precondicions de Data Protection i cinc proves de configuració.
+El resultat local és de 62 proves correctes, amb PostgreSQL real.
+L'usuari ha autoritzat reprendre el treball funcional després d'aquesta revisió.
+La fase activa continua essent la 1. Les condicions de producció i mòduls futurs
+es mantenen a la matriu de conformitat.

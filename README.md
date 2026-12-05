@@ -160,7 +160,9 @@ PFX amb clau privada muntat de manera privada, i proporciona
 Les claus es xifren amb aquest certificat abans de persistir-les a PostgreSQL.
 
 `Deployment__ReplicaCount` indica el nombre previst d'instàncies. Un valor
-superior a 1 exigeix el certificat a l'arrencada. El desenvolupament local
+superior a 1 exigeix el certificat a l'arrencada. El nombre mínim és 1.
+Els certificats actual i anterior requereixen clau privada i la rotació
+requereix configurar el certificat actual. El desenvolupament local
 amb una instància pot utilitzar el repositori sense certificat.
 
 Per rotar el certificat, distribueix primer l'antic i el nou a totes les

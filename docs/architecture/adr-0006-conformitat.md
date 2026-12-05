@@ -47,7 +47,7 @@ nova funcionalitat ha d'aportar l'evidència corresponent. La verificació té l
 
 ## Resultats de verificació
 
-La comprovació local completa passa 32 proves unitàries i 17 proves
+La comprovació local completa passa 32 proves unitàries i 22 proves
 HTTP, arquitectura i contractes de persistència amb PostgreSQL real, sense
 omissions. Angular compila i passa 8 proves. La prova Chromium de conflictes
 de comunitats i finques passa amb recàrrega i persistència.
@@ -57,4 +57,16 @@ entre dos hosts independents, canvi de certificat amb el certificat anterior
 disponible i lectura després de reiniciar un host.
 
 La [CI del commit 4ed096d](https://github.com/oscarmathew/ComunitApp/actions/runs/47476679488)
-ha completat correctament els jobs de backend i frontend amb aquestes garanties.
+ha completat correctament els jobs de backend i frontend per a l'enduriment inicial.
+
+## Última revisió
+
+La revisió del 5 de desembre de 2026 ha contrastat els ADR amb el codi,
+les dependències i la configuració de CI. S'han reforçat les precondicions
+de Data Protection per rebutjar ReplicaCount inferior a 1, certificats
+sense clau privada i rotació sense certificat actual.
+
+La verificació completa passa 32 proves unitàries, 22 proves HTTP,
+arquitectura i persistència amb PostgreSQL real i 8 proves Angular.
+El build del frontend també passa. La revisió cobreix les funcionalitats
+actuals i conserva les condicions operatives dels mòduls futurs i de producció.

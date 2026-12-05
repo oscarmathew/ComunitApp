@@ -76,3 +76,7 @@ altes amb permisos atòmics, paginació, índexs, claus compartides de Data Prot
 i proves d'arquitectura ampliades. La matriu docs/architecture/adr-0006-conformitat.md
 recull els criteris i les condicions de futures funcionalitats. La validació de
 producció continua dins de la fase de desplegament.
+
+Última revisió arquitectònica completada el 5 de desembre de 2026 amb
+32 proves unitàries, 22 d'API/arquitectura/PostgreSQL i 8 d'Angular correctes.
+Configuració de Data Protection reforçada i regles actualitzades a l'ADR 0006.
