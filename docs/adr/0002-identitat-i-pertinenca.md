@@ -1,38 +1,89 @@
-# ADR 0002 · Identitat i pertinences
+# ADR 0002 · Identitat, pertinences i permisos
 
-ASP.NET Core Identity gestiona els comptes i les sessions web. Les cookies de sessió
-són Secure, HttpOnly i SameSite Lax. L'inici i el tancament de sessió requereixen
-un token antifalsificació. L'inici de sessió exigeix correu confirmat i combina
-el bloqueig per compte d'Identity amb un límit de deu peticions per minut i IP.
+Estat acceptat. Revisió del 5 de desembre de 2026.
 
-Una pertinença enllaça un compte amb una comunitat mitjançant una clau composta
-i dues claus foranes. El servidor obté l'identificador del compte de la sessió
-i consulta les pertinences de la base de dades cada vegada que llista les comunitats.
-La llista retorna DTOs amb el nom i la zona horària. El selector provisional continua
-desant la seva preferència al navegador fins que es connecti a l'API.
+## Identitat i sessions
 
-El rol tècnic global `GlobalAdministrator` permet consultar la llista de totes
-les comunitats. L'administració local es desa a cada pertinença i permet emetre
-invitacions per a aquella comunitat. Els comptes poden acumular pertinences i
-els dos nivells d'administració són independents. Una invitació ordinària
-crea una pertinença de membre.
+ASP.NET Core Identity gestiona comptes, contrasenyes, bloqueig per compte,
+sessions i proveïdors estàndard de tokens. L'accés exigeix correu confirmat.
 
-L'alta és només per invitació. L'API genera un token d'un sol ús amb 72 hores
-de vigència i en desa el resum criptogràfic. L'acceptació i l'alta de la
-pertinença es fan dins d'una transacció. Els comptes existents han d'iniciar
-sessió amb el correu convidat. Per als comptes nous, el token verifica la
-possessió de la invitació, que el procés de lliurament ha d'enviar directament
-al correu de la persona convidada. El lliurament i l'aprovisionament dels
-primers administradors encara estan pendents.
+Les cookies de sessió són Secure, HttpOnly i SameSite Lax. Les escriptures
+web requereixen X-CSRF-TOKEN, obtingut a GET /api/session/csrf. Després d'un
+canvi d'identitat, el client demana un token nou. Api retorna errors HTTP
+d'autenticació i autorització.
 
-L'alta inicial es fa amb una ordre local de l'operador sobre una base de dades
-sense usuaris. Requereix declarar explícitament la verificació externa de la
-titularitat del correu. La creació del compte i l'assignació global comparteixen
-transacció i bloqueig PostgreSQL. La resta d'altes continua pel flux d'invitacions.
+L'accés i l'acceptació d'invitacions comparteixen un límit de deu peticions
+per minut i IP a cada instància. El bloqueig d'Identity es conserva a la
+base de dades compartida. Les claus de protecció de cookies i tokens es
+gestionen segons l'ADR 0006.
 
-El 4 de desembre de 2026 l'usuari confirma que els administradors globals
-poden crear comunitats i els administradors locals poden editar les dades
-generals de les seves comunitats. L'API exposa POST /api/communities i
-PUT /api/communities/{communityId}, amb CSRF i validació del nom i la zona
-horària. L'edició comprova la pertinença administrativa dins de la consulta
-d'actualització. La creació no assigna automàticament administració local.
+## Pertinences i matriu de permisos
+
+CommunityMembership té clau composta CommunityId/UserId i claus foranes
+a comunitat i compte. Un compte pot pertànyer a diverses comunitats.
+La identitat i les pertinences es comproven al servidor.
+
+| Operació | Administrador global | Administrador local | Membre |
+|---|---|---|---|
+| Consultar comunitats i finques | Totes | Les seves comunitats | Les seves comunitats |
+| Crear comunitats | Permès | Requereix també rol global | Requereix rol global |
+| Editar dades generals d'una comunitat | Requereix administració local | La seva comunitat | Requereix administració local |
+| Crear i editar finques | Requereix administració local | La seva comunitat | Requereix administració local |
+| Emetre invitacions | Requereix administració local | La seva comunitat | Requereix administració local |
+
+GlobalAdministrator és un rol tècnic d'Identity. L'administració local es
+desa a la pertinença. Els dos nivells poden coexistir en un compte.
+Crear una comunitat conserva aquests nivells independents.
+
+CommunityAccessPolicy agrupa les comprovacions compartides. Cada cas d'ús
+declara el permís necessari. Les operacions SQL d'escriptura comproven
+l'administració local de manera atòmica. Els detalls inaccessibles i els
+inexistents utilitzen la mateixa resposta 404.
+
+Les capacitats retornades per l'API guien la interfície. El servidor aplica
+els permisos a cada operació. Els càrrecs estatutaris tenen un model separat
+dels permisos informàtics quan s'incorporin al producte.
+
+## Invitacions
+
+- L'alta ordinària és per invitació.
+- El token és aleatori criptogràficament, d'un sol ús i amb 72 hores de vigència.
+- La base de dades desa el resum SHA-256 del token.
+- La resposta que lliura el token utilitza Cache-Control no-store.
+- Una invitació crea una pertinença de membre.
+- Un compte existent ha d'acceptar amb la sessió del correu convidat.
+- Un compte nou tria contrasenya i es crea dins de la transacció d'acceptació.
+- L'acceptació comprova caducitat, estat i administració vigent de l'emissor.
+- Consum del token, alta del compte i pertinença comparteixen transacció.
+- Una acceptació fallida desfà els canvis. Una reutilització es rebutja.
+
+El lliurament ha d'arribar privadament a l'adreça convidada abans d'utilitzar
+el token com a prova de control del correu. El flux actual ofereix un codi
+per a lliurament manual. El servei de correu és una integració futura.
+
+## Aprovisionament inicial
+
+L'ordre local de l'operador permet assignar administració global a un compte
+confirmat, o administració local a una pertinença existent.
+
+La creació del primer compte requereix base de dades sense usuaris,
+abast global, contrasenya per entorn i declaració explícita de verificació
+externa de la titularitat del correu. L'operació és transaccional i utilitza
+un bloqueig assessor PostgreSQL. Repetir l'assignació global és idempotent.
+El README defineix les opcions de l'ordre.
+
+## Condicions de producció
+
+La recuperació per correu i el lliurament automàtic es concretaran amb el
+proveïdor autoritzat. MFA serà obligatori per als perfils privilegiats abans
+de producció. Aquests fluxos s'incorporaran amb les seves proves abans
+d'habilitar-los.
+
+## Verificació
+
+Les proves cobreixen sessions, CSRF, permisos globals i locals, accés
+creuat, invitacions, rollback, ús únic, concurrència i aprovisionament inicial.
+Les proves de navegador validen accés i invitacions amb comptes ficticis.
+
+[Transaccions i claus compartides](0006-escalabilitat-testabilitat-solid.md) ·
+[Conformitat](../architecture/adr-0006-conformitat.md).

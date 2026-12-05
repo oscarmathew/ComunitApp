@@ -1,0 +1,23 @@
+# Decisions d'arquitectura de ComunitAPP
+
+Estat vigent revisat el 5 de desembre de 2026.
+
+| ADR | Abast |
+|---|---|
+| [0001 · Fonaments](0001-fonaments.md) | Stack, desplegament modular i contractes tècnics |
+| [0002 · Identitat i pertinences](0002-identitat-i-pertinenca.md) | Sessions, matriu de permisos, invitacions i aprovisionament |
+| [0003 · Finques i repartiments](0003-finques-i-repartiments.md) | Model de finca, aïllament i evolució econòmica |
+| [0004 · Clean Architecture](0004-separacio-casos-us.md) | Responsabilitats, ports, dependències i testabilitat |
+| [0005 · Classes base](0005-classes-base.md) | BaseController, BaseLogic i BaseRepository |
+| [0006 · Escalabilitat i SOLID](0006-escalabilitat-testabilitat-solid.md) | Validació, versions, transaccions, consultes i instàncies múltiples |
+
+Els ADR defineixen les regles vigents. El README del projecte conté les ordres
+operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
+
+La [matriu de conformitat](../architecture/adr-0006-conformitat.md) conserva
+les evidències de verificació i l'abast dels criteris aplicables.
+Les condicions dels mòduls futurs s'apliquen abans d'habilitar-los.
+
+Qualsevol canvi d'una regla arquitectònica requereix actualitzar l'ADR afectat,
+les proves corresponents i la matriu de conformitat. Les decisions de permisos,
+diners, normativa i integracions obertes es confirmen amb l'usuari segons AGENTS.md.

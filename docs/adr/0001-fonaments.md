@@ -1,9 +1,59 @@
 # ADR 0001 · Fonaments de ComunitAPP
 
-El monòlit modular publica una API ASP.NET Core. Domain és el nucli, Application depèn de Domain, Infrastructure implementa la persistència amb EF Core i Npgsql, i Api compon els serveis. PostgreSQL 17 s'executa amb Compose i només publica el port a la interfície loopback en desenvolupament.
+Estat acceptat. Revisió del 5 de desembre de 2026.
 
-L'API exposa `/health` per comprovar el procés i `/health/ready` per comprovar la connexió amb PostgreSQL. OpenAPI s'exposa només en desenvolupament. La referència directa a Microsoft.OpenApi 2.13.1 força una versió corregida de la dependència transitiva dins de la sèrie 2.x.
+## Context
 
-El client és Angular 21 estable amb components standalone, Signals, Reactive Forms i Tailwind CSS 4. Incorporem el botó de [ZardUI](https://zardui.com/r/button.json) com a codi font amb la llicència MIT i resolem les icones amb ng-icons 33, compatible amb Angular 21. El selector provisional usa un control natiu amb etiqueta accessible. L'idioma font és el català i els missatges són extraïbles amb Angular i18n.
+ComunitAPP és una plataforma web multicomunitat. L'arquitectura ha de permetre
+gestionar identitat, finques i operacions comunitàries amb aïllament de dades,
+proves repetibles i desplegament controlat.
 
-El context EF encara no té entitats ni migracions. ASP.NET Core Identity i els permisos per comunitat corresponen a la fase 1. FluentValidation s'incorporarà quan hi hagi entrades de l'API per validar. Les regles del pilot es tractaran com a configuració de la comunitat quan existeixi el model corresponent.
+## Decisions
+
+- La unitat de desplegament és un monòlit modular API-first.
+- El backend utilitza C#, ASP.NET Core i .NET 10, EF Core, Npgsql,
+  PostgreSQL 17, ASP.NET Core Identity, FluentValidation i Serilog.
+- Els projectes són Domain, Application, Infrastructure i Api.
+  Les dependències i responsabilitats es defineixen a l'ADR 0004.
+- El frontend utilitza Angular 21, components standalone, Signals,
+  Reactive Forms, Tailwind CSS 4 i components ZardUI com a codi font MIT.
+  Les icones ng-icons 33 són compatibles amb aquesta versió d'Angular.
+- Les versions resoltes es conserven al lockfile d'npm i als fitxers de projecte.
+  Qualsevol actualització verifica compatibilitat, build i proves.
+- Docker Compose proporciona PostgreSQL privat per al desenvolupament.
+  El port de la base de dades es vincula a loopback.
+- La configuració i els secrets es proporcionen per entorn. El repositori
+  conserva exemples de configuració sense credencials de producció.
+
+## Contractes tècnics
+
+- Api exposa controladors ASP.NET Core i DTOs explícits.
+- Els errors HTTP utilitzen ProblemDetails amb codis estables.
+- OpenAPI es publica en desenvolupament.
+- GET /health comprova el procés. GET /health/ready comprova PostgreSQL.
+- Les migracions EF es versionen i s'apliquen en un pas controlat.
+- La connexió web de desenvolupament utilitza HTTPS i un proxy d'Angular
+  cap a l'API HTTPS. La configuració es descriu al README.
+
+## Producte i evolució
+
+La interfície inicial és en català i els textos són extraïbles amb Angular i18n.
+El castellà i Weblate s'integraran quan s'abordi la localització.
+El selector recorda la preferència al navegador i valida l'accés amb l'API.
+
+Les regles del pilot es tracten com a configuració de la comunitat.
+PWA i eventual Capacitor reutilitzaran l'API en les fases corresponents.
+L'autenticació d'una app nativa utilitzarà un flux estàndard OIDC amb PKCE
+quan s'implementi aquella superfície.
+
+## Verificació
+
+La CI compila backend i frontend, executa les proves i proporciona PostgreSQL
+real per a integració. El README documenta l'arrencada i les ordres locals.
+La matriu de conformitat recull les verificacions arquitectòniques vigents.
+
+## Documents relacionats
+
+[Separació de capes](0004-separacio-casos-us.md) ·
+[Regles d'escalabilitat](0006-escalabilitat-testabilitat-solid.md) ·
+[Conformitat](../architecture/adr-0006-conformitat.md).

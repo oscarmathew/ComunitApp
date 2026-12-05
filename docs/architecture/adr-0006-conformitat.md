@@ -55,3 +55,6 @@ de comunitats i finques passa amb recàrrega i persistència.
 La prova de Data Protection comprova xifrat de claus a PostgreSQL, cookies
 entre dos hosts independents, canvi de certificat amb el certificat anterior
 disponible i lectura després de reiniciar un host.
+
+La [CI del commit 4ed096d](https://github.com/oscarmathew/ComunitApp/actions/runs/47476679488)
+ha completat correctament els jobs de backend i frontend amb aquestes garanties.

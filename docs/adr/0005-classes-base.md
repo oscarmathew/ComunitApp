@@ -1,37 +1,53 @@
 # ADR 0005 · Classes base del backend
 
-A petició de l'usuari, s'introdueixen tres classes abstractes amb responsabilitats
-compartides que ja existeixen al projecte.
+Estat acceptat. Revisió del 5 de desembre de 2026.
 
 ## BaseController
 
-Api usa controladors ASP.NET Core amb rutes explícites i herència de
-BaseController. La base comparteix la conversió Outcome → HTTP/ProblemDetails
-i l'execució d'operacions d'escriptura amb comprovació CSRF prèvia.
-Les rutes de sessió, comunitats, finques i invitacions conserven els seus
-contractes. Els atributs d'autorització i rate limiting es defineixen a cada
-controlador o acció. ASP.NET Core gestiona també el binding i la validació
-estructural dels cossos JSON mitjançant ApiController.
+Api utilitza controladors ASP.NET Core amb rutes explícites. Tots els controladors
+de l'API hereten de BaseController, amb ApiController.
+
+La base comparteix la conversió Outcome a HTTP/ProblemDetails i l'execució
+d'escriptures amb comprovació CSRF prèvia. ASP.NET Core gestiona el binding
+i la validació estructural. Els atributs d'autorització i rate limiting
+es defineixen al controlador o a l'acció corresponent.
+
+Cada acció delega la decisió de negoci al cas d'ús. Les rutes i DTOs tenen
+contractes explícits i proves HTTP.
 
 ## BaseLogic
 
-Application comparteix l'accés al compte actual amb BaseLogic, que depèn
-d'ICurrentAccount. CommunityService, PropertyService i InvitationService
-hereten d'aquesta base. Els casos d'ús determinen els permisos i la validació.
-SessionService i AdministratorService mantenen les seves dependències pròpies.
+BaseLogic depèn d'ICurrentAccount i proporciona accés protegit al compte
+actual, l'identificador i l'estat d'autenticació.
+
+CommunityService, PropertyService i InvitationService reutilitzen aquesta base.
+Els casos d'ús determinen els permisos i la validació. Els serveis amb altres
+dependències, com SessionService i AdministratorService, utilitzen composició
+directa de les capacitats que necessiten.
 
 ## BaseRepository
 
-Infrastructure comparteix Context, consultes AsNoTracking i persistència
-d'entitats noves a BaseRepository<TEntity>. Aquestes operacions són protegides.
-CommunityRepository, PropertyRepository i InvitationRepository les reutilitzen.
-Els ports específics continuen declarats a Application. Les implementacions
-concretes especifiquen el filtre de comunitat, la projecció DTO i les
-comprovacions d'administració dins de les actualitzacions SQL.
+BaseRepository<TEntity> comparteix el context EF, les consultes AsNoTracking
+i la persistència d'entitats noves mitjançant operacions protegides.
+
+Els repositoris concrets implementen els ports d'Application i defineixen
+filtres de comunitat, projeccions DTO, paginació, control de versió i garanties
+transaccionals. Les altes condicionades a permisos utilitzen INSERT SELECT.
+Les edicions condicionades utilitzen predicats d'administració i versió.
+
+## Regles d'evolució
+
+Les bases conserven responsabilitats petites i compartides.
+Les regles específiques es defineixen als casos d'ús o repositoris concrets.
+La composició s'utilitza per afegir comportaments independents.
+Els contractes i precondicions de la base es conserven en les classes derivades.
 
 ## Verificació
 
-Passen 22 proves unitàries i 8 proves HTTP/arquitectura amb PostgreSQL real.
-La prova d'arquitectura comprova els quatre controladors i les seves dependències.
-La prova d'integració verifica també que les accions d'escriptura rebutgin
-peticions sense CSRF abans de modificar dades.
+Les proves descobreixen tots els controladors d'ASP.NET Core i comproven
+la seva herència i dependències. Els contractes HTTP cobreixen CSRF
+i resultats. Les proves de persistència verifiquen també els filtres
+de comunitat i les escriptures atòmiques.
+
+[Separació de capes](0004-separacio-casos-us.md) ·
+[Regles de persistència](0006-escalabilitat-testabilitat-solid.md).
