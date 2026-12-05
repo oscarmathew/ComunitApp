@@ -135,3 +135,11 @@ llista, consulta, alta i edició de fitxes per comunitat. Hi ha formularis Angul
 S'apliquen permisos d'administració local fins i tot a les consultes.
 Les titularitats i el vincle amb comptes continuen pendents. Vegeu ADR 0007
 i l'abast del portal confirmat a PROJECT.md.
+
+## Requisits d'operativa confirmats
+
+L'usuari demana incidències de tipus tiquet i una agenda de professionals
+amb contacte preferit. Recollit a PROJECT.md i a la fase 4 del ROADMAP.
+El portal permetrà reportar i seguir les incidències autoritzades.
+La cardinalitat de preferits i la selecció per especialitat es concretaran
+en preparar el flux. Aquest mòdul continua pendent d'implementació.

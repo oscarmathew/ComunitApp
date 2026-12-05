@@ -36,7 +36,9 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 
 ## Fase 4 — Operativa
 - [ ] Documents privats, proveïdors, pressupostos, contractes i assegurances.
-- [ ] Incidències, fotos, agenda i recordatoris.
+- [ ] Incidències de tipus tiquet amb estat, historial, fotos i seguiment des del portal.
+- [ ] Agenda de contactes de professionals i contacte preferit per comunitat.
+- [ ] Agenda i recordatoris.
 - [ ] Juntes, convocatòries, assistència, representació, acords i actes PDF; revisió jurídica prèvia a automatitzacions.
 - [ ] Comunicacions i correu transaccional.
 

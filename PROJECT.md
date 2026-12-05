@@ -84,3 +84,21 @@ i les autoritzacions s'implementaran i provaran al servidor.
 La confirmació d'assistència es gestionarà com a operació del mòdul de juntes.
 Els criteris jurídics de convocatòries, representació i votació continuen
 subjectes a la validació prevista al projecte.
+
+## Incidències i professionals · abast confirmat
+
+L'usuari confirma una secció de gestió d'incidències de tipus tiquet.
+Cada tiquet conserva la descripció, l'estat i l'historial de seguiment.
+Els propietaris poden reportar incidències i seguir-ne l'evolució segons
+els permisos del portal. Els administradors gestionen les incidències
+de la seva comunitat.
+
+La comunitat disposa d'una agenda de contactes de professionals, amb la
+possibilitat de marcar el contacte preferit. La preferència forma part de
+la configuració de la comunitat. La cardinalitat i el criteri de preferència
+general o per especialitat es concretaran en preparar aquest flux.
+
+Les fotos i el seguiment previstos al mòdul d'incidències es gestionen amb
+autorització. Els contactes i tiquets es mantenen aïllats per comunitat.
+L'enviament d'avisos o de dades a un professional requereix un flux explícit
+amb els permisos i la configuració d'integració corresponents.
