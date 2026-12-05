@@ -65,3 +65,15 @@ Comprova la pertinença a la base de dades o el rol global. Retorna 404 tant
 per comunitats inaccessibles com inexistents. Les proves cobreixen accés
 propi, accés creuat denegat i consulta global. L'usuari ha confirmat creació per globals i edició per administradors locals.
 POST i PUT implementats. Angular inclou formularis de creació i edició amb proves de POST/PUT i refresc del selector. La capacitat global es consulta a GET /api/session/capabilities. Validats en Chromium el 4 de desembre de 2026: creació, selecció automàtica de la comunitat nova, edició d'una comunitat amb administració local, persistència després de recarregar i rebuig d'una zona horària invàlida sense alterar les dades desades.
+
+## Finques
+
+Hi ha entitat Property amb clau composta CommunityId/Id i relació restringida
+amb Community. Tipus inicials Residential i Commercial. API de llista, consulta
+per ID, alta i edició. Es reutilitza el criteri d'administració local per escriure,
+i el criteri de consulta de comunitats per llegir. Angular mostra la llista i
+formularis d'alta i edició. Pendent validar en navegador aquests nous formularis.
+
+L'usuari ha aclarit que els repartiments poden ser per coeficient o a parts
+iguals. Les finques no exigeixen coeficient. La fase econòmica definirà regles
+amb vigència i participants elegibles.

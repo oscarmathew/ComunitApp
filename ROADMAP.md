@@ -55,3 +55,8 @@ Llegeix AGENTS.md, PROJECT.md i ROADMAP.md. Inspecciona el repositori. Proposa u
 Verificació del 3 de desembre de 2026 amb Chromium i PostgreSQL aïllat: inici de sessió amb administrador fictici, restauració després de recarregar i tancament de sessió correctes. Corregit el proxy local perquè connecti amb l'API per HTTPS. Recorregut d'invitacions validat el 4 de desembre de 2026 amb dos contextos Chromium: creació, acceptació mòbil, accés com a membre, absència de controls d'administrador i rebuig de reutilització del codi. Vista de 390 × 844 sense desbordament horitzontal.
 
 Gestió de comunitats: consulta per ID, creació per administrador global i edició per administrador local implementades. Angular incorpora formularis i refresc del selector. Proves de formularis i aïllament d'API disponibles. Formularis validats en Chromium amb PostgreSQL el 4 de desembre de 2026: creació, selecció, edició, recàrrega i rebuig de zona horària invàlida.
+
+Increment de finques: habitatges i locals amb clau composta per comunitat,
+migració EF, llista/consulta/alta/edició a l'API i formularis Angular.
+Els repartiments podran ser per coeficient o a parts iguals segons configuració.
+Pendent de validar els formularis de finques en navegador.

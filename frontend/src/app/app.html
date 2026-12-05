@@ -38,6 +38,9 @@
       <app-community-form (saved)="communitySaved($event)" />
     }
     @for (selected of [selectedCommunity()]; track selected?.id) {
+      @if (selected) {
+        <app-properties [communityId]="selected.id" [canEdit]="selected.canInvite" />
+      }
       @if (selected?.canInvite) {
         <app-community-form [community]="selected" (saved)="communitySaved($event)" />
       }

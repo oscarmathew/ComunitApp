@@ -13,6 +13,10 @@ export interface CommunitySummary {
 export class SessionService {
   private readonly http = inject(HttpClient);
 
+  get<T>(path: string): Promise<T> {
+    return firstValueFrom(this.http.get<T>(path));
+  }
+
   communities(): Promise<CommunitySummary[]> {
     return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities'));
   }

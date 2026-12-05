@@ -90,6 +90,29 @@ public sealed class PostgresSessionTests
             using var localCreate = await SendWithCsrfAsync(client, "/api/communities", update);
             Assert.Equal(HttpStatusCode.Forbidden, localCreate.StatusCode);
 
+            var propertyBody = new { name = "Example property", kind = "Residential" };
+            var propertyPath = $"/api/communities/{communities[index]}/properties/";
+            using var newProperty = await SendWithCsrfAsync(client, propertyPath, propertyBody);
+            Assert.Equal(HttpStatusCode.Created, newProperty.StatusCode);
+            var propertyRow = await newProperty.Content.ReadFromJsonAsync<JsonElement>();
+            var propertyId = propertyRow.GetProperty("id").GetGuid();
+            using var ownProperty = await client.GetAsync(propertyPath + propertyId);
+            Assert.Equal(HttpStatusCode.OK, ownProperty.StatusCode);
+            var crossPath = $"/api/communities/{communities[1 - index]}/properties/";
+            using var crossList = await client.GetAsync(crossPath);
+            Assert.Equal(HttpStatusCode.NotFound, crossList.StatusCode);
+            using var crossProperty = await client.GetAsync(crossPath + propertyId);
+            Assert.Equal(HttpStatusCode.NotFound, crossProperty.StatusCode);
+            using var crossWrite = await SendWithCsrfAsync(client, crossPath + propertyId,
+                new { name = "Changed", kind = "Commercial" }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.NotFound, crossWrite.StatusCode);
+            using var updatedProperty = await SendWithCsrfAsync(client, propertyPath + propertyId,
+                new { name = "Changed", kind = "Commercial" }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.NoContent, updatedProperty.StatusCode);
+            using var invalidProperty = await SendWithCsrfAsync(client, propertyPath,
+                new { name = "", kind = "Unknown" });
+            Assert.Equal(HttpStatusCode.BadRequest, invalidProperty.StatusCode);
+
             using var crossCommunity = await SendWithCsrfAsync(client,
                 $"/api/communities/{communities[1 - index]}/invitations", new { email = invitedEmail });
             Assert.Equal(HttpStatusCode.Forbidden, crossCommunity.StatusCode);

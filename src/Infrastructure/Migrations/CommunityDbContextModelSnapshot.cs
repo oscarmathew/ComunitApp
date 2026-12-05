@@ -101,6 +101,32 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.ToTable("CommunityMemberships");
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Communities.Property", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.ToTable("Properties", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Properties_Kind", "\"Kind\" IN ('Residential', 'Commercial')");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -324,6 +350,15 @@ namespace ComunitApp.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Communities.Property", b =>
+                {
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

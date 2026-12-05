@@ -14,10 +14,23 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<CommunityInvitation> CommunityInvitations => Set<CommunityInvitation>();
 
+    public DbSet<Property> Properties => Set<Property>();
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();
+
+        builder.Entity<Property>(property =>
+        {
+            property.HasKey(item => new { item.CommunityId, item.Id });
+            property.Property(item => item.Name).HasMaxLength(100);
+            property.Property(item => item.Kind).HasMaxLength(20);
+            property.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            property.ToTable("Properties", table => table.HasCheckConstraint(
+                "CK_Properties_Kind", "\"Kind\" IN ('Residential', 'Commercial')"));
+        });
 
         builder.Entity<Community>(community =>
         {
