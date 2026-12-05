@@ -23,6 +23,9 @@ abans d'ampliar funcionalitats.
 - `native-select` és el component oficial per als selectors natius actuals.
   Els formularis poden ser en línia. Diàlegs i altres overlays futurs utilitzaran
   els components oficials amb la gestió de focus i les dependències necessàries.
+- Els modes de consulta, alta i edició són excloents. Editar no mostra un
+  formulari d’alta addicional. Crear exigeix una acció explícita; desar o
+  cancel·lar retorna a la consulta o llista, sense obrir una alta buida.
 - Les vistes funcionals estan separades: inici, finques, persones, invitacions
   i comunitats. Només s'ofereixen seccions implementades i autoritzades.
 - La UI no decideix permisos de negoci. Consumeix capacitats de l'API; el

@@ -89,6 +89,7 @@ export class App {
   protected readonly communityName = computed(() => this.selectedCommunity()?.name);
   protected readonly menuOpen = signal(false);
   protected readonly activeSection = signal<Section>('overview');
+  protected readonly communityMode = signal<'view' | 'create' | 'edit'>('view');
   protected readonly noCommunityLabel = $localize`Sense comunitat assignada`;
   protected readonly administratorLabel = $localize`Administració`;
   protected readonly memberLabel = $localize`Consulta`;
@@ -141,6 +142,7 @@ export class App {
 
   protected navigate(section: Section): void {
     if (!this.navigation().some((item) => item.id === section)) return;
+    this.communityMode.set('view');
     this.activeSection.set(section);
     this.menuOpen.set(false);
   }
@@ -153,6 +155,7 @@ export class App {
     });
     this.community.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
       if (this.communities().some((community) => community.id === id)) {
+        this.communityMode.set('view');
         this.preferences.setLastCommunity(id);
       }
     });
@@ -202,6 +205,7 @@ export class App {
   protected async communitySaved(id: string): Promise<void> {
     this.preferences.setLastCommunity(id);
     await this.restore();
+    this.communityMode.set('view');
   }
 
   protected async login(): Promise<void> {

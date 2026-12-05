@@ -110,3 +110,11 @@ fixada a `frontend/src/app/shared/ZARDUI.md`.
 
 No s'afegeixen mòduls de negoci ni es desplega a producció. La previsualització
 privada utilitza dades fictícies; els tiquets i l'agenda continuen pendents.
+
+Separació de modes d'entitat: Comunitats mostra consulta, alta o edició de
+manera excloent. Finques i Persones només obren l'alta amb una acció explícita;
+desar o cancel·lar tanca l'editor i torna a la llista, sense obrir una alta buida.
+Build i 17 proves Angular correctes, incloent regressió de modes i PUT d'edició.
+Recorregut Chromium d'aquesta correcció: modes de comunitat excloents,
+alta explícita i cancel·lació/edició de finques i persones; revisió visual
+en escriptori i a 390 px, sense desbordament horitzontal.

@@ -164,3 +164,9 @@ Verificació d'aquesta revisió: build de producció, 14 proves Angular,
 permisos i mòbil (390 px), sense overflow de pàgina. No s'ha modificat el backend.
 La UI refeta queda disponible a la previsualització privada de Cloud al port 3000.
 L'operativa de producció, els mòduls futurs i el portal continuen pendents.
+
+Els editors tenen modes excloents. A Comunitats, la fitxa de consulta ofereix
+accions explícites de crear/editar; no es munten tots dos formularis alhora.
+Finques i Persones comencen en llista, obren l'alta amb Afegeix i tanquen
+l'editor després de desar/cancel·lar. La recàrrega de comunitat és un esdeveniment
+separat del desat. Build i 17 proves Angular correctes.

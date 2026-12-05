@@ -13,6 +13,10 @@ it('creates a person without requiring an email or account', async () => {
   fixture.componentRef.setInput('canEdit', true);
   await fixture.whenStable();
   const root: HTMLElement = fixture.nativeElement;
+  [...root.querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent?.includes('Afegeix una persona'))!
+    .click();
+  await fixture.whenStable();
   const name = root.querySelector<HTMLInputElement>('#person-name')!;
   name.value = 'Example person';
   name.dispatchEvent(new Event('input'));

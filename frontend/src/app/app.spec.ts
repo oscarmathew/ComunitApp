@@ -122,3 +122,50 @@ it('leaves the people section when switching to a community without administrati
   expect(root.querySelector('h1')?.textContent).toBe('Inici');
   localStorage.removeItem('comunitapp.ui.last-community');
 });
+
+it('separates community viewing, editing and creation into exclusive modes', async () => {
+  localStorage.removeItem('comunitapp.ui.last-community');
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: SessionService,
+        useValue: {
+          communities: async () => [
+            {
+              id: 'admin',
+              name: 'Existing community',
+              canInvite: true,
+              timeZoneId: 'Europe/Madrid',
+              version: 1,
+            },
+          ],
+          capabilities: async () => ({ canCreateCommunity: true }),
+          get: async () => [],
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  const root: HTMLElement = fixture.nativeElement;
+  const click = async (label: string) => {
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent?.trim() === label)!
+      .click();
+    await fixture.whenStable();
+  };
+  await click('Comunitats');
+  expect(root.querySelector('app-community-form')).toBeNull();
+  await click('Edita la comunitat');
+  expect(root.querySelectorAll('app-community-form')).toHaveLength(1);
+  expect(root.querySelector<HTMLInputElement>('#edit-community-name')?.value).toBe(
+    'Existing community',
+  );
+  expect(root.querySelector('#create-community-name')).toBeNull();
+  await click('Cancel·la');
+  expect(root.querySelector('app-community-form')).toBeNull();
+  await click('Crea una comunitat');
+  expect(root.querySelectorAll('app-community-form')).toHaveLength(1);
+  expect(root.querySelector<HTMLInputElement>('#create-community-name')?.value).toBe('');
+  expect(root.querySelector('#edit-community-name')).toBeNull();
+});

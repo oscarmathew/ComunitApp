@@ -60,6 +60,16 @@
             Recarrega les dades
           </button>
         }
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          [zDisabled]="busy()"
+          (click)="cancelled.emit()"
+          i18n
+        >
+          Cancel·la
+        </button>
       </div>
     </form>
     @if (message()) {

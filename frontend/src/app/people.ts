@@ -26,6 +26,7 @@ export class People {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
+  protected readonly editorOpen = signal(false);
   private requestVersion = 0;
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly searchForm = new FormGroup({ search: this.search });
@@ -113,7 +114,15 @@ export class People {
     void this.load(this.communityId(), this.page());
   }
 
+  protected create(): void {
+    if (!this.canEdit() || this.busy()) return;
+    this.reset();
+    this.message.set('');
+    this.editorOpen.set(true);
+  }
+
   protected edit(person: PersonDetails): void {
+    this.editorOpen.set(true);
     this.editingId.set(person.id);
     this.editingVersion = person.version;
     this.form.setValue({ name: person.name, email: person.email ?? '' });
@@ -121,12 +130,13 @@ export class People {
   }
 
   protected reset(): void {
+    this.editorOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ name: '', email: '' });
   }
 
   protected async save(): Promise<void> {
-    if (this.busy() || this.form.invalid || !this.canEdit()) return;
+    if (this.busy() || this.form.invalid || !this.canEdit() || !this.editorOpen()) return;
     this.busy.set(true);
     this.message.set('');
     const communityId = this.communityId();

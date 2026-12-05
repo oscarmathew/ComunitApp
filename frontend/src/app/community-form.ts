@@ -13,6 +13,8 @@ import { UI_IMPORTS } from './shared/ui-imports';
 export class CommunityForm {
   readonly community = input<CommunitySummary>();
   readonly saved = output<string>();
+  readonly cancelled = output<void>();
+  readonly refreshRequested = output<void>();
   private readonly session = inject(SessionService);
   private previousCommunityId: string | undefined;
   protected readonly createLabel = $localize`Crea una comunitat`;
@@ -47,7 +49,7 @@ export class CommunityForm {
 
   protected reload(): void {
     this.message.set('');
-    this.saved.emit(this.community()!.id);
+    this.refreshRequested.emit();
   }
 
   protected async save(): Promise<void> {

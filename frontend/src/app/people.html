@@ -1,8 +1,13 @@
-<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+<div class="grid items-start gap-6" [class.xl:grid-cols-2]="editorOpen()">
   <z-card class="min-w-0">
     <z-card-header
       ><div class="flex flex-wrap items-center justify-between gap-3">
         <h2 class="font-semibold" i18n>Directori de persones</h2>
+        @if (canEdit() && !editorOpen()) {
+          <button z-button type="button" [zDisabled]="busy()" (click)="create()">
+            {{ createLabel }}
+          </button>
+        }
         <button
           z-button
           zType="outline"
@@ -118,7 +123,7 @@
       </div></z-card-footer
     >
   </z-card>
-  @if (canEdit()) {
+  @if (canEdit() && editorOpen()) {
     <z-card
       ><z-card-header
         ><h2 class="font-semibold">{{ editingId() ? editLabel : createLabel }}</h2>
@@ -168,7 +173,7 @@
             >
               Desa la persona
             </button>
-            @if (editingId()) {
+            @if (editorOpen()) {
               <button
                 z-button
                 zType="outline"

@@ -209,16 +209,54 @@
             }
           }
           @case ('settings') {
-            <div class="grid items-start gap-6 xl:grid-cols-2">
-              @if (selectedCommunity(); as selected) {
-                @if (selected.canInvite) {
-                  <app-community-form [community]="selected" (saved)="communitySaved($event)" />
-                }
-              }
-              @if (canCreateCommunity()) {
-                <app-community-form (saved)="communitySaved($event)" />
-              }
-            </div>
+            @if (communityMode() === 'create' && canCreateCommunity()) {
+              <div class="max-w-2xl">
+                <app-community-form
+                  (saved)="communitySaved($event)"
+                  (cancelled)="communityMode.set('view')"
+                />
+              </div>
+            } @else if (communityMode() === 'edit' && selectedCommunity()?.canInvite) {
+              <div class="max-w-2xl">
+                <app-community-form
+                  [community]="selectedCommunity()"
+                  (saved)="communitySaved($event)"
+                  (refreshRequested)="restore()"
+                  (cancelled)="communityMode.set('view')"
+                />
+              </div>
+            } @else {
+              <z-card class="max-w-2xl"
+                ><z-card-header
+                  ><h2 class="font-semibold">
+                    {{ communityName() || noCommunityLabel }}
+                  </h2></z-card-header
+                >
+                <z-card-content
+                  ><p class="text-sm text-muted-foreground">
+                    {{ selectedCommunity()?.timeZoneId }}
+                  </p></z-card-content
+                >
+                <z-card-footer class="flex flex-wrap gap-2">
+                  @if (selectedCommunity()?.canInvite) {
+                    <button z-button type="button" (click)="communityMode.set('edit')" i18n>
+                      Edita la comunitat
+                    </button>
+                  }
+                  @if (canCreateCommunity()) {
+                    <button
+                      z-button
+                      zType="outline"
+                      type="button"
+                      (click)="communityMode.set('create')"
+                      i18n
+                    >
+                      Crea una comunitat
+                    </button>
+                  }
+                </z-card-footer>
+              </z-card>
+            }
           }
           @case ('invitations') {
             <app-invitations

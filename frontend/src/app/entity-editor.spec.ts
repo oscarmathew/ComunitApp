@@ -1,0 +1,62 @@
+import { TestBed } from '@angular/core/testing';
+import { People } from './people';
+import { Properties } from './properties';
+import { SessionService } from './session.service';
+
+for (const { component, field, record, createLabel, path } of [
+  {
+    component: People,
+    field: '#person-name',
+    record: { id: 'existing', name: 'Anna', email: null, version: 3 },
+    createLabel: 'Afegeix una persona',
+    path: 'people',
+  },
+  {
+    component: Properties,
+    field: '#property-name',
+    record: { id: 'existing', name: 'Local', kind: 'Commercial', version: 3 },
+    createLabel: 'Afegeix una finca',
+    path: 'properties',
+  },
+]) {
+  it(`${path}: editing and cancelling never opens a creation form`, async () => {
+    const post = vi.fn().mockResolvedValue(null);
+    TestBed.configureTestingModule({
+      providers: [{ provide: SessionService, useValue: { get: async () => [record], post } }],
+    });
+    const fixture = TestBed.createComponent<People | Properties>(component);
+    fixture.componentRef.setInput('communityId', 'community-a');
+    fixture.componentRef.setInput('canEdit', true);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    const button = (text: string) =>
+      [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+        (item) => item.textContent?.trim() === text,
+      );
+    expect(root.querySelector(field)).toBeNull();
+    expect(button(createLabel)).toBeDefined();
+    root.querySelector<HTMLButtonElement>('tbody button')!.click();
+    await fixture.whenStable();
+    expect(root.querySelector<HTMLInputElement>(field)?.value).toBe(record.name);
+    expect(button(createLabel)).toBeUndefined();
+    const input = root.querySelector<HTMLInputElement>(field)!;
+    input.value = 'Updated';
+    input.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    input.closest('form')!.querySelector<HTMLButtonElement>('button[type=submit]')!.click();
+    await fixture.whenStable();
+    expect(post).toHaveBeenCalledWith(
+      `/api/communities/community-a/${path}/existing`,
+      expect.objectContaining({ name: 'Updated', version: 3 }),
+      'PUT',
+    );
+    expect(root.querySelector(field)).toBeNull();
+    button(createLabel)!.click();
+    await fixture.whenStable();
+    expect(root.querySelector<HTMLInputElement>(field)?.value).toBe('');
+    button('Cancel·la')!.click();
+    await fixture.whenStable();
+    expect(root.querySelector(field)).toBeNull();
+    expect(post).toHaveBeenCalledTimes(1);
+  });
+}

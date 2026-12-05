@@ -26,6 +26,7 @@ export class Properties {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
+  protected readonly editorOpen = signal(false);
   private requestVersion = 0;
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly searchForm = new FormGroup({ search: this.search });
@@ -111,7 +112,15 @@ export class Properties {
     void this.load(this.communityId(), this.page());
   }
 
+  protected create(): void {
+    if (!this.canEdit() || this.busy()) return;
+    this.reset();
+    this.message.set('');
+    this.editorOpen.set(true);
+  }
+
   protected edit(property: PropertyDetails): void {
+    this.editorOpen.set(true);
     this.editingId.set(property.id);
     this.editingVersion = property.version;
     this.form.setValue({ name: property.name, kind: property.kind });
@@ -119,12 +128,13 @@ export class Properties {
   }
 
   protected reset(): void {
+    this.editorOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ name: '', kind: 'Residential' });
   }
 
   protected async save(): Promise<void> {
-    if (this.busy() || this.form.invalid || !this.canEdit()) return;
+    if (this.busy() || this.form.invalid || !this.canEdit() || !this.editorOpen()) return;
     this.busy.set(true);
     this.message.set('');
     const communityId = this.communityId();
