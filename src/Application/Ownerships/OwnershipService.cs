@@ -38,8 +38,10 @@ public sealed class OwnershipService(IOwnershipRepository ownerships, IPropertyR
             return Outcome<Guid>.Fail(Failure.NotFound);
         var invalid = Validation.Check<Guid, OwnershipInput>(new OwnershipInputValidator(), input);
         if (invalid is not null) return invalid;
+        var registeredAt = time.GetUtcNow();
         var ownership = new Ownership(communityId, Guid.NewGuid(), propertyId, input.PersonId, input.ValidFrom,
-            CurrentUserId.Value, time.GetUtcNow());
+            CurrentUserId.Value, registeredAt);
+        if (input.ValidTo.HasValue) ownership.End(input.ValidTo.Value, CurrentUserId.Value, registeredAt);
         var status = await ownerships.AddAsAdministratorAsync(ownership, CurrentUserId.Value, cancellationToken);
         return status switch
         {

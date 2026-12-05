@@ -55,7 +55,7 @@ it('only creates a link after explicit selection of a person and start date', as
   await click('Desa la titularitat');
   expect(post).toHaveBeenCalledWith(
     '/api/communities/community-a/properties/property-a/ownerships',
-    { personId: 'person-a', validFrom: '2026-01-01' },
+    { personId: 'person-a', validFrom: '2026-01-01', validTo: null },
   );
   expect(root.querySelector('#ownership-person')).toBeNull();
 });
@@ -105,5 +105,32 @@ it('does not allow a person from a previous community to remain selected', async
   fixture.componentRef.setInput('communityId', 'community-b');
   await fixture.whenStable();
   expect(root.querySelector('#ownership-person')).toBeNull();
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('registers a closed historical period without a separate finalization request', async () => {
+  const { click, fill, post, root } = await setup([record]);
+  await click('Afegeix un titular');
+  await fill('#ownership-person', 'person-a');
+  await fill('#ownership-from', '2020-01-01');
+  await fill('#ownership-until', '2025-12-31');
+  await click('Desa la titularitat');
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    '/api/communities/community-a/properties/property-a/ownerships',
+    { personId: 'person-a', validFrom: '2020-01-01', validTo: '2025-12-31' },
+  );
+  expect(root.querySelector('#ownership-until')).toBeNull();
+});
+
+it('blocks historical registration with a final date before the initial date', async () => {
+  const { click, fill, post, root } = await setup();
+  await click('Afegeix un titular');
+  await fill('#ownership-person', 'person-a');
+  await fill('#ownership-from', '2020-02-01');
+  await fill('#ownership-until', '2020-01-31');
+  const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === 'Desa la titularitat',
+  )!;
+  expect(save.disabled).toBe(true);
   expect(post).not.toHaveBeenCalled();
 });

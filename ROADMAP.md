@@ -138,3 +138,17 @@ històric conservat. Dates comprovades amb navegador en zona America/Los_Angeles
 Vegeu ADR 0009. La fase activa continua essent la 1.
 La revisió visual final confirma targetes mòbils amb dates i accions visibles,
 i formulari de finalització separat. Extracció i18n completada amb 201 missatges.
+
+## Alta directa de períodes històrics tancats
+
+L'alta de titularitat admet data final opcional. Es pot registrar un període
+antic després d'haver registrat el vigent, sense modificar aquest últim.
+La validació de dates es fa al client, a Application i al domini; l'exclusió
+PostgreSQL manté la protecció contra períodes superposats, amb límits inclusius.
+L'actor i els instants de registre es desen atòmicament, també per a períodes tancats.
+
+Build de producció correcte. 40 proves unitàries, 26 API/arquitectura/PostgreSQL
+i 25 Angular correctes (91 en total). Verificat amb navegador: alta d'històric
+posterior al registre vigent, auditoria vigent intacta, dates invàlides bloquejades,
+rebuig de solapament inclusiu i UI ZardUI en escriptori i mòbil.
+No requereix migració nova; la fase activa continua essent la 1.

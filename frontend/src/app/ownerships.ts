@@ -50,6 +50,7 @@ export class Ownerships {
   protected readonly createForm = new FormGroup({
     personId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     validFrom: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    validTo: new FormControl('', { nonNullable: true }),
   });
   protected readonly endForm = new FormGroup({
     validTo: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -165,14 +166,26 @@ export class Ownerships {
     this.loadingPeople.set(false);
   }
 
+  protected get invalidCreatePeriod(): boolean {
+    const { validFrom, validTo } = this.createForm.getRawValue();
+    return !!validTo && validTo < validFrom;
+  }
+
   protected async save(): Promise<void> {
-    if (this.busy() || this.createForm.invalid || this.mode() !== 'create') return;
+    if (
+      this.busy() ||
+      this.createForm.invalid ||
+      this.invalidCreatePeriod ||
+      this.mode() !== 'create'
+    )
+      return;
     const community = this.communityId();
     const property = this.propertyId();
     this.busy.set(true);
     this.message.set('');
     try {
-      await this.session.post(this.path(), this.createForm.getRawValue());
+      const values = this.createForm.getRawValue();
+      await this.session.post(this.path(), { ...values, validTo: values.validTo || null });
       if (community !== this.communityId() || property !== this.propertyId()) return;
       this.cancel();
       this.page.set(1);

@@ -264,12 +264,33 @@
               ><label z-field-label for="ownership-from" i18n>Data d’inici</label
               ><input z-input id="ownership-from" formControlName="validFrom" type="date" required
             /></z-field>
+            <z-field>
+              <label z-field-label for="ownership-until" i18n>Data final opcional (inclosa)</label>
+              <input
+                z-input
+                id="ownership-until"
+                formControlName="validTo"
+                type="date"
+                [min]="createForm.controls.validFrom.value"
+                aria-describedby="ownership-until-help"
+                [attr.aria-invalid]="createForm.controls.validTo.touched && invalidCreatePeriod"
+              />
+              <p z-field-description id="ownership-until-help" i18n>
+                Indica-la per registrar un període ja finalitzat. Deixa-la en blanc si no té data
+                final.
+              </p>
+              @if (createForm.controls.validTo.touched && invalidCreatePeriod) {
+                <z-field-error i18n
+                  >La data final no pot ser anterior a la data inicial.</z-field-error
+                >
+              }
+            </z-field>
             <div class="flex flex-wrap gap-2">
               <button
                 z-button
                 type="submit"
                 [zLoading]="busy()"
-                [zDisabled]="busy() || loadingPeople() || createForm.invalid"
+                [zDisabled]="busy() || loadingPeople() || createForm.invalid || invalidCreatePeriod"
                 i18n
               >
                 Desa la titularitat</button

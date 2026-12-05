@@ -201,3 +201,19 @@ zona horària de navegador diferent. La previsualització privada segueix al por
 La revisió visual final usa targetes mòbils amb accions visibles, evita la
 necessitat de desplaçament horitzontal i confirma formularis excloents.
 Extracció i18n completada: 201 missatges. Total local: 88 proves correctes.
+
+## Alta de titularitats ja finalitzades
+
+OwnershipInput incorpora ValidTo opcional, compatible amb clients que l'ometen.
+OwnershipService construeix i finalitza l'entitat abans de persistir-la quan
+s'indica aquest límit. El compte i instant d'auditoria provenen de la sessió i
+TimeProvider; no representen la data històrica de transmissió. Tot el període
+i la seva traçabilitat s'insereixen atòmicament amb el repositori existent.
+
+La UI d'alta admet la data final opcional, envia null si és buida i bloqueja
+intervals invàlids. El formulari de finalització continua sent separat.
+Es pot afegir un període antic tancat després del vigent sense modificar-lo.
+No s'han alterat permisos ni esquema; l'exclusió GiST manté les garanties.
+Proves locals: 40 unitàries, 26 API/arquitectura/PostgreSQL, 25 Angular;
+build i recorregut en navegador d'escriptori i mòbil correctes.
+Les rectificacions de períodes existents continuen pendents.

@@ -162,6 +162,22 @@ public sealed class PostgresSessionTests
             Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
             var ownershipRows = await client.GetFromJsonAsync<JsonElement[]>(ownershipPath);
             Assert.Equal(ownershipId, Assert.Single(ownershipRows!).GetProperty("id").GetGuid());
+            // Historical data may be registered after the current period without altering it.
+            using var historical = await SendWithCsrfAsync(client, ownershipPath,
+                new { personId, validFrom = "2020-01-01", validTo = "2025-12-31" });
+            Assert.Equal(HttpStatusCode.Created, historical.StatusCode);
+            var historicalId = (await historical.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            var historicalDetails = await client.GetFromJsonAsync<JsonElement>(ownershipPath + "/" + historicalId);
+            Assert.Equal("2025-12-31", historicalDetails.GetProperty("validTo").GetString());
+            Assert.Equal(historicalDetails.GetProperty("createdByUserId").GetGuid(), historicalDetails.GetProperty("endedByUserId").GetGuid());
+            Assert.Equal(historicalDetails.GetProperty("createdAt").GetString(), historicalDetails.GetProperty("endedAt").GetString());
+            using var invalidHistory = await SendWithCsrfAsync(client, ownershipPath,
+                new { personId, validFrom = "2020-01-02", validTo = "2020-01-01" });
+            Assert.Equal(HttpStatusCode.BadRequest, invalidHistory.StatusCode);
+            using var overlappingHistory = await SendWithCsrfAsync(client, ownershipPath,
+                new { personId, validFrom = "2019-01-01", validTo = "2020-01-01" });
+            Assert.Equal(HttpStatusCode.Conflict, overlappingHistory.StatusCode);
+            Assert.Equal(2, (await client.GetFromJsonAsync<JsonElement[]>(ownershipPath))!.Length);
             using var crossOwnership = await client.GetAsync(crossPath + propertyId + "/ownerships/" + ownershipId);
             Assert.Equal(HttpStatusCode.NotFound, crossOwnership.StatusCode);
             using var invalidEnd = await SendWithCsrfAsync(client, ownershipPath + "/" + ownershipId + "/end",

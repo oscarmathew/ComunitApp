@@ -7,7 +7,7 @@ namespace ComunitApp.Application.Ownerships;
 public sealed record OwnershipDetails(Guid Id, Guid PropertyId, Guid PersonId, string PersonName,
     DateOnly ValidFrom, DateOnly? ValidTo, long Version, Guid CreatedByUserId, DateTimeOffset CreatedAt,
     Guid? EndedByUserId, DateTimeOffset? EndedAt);
-public sealed record OwnershipInput(Guid PersonId, DateOnly ValidFrom);
+public sealed record OwnershipInput(Guid PersonId, DateOnly ValidFrom, DateOnly? ValidTo = null);
 public sealed record EndOwnershipInput(DateOnly ValidTo, long Version = 1);
 
 public sealed class OwnershipInputValidator : AbstractValidator<OwnershipInput>
@@ -16,6 +16,8 @@ public sealed class OwnershipInputValidator : AbstractValidator<OwnershipInput>
     {
         RuleFor(input => input.PersonId).NotEmpty().WithErrorCode("ownership.person.invalid");
         RuleFor(input => input.ValidFrom).Must(Ownership.ValidStart).WithErrorCode("ownership.start.invalid");
+        RuleFor(input => input.ValidTo).Must((input, end) => !end.HasValue || Ownership.ValidEnd(input.ValidFrom, end.Value))
+            .WithErrorCode("ownership.end.invalid");
     }
 }
 

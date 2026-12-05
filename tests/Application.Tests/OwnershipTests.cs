@@ -40,6 +40,8 @@ public sealed class OwnershipTests
         Assert.False(new EndOwnershipInputValidator().Validate(new EndOwnershipInput(Start, 0)).IsValid);
         Assert.False(new EndOwnershipInputValidator().Validate(new EndOwnershipInput(Start, long.MaxValue)).IsValid);
         Assert.True(new OwnershipInputValidator().Validate(new OwnershipInput(Guid.NewGuid(), Start)).IsValid);
+        Assert.True(new OwnershipInputValidator().Validate(new OwnershipInput(Guid.NewGuid(), Start, Start)).IsValid);
+        Assert.False(new OwnershipInputValidator().Validate(new OwnershipInput(Guid.NewGuid(), Start, Start.AddDays(-1))).IsValid);
     }
 
     [Fact]
@@ -54,8 +56,10 @@ public sealed class OwnershipTests
         await repository.DidNotReceive().AddAsAdministratorAsync(Arg.Any<Ownership>(), Arg.Any<Guid>(), default);
     }
 
-    [Fact]
-    public async Task RegistrationUsesAuthenticatedActorAndControlledTime()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RegistrationUsesAuthenticatedActorAndControlledTime(bool historical)
     {
         var current = Substitute.For<ICurrentAccount>(); var user = Guid.NewGuid(); current.UserId.Returns(user);
         var community = Guid.NewGuid(); var property = Guid.NewGuid(); var person = Guid.NewGuid();
@@ -65,9 +69,12 @@ public sealed class OwnershipTests
         var properties = Substitute.For<IPropertyRepository>();
         properties.GetAsync(community, property, default).Returns(new PropertyDetails(property, "Flat", "Residential"));
         var service = new OwnershipService(repository, properties, access, current, new FixedTime());
-        Assert.Null((await service.CreateAsync(community, property, new(person, Start), default)).Error);
+        DateOnly? validTo = historical ? Start.AddMonths(1) : null;
+        Assert.Null((await service.CreateAsync(community, property, new(person, Start, validTo), default)).Error);
         await repository.Received().AddAsAdministratorAsync(Arg.Is<Ownership>(item => item.CommunityId == community &&
-            item.PropertyId == property && item.PersonId == person && item.CreatedAt == Now && item.CreatedByUserId == user), user, default);
+            item.PropertyId == property && item.PersonId == person && item.CreatedAt == Now && item.CreatedByUserId == user &&
+            item.ValidTo == validTo && item.EndedByUserId == (historical ? user : (Guid?)null) &&
+            item.EndedAt == (historical ? Now : (DateTimeOffset?)null)), user, default);
     }
 
     [Fact]

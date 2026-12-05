@@ -17,7 +17,9 @@ No hi ha unicitat global per persona ni per finca.
 
 ValidFrom i ValidTo són dates civils DateOnly. ValidTo és opcional i representa
 l'últim dia inclòs. Un període d'un dia és vàlid. Sense data final, el període
-no té límit superior. Una alta només demana persona i data inicial.
+no té límit superior. L'alta demana persona i data inicial i admet una data
+final opcional. Això permet registrar un període històric tancat després
+d'haver registrat el període vigent, sempre que no se superposin.
 
 La finalització registra la data final amb la versió llegida. No modifica la
 persona, la finca ni la data inicial. Una titularitat finalitzada no es torna
@@ -44,7 +46,10 @@ CreatedByUserId/CreatedAt es fixen amb el compte autenticat i TimeProvider UTC.
 EndedByUserId/EndedAt registren l'actor i instant de finalització. Els camps
 d'origen es conserven; la finalització i la seva traçabilitat s'escriuen en la
 mateixa actualització atòmica. Per a les dues operacions actuals, aquests camps
-conserven tots els canvis del període. Les futures rectificacions requeriran
+conserven tots els canvis del període. En una alta amb data final, els dos
+parells d'auditoria corresponen al compte i instant actuals de registre i es
+desen en la mateixa inserció. No representen l'instant històric de transmissió
+de la propietat, expressat per les dates civils. Les futures rectificacions requeriran
 un registre addicional traçable abans d'habilitar-ne el flux.
 
 La titularitat no crea comptes ni vincula automàticament correus amb usuaris.

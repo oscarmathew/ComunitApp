@@ -188,5 +188,7 @@ La restricció d'exclusió SQL de la migració protegeix contra períodes duplic
 sota concurrència. Cal preservar-la en canvis posteriors de l'esquema.
 
 Des de **Finques → Titularitats**, l'administrador local pot registrar diversos
-titulars i finalitzar-ne els períodes, conservant l'històric. La data final és
+titulars i finalitzar-ne els períodes, conservant l'històric. L'alta també admet
+la data final per incorporar períodes antics ja tancats sense alterar el període
+vigent. La data final és
 l'últim dia inclòs. Les altes de persones i de comptes continuen sent fluxos separats.
