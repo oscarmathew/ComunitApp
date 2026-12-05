@@ -7,6 +7,7 @@ export interface CommunitySummary {
   name: string;
   timeZoneId: string;
   canInvite: boolean;
+  version: number;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -17,8 +18,8 @@ export class SessionService {
     return firstValueFrom(this.http.get<T>(path));
   }
 
-  communities(): Promise<CommunitySummary[]> {
-    return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities'));
+  communities(page = 1, search = ""): Promise<CommunitySummary[]> {
+    return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities', { params: { page, pageSize: 50, search } }));
   }
 
   capabilities(): Promise<{ canCreateCommunity: boolean }> {

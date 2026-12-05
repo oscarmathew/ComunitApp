@@ -102,3 +102,19 @@ i filtres de tenant explícits. Verificació local: 22 proves unitàries i
 ## Evolució arquitectònica pendent
 
 Llegiu ADR 0006 abans de continuar. Documenta casos d'ús, invariants, FluentValidation, errors estables, concurrència, transaccions, aïllament, paginació, proves d'arquitectura i preparació per a diverses instàncies. És una decisió de direcció arquitectònica amb implementació pendent.
+
+## Compliment de l'ADR 0006 sobre el codi actual
+
+Les mancances identificades s'han tractat. Llegiu
+docs/architecture/adr-0006-conformitat.md per veure implementació i proves.
+S'han afegit invariants de domini, enum PropertyKind, validators,
+versions d'edició, conflictes HTTP 409, paginació limitada i permisos atòmics
+en INSERT SELECT. La migració ArchitectureHardening preserva dades anteriors.
+Data Protection comparteix claus amb PostgreSQL i xifrat amb certificat configurable.
+ReplicaCount superior a 1 exigeix certificat. Consulteu README per a migració,
+paginació, clients antics i rotació de certificats.
+
+Les tasques en segon pla i els tipus econòmics s'implementaran amb les seves
+garanties abans d'habilitar aquelles funcionalitats. La validació operativa
+de producció correspon a la fase de desplegament. El treball funcional roman
+subjecte a la validació de l'usuari després d'aquest tancament arquitectònic.

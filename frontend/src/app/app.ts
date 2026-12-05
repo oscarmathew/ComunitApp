@@ -19,6 +19,7 @@ import { UiPreferencesStore } from './ui-preferences.store';
 export class App {
   private readonly session = inject(SessionService);
   protected readonly canCreateCommunity = signal(false);
+  protected readonly communityPage = signal(1);
   protected readonly communities = signal<CommunitySummary[]>([]);
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(true);
@@ -55,8 +56,17 @@ export class App {
   protected async restore(): Promise<void> {
     try {
       const [communities, capabilities] = await Promise.all([
-        this.session.communities(), this.session.capabilities(),
+        this.session.communities(this.communityPage()), this.session.capabilities(),
       ]);
+      const savedId = this.preferences.lastCommunityId();
+      if (savedId && !communities.some(item => item.id === savedId)) {
+        try {
+          const selected = await this.session.get<CommunitySummary>('/api/communities/' + savedId);
+          if (selected?.id) communities.push(selected);
+        } catch (error) {
+          if (!(error instanceof HttpErrorResponse && error.status === 404)) throw error;
+        }
+      }
       this.communities.set(communities);
       this.canCreateCommunity.set(capabilities.canCreateCommunity);
       this.signedIn.set(true);
@@ -69,6 +79,13 @@ export class App {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected async changeCommunityPage(delta: number): Promise<void> {
+    this.communityPage.update(page => Math.max(1, page + delta));
+    this.preferences.setLastCommunity('');
+    this.busy.set(true);
+    await this.restore();
   }
 
   protected async communitySaved(id: string): Promise<void> {

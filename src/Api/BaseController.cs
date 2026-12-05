@@ -15,7 +15,8 @@ public abstract class BaseController(IAntiforgery antiforgery) : ControllerBase
         if (outcome.Error is null)
             return success is null ? TypedResults.Ok(outcome.Value) : success(outcome.Value!);
         if (outcome.ValidationErrors is not null)
-            return TypedResults.ValidationProblem(outcome.ValidationErrors);
+            return TypedResults.ValidationProblem(outcome.ValidationErrors,
+                extensions: new Dictionary<string, object?> { ["code"] = "validation.failed" });
         var status = outcome.Error switch
         {
             Failure.Invalid => StatusCodes.Status400BadRequest,
@@ -25,7 +26,18 @@ public abstract class BaseController(IAntiforgery antiforgery) : ControllerBase
             Failure.Conflict => StatusCodes.Status409Conflict,
             _ => throw new InvalidOperationException("Unknown application failure."),
         };
-        return TypedResults.Problem(statusCode: status);
+        return TypedResults.Problem(statusCode: status, extensions: new Dictionary<string, object?>
+        {
+            ["code"] = outcome.Error switch
+            {
+                Failure.Invalid => "request.invalid",
+                Failure.Unauthorized => "authentication.required",
+                Failure.Forbidden => "access.denied",
+                Failure.NotFound => "resource.notFound",
+                Failure.Conflict => "resource.conflict",
+                _ => "request.failed",
+            },
+        });
     }
 
     protected async Task<IResult> ExecuteWriteAsync<T>(

@@ -29,3 +29,5 @@ i TimeProvider per controlar el temps. La dependència NSubstitute és exclusiva
 de les proves. Api.Tests manté les proves HTTP amb PostgreSQL real i comprova
 també la separació de dependències dels handlers. La solució i la CI executen
 tots dos projectes de proves.
+
+L'ADR 0006 amplia les dependències aprovades d'Application amb FluentValidation per a validació d'entrades. Les proves d'arquitectura comproven aquesta llista explícita.

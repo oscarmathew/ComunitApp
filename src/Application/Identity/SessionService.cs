@@ -6,9 +6,8 @@ public sealed class SessionService(IAccountSessions sessions)
 {
     public async Task<Outcome<bool>> LoginAsync(string email, string password, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(email) || email.Length > 256 ||
-            string.IsNullOrEmpty(password) || password.Length > 1024)
-            return Outcome<bool>.Fail(Failure.Invalid);
+        var invalid = Validation.Check<bool, LoginInput>(new LoginInputValidator(), new(email, password));
+        if (invalid is not null) return invalid;
         return await sessions.SignInAsync(email.Trim(), password, cancellationToken)
             ? Outcome<bool>.Success(true) : Outcome<bool>.Fail(Failure.Unauthorized);
     }

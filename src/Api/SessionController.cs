@@ -1,4 +1,5 @@
 using ComunitApp.Application.Communities;
+using ComunitApp.Application.Common;
 using ComunitApp.Application.Identity;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
@@ -25,8 +26,9 @@ public sealed class SessionController(SessionService sessions, CommunityService 
 
     [Authorize]
     [HttpGet("communities")]
-    public async Task<IResult> CommunitiesAsync(CancellationToken cancellationToken) =>
-        Respond(await communities.ListAsync(cancellationToken));
+    public async Task<IResult> CommunitiesAsync(CancellationToken cancellationToken,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
+        Respond(await communities.ListAsync(cancellationToken, new PageQuery(page, pageSize, search)));
 
     [HttpPost("login")]
     [EnableRateLimiting("login")]

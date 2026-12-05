@@ -58,7 +58,7 @@ public sealed class AdministratorStore(CommunityDbContext db, UserManager<Applic
     {
         var membership = await db.CommunityMemberships.SingleAsync(
             item => item.CommunityId == communityId && item.UserId == userId, cancellationToken);
-        membership.IsAdministrator = true;
+        membership.AssignAdministrator();
         await db.SaveChangesAsync(cancellationToken);
     }
 

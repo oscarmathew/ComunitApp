@@ -58,7 +58,7 @@ public sealed class InvitationAccounts(UserManager<ApplicationUser> users) : IIn
         try
         {
             var result = await users.CreateAsync(user, password);
-            return result.Succeeded ? new(user.Id, []) : new(null, result.Errors.Select(error => error.Description).ToArray());
+            return result.Succeeded ? new(user.Id, []) : new(null, result.Errors.Select(error => "identity." + error.Code).ToArray());
         }
         catch (Microsoft.EntityFrameworkCore.DbUpdateException exception) when (
             exception.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })

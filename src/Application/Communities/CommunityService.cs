@@ -6,12 +6,14 @@ namespace ComunitApp.Application.Communities;
 
 public sealed class CommunityService(ICommunityRepository communities, ICurrentAccount current) : BaseLogic(current)
 {
-    public async Task<Outcome<IReadOnlyList<CommunitySummary>>> ListAsync(CancellationToken cancellationToken)
+    public async Task<Outcome<IReadOnlyList<CommunitySummary>>> ListAsync(CancellationToken cancellationToken, PageQuery? page = null)
     {
         var account = await GetAccountAsync(cancellationToken);
+        var invalidPage = Validation.Check<IReadOnlyList<CommunitySummary>, PageQuery>(new PageQueryValidator(), page ?? new());
+        if (invalidPage is not null) return invalidPage;
         return account is null ? Outcome<IReadOnlyList<CommunitySummary>>.Fail(Failure.Unauthorized) :
             Outcome<IReadOnlyList<CommunitySummary>>.Success(await communities.ListAsync(
-                account.Id, account.IsGlobalAdministrator, cancellationToken));
+                account.Id, account.IsGlobalAdministrator, cancellationToken, page));
     }
 
     public async Task<Outcome<CommunityDetails>> GetAsync(Guid id, CancellationToken cancellationToken)
@@ -27,8 +29,9 @@ public sealed class CommunityService(ICommunityRepository communities, ICurrentA
     {
         var account = await GetAccountAsync(cancellationToken);
         if (account?.IsGlobalAdministrator != true) return Outcome<CommunityDetails>.Fail(Failure.Forbidden);
-        if (!Valid(input)) return Invalid();
-        var community = new Community { Id = Guid.NewGuid(), Name = input.Name.Trim(), TimeZoneId = input.TimeZoneId };
+        var invalid = Validation.Check<CommunityDetails, CommunityInput>(new CommunityInputValidator(), input);
+        if (invalid is not null) return invalid;
+        var community = new Community(Guid.NewGuid(), input.Name.Trim(), input.TimeZoneId);
         await communities.AddAsync(community, cancellationToken);
         return Outcome<CommunityDetails>.Success(new(community.Id, community.Name, community.TimeZoneId));
     }
@@ -36,17 +39,16 @@ public sealed class CommunityService(ICommunityRepository communities, ICurrentA
     public async Task<Outcome<CommunityDetails>> UpdateAsync(Guid id, CommunityInput input, CancellationToken cancellationToken)
     {
         if (!CurrentUserId.HasValue) return Outcome<CommunityDetails>.Fail(Failure.Unauthorized);
-        if (!Valid(input)) return Invalid();
-        return await communities.UpdateAsAdministratorAsync(id, CurrentUserId.Value,
-            input with { Name = input.Name.Trim() }, cancellationToken)
-            ? Outcome<CommunityDetails>.Success(new(id, input.Name.Trim(), input.TimeZoneId))
-            : Outcome<CommunityDetails>.Fail(Failure.NotFound);
+        var invalid = Validation.Check<CommunityDetails, CommunityInput>(new CommunityInputValidator(), input);
+        if (invalid is not null) return invalid;
+        var status = await communities.UpdateAsAdministratorAsync(id, CurrentUserId.Value,
+            input with { Name = input.Name.Trim() }, cancellationToken);
+        return status switch
+        {
+            WriteStatus.Updated => Outcome<CommunityDetails>.Success(new(id, input.Name.Trim(), input.TimeZoneId, input.Version + 1)),
+            WriteStatus.Conflict => Outcome<CommunityDetails>.Fail(Failure.Conflict),
+            _ => Outcome<CommunityDetails>.Fail(Failure.NotFound),
+        };
     }
 
-    private static bool Valid(CommunityInput input) => !string.IsNullOrWhiteSpace(input.Name) &&
-        input.Name.Trim().Length <= 200 && !string.IsNullOrWhiteSpace(input.TimeZoneId) &&
-        input.TimeZoneId.Length <= 100 && TimeZoneInfo.TryFindSystemTimeZoneById(input.TimeZoneId, out _);
-
-    private static Outcome<CommunityDetails> Invalid() => Outcome<CommunityDetails>.Invalid(
-        "community", "A name and a valid time zone are required.");
 }

@@ -69,3 +69,10 @@ Application.Tests i proves d'arquitectura afegits. Vegeu ADR 0004.
 Classes base incorporades i aplicades segons ADR 0005: BaseController, BaseLogic i BaseRepository<TEntity>. Migració a controladors ASP.NET Core amb rutes explícites i verificació HTTP/CSRF amb PostgreSQL.
 
 ADR 0006 documenta l'evolució arquitectònica acordada per a escalabilitat, testabilitat, Clean Architecture i SOLID. Implementació pendent, amb prioritat de domini, validació i concurrència abans d'ampliar titularitats i economia.
+
+Tancament de mancances de l'ADR 0006 a l'abast actual: invariants encapsulades,
+PropertyKind, FluentValidation i codis d'error, versions amb conflictes HTTP 409,
+altes amb permisos atòmics, paginació, índexs, claus compartides de Data Protection
+i proves d'arquitectura ampliades. La matriu docs/architecture/adr-0006-conformitat.md
+recull els criteris i les condicions de futures funcionalitats. La validació de
+producció continua dins de la fase de desplegament.

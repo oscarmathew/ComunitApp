@@ -7,7 +7,7 @@ it.each([false, true])('saves a community with the appropriate HTTP method (edit
   TestBed.configureTestingModule({ providers: [{ provide: SessionService, useValue: { post } }] });
   const fixture = TestBed.createComponent(CommunityForm);
   if (editing) fixture.componentRef.setInput('community', {
-    id: 'existing', name: 'Existing', timeZoneId: 'Europe/Madrid', canInvite: true,
+    id: 'existing', name: 'Existing', timeZoneId: 'Europe/Madrid', canInvite: true, version: 7,
   });
   const saved = vi.fn();
   fixture.componentInstance.saved.subscribe(saved);
@@ -22,7 +22,7 @@ it.each([false, true])('saves a community with the appropriate HTTP method (edit
   await fixture.whenStable();
   expect(post).toHaveBeenCalledWith(
     editing ? '/api/communities/existing' : '/api/communities',
-    { name: 'Updated community', timeZoneId: 'Europe/Madrid' },
+    { name: 'Updated community', timeZoneId: 'Europe/Madrid', version: editing ? 7 : 1 },
     editing ? 'PUT' : 'POST',
   );
   expect(saved).toHaveBeenCalledWith(editing ? 'existing' : 'created');

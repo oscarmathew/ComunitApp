@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using ComunitApp.Application.Common;
 using ComunitApp.Application.Communities;
 using ComunitApp.Application.Identity;
@@ -7,31 +6,28 @@ using ComunitApp.Domain.Communities;
 namespace ComunitApp.Application.Invitations;
 
 public sealed class InvitationService(IInvitationRepository invitations, IInvitationAccounts accounts,
-    ICommunityRepository communities, ICurrentAccount current, IInvitationTokens tokens, TimeProvider time) : BaseLogic(current)
+    ICommunityAccessPolicy access, ICurrentAccount current, IInvitationTokens tokens, TimeProvider time) : BaseLogic(current)
 {
     public async Task<Outcome<IssuedInvitation>> IssueAsync(Guid communityId, string? email, CancellationToken cancellationToken)
     {
-        if (!CurrentUserId.HasValue || !await communities.IsAdministratorAsync(
-                communityId, CurrentUserId.Value, cancellationToken))
+        if (!CurrentUserId.HasValue || !await access.CanAdministerAsync(communityId, cancellationToken))
             return Outcome<IssuedInvitation>.Fail(Failure.Forbidden);
         email = email?.Trim();
-        if (string.IsNullOrEmpty(email) || email.Length > 256 || !new EmailAddressAttribute().IsValid(email))
-            return Outcome<IssuedInvitation>.Fail(Failure.Invalid);
+        var invalid = Validation.Check<IssuedInvitation, EmailInput>(new EmailInputValidator(), new(email));
+        if (invalid is not null) return invalid;
         var token = tokens.Create();
-        var invitation = new CommunityInvitation
-        {
-            Id = Guid.NewGuid(), CommunityId = communityId, IssuedByUserId = CurrentUserId.Value,
-            Email = email, TokenHash = tokens.Hash(token), ExpiresAt = time.GetUtcNow().AddDays(3),
-        };
-        await invitations.AddAsync(invitation, cancellationToken);
+        var invitation = new CommunityInvitation(Guid.NewGuid(), communityId, CurrentUserId.Value, email!, tokens.Hash(token), time.GetUtcNow().AddDays(3));
+        if (!await invitations.AddAsAdministratorAsync(invitation, cancellationToken))
+            return Outcome<IssuedInvitation>.Fail(Failure.Forbidden);
         return Outcome<IssuedInvitation>.Success(new(token, invitation.ExpiresAt));
     }
 
     public async Task<Outcome<bool>> AcceptAsync(string? token, string? password, CancellationToken cancellationToken)
     {
-        if (token?.Length != 64) return Outcome<bool>.Fail(Failure.Invalid);
+        var invalid = Validation.Check<bool, AcceptInput>(new AcceptInputValidator(), new(token));
+        if (invalid is not null) return invalid;
         var now = time.GetUtcNow();
-        var hash = tokens.Hash(token);
+        var hash = tokens.Hash(token!);
         var invitation = await invitations.FindEligibleAsync(hash, now, cancellationToken);
         if (invitation is null || !invitation.CanBeAcceptedAt(now)) return Outcome<bool>.Fail(Failure.NotFound);
         var userId = await accounts.FindByEmailAsync(invitation.Email, cancellationToken);

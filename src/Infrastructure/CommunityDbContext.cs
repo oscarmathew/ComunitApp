@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using ComunitApp.Domain.Communities;
 using ComunitApp.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
@@ -7,14 +8,37 @@ using Microsoft.EntityFrameworkCore;
 namespace ComunitApp.Infrastructure;
 
 public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> options)
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
+    public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
     public DbSet<Community> Communities => Set<Community>();
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
 
     public DbSet<CommunityInvitation> CommunityInvitations => Set<CommunityInvitation>();
 
     public DbSet<Property> Properties => Set<Property>();
+
+    private void AdvanceVersions()
+    {
+        foreach (var entry in ChangeTracker.Entries().Where(entry => entry.State == EntityState.Modified &&
+            (entry.Entity is Community || entry.Entity is Property)))
+        {
+            var version = entry.Property("Version");
+            version.CurrentValue = checked((long)version.OriginalValue! + 1);
+        }
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        AdvanceVersions();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        AdvanceVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -25,7 +49,9 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
         {
             property.HasKey(item => new { item.CommunityId, item.Id });
             property.Property(item => item.Name).HasMaxLength(100);
-            property.Property(item => item.Kind).HasMaxLength(20);
+            property.Property(item => item.Kind).HasConversion<string>().HasMaxLength(20);
+            property.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            property.HasIndex(item => new { item.CommunityId, item.Name, item.Id });
             property.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId)
                 .OnDelete(DeleteBehavior.Restrict);
             property.ToTable("Properties", table => table.HasCheckConstraint(
@@ -35,6 +61,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
         builder.Entity<Community>(community =>
         {
             community.Property(item => item.Name).HasMaxLength(200);
+            community.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            community.HasIndex(item => new { item.Name, item.Id });
             community.Property(item => item.TimeZoneId).HasMaxLength(100);
         });
 

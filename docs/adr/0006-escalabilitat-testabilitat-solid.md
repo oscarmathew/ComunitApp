@@ -2,7 +2,10 @@
 
 Data del 5 de desembre de 2026.
 
-Estat de la decisió acceptat com a direcció arquitectònica. Implementació incremental pendent.
+Estat de la decisió acceptat. Implementació de les garanties aplicables al codi actual
+completada i verificada localment el 5 de desembre de 2026.
+La [matriu de conformitat](../architecture/adr-0006-conformitat.md) identifica
+les evidències i les condicions aplicables a funcionalitats i desplegaments futurs.
 Aquest ADR complementa els ADR 0004 i 0005.
 
 ## Context

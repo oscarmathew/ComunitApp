@@ -10,14 +10,42 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSerilog((_, logger) => logger.WriteTo.Console());
-builder.Services.AddProblemDetails();
-builder.Services.AddControllers();
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    context.ProblemDetails.Extensions.TryAdd("code", context.ProblemDetails.Status switch
+    {
+        400 => "request.invalid",
+        401 => "authentication.required",
+        403 => "access.denied",
+        404 => "resource.notFound",
+        409 => "resource.conflict",
+        429 => "request.rateLimited",
+        _ => "request.failed",
+    });
+});
+builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState.Where(entry => entry.Value?.Errors.Count > 0)
+            .ToDictionary(entry => entry.Key, _ => new[] { "request.field.invalid" });
+        var problem = new Microsoft.AspNetCore.Mvc.ValidationProblemDetails(errors)
+        {
+            Status = StatusCodes.Status400BadRequest,
+        };
+        problem.Extensions["code"] = "request.invalid";
+        return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(problem);
+    };
+});
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Postgres"));
+builder.Services.AddSharedDataProtection(builder.Configuration);
 builder.Services.AddScoped<ComunitApp.Application.Identity.AdministratorService>();
 builder.Services.AddScoped<ComunitApp.Application.Communities.CommunityService>();
+builder.Services.AddScoped<ComunitApp.Application.Communities.ICommunityAccessPolicy,
+    ComunitApp.Application.Communities.CommunityAccessPolicy>();
 builder.Services.AddScoped<ComunitApp.Application.Properties.PropertyService>();
 builder.Services.AddScoped<ComunitApp.Application.Identity.SessionService>();
 builder.Services.AddScoped<ComunitApp.Application.Invitations.InvitationService>();

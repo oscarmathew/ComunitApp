@@ -22,10 +22,16 @@ public sealed class InvitationRepository(CommunityDbContext db) : BaseRepository
             item.ExpiresAt > now && Context.CommunityMemberships.Any(member =>
                 member.CommunityId == item.CommunityId && member.UserId == item.IssuedByUserId && member.IsAdministrator));
 
-    public async Task AddAsync(CommunityInvitation invitation, CancellationToken cancellationToken)
-    {
-        await SaveNewAsync(invitation, cancellationToken);
-    }
+    public async Task<bool> AddAsAdministratorAsync(CommunityInvitation invitation, CancellationToken cancellationToken) =>
+        await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "CommunityInvitations"
+                ("Id", "CommunityId", "IssuedByUserId", "Email", "TokenHash", "ExpiresAt", "AcceptedAt")
+            SELECT {invitation.Id}, {invitation.CommunityId}, {invitation.IssuedByUserId},
+                {invitation.Email}, {invitation.TokenHash}, {invitation.ExpiresAt}, NULL
+            WHERE EXISTS (
+                SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {invitation.CommunityId}
+                AND "UserId" = {invitation.IssuedByUserId} AND "IsAdministrator")
+            """, cancellationToken) != 0;
 
     public Task<CommunityInvitation?> FindEligibleAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken) =>
         Eligible(tokenHash, now).AsNoTracking().SingleOrDefaultAsync(cancellationToken);
@@ -41,7 +47,7 @@ public sealed class InvitationRepository(CommunityDbContext db) : BaseRepository
     {
         if (await Context.CommunityMemberships.AnyAsync(item => item.CommunityId == communityId &&
             item.UserId == userId, cancellationToken)) return;
-        Context.CommunityMemberships.Add(new CommunityMembership { CommunityId = communityId, UserId = userId });
+        Context.CommunityMemberships.Add(new CommunityMembership(communityId, userId, false));
         try
         {
             await Context.SaveChangesAsync(cancellationToken);

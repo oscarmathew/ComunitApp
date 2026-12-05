@@ -1,0 +1,57 @@
+# Conformitat amb l'ADR 0006
+
+Abast de la verificació del 5 de desembre de 2026 sobre les funcionalitats
+existents. El desenvolupament funcional queda aturat mentre es valida aquesta
+evolució. Les condicions de funcionalitats futures s'aplicaran quan existeixi
+el seu cas d'ús i abans d'habilitar-lo.
+
+| Decisió | Implementació i evidència |
+|---|---|
+| Responsabilitat dels casos d'ús | Serveis d'Application cohesius per funcionalitat, ports específics, controladors HTTP. La separació en handlers individuals es reserva al creixement de responsabilitats previst per l'ADR |
+| Invariants de domini | Constructors i modificacions controlades en Community, Property, CommunityMembership i CommunityInvitation. Enum PropertyKind. DomainAndValidationTests prova construcció, mutació i estats previs després d'errors |
+| Validació | Validators de FluentValidation per comunitats, finques, accés, invitacions i paginació. Comparteixen les regles pures del domini. Els codis de validació són estables |
+| Errors traduïbles | ProblemDetails inclou code i errors de camp. Angular tradueix conflictes i errors de dades coneguts |
+| Concurrència optimista | Version a comunitats i finques, predicat atòmic en SQL, HTTP 409 en conflicte. SaveChanges incrementa la versió de les entitats modificades. Contractes proven dues escriptures independents |
+| Transaccions | Invitacions i alta inicial mantenen transacció. Les proves reals comproven rollback, reintent i consum concurrent únic |
+| Aïllament i permisos | CommunityAccessPolicy centralitza consulta i administració. Claus compostes i SQL amb filtres de tenant. INSERT SELECT comprova administració en altes de finques i invitacions |
+| Creixement de consultes | Paginació limitada, filtre search, ordenació nom/ID, projecció DTO i índexs per tenant i ordenació. Contractes comproven pàgines disjuntes i filtre |
+| Arquitectura automatitzada | Descobriment de tots els controladors, comprovació d'herència, referències d'assemblatge, signatures, camps i IL fora del punt de composició. Domain i Application tenen dependències permeses explícites |
+| Classes base | BaseController per HTTP, BaseLogic per compte actual i BaseRepository per EF. Operacions específiques i ports preservats |
+| Instàncies múltiples | Data Protection persisteix a PostgreSQL, xifrat amb certificat configurable. ReplicaCount superior a 1 requereix certificat. Prova amb dos hosts, cookie compartida, reinici i certificat anterior durant rotació |
+| Compatibilitat de dades | Prova d'actualització des de la migració Properties conserva finques i assigna Version=1. La conversió d'enum conserva Residential/Commercial a la base |
+| Contractes de clients | Arrays de llista preservats, paginació documentada. Version=1 com a transició per clients antics. Angular envia la versió llegida i ofereix recàrrega després de conflicte |
+
+## Verificació de navegador
+
+Chromium amb PostgreSQL i dos fulls del mateix compte verifica edicions
+concurrents de comunitats i finques. La segona pantalla rep el conflicte,
+mostra el missatge traduït i recupera les dades actuals amb recàrrega.
+La persistència es comprova també amb un reinici de pàgina.
+
+## Condicions per a fases futures
+
+- Imports, coeficients i períodes amb regles pròpies incorporaran tipus de domini
+  i proves quan s'implementin les funcionalitats corresponents. Les decisions
+  financeres i d'arrodoniment continuen subjectes a validació del producte.
+- Fitxers, exportacions i tasques incorporaran autorització de comunitat abans
+  d'estar disponibles. Actualment aquests fluxos encara són fora del codi.
+- Els processos de negoci en segon pla requeriran coordinació, tractament de
+  reintents i idempotència abans d'activar-se en diverses instàncies.
+- La configuració de producció exigeix distribució dels secrets i certificats,
+  còpies de seguretat i pas controlat de migracions. Les proves locals de dos
+  hosts acrediten el mecanisme de compartició, i la instal·lació de producció
+  requerirà la seva validació operativa.
+
+Aquest document descriu conformitat comprovable per a l'abast actual. Qualsevol
+nova funcionalitat ha d'aportar l'evidència corresponent. La verificació té l'abast indicat i s'ha de repetir quan canviïn les regles o els límits arquitectònics.
+
+## Resultats de verificació
+
+La comprovació local completa passa 32 proves unitàries i 17 proves
+HTTP, arquitectura i contractes de persistència amb PostgreSQL real, sense
+omissions. Angular compila i passa 8 proves. La prova Chromium de conflictes
+de comunitats i finques passa amb recàrrega i persistència.
+
+La prova de Data Protection comprova xifrat de claus a PostgreSQL, cookies
+entre dos hosts independents, canvi de certificat amb el certificat anterior
+disponible i lectura després de reiniciar un host.

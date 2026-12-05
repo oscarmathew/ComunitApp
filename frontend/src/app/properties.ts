@@ -1,10 +1,11 @@
 /// <reference types="@angular/localize" />
+import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
 import { ZardButtonComponent } from './shared/button/button.component';
 
-interface PropertyDetails { id: string; name: string; kind: string; }
+interface PropertyDetails { id: string; name: string; kind: string; version: number; }
 
 @Component({
   selector: 'app-properties',
@@ -26,6 +27,14 @@ interface PropertyDetails { id: string; name: string; kind: string; }
           @if (!loading()) { <li i18n>Encara no hi ha finques.</li> }
         }
       </ul>
+      <div class="mt-3 flex gap-3">
+        <button z-button zType="outline" type="button" [disabled]="loading() || page() === 1"
+          (click)="changePage(-1)" i18n>Anterior</button>
+        <button z-button zType="outline" type="button" [disabled]="loading() || properties().length < 50"
+          (click)="changePage(1)" i18n>Següent</button>
+        <button z-button zType="outline" type="button" [disabled]="loading() || busy()"
+          (click)="reload()" i18n>Recarrega</button>
+      </div>
       @if (canEdit()) {
         <form [formGroup]="form" (ngSubmit)="save()" class="mt-6 space-y-3">
           <h3 class="font-semibold">{{ editingId() ? editLabel : createLabel }}</h3>
@@ -55,6 +64,8 @@ export class Properties {
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
+  protected readonly page = signal(1);
+  private editingVersion = 1;
   protected readonly editingId = signal<string | null>(null);
   protected readonly residentialLabel = $localize`Habitatge`;
   protected readonly commercialLabel = $localize`Local`;
@@ -66,24 +77,37 @@ export class Properties {
   });
 
   constructor() {
-    effect(() => { void this.load(this.communityId()); });
+    effect(() => { const id = this.communityId(); this.page.set(1); this.reset(); void this.load(id); });
   }
 
-  private async load(communityId: string): Promise<void> {
+  private async load(communityId: string, page = 1): Promise<void> {
     this.loading.set(true);
     this.properties.set([]);
     try {
-      const rows = await this.session.get<PropertyDetails[]>('/api/communities/' + communityId + '/properties/');
-      if (communityId === this.communityId()) this.properties.set(rows);
+      const rows = await this.session.get<PropertyDetails[]>('/api/communities/' + communityId + '/properties/?page=' + page + '&pageSize=50');
+      if (communityId === this.communityId() && page === this.page()) this.properties.set(rows);
     } catch {
-      if (communityId === this.communityId()) this.message.set($localize`No s'han pogut carregar les finques.`);
+      if (communityId === this.communityId() && page === this.page()) this.message.set($localize`No s'han pogut carregar les finques.`);
     } finally {
-      if (communityId === this.communityId()) this.loading.set(false);
+      if (communityId === this.communityId() && page === this.page()) this.loading.set(false);
     }
+  }
+
+  protected changePage(delta: number): void {
+    this.page.update(page => Math.max(1, page + delta));
+    this.reset();
+    void this.load(this.communityId(), this.page());
+  }
+
+  protected reload(): void {
+    this.reset();
+    this.message.set('');
+    void this.load(this.communityId(), this.page());
   }
 
   protected edit(property: PropertyDetails): void {
     this.editingId.set(property.id);
+    this.editingVersion = property.version;
     this.form.setValue({ name: property.name, kind: property.kind });
     this.message.set('');
   }
@@ -101,12 +125,12 @@ export class Properties {
     const id = this.editingId();
     try {
       await this.session.post('/api/communities/' + communityId + '/properties/' + (id ?? ''),
-        this.form.getRawValue(), id ? 'PUT' : 'POST');
+        { ...this.form.getRawValue(), version: id ? this.editingVersion : 1 }, id ? 'PUT' : 'POST');
       this.reset();
-      await this.load(communityId);
+      await this.load(communityId, this.page());
       this.message.set($localize`Finca desada.`);
-    } catch {
-      this.message.set($localize`No s'ha pogut desar la finca. Revisa les dades i els permisos.`);
+    } catch (error) {
+      this.message.set(apiErrorMessage(error, $localize`No s'ha pogut desar la finca. Revisa les dades i els permisos.`));
     } finally {
       this.busy.set(false);
     }

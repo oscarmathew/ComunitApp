@@ -1,4 +1,5 @@
 using ComunitApp.Application.Properties;
+using ComunitApp.Application.Common;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -11,8 +12,9 @@ public sealed class PropertyController(PropertyService service, IAntiforgery ant
     : BaseController(antiforgery)
 {
     [HttpGet]
-    public async Task<IResult> ListAsync(Guid communityId, CancellationToken cancellationToken) =>
-        Respond(await service.ListAsync(communityId, cancellationToken));
+    public async Task<IResult> ListAsync(Guid communityId, CancellationToken cancellationToken,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
+        Respond(await service.ListAsync(communityId, cancellationToken, new PageQuery(page, pageSize, search)));
 
     [HttpGet("{propertyId:guid}")]
     public async Task<IResult> GetAsync(Guid communityId, Guid propertyId, CancellationToken cancellationToken) =>

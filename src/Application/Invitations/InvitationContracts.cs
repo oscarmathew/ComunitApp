@@ -12,7 +12,7 @@ public interface IInvitationAccounts
 }
 public interface IInvitationRepository
 {
-    Task AddAsync(CommunityInvitation invitation, CancellationToken cancellationToken);
+    Task<bool> AddAsAdministratorAsync(CommunityInvitation invitation, CancellationToken cancellationToken);
     Task<CommunityInvitation?> FindEligibleAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
     Task<IApplicationTransaction> BeginAsync(CancellationToken cancellationToken);
     Task<bool> ConsumeEligibleAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken);

@@ -52,14 +52,8 @@ public sealed class PostgresSessionTests
                 };
                 var created = await users.CreateAsync(user, password);
                 Assert.True(created.Succeeded);
-                database.Communities.Add(new Community
-                {
-                    Id = communities[index], Name = $"Example {index}", TimeZoneId = "Europe/Madrid",
-                });
-                database.CommunityMemberships.Add(new CommunityMembership
-                {
-                    CommunityId = communities[index], UserId = user.Id, IsAdministrator = true,
-                });
+                database.Communities.Add(new Community(communities[index], $"Example {index}", "Europe/Madrid"));
+                database.CommunityMemberships.Add(new CommunityMembership(communities[index], user.Id, true));
             }
 
             await database.SaveChangesAsync();
@@ -84,6 +78,11 @@ public sealed class PostgresSessionTests
             using var ownUpdate = await SendWithCsrfAsync(client,
                 $"/api/communities/{communities[index]}", update, HttpMethod.Put);
             Assert.Equal(HttpStatusCode.NoContent, ownUpdate.StatusCode);
+            using var staleCommunity = await SendWithCsrfAsync(client,
+                $"/api/communities/{communities[index]}", update, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.Conflict, staleCommunity.StatusCode);
+            var conflict = await staleCommunity.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("resource.conflict", conflict.GetProperty("code").GetString());
             using var otherUpdate = await SendWithCsrfAsync(client,
                 $"/api/communities/{communities[1 - index]}", update, HttpMethod.Put);
             Assert.Equal(HttpStatusCode.NotFound, otherUpdate.StatusCode);
@@ -134,6 +133,13 @@ public sealed class PostgresSessionTests
             using var updatedProperty = await SendWithCsrfAsync(client, propertyPath + propertyId,
                 new { name = "Changed", kind = "Commercial" }, HttpMethod.Put);
             Assert.Equal(HttpStatusCode.NoContent, updatedProperty.StatusCode);
+            using var staleProperty = await SendWithCsrfAsync(client, propertyPath + propertyId,
+                new { name = "Stale", kind = "Residential", version = 1 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.Conflict, staleProperty.StatusCode);
+            using var badPage = await client.GetAsync(propertyPath + "?page=0");
+            Assert.Equal(HttpStatusCode.BadRequest, badPage.StatusCode);
+            var pageError = await badPage.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal("validation.failed", pageError.GetProperty("code").GetString());
             using var invalidProperty = await SendWithCsrfAsync(client, propertyPath,
                 new { name = "", kind = "Unknown" });
             Assert.Equal(HttpStatusCode.BadRequest, invalidProperty.StatusCode);

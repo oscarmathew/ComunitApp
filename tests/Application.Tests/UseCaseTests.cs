@@ -27,8 +27,9 @@ public sealed class UseCaseTests
         current.UserId.Returns(userId);
         current.GetAsync(default).Returns(new Account(userId, false));
         invitations.BeginAsync(default).Returns(transaction);
-        tokens.Hash(Arg.Any<string>()).Returns("hash");
+        tokens.Hash(Arg.Any<string>()).Returns(new string('B', 64));
         tokens.Create().Returns(new string('A', 64));
+        invitations.AddAsAdministratorAsync(Arg.Any<CommunityInvitation>(), default).Returns(true);
     }
 
     [Fact]
@@ -70,7 +71,7 @@ public sealed class UseCaseTests
     [Fact]
     public async Task InaccessibleCommunityNeverLoadsProperties()
     {
-        var result = await new PropertyService(properties, communities, current).ListAsync(communityId, default);
+        var result = await new PropertyService(properties, new CommunityAccessPolicy(communities, current), current).ListAsync(communityId, default);
         Assert.Equal(Failure.NotFound, result.Error);
         await properties.DidNotReceive().ListAsync(Arg.Any<Guid>(), default);
     }
@@ -78,15 +79,16 @@ public sealed class UseCaseTests
     [Fact]
     public async Task PropertyCreationRequiresLocalAdministration()
     {
-        var service = new PropertyService(properties, communities, current);
+        var service = new PropertyService(properties, new CommunityAccessPolicy(communities, current), current);
         var denied = await service.CreateAsync(communityId, new("Flat", "Residential"), default);
         Assert.Equal(Failure.NotFound, denied.Error);
-        await properties.DidNotReceive().AddAsync(Arg.Any<Property>(), default);
+        await properties.DidNotReceive().AddAsAdministratorAsync(Arg.Any<Property>(), userId, default);
         communities.IsAdministratorAsync(communityId, userId, default).Returns(true);
+        properties.AddAsAdministratorAsync(Arg.Any<Property>(), userId, default).Returns(true);
         var created = await service.CreateAsync(communityId, new(" Flat ", "Residential"), default);
         Assert.Null(created.Error);
-        await properties.Received().AddAsync(Arg.Is<Property>(item =>
-            item.CommunityId == communityId && item.Name == "Flat"), default);
+        await properties.Received().AddAsAdministratorAsync(Arg.Is<Property>(item =>
+            item.CommunityId == communityId && item.Name == "Flat"), userId, default);
     }
 
     [Fact]
@@ -94,20 +96,17 @@ public sealed class UseCaseTests
     {
         var id = Guid.NewGuid();
         var input = new PropertyInput("Flat", "Commercial");
-        var result = await new PropertyService(properties, communities, current)
+        var result = await new PropertyService(properties, new CommunityAccessPolicy(communities, current), current)
             .UpdateAsync(communityId, id, input, default);
         Assert.Equal(Failure.NotFound, result.Error);
         await properties.Received().UpdateAsAdministratorAsync(communityId, id, userId, input, default);
     }
 
     private InvitationService InvitationService() =>
-        new(invitations, accounts, communities, current, tokens, new FixedClock(now));
+        new(invitations, accounts, new CommunityAccessPolicy(communities, current), current, tokens, new FixedClock(now));
 
-    private CommunityInvitation Invitation() => new()
-    {
-        Id = Guid.NewGuid(), CommunityId = communityId, IssuedByUserId = userId,
-        Email = "person@example.test", TokenHash = "hash", ExpiresAt = now.AddDays(1),
-    };
+    private CommunityInvitation Invitation() => new(Guid.NewGuid(), communityId, userId,
+        "person@example.test", new string('B', 64), now.AddDays(1));
 
     [Fact]
     public async Task InvitationUsesInjectedClockAndOnlyStoresHash()
@@ -115,8 +114,8 @@ public sealed class UseCaseTests
         communities.IsAdministratorAsync(communityId, userId, default).Returns(true);
         var result = await InvitationService().IssueAsync(communityId, " person@example.test ", default);
         Assert.Equal(now.AddDays(3), result.Value!.ExpiresAt);
-        await invitations.Received().AddAsync(Arg.Is<CommunityInvitation>(item =>
-            item.TokenHash == "hash" && item.Email == "person@example.test" &&
+        await invitations.Received().AddAsAdministratorAsync(Arg.Is<CommunityInvitation>(item =>
+            item.TokenHash == new string('B', 64) && item.Email == "person@example.test" &&
             item.ExpiresAt == now.AddDays(3)), default);
     }
 
@@ -125,7 +124,7 @@ public sealed class UseCaseTests
     {
         var result = await InvitationService().IssueAsync(communityId, "person@example.test", default);
         Assert.Equal(Failure.Forbidden, result.Error);
-        await invitations.DidNotReceive().AddAsync(Arg.Any<CommunityInvitation>(), default);
+        await invitations.DidNotReceive().AddAsAdministratorAsync(Arg.Any<CommunityInvitation>(), default);
     }
 
     [Fact]
@@ -133,7 +132,7 @@ public sealed class UseCaseTests
     {
         var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
         Assert.Equal(Failure.NotFound, result.Error);
-        await invitations.Received().FindEligibleAsync("hash", now, default);
+        await invitations.Received().FindEligibleAsync(new string('B', 64), now, default);
         await invitations.DidNotReceive().BeginAsync(default);
     }
 
@@ -142,12 +141,8 @@ public sealed class UseCaseTests
     [InlineData(0)]
     public async Task ExpirationBoundaryIsRejectedBeforeAccountLookup(int seconds)
     {
-        var invitation = new CommunityInvitation
-        {
-            Id = Guid.NewGuid(), CommunityId = communityId, IssuedByUserId = userId,
-            Email = "person@example.test", TokenHash = "hash", ExpiresAt = now.AddSeconds(seconds),
-        };
-        invitations.FindEligibleAsync("hash", now, default).Returns(invitation);
+        var invitation = new CommunityInvitation(Guid.NewGuid(), communityId, userId, "person@example.test", new string('B', 64), now.AddSeconds(seconds));
+        invitations.FindEligibleAsync(new string('B', 64), now, default).Returns(invitation);
         var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
         Assert.Equal(Failure.NotFound, result.Error);
         await accounts.DidNotReceive().FindByEmailAsync(Arg.Any<string>(), default);
@@ -158,14 +153,14 @@ public sealed class UseCaseTests
     {
         var invitation = Invitation();
         Assert.True(invitation.CanBeAcceptedAt(now));
-        invitation.AcceptedAt = now;
+        invitation.Accept(now);
         Assert.False(invitation.CanBeAcceptedAt(now));
     }
 
     [Fact]
     public async Task ExistingAccountRequiresMatchingSession()
     {
-        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
+        invitations.FindEligibleAsync(new string('B', 64), now, default).Returns(Invitation());
         accounts.FindByEmailAsync("person@example.test", default).Returns(Guid.NewGuid());
         var result = await InvitationService().AcceptAsync(new string('A', 64), null, default);
         Assert.Equal(Failure.Forbidden, result.Error);
@@ -175,7 +170,7 @@ public sealed class UseCaseTests
     [Fact]
     public async Task ConcurrentConsumptionDoesNotCreateAccount()
     {
-        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
+        invitations.FindEligibleAsync(new string('B', 64), now, default).Returns(Invitation());
         var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
         Assert.Equal(Failure.NotFound, result.Error);
         await accounts.DidNotReceive().CreateAsync(Arg.Any<string>(), Arg.Any<string>(), default);
@@ -186,8 +181,8 @@ public sealed class UseCaseTests
     [Fact]
     public async Task InvalidPasswordDisposesTransactionWithoutCommitting()
     {
-        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
-        invitations.ConsumeEligibleAsync("hash", now, default).Returns(true);
+        invitations.FindEligibleAsync(new string('B', 64), now, default).Returns(Invitation());
+        invitations.ConsumeEligibleAsync(new string('B', 64), now, default).Returns(true);
         accounts.CreateAsync("person@example.test", "weak", default).Returns(new AccountCreation(null, ["Weak password"]));
         var result = await InvitationService().AcceptAsync(new string('A', 64), "weak", default);
         Assert.Equal(Failure.Invalid, result.Error);
@@ -199,8 +194,8 @@ public sealed class UseCaseTests
     [Fact]
     public async Task AcceptanceAddsMembershipBeforeCommit()
     {
-        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
-        invitations.ConsumeEligibleAsync("hash", now, default).Returns(true);
+        invitations.FindEligibleAsync(new string('B', 64), now, default).Returns(Invitation());
+        invitations.ConsumeEligibleAsync(new string('B', 64), now, default).Returns(true);
         accounts.CreateAsync("person@example.test", "strong", default).Returns(new AccountCreation(userId, []));
         var result = await InvitationService().AcceptAsync(new string('A', 64), "strong", default);
         Assert.Null(result.Error);

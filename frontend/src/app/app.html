@@ -18,6 +18,12 @@
             <option [value]="option.id">{{ option.name }}</option>
           }
         </select>
+        <div class="mt-3 flex gap-2">
+          <button z-button zType="outline" type="button" [disabled]="busy() || communityPage() === 1"
+            (click)="changeCommunityPage(-1)" i18n>Anterior</button>
+          <button z-button zType="outline" type="button" [disabled]="busy() || communities().length < 50"
+            (click)="changeCommunityPage(1)" i18n>Següent</button>
+        </div>
       </div>
       <nav aria-label="Navegació principal" i18n-aria-label>
         <a href="#main" aria-current="page" class="block rounded-lg bg-accent px-3 py-2 text-sm font-semibold"

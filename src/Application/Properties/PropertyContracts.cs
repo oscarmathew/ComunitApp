@@ -1,14 +1,15 @@
+using ComunitApp.Application.Common;
 using ComunitApp.Domain.Communities;
 
 namespace ComunitApp.Application.Properties;
 
-public sealed record PropertyDetails(Guid Id, string Name, string Kind);
-public sealed record PropertyInput(string Name, string Kind);
+public sealed record PropertyDetails(Guid Id, string Name, string Kind, long Version = 1);
+public sealed record PropertyInput(string Name, string Kind, long Version = 1);
 public interface IPropertyRepository
 {
-    Task<IReadOnlyList<PropertyDetails>> ListAsync(Guid communityId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<PropertyDetails>> ListAsync(Guid communityId, CancellationToken cancellationToken, PageQuery? page = null);
     Task<PropertyDetails?> GetAsync(Guid communityId, Guid propertyId, CancellationToken cancellationToken);
-    Task AddAsync(Property property, CancellationToken cancellationToken);
-    Task<bool> UpdateAsAdministratorAsync(Guid communityId, Guid propertyId, Guid userId,
+    Task<bool> AddAsAdministratorAsync(Property property, Guid userId, CancellationToken cancellationToken);
+    Task<WriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid propertyId, Guid userId,
         PropertyInput input, CancellationToken cancellationToken);
 }

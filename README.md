@@ -1,6 +1,6 @@
 # ComunitAPP
 
-Plataforma web multicomunitat per gestionar comunitats de propietaris. La fase 0 proporciona l'estructura del monòlit modular, l'entorn de desenvolupament i una interfície en català amb dues comunitats fictícies.
+Plataforma web multicomunitat per gestionar comunitats de propietaris. El monòlit modular inclou identitat, comunitats, finques i invitacions, amb interfície en català.
 
 ## Arrencada local
 
@@ -14,15 +14,16 @@ docker compose up -d --wait
 A la terminal del backend, substitueix `<contrasenya local>` pel valor de `.env`. Si has modificat `POSTGRES_PORT`, ajusta també el port de la cadena de connexió.
 
 ```sh
-ASPNETCORE_ENVIRONMENT=Development \
-ASPNETCORE_URLS=http://127.0.0.1:5000 \
-ConnectionStrings__Postgres='Host=127.0.0.1;Port=5432;Database=comunitapp;Username=comunitapp;Password=<contrasenya local>' \
-dotnet run --project src/Api
+export ConnectionStrings__Postgres='Host=127.0.0.1;Port=5432;Database=comunitapp;Username=comunitapp;Password=<contrasenya local>'
+dotnet tool restore
+dotnet ef database update --project src/Infrastructure --startup-project src/Api
+dotnet dev-certs https --trust
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=https://localhost:5001 dotnet run --project src/Api
 ```
 
-Pots consultar [l'estat de l'API](http://127.0.0.1:5000/health), [la connexió a PostgreSQL](http://127.0.0.1:5000/health/ready) i [OpenAPI](http://127.0.0.1:5000/openapi/v1.json).
+Pots consultar [l'estat de l'API](https://localhost:5001/health), [la connexió a PostgreSQL](https://localhost:5001/health/ready) i [OpenAPI](https://localhost:5001/openapi/v1.json).
 
-En una segona terminal, arrenca el client i obre [ComunitAPP](http://localhost:4200).
+En una segona terminal, arrenca el client i obre [ComunitAPP](https://localhost:4200).
 
 ```sh
 cd frontend
@@ -80,8 +81,7 @@ connectada a un servei de correu.
 La persona convidada envia el token a `POST /api/invitations/accept`. Si ja té compte,
 primer ha d'iniciar sessió amb l'adreça convidada. Si és un compte nou, envia també
 `password`. Les dues operacions requereixen el header `X-CSRF-TOKEN`.
-L'aprovisionament dels primers administradors i les pantalles d'aquest flux
-encara estan pendents.
+Els formularis d'invitacions i l'aprovisionament local estan disponibles. El servei de correu és pendent.
 
 El client de desenvolupament arrenca amb HTTPS a https://localhost:4200 i redirigeix
 les peticions `/api` al backend HTTPS local del port 5001. Cal acceptar el certificat
@@ -96,8 +96,7 @@ mitjançant una ordre local. Exporta la cadena de connexió i executa
 `Setup__Email=... Setup__Scope=global dotnet run --project src/Api -- --setup-administrator`.
 Per a administració local, usa `Setup__CommunityId` en lloc de `Setup__Scope`.
 La pertinença a la comunitat ha d'existir prèviament. L'ordre finalitza sense arrencar
-el servidor HTTP. L'alta del primer compte i la confirmació del seu correu continuen pendents
-del procés inicial de lliurament d'invitacions.
+el servidor HTTP. El procediment següent permet l'alta del primer compte.
 
 Per crear el primer compte en una base de dades migrada sense usuaris, l'operador
 pot afegir `Setup__CreateFirstAccount=true`, `Setup__Scope=global` i
@@ -127,3 +126,52 @@ COMUNITAPP_TEST_POSTGRES amb una cadena de connexió a una base de dades dedicad
 i executa la solució completa. La CI ja proporciona aquesta configuració.
 
 Les classes base i la migració a controladors ASP.NET Core es documenten a [ADR 0005](docs/adr/0005-classes-base.md).
+
+## Versions, errors i paginació
+
+Les comunitats i finques retornen un camp `version`. Les edicions envien
+aquest valor dins del cos JSON. Una versió obsoleta retorna HTTP 409 amb
+`code=resource.conflict`. Angular conserva el missatge i ofereix recàrrega.
+Com a transició, els clients antics que ometen la versió assumeixen 1.
+Després de la primera edició hauran de llegir i enviar la versió actual.
+
+Les llistes de comunitats i finques mantenen el cos com a array i accepten
+`page`, `pageSize` i `search`. La mida per defecte és 50 i el màxim és 100.
+La pàgina mínima és 1 i la màxima és 1000000. L'ordenació és per nom i ID.
+Una pàgina amb menys elements que pageSize indica el final. Angular incorpora
+navegació anterior/següent. Un array amb exactament pageSize elements pot tenir
+una pàgina posterior buida. Els clients han de navegar explícitament per les
+pàgines quan necessiten recórrer la llista completa.
+
+ProblemDetails inclou `code`. Els errors de validació tenen
+`code=validation.failed` i codis per camp a `errors`, traduïbles a Angular.
+
+## Claus compartides i diverses instàncies
+
+La migració ArchitectureHardening afegeix versions inicialitzades a 1,
+índexs per llistes i la taula DataProtectionKeys. Aplica-la abans d'arrencar
+la nova API. El canvi de repositori de claus pot requerir iniciar sessió de nou
+a les sessions creades amb claus efímeres anteriors.
+
+Totes les instàncies comparteixen la base de dades i el nom d'aplicació
+ComunitApp. Configura `DataProtection__CertificatePath` amb un certificat
+PFX amb clau privada muntat de manera privada, i proporciona
+`DataProtection__CertificatePassword` amb el gestor de secrets del desplegament.
+Les claus es xifren amb aquest certificat abans de persistir-les a PostgreSQL.
+
+`Deployment__ReplicaCount` indica el nombre previst d'instàncies. Un valor
+superior a 1 exigeix el certificat a l'arrencada. El desenvolupament local
+amb una instància pot utilitzar el repositori sense certificat.
+
+Per rotar el certificat, distribueix primer l'antic i el nou a totes les
+instàncies. Configura el nou a CertificatePath i l'antic a
+`DataProtection__PreviousCertificatePath`, amb la seva contrasenya a
+`DataProtection__PreviousCertificatePassword`. Conserva l'antic mentre les
+claus que protegeix continuïn essent necessàries per a cookies o tokens vigents.
+Verifica la lectura entre instàncies abans de retirar-lo i conserva els certificats
+necessaris amb les còpies de seguretat. Data Protection manté la rotació de claus.
+Les migracions s'executen en un pas de desplegament controlat.
+
+Les futures tasques en segon pla requeriran coordinació i idempotència abans
+d'habilitar-ne l'execució distribuïda. Actualment l'aplicació no té tasques
+de negoci en segon pla.
