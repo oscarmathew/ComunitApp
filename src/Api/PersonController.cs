@@ -1,0 +1,31 @@
+using ComunitApp.Application.Common;
+using ComunitApp.Application.People;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+
+namespace ComunitApp.Api;
+
+[Authorize]
+[Route("api/communities/{communityId:guid}/people")]
+public sealed class PersonController(PersonService service, IAntiforgery antiforgery) : BaseController(antiforgery)
+{
+    [HttpGet]
+    public async Task<IResult> ListAsync(Guid communityId, CancellationToken cancellationToken,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
+        Respond(await service.ListAsync(communityId, new PageQuery(page, pageSize, search), cancellationToken));
+
+    [HttpGet("{personId:guid}")]
+    public async Task<IResult> GetAsync(Guid communityId, Guid personId, CancellationToken cancellationToken) =>
+        Respond(await service.GetAsync(communityId, personId, cancellationToken));
+
+    [HttpPost]
+    public Task<IResult> CreateAsync(Guid communityId, PersonInput input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => service.CreateAsync(communityId, input, cancellationToken),
+            person => TypedResults.Created($"/api/communities/{communityId}/people/{person.Id}", person));
+
+    [HttpPut("{personId:guid}")]
+    public Task<IResult> UpdateAsync(Guid communityId, Guid personId, PersonInput input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => service.UpdateAsync(communityId, personId, input, cancellationToken),
+            _ => TypedResults.NoContent());
+}

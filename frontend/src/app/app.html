@@ -48,6 +48,7 @@
         <app-properties [communityId]="selected.id" [canEdit]="selected.canInvite" />
       }
       @if (selected?.canInvite) {
+        <app-people [communityId]="selected!.id" [canEdit]="true" />
         <app-community-form [community]="selected" (saved)="communitySaved($event)" />
       }
       <app-invitations [signedIn]="true" [communityId]="selected?.canInvite ? selected?.id : undefined"

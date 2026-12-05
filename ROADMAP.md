@@ -46,7 +46,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Validar processos amb la comunitat abans de substituir l'administració externa.
 
 ## Fase 6 — Evolució
-- [ ] Portal propietari, PWA, notificacions i eventual Capacitor.
+- [ ] Portal propietari amb vincle compte/persona/comunitat, dades i rebuts propis, incidències pròpies, calendari, actes i confirmació d'assistència.
+- [ ] PWA, notificacions i eventual Capacitor.
 - [ ] Automatitzacions i integracions segons necessitats reals.
 
 ## Prompt inicial per a Codex
@@ -80,3 +81,7 @@ producció continua dins de la fase de desplegament.
 Última revisió arquitectònica completada el 5 de desembre de 2026 amb
 32 proves unitàries, 22 d'API/arquitectura/PostgreSQL i 8 d'Angular correctes.
 Configuració de Data Protection reforçada i regles actualitzades a l'ADR 0006.
+
+Persones: primer increment amb nom i correu opcional, sense compte obligatori.
+Gestió restringida a administradors locals. Fitxes separades per comunitat.
+La vinculació amb comptes i les titularitats amb vigència segueixen pendents.

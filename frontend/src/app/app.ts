@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { People } from './people';
 import { Properties } from './properties';
 import { CommunityForm } from './community-form';
 import { Invitations } from './invitations';
@@ -12,7 +13,7 @@ import { UiPreferencesStore } from './ui-preferences.store';
 
 @Component({
   selector: 'app-root',
-  imports: [ReactiveFormsModule, ZardButtonComponent, Invitations, CommunityForm, Properties],
+  imports: [ReactiveFormsModule, ZardButtonComponent, Invitations, CommunityForm, Properties, People],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

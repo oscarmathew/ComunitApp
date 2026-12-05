@@ -143,6 +143,36 @@ namespace ComunitApp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.People.Person", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CommunityId", "Name", "Id");
+
+                    b.ToTable("People");
+                });
+
             modelBuilder.Entity("ComunitApp.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -389,6 +419,15 @@ namespace ComunitApp.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("ComunitApp.Domain.Communities.Property", b =>
+                {
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.People.Person", b =>
                 {
                     b.HasOne("ComunitApp.Domain.Communities.Community", null)
                         .WithMany()

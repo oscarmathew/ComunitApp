@@ -1,3 +1,4 @@
+using ComunitApp.Domain.People;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using ComunitApp.Domain.Communities;
 using ComunitApp.Infrastructure.Identity;
@@ -16,12 +17,14 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<CommunityInvitation> CommunityInvitations => Set<CommunityInvitation>();
 
+    public DbSet<Person> People => Set<Person>();
+
     public DbSet<Property> Properties => Set<Property>();
 
     private void AdvanceVersions()
     {
         foreach (var entry in ChangeTracker.Entries().Where(entry => entry.State == EntityState.Modified &&
-            (entry.Entity is Community || entry.Entity is Property)))
+            (entry.Entity is Community || entry.Entity is Property || entry.Entity is Person)))
         {
             var version = entry.Property("Version");
             version.CurrentValue = checked((long)version.OriginalValue! + 1);
@@ -44,6 +47,17 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     {
         base.OnModelCreating(builder);
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();
+
+        builder.Entity<Person>(person =>
+        {
+            person.HasKey(item => new { item.CommunityId, item.Id });
+            person.Property(item => item.Name).HasMaxLength(200);
+            person.Property(item => item.Email).HasMaxLength(256);
+            person.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            person.HasIndex(item => new { item.CommunityId, item.Name, item.Id });
+            person.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         builder.Entity<Property>(property =>
         {

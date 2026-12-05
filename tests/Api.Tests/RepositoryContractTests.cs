@@ -1,3 +1,5 @@
+using ComunitApp.Domain.People;
+using ComunitApp.Application.People;
 using ComunitApp.Application.Common;
 using ComunitApp.Application.Communities;
 using ComunitApp.Application.Properties;
@@ -16,6 +18,38 @@ namespace ComunitApp.Api.Tests;
 
 public sealed class RepositoryContractTests
 {
+    [PostgresFact]
+    public async Task PeopleRequireLocalAdministrationAndProtectVersions()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var communityId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        var otherId = Guid.NewGuid();
+        await using var db = fixture.Context();
+        db.Users.AddRange(new ApplicationUser { Id = userId }, new ApplicationUser { Id = memberId });
+        db.Communities.AddRange(new Community(communityId, "A", "Europe/Madrid"),
+            new Community(otherId, "B", "Europe/Madrid"));
+        db.CommunityMemberships.AddRange(new CommunityMembership(communityId, userId, true),
+            new CommunityMembership(communityId, memberId));
+        await db.SaveChangesAsync();
+        var repository = new PersonRepository(db);
+        var person = new Person(communityId, Guid.NewGuid(), "Fictitious owner", null);
+        Assert.True(await repository.AddAsAdministratorAsync(person, userId, default));
+        Assert.False(await repository.AddAsAdministratorAsync(
+            new Person(communityId, Guid.NewGuid(), "Denied", null), memberId, default));
+        Assert.Empty(await repository.ListAsAdministratorAsync(communityId, memberId, new(), default));
+        Assert.Null(await repository.GetAsAdministratorAsync(otherId, person.Id, userId, default));
+        Assert.Null(await repository.GetAsAdministratorAsync(communityId, person.Id, memberId, default));
+        Assert.Single(await repository.ListAsAdministratorAsync(communityId, userId, new(), default));
+        Assert.Equal(WriteStatus.Updated, await repository.UpdateAsAdministratorAsync(
+            communityId, person.Id, userId, new("Changed", "person@example.test", 1), default));
+        Assert.Equal(WriteStatus.Conflict, await repository.UpdateAsAdministratorAsync(
+            communityId, person.Id, userId, new("Stale", null, 1), default));
+        Assert.Equal(WriteStatus.NotFound, await repository.UpdateAsAdministratorAsync(
+            otherId, person.Id, userId, new("Cross tenant", null, 2), default));
+    }
+
     [PostgresFact]
     public async Task UpgradePreservesExistingPropertiesAndInitializesVersions()
     {

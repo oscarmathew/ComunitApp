@@ -1,0 +1,34 @@
+import { TestBed } from '@angular/core/testing';
+import { People } from './people';
+import { SessionService } from './session.service';
+
+it('creates a person without requiring an email or account', async () => {
+  const post = vi.fn().mockResolvedValue(null);
+  const get = vi.fn().mockResolvedValue([]);
+  TestBed.configureTestingModule({
+    providers: [{ provide: SessionService, useValue: { get, post } }],
+  });
+  const fixture = TestBed.createComponent(People);
+  fixture.componentRef.setInput('communityId', 'community-a');
+  fixture.componentRef.setInput('canEdit', true);
+  await fixture.whenStable();
+  const root: HTMLElement = fixture.nativeElement;
+  const name = root.querySelector<HTMLInputElement>('#person-name')!;
+  name.value = 'Example person';
+  name.dispatchEvent(new Event('input'));
+  await fixture.whenStable();
+  root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+  await fixture.whenStable();
+  expect(post).toHaveBeenCalledWith('/api/communities/community-a/people/',
+    { name: 'Example person', email: '', version: 1 }, 'POST');
+});
+
+it('hides the editing form without administration capability', async () => {
+  TestBed.configureTestingModule({
+    providers: [{ provide: SessionService, useValue: { get: async () => [] } }],
+  });
+  const fixture = TestBed.createComponent(People);
+  fixture.componentRef.setInput('communityId', 'community-a');
+  await fixture.whenStable();
+  expect(fixture.nativeElement.querySelector('form')).toBeNull();
+});

@@ -127,3 +127,11 @@ El resultat local és de 62 proves correctes, amb PostgreSQL real.
 L'usuari ha autoritzat reprendre el treball funcional després d'aquesta revisió.
 La fase activa continua essent la 1. Les condicions de producció i mòduls futurs
 es mantenen a la matriu de conformitat.
+
+## Increment funcional de persones
+
+PersonService, IPersonRepository, PersonRepository i PersonController implementen
+llista, consulta, alta i edició de fitxes per comunitat. Hi ha formularis Angular.
+S'apliquen permisos d'administració local fins i tot a les consultes.
+Les titularitats i el vincle amb comptes continuen pendents. Vegeu ADR 0007
+i l'abast del portal confirmat a PROJECT.md.

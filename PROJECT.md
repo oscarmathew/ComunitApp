@@ -68,3 +68,19 @@ VPS Linux, Docker Compose, Caddy, frontend Angular estàtic, API ASP.NET Core i 
 
 ## Fora de l'MVP
 OCR/IA, actes automàtiques, conciliació intel·ligent, connexió bancària directa, votació remota amb efectes jurídics, app nativa i comercialització. No comprometre aquestes funcionalitats fins a validar el pilot.
+
+## Portal del propietari · abast confirmat
+
+El 5 de desembre de 2026 l'usuari confirma que els propietaris poden tenir
+un compte convidat per consultar les seves dades i rebuts, reportar i seguir
+incidències, consultar calendari i actes i confirmar assistència a juntes.
+
+La fitxa de persona i el compte són conceptes separats. El vincle verificat
+entre compte, persona i comunitat delimitarà l'accés. Un compte pot consultar
+les comunitats i finques a les quals tingui dret. Les dades d'altres persones
+es mantenen restringides segons els permisos confirmats. La consulta pròpia
+i les autoritzacions s'implementaran i provaran al servidor.
+
+La confirmació d'assistència es gestionarà com a operació del mòdul de juntes.
+Els criteris jurídics de convocatòries, representació i votació continuen
+subjectes a la validació prevista al projecte.
