@@ -5,18 +5,20 @@ import { App } from './app';
 describe('Community shell', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [{
-        provide: SessionService,
-        useValue: {
-          get: async () => [],
-          capabilities: async () => ({ canCreateCommunity: false }),
-          communities: async () => [
-            { id: 'demo-a', name: 'Comunitat de mostra A' },
-            { id: 'demo-b', name: 'Comunitat de mostra B' },
-          ],
-          changeSession: async () => {},
+      providers: [
+        {
+          provide: SessionService,
+          useValue: {
+            get: async () => [],
+            capabilities: async () => ({ canCreateCommunity: false }),
+            communities: async () => [
+              { id: 'demo-a', name: 'Comunitat de mostra A' },
+              { id: 'demo-b', name: 'Comunitat de mostra B' },
+            ],
+            changeSession: async () => {},
+          },
         },
-      }],
+      ],
     });
   });
   const preferenceKey = 'comunitapp.ui.last-community';
@@ -60,4 +62,63 @@ describe('Community shell', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(root.querySelector('#sidebar')?.classList.contains('hidden')).toBe(false);
   });
+});
+
+it('only exposes member sections when local administration is unavailable', async () => {
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: SessionService,
+        useValue: {
+          communities: async () => [
+            { id: 'member-community', name: 'Member community', canInvite: false },
+          ],
+          capabilities: async () => ({ canCreateCommunity: false }),
+          get: async () => [],
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  const nav: HTMLElement = fixture.nativeElement.querySelector('nav');
+  expect(nav.textContent).toContain('Finques');
+  expect(nav.textContent).toContain('Invitacions');
+  expect(nav.textContent).not.toContain('Persones');
+  expect(nav.textContent).not.toContain('Comunitats');
+  expect(fixture.nativeElement.querySelector('app-people')).toBeNull();
+});
+
+it('leaves the people section when switching to a community without administration access', async () => {
+  TestBed.configureTestingModule({
+    providers: [
+      {
+        provide: SessionService,
+        useValue: {
+          communities: async () => [
+            { id: 'admin-community', name: 'Admin community', canInvite: true },
+            { id: 'member-community', name: 'Member community', canInvite: false },
+          ],
+          capabilities: async () => ({ canCreateCommunity: false }),
+          get: async () => [],
+        },
+      },
+    ],
+  });
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  const root: HTMLElement = fixture.nativeElement;
+  const people = [...root.querySelectorAll<HTMLButtonElement>('nav button')].find((button) =>
+    button.textContent?.includes('Persones'),
+  )!;
+  people.click();
+  await fixture.whenStable();
+  expect(root.querySelector('app-people')).not.toBeNull();
+  const select = root.querySelector<HTMLSelectElement>('#community')!;
+  select.value = 'member-community';
+  select.dispatchEvent(new Event('change'));
+  await fixture.whenStable();
+  expect(root.querySelector('app-people')).toBeNull();
+  expect(root.querySelector('h1')?.textContent).toBe('Inici');
+  localStorage.removeItem('comunitapp.ui.last-community');
 });

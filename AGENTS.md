@@ -15,6 +15,12 @@ Llegeix PROJECT.md i ROADMAP.md abans de modificar el repositori. El producte é
 - Migracions EF versionades, restriccions i índexs de base de dades. Operacions financeres atòmiques i idempotents quan pertoqui. No introdueixis dependències sense justificació.
 - Tests unitaris de domini i integració amb PostgreSQL real (p. ex. Testcontainers); tests de permisos, aïllament i càlculs. Frontend amb tests dels fluxos crítics.
 
+## Interfície ZardUI
+- Totes les pantalles utilitzen components oficials ZardUI com a codi font MIT, amb procedència i adaptacions traçables. Un botó no acredita el compliment de tota la UI.
+- Segueix l'ADR 0008 i `frontend/src/app/shared/ZARDUI.md`: tema semàntic complet, controls consistents, layout responsive, accessibilitat i textos i18n.
+- Comprova compatibilitat de cada component amb Angular 21 i les seves dependències. No copiïs components nous ni actualitzis el CLI sense verificar-la.
+- Valida les vistes renderitzades en escriptori i mòbil i els fluxos afectats abans de presentar-les com a acabades. No implementis controls alternatius amb selectors ZardUI inventats.
+
 ## Multitenancy i seguretat
 - CommunityId obligatori a les entitats pròpies d'una comunitat; claus i relacions han d'impedir referències entre tenants. Context de tenant derivat d'identitat i pertinença verificades al servidor. Filtra consultes i comprova també escriptures, fitxers, exportacions i tasques en segon pla. Els filtres EF no són l'única barrera.
 - Identity per autenticació, verificació de correu, recuperació, rate limiting i MFA per a perfils privilegiats abans de producció. Proposta web same-origin amb cookies Secure/HttpOnly/SameSite i protecció CSRF; futur mòbil amb flux estàndard OIDC/PKCE si cal. No inventis un protocol d'autenticació.

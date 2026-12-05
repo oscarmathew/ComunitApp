@@ -1,0 +1,18 @@
+{
+  "$schema": "https://zardui.com/schema.json",
+  "appConfigFile": "src/app/app.config.ts",
+  "style": "css",
+  "icons": "lucide",
+  "rtl": false,
+  "projectType": "angular",
+  "packageManager": "npm",
+  "tailwind": { "css": "src/styles.css", "baseColor": "neutral" },
+  "baseUrl": "src/app",
+  "aliases": {
+    "components": "@/shared",
+    "utils": "@/shared/utils",
+    "core": "@/shared/core",
+    "services": "@/shared/services",
+    "blocks": "@/shared/blocks"
+  }
+}

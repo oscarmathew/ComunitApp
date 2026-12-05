@@ -11,6 +11,7 @@ Estat vigent revisat el 5 de desembre de 2026.
 | [0005 · Classes base](0005-classes-base.md) | BaseController, BaseLogic i BaseRepository |
 | [0006 · Escalabilitat i SOLID](0006-escalabilitat-testabilitat-solid.md) | Validació, versions, transaccions, consultes i instàncies múltiples |
 | [0007 · Persones i portal](0007-persones-i-portal.md) | Fitxes de persones, permisos i abast del portal del propietari |
+| [0008 · Interfície ZardUI](0008-interficie-zardui.md) | Components oficials, tema, accessibilitat i validació visual |
 
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.

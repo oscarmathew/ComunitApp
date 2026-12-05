@@ -1,0 +1,43 @@
+# ADR 0008 · Interfície amb ZardUI
+
+Estat acceptat. 5 de desembre de 2026. Concreta el requisit de l'ADR 0001.
+
+## Context
+
+L'usuari requereix refer tota la UI existent perquè la incorporació inicial
+només dels botons no satisfà l'stack acordat. Es prioritza aquesta correcció
+abans d'ampliar funcionalitats.
+
+## Regles
+
+- ZardUI és la base dels controls i components de presentació de totes les vistes.
+  S'incorpora el codi font oficial amb llicència MIT, versió i adaptacions traçables.
+  No es creen imitacions locals amb noms de components ZardUI.
+- Angular 21 standalone, Signals, Reactive Forms i Tailwind 4 continuen sent
+  l'stack. Cada component upstream es comprova en aquest entorn abans d'utilitzar-lo.
+- El tema declara els tokens semàntics complets que utilitzen els components.
+  Els camps, taules, targetes, botons, selectors i avisos comparteixen el tema.
+- Tailwind composa layout, espaiat i responsive. El shell i la navegació es
+  construeixen amb aquests components; no s'afegeixen controls interactius
+  alternatius quan existeix un component ZardUI adequat.
+- `native-select` és el component oficial per als selectors natius actuals.
+  Els formularis poden ser en línia. Diàlegs i altres overlays futurs utilitzaran
+  els components oficials amb la gestió de focus i les dependències necessàries.
+- Les vistes funcionals estan separades: inici, finques, persones, invitacions
+  i comunitats. Només s'ofereixen seccions implementades i autoritzades.
+- La UI no decideix permisos de negoci. Consumeix capacitats de l'API; el
+  servidor manté l'autorització. Canviar de comunitat invalida la secció si
+  deixa de ser accessible i no mostra codis privats de la comunitat anterior.
+- Es mantenen labels, navegació amb teclat, focus visible, errors i estats
+  anunciables, textos extraïbles en català, estats buits i ús mòbil.
+- Abans de donar una pantalla per acabada cal build, proves dels fluxos
+  afectats i revisió visual en escriptori i mòbil. No n'hi ha prou amb importar
+  un botó ni amb verificar només que el build compila.
+
+## Abast i verificació
+
+El canvi cobreix totes les pantalles existents, sense ampliar els mòduls de negoci.
+No habilita finances, tiquets, agenda ni portal del propietari encara pendents.
+La procedència dels components es documenta a
+[ZARDUI.md](../../frontend/src/app/shared/ZARDUI.md). Les evidències de validació
+es registren a ROADMAP.md i a la continuïtat del projecte.

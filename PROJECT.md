@@ -61,7 +61,7 @@ Font: document aportat «v.3 ESTATUTS CP8 MODIFICATS(1).pdf», articles 2–11. 
 El document conté referències tant a la LPH com al Codi civil de Catalunya. Abans d'automatitzar convocatòries, majories, votacions, morositat o altres efectes jurídics, validar la normativa catalana vigent i els estatuts aplicables. No donar per vàlides automàticament totes les clàusules del PDF.
 
 ## Experiència d'usuari
-Interfície responsive amb menú lateral, selector de comunitat, taules filtrables, estats clars i formularis accessibles. Identitat visual pendent de definir. Idioma inicial català. PWA i eventual app Capacitor amb la mateixa API. Accessibilitat i ús mòbil des del primer dia.
+Interfície responsive amb menú lateral, selector de comunitat, taules filtrables, estats clars i formularis accessibles. ZardUI és la base obligatòria dels components, amb tema semàntic complet i validació visual en escriptori i mòbil segons ADR 0008. El tema actual és neutral; la identitat de marca final continua pendent de definir. Idioma inicial català. PWA i eventual app Capacitor amb la mateixa API. Accessibilitat i ús mòbil des del primer dia.
 
 ## Infraestructura proposada
 VPS Linux, Docker Compose, Caddy, frontend Angular estàtic, API ASP.NET Core i PostgreSQL privat. Documents en emmagatzematge privat, preferiblement S3 compatible quan calgui. Entorns separats, CI amb build/tests, migracions controlades i backups externs. Proveïdor, domini, correu transaccional i pressupost pendents de decidir.

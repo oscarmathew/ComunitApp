@@ -18,6 +18,8 @@ proves repetibles i desplegament controlat.
 - El frontend utilitza Angular 21, components standalone, Signals,
   Reactive Forms, Tailwind CSS 4 i components ZardUI com a codi font MIT.
   Les icones ng-icons 33 són compatibles amb aquesta versió d'Angular.
+- La integració de tota la UI amb ZardUI i la seva validació es regeixen per
+  l’[ADR 0008](0008-interficie-zardui.md).
 - Les versions resoltes es conserven al lockfile d'npm i als fitxers de projecte.
   Qualsevol actualització verifica compatibilitat, build i proves.
 - Docker Compose proporciona PostgreSQL privat per al desenvolupament.

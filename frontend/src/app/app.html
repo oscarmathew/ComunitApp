@@ -1,81 +1,333 @@
-@if (error()) { <p role="alert" class="p-4 text-red-800">{{ error() }}</p> }
+<a
+  class="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-background focus:p-4"
+  href="#main"
+  i18n
+  >Ves al contingut</a
+>
 @if (signedIn()) {
-<a class="sr-only focus:not-sr-only" href="#main" i18n>Ves al contingut</a>
-<div class="min-h-dvh md:grid md:grid-cols-[17rem_1fr]">
-  <header class="border-b border-border bg-white px-5 py-5 md:border-r md:border-b-0 md:px-6">
-    <div class="flex items-center justify-between gap-4">
-      <span class="text-xl font-semibold tracking-tight">ComunitAPP</span>
-      <button z-button zType="outline" type="button" class="md:hidden"
-        [attr.aria-expanded]="menuOpen()" aria-controls="sidebar"
-        (click)="menuOpen.set(!menuOpen())" i18n>Menú</button>
-    </div>
-    <div id="sidebar" class="mt-8 space-y-8 md:block" [class.hidden]="!menuOpen()">
-      <div>
-        <label for="community" class="mb-2 block text-sm font-medium" i18n>Comunitat</label>
-        <select id="community" class="w-full rounded-lg border border-border bg-white p-2 text-sm"
-          [formControl]="community">
-          @for (option of communities(); track option.id) {
-            <option [value]="option.id">{{ option.name }}</option>
+  <div class="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <aside
+      class="border-b bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0"
+    >
+      <div class="flex h-20 items-center justify-between px-5">
+        <a
+          href="#main"
+          class="flex items-center gap-3 font-semibold tracking-tight"
+          (click)="navigate('overview')"
+        >
+          <span
+            class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+            ><ng-icon name="lucideBuilding2"
+          /></span>
+          <span
+            >ComunitAPP<span class="block text-xs font-normal text-muted-foreground" i18n
+              >La teva comunitat, connectada</span
+            ></span
+          >
+        </a>
+        <button
+          z-button
+          zType="ghost"
+          type="button"
+          class="lg:hidden"
+          [attr.aria-expanded]="menuOpen()"
+          aria-controls="sidebar"
+          (click)="menuOpen.set(!menuOpen())"
+          i18n-aria-label
+          aria-label="Menú"
+        >
+          <ng-icon name="lucideMenu" /><span class="sr-only" i18n>Menú</span>
+        </button>
+      </div>
+      <div
+        id="sidebar"
+        class="flex flex-col gap-6 p-4 lg:flex lg:h-[calc(100dvh-5rem)]"
+        [class.hidden]="!menuOpen()"
+      >
+        <div class="space-y-2">
+          <label z-field-label for="community" class="text-xs text-muted-foreground" i18n
+            >COMUNITAT ACTIVA</label
+          >
+          <select
+            z-native-select
+            id="community"
+            class="w-full bg-background"
+            [formControl]="community"
+          >
+            @for (option of communities(); track option.id) {
+              <option [value]="option.id">{{ option.name }}</option>
+            }
+            @if (!communities().length) {
+              <option value="" i18n>Sense comunitats</option>
+            }
+          </select>
+          @if (communityPage() > 1 || communities().length >= 50) {
+            <div class="flex justify-between gap-2">
+              <button
+                z-button
+                zType="ghost"
+                zSize="sm"
+                type="button"
+                [zDisabled]="busy() || communityPage() === 1"
+                (click)="changeCommunityPage(-1)"
+                i18n
+              >
+                Anterior
+              </button>
+              <button
+                z-button
+                zType="ghost"
+                zSize="sm"
+                type="button"
+                [zDisabled]="busy() || communities().length < 50"
+                (click)="changeCommunityPage(1)"
+                i18n
+              >
+                Següent
+              </button>
+            </div>
           }
-        </select>
-        <div class="mt-3 flex gap-2">
-          <button z-button zType="outline" type="button" [disabled]="busy() || communityPage() === 1"
-            (click)="changeCommunityPage(-1)" i18n>Anterior</button>
-          <button z-button zType="outline" type="button" [disabled]="busy() || communities().length < 50"
-            (click)="changeCommunityPage(1)" i18n>Següent</button>
+        </div>
+        <nav class="space-y-1" aria-label="Navegació principal" i18n-aria-label>
+          @for (item of navigation(); track item.id) {
+            <button
+              z-button
+              type="button"
+              class="w-full justify-start gap-3"
+              [zType]="activeSection() === item.id ? 'secondary' : 'ghost'"
+              [attr.aria-current]="activeSection() === item.id ? 'page' : null"
+              (click)="navigate(item.id)"
+            >
+              <ng-icon [name]="item.icon" />{{ item.label }}
+            </button>
+          }
+        </nav>
+        <div class="mt-auto space-y-3 border-t pt-4">
+          <p class="px-2 text-xs leading-relaxed text-muted-foreground" i18n>
+            Un espai compartit per tenir la comunitat al dia.
+          </p>
+          <button
+            z-button
+            zType="ghost"
+            type="button"
+            class="w-full justify-start gap-3"
+            [zDisabled]="busy()"
+            (click)="logout()"
+          >
+            <ng-icon name="lucideLogOut" /><span i18n>Tanca la sessió</span>
+          </button>
         </div>
       </div>
-      <nav aria-label="Navegació principal" i18n-aria-label>
-        <a href="#main" aria-current="page" class="block rounded-lg bg-accent px-3 py-2 text-sm font-semibold"
-          (click)="menuOpen.set(false)" i18n>Inici</a>
-      </nav>
-      <button z-button zType="outline" type="button" [disabled]="busy()" (click)="logout()" i18n>Tanca la sessió</button>
+    </aside>
+    <div class="min-w-0">
+      <header
+        class="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b px-5 py-3 lg:px-10"
+      >
+        <div class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+          <ng-icon name="lucideBuilding2" class="shrink-0" /><span class="truncate">{{
+            communityName() || noCommunityLabel
+          }}</span>
+        </div>
+        <z-badge zType="outline">{{
+          selectedCommunity()?.canInvite ? administratorLabel : memberLabel
+        }}</z-badge>
+      </header>
+      <main id="main" tabindex="-1" class="mx-auto max-w-7xl space-y-7 px-5 py-8 lg:px-10 lg:py-10">
+        @if (error()) {
+          <z-alert zType="destructive" [zDescription]="error()" />
+        }
+        <div class="space-y-2">
+          <p class="text-xs font-medium tracking-widest text-muted-foreground" i18n>
+            ESPAI DE COMUNITAT
+          </p>
+          <h1 class="text-3xl font-semibold tracking-tight">{{ sectionTitle() }}</h1>
+          <p class="max-w-2xl text-sm leading-6 text-muted-foreground">
+            {{ sectionDescription() }}
+          </p>
+        </div>
+        @switch (activeSection()) {
+          @case ('overview') {
+            <z-card>
+              <z-card-header
+                ><h2 id="selected" class="text-xl font-semibold">
+                  {{ communityName() || noCommunityLabel }}
+                </h2>
+                <p class="text-sm text-muted-foreground" i18n>
+                  La informació i les eines de la teva comunitat, en un sol lloc.
+                </p></z-card-header
+              >
+              <z-card-content>
+                @if (selectedCommunity(); as selected) {
+                  <div class="flex flex-wrap gap-3 text-sm text-muted-foreground">
+                    <span class="inline-flex items-center gap-2"
+                      ><ng-icon name="lucideGlobe" />{{ selected.timeZoneId }}</span
+                    ><z-badge zType="secondary" i18n>Comunitat activa</z-badge>
+                  </div>
+                } @else {
+                  <p class="text-sm text-muted-foreground" i18n>
+                    Encara no tens cap comunitat assignada. Pots acceptar una invitació des de la
+                    secció d’accés.
+                  </p>
+                }
+              </z-card-content>
+            </z-card>
+            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              @for (item of navigation(); track item.id) {
+                @if (item.id !== 'overview') {
+                  <z-card class="h-full"
+                    ><z-card-header
+                      ><ng-icon [name]="item.icon" class="mb-3 size-5 text-muted-foreground" />
+                      <h2 class="font-semibold">{{ item.label }}</h2>
+                      <p class="text-sm text-muted-foreground">
+                        {{ item.description }}
+                      </p></z-card-header
+                    ><z-card-footer
+                      ><button
+                        z-button
+                        zType="ghost"
+                        class="-ml-2"
+                        type="button"
+                        (click)="navigate(item.id)"
+                      >
+                        <span i18n>Obre la secció</span
+                        ><ng-icon name="lucideArrowRight" /></button></z-card-footer
+                  ></z-card>
+                }
+              }
+            </div>
+          }
+          @case ('properties') {
+            @if (selectedCommunity(); as selected) {
+              <app-properties [communityId]="selected.id" [canEdit]="selected.canInvite" />
+            }
+          }
+          @case ('people') {
+            @if (selectedCommunity(); as selected) {
+              @if (selected.canInvite) {
+                <app-people [communityId]="selected.id" [canEdit]="true" />
+              }
+            }
+          }
+          @case ('settings') {
+            <div class="grid items-start gap-6 xl:grid-cols-2">
+              @if (selectedCommunity(); as selected) {
+                @if (selected.canInvite) {
+                  <app-community-form [community]="selected" (saved)="communitySaved($event)" />
+                }
+              }
+              @if (canCreateCommunity()) {
+                <app-community-form (saved)="communitySaved($event)" />
+              }
+            </div>
+          }
+          @case ('invitations') {
+            <app-invitations
+              [signedIn]="true"
+              [communityId]="selectedCommunity()?.canInvite ? selectedCommunity()?.id : undefined"
+              (accepted)="restore()"
+            />
+          }
+        }
+      </main>
     </div>
-  </header>
-  <main id="main" tabindex="-1" class="px-5 py-9 md:px-12 md:py-14">
-    <h1 class="text-3xl font-semibold tracking-tight" i18n>Inici</h1>
-    <section class="mt-7 max-w-2xl rounded-xl border border-border bg-white p-6" aria-labelledby="selected">
-      <h2 id="selected" class="text-lg font-semibold" aria-live="polite">{{ communityName() }}</h2>
-      @if (!communities().length) {
-        <p class="mt-2 text-sm" i18n>Encara no tens cap comunitat assignada.</p>
-      }
-    </section>
-    @if (canCreateCommunity()) {
-      <app-community-form (saved)="communitySaved($event)" />
-    }
-    @for (selected of [selectedCommunity()]; track selected?.id) {
-      @if (selected) {
-        <app-properties [communityId]="selected.id" [canEdit]="selected.canInvite" />
-      }
-      @if (selected?.canInvite) {
-        <app-people [communityId]="selected!.id" [canEdit]="true" />
-        <app-community-form [community]="selected" (saved)="communitySaved($event)" />
-      }
-      <app-invitations [signedIn]="true" [communityId]="selected?.canInvite ? selected?.id : undefined"
-        (accepted)="restore()" />
-    }
-  </main>
-</div>
-
+  </div>
 } @else {
-  <main class="mx-auto max-w-md px-6 py-16">
-    <p class="mb-8 text-xl font-semibold">ComunitAPP</p>
-    <h1 class="text-3xl font-semibold" i18n>Inicia la sessió</h1>
-    <form [formGroup]="loginForm" (ngSubmit)="login()" class="mt-8 space-y-5">
-      <div>
-        <label for="email" class="mb-2 block" i18n>Correu electrònic</label>
-        <input id="email" type="email" autocomplete="username" formControlName="email"
-          class="w-full rounded-lg border border-border bg-white p-3" required>
+  <main id="main" class="min-h-dvh lg:grid lg:grid-cols-2">
+    <section class="hidden flex-col justify-between bg-sidebar p-12 lg:flex xl:p-16">
+      <a href="#main" class="flex items-center gap-3 text-xl font-semibold tracking-tight"
+        ><span
+          class="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"
+          ><ng-icon name="lucideBuilding2" /></span
+        >ComunitAPP</a
+      >
+      <div class="max-w-lg space-y-7 py-20">
+        <z-badge zType="outline" i18n>Un espai per a la teva comunitat</z-badge>
+        <h2 class="text-5xl font-semibold leading-tight tracking-tight" i18n>
+          La comunitat,<br />més a prop.
+        </h2>
+        <p class="text-lg leading-8 text-muted-foreground" i18n>
+          Un lloc compartit per organitzar la informació i gestionar el dia a dia de la comunitat.
+        </p>
+        <div class="flex items-center gap-3 border-t pt-6 text-sm text-muted-foreground">
+          <ng-icon name="lucideShieldCheck" class="size-5" /><span i18n
+            >Accés privat, només per invitació.</span
+          >
+        </div>
       </div>
-      <div>
-        <label for="password" class="mb-2 block" i18n>Contrasenya</label>
-        <input id="password" type="password" autocomplete="current-password" formControlName="password"
-          class="w-full rounded-lg border border-border bg-white p-3" required>
+      <p class="text-sm text-muted-foreground" i18n>
+        La gestió de la teva comunitat, fàcil i transparent.
+      </p>
+    </section>
+    <section class="flex flex-col justify-center px-5 py-12 sm:px-10">
+      <div class="mx-auto w-full max-w-md space-y-6">
+        <div class="flex items-center gap-2 font-semibold lg:hidden">
+          <ng-icon name="lucideBuilding2" />ComunitAPP
+        </div>
+        <z-card
+          ><z-card-header class="space-y-2"
+            ><h1 class="text-2xl font-semibold tracking-tight" i18n>Inicia la sessió</h1>
+            <p class="text-sm text-muted-foreground" i18n>
+              Benvingut de nou. Entra al teu espai de comunitat.
+            </p></z-card-header
+          >
+          <z-card-content>
+            @if (error()) {
+              <z-alert zType="destructive" class="mb-5" [zDescription]="error()" />
+            }
+            <form [formGroup]="loginForm" (ngSubmit)="login()" class="space-y-5">
+              <z-field
+                ><label z-field-label for="email" i18n>Correu electrònic</label
+                ><input
+                  z-input
+                  id="email"
+                  type="email"
+                  autocomplete="username"
+                  formControlName="email"
+                  placeholder="nom@exemple.cat"
+                  required
+                  [attr.aria-invalid]="
+                    loginForm.controls.email.touched && loginForm.controls.email.invalid
+                  "
+                />
+                @if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
+                  <z-field-error i18n>Introdueix un correu electrònic vàlid.</z-field-error>
+                }
+              </z-field>
+              <z-field
+                ><label z-field-label for="password" i18n>Contrasenya</label
+                ><input
+                  z-input
+                  id="password"
+                  type="password"
+                  autocomplete="current-password"
+                  formControlName="password"
+                  required
+              /></z-field>
+              <button
+                z-button
+                type="submit"
+                class="w-full"
+                [zLoading]="busy()"
+                [zDisabled]="busy() || loginForm.invalid"
+                i18n
+              >
+                Entra
+              </button>
+              @if (busy()) {
+                <p role="status" class="text-center text-sm text-muted-foreground" i18n>
+                  Carregant…
+                </p>
+              }
+            </form>
+          </z-card-content>
+          <z-card-footer
+            ><p class="text-sm text-muted-foreground" i18n>
+              L’accés a ComunitAPP és per invitació.
+            </p></z-card-footer
+          >
+        </z-card>
+        <app-invitations />
       </div>
-      <button z-button type="submit" [disabled]="busy() || loginForm.invalid" i18n>Entra</button>
-      @if (busy()) { <p role="status" i18n>Carregant…</p> }
-      <p class="text-sm" i18n>L'accés a ComunitAPP és per invitació.</p>
-    </form>
-    <app-invitations />
+    </section>
   </main>
 }

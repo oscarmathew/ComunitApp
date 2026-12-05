@@ -1,0 +1,119 @@
+<div class="grid items-start gap-6" [class.xl:grid-cols-2]="signedIn() && communityId()">
+  @if (communityId()) {
+    <z-card
+      ><z-card-header
+        ><h2 class="font-semibold" i18n>Convida una persona</h2>
+        <p class="text-sm text-muted-foreground" i18n>
+          Dona accés a aquesta comunitat mitjançant una invitació privada.
+        </p></z-card-header
+      >
+      <z-card-content class="space-y-5">
+        <form [formGroup]="issueForm" (ngSubmit)="issue()" class="space-y-5">
+          <z-field
+            ><label z-field-label for="invite-email" i18n>Correu de la persona convidada</label
+            ><input
+              z-input
+              id="invite-email"
+              type="email"
+              autocomplete="off"
+              [formControl]="email"
+              [attr.aria-invalid]="email.touched && email.invalid"
+            />
+            @if (email.touched && email.invalid) {
+              <z-field-error i18n>Introdueix un correu electrònic vàlid.</z-field-error>
+            }
+          </z-field>
+          <button
+            z-button
+            type="submit"
+            [zLoading]="busy()"
+            [zDisabled]="busy() || email.invalid"
+            i18n
+          >
+            Crea la invitació
+          </button>
+        </form>
+        @if (issuedToken()) {
+          <z-alert
+            zRole="status"
+            zDescription="Comparteix aquest codi de manera privada amb el correu convidat. Caduca en 72 hores."
+            i18n-zDescription
+          />
+          <z-field
+            ><label z-field-label for="issued-token" i18n>Codi d’invitació creat</label
+            ><textarea
+              z-textarea
+              id="issued-token"
+              aria-label="Codi d’invitació"
+              i18n-aria-label
+              readonly
+              class="min-h-24 break-all font-mono text-xs"
+              [value]="issuedToken()"
+            ></textarea>
+          </z-field>
+        }
+      </z-card-content>
+    </z-card>
+  }
+  <z-card>
+    <z-card-header
+      ><h2 class="font-semibold" i18n>Tens una invitació?</h2>
+      <p class="text-sm text-muted-foreground" i18n>
+        Introdueix el codi que t’ha compartit l’administrador.
+      </p></z-card-header
+    >
+    <z-card-content>
+      <form [formGroup]="acceptForm" (ngSubmit)="accept()" class="space-y-5">
+        <z-field
+          ><label z-field-label for="invitation-token" i18n>Codi d’invitació</label
+          ><input
+            z-input
+            id="invitation-token"
+            formControlName="token"
+            autocomplete="off"
+            class="font-mono"
+            [attr.aria-invalid]="
+              acceptForm.controls.token.touched && acceptForm.controls.token.invalid
+            "
+          />
+          @if (acceptForm.controls.token.touched && acceptForm.controls.token.invalid) {
+            <z-field-error i18n>El codi ha de contenir 64 caràcters hexadecimals.</z-field-error>
+          }
+        </z-field>
+        @if (!signedIn()) {
+          <p class="text-sm leading-6 text-muted-foreground" i18n>
+            Si ja tens compte, inicia la sessió amb el correu convidat. Per crear un compte, tria
+            una contrasenya.
+          </p>
+          <z-field
+            ><label z-field-label for="new-password" i18n>Contrasenya nova</label
+            ><input
+              z-input
+              id="new-password"
+              type="password"
+              formControlName="password"
+              autocomplete="new-password"
+              aria-describedby="new-password-help"
+            />
+            <p z-field-description id="new-password-help" i18n>
+              Inclou majúscules, minúscules, números i símbols.
+            </p></z-field
+          >
+        }
+        <button
+          z-button
+          type="submit"
+          zType="outline"
+          [zLoading]="busy()"
+          [zDisabled]="busy() || acceptForm.controls.token.invalid"
+          i18n
+        >
+          Accepta la invitació
+        </button>
+      </form>
+    </z-card-content>
+  </z-card>
+</div>
+@if (message()) {
+  <z-alert zRole="status" class="mt-5" [zDescription]="message()" />
+}

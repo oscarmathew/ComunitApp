@@ -143,3 +143,24 @@ amb contacte preferit. Recollit a PROJECT.md i a la fase 4 del ROADMAP.
 El portal permetrà reportar i seguir les incidències autoritzades.
 La cardinalitat de preferits i la selecció per especialitat es concretaran
 en preparar el flux. Aquest mòdul continua pendent d'implementació.
+
+## UI refeta amb ZardUI
+
+L'usuari ha aturat l'ampliació funcional per corregir la integració parcial.
+Totes les pantalles existents s'han refet amb components oficials i un tema
+neutral complet. ADR 0008 fixa les regles, AGENTS.md les reforça i
+`frontend/src/app/shared/ZARDUI.md` documenta font, commit i compatibilitat.
+No confondre el repositori upstream Angular 22 amb l'stack local Angular 21:
+només s'han incorporat components seleccionats compilats i provats aquí.
+
+Les plantilles de cada funcionalitat són fitxers HTML separats. El shell ofereix
+vistes per secció, conserva el selector i les capacitats del servidor. Els
+formularis en línia no necessiten overlays. El selector usa native-select oficial.
+S'han afegit cerques de servidor i controls de respostes obsoletes; es descarten
+codis privats d'invitació en canviar de comunitat, incloent respostes tardanes.
+
+Verificació d'aquesta revisió: build de producció, 14 proves Angular,
+142 missatges i18n i recorregut Chromium amb PostgreSQL dels fluxos existents,
+permisos i mòbil (390 px), sense overflow de pàgina. No s'ha modificat el backend.
+La UI refeta queda disponible a la previsualització privada de Cloud al port 3000.
+L'operativa de producció, els mòduls futurs i el portal continuen pendents.

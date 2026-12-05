@@ -62,7 +62,7 @@ Gestió de comunitats: consulta per ID, creació per administrador global i edic
 Increment de finques: habitatges i locals amb clau composta per comunitat,
 migració EF, llista/consulta/alta/edició a l'API i formularis Angular.
 Els repartiments podran ser per coeficient o a parts iguals segons configuració.
-Pendent de validar els formularis de finques en navegador.
+Formularis de finques validats en navegador durant la revisió completa de UI del 5 de desembre.
 
 Refactorització arquitectònica del 5 de desembre de 2026: casos d'ús extrets
 a Application amb interfícies de persistència i Identity implementades a
@@ -87,3 +87,26 @@ Configuració de Data Protection reforçada i regles actualitzades a l'ADR 0006.
 Persones: primer increment amb nom i correu opcional, sense compte obligatori.
 Gestió restringida a administradors locals. Fitxes separades per comunitat.
 La vinculació amb comptes i les titularitats amb vigència segueixen pendents.
+
+## Revisió completa de la UI · 5 de desembre de 2026
+
+La integració inicial de ZardUI es limitava als botons i no cobria tota la UI.
+S'ha refet l'accés, el shell i totes les vistes funcionals existents amb els
+components oficials i el tema neutral complet. Vegeu ADR 0008 i la procedència
+fixada a `frontend/src/app/shared/ZARDUI.md`.
+
+- Navegació per seccions: inici, finques, persones, invitacions i comunitats.
+- Targetes, camps, selectors natius, taules, botons, badges i avisos ZardUI.
+- Formularis accessibles amb estats invàlids, accions deshabilitades i feedback.
+- Cerques de finques/persones connectades amb l'API i paginació conservada.
+- Canviar de comunitat retira les seccions no autoritzades, invalida les
+  respostes de cerca anteriors i descarta els codis d'invitació de l'anterior.
+- Build de producció sense advertiments, 14 proves Angular correctes i
+  extracció de 142 missatges i18n.
+- Chromium amb PostgreSQL: entrada/recàrrega/sortida, alta/edició/cerca de
+  finques i persones, alta/edició de comunitats, creació/acceptació d'invitació
+  i permisos de membre. Revisió visual de les seccions a 1440 px i ús mòbil
+  a 390 px, sense desbordament horitzontal de pàgina ni errors JavaScript.
+
+No s'afegeixen mòduls de negoci ni es desplega a producció. La previsualització
+privada utilitza dades fictícies; els tiquets i l'agenda continuen pendents.

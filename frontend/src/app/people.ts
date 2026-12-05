@@ -3,56 +3,19 @@ import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
-import { ZardButtonComponent } from './shared/button/button.component';
+import { UI_IMPORTS } from './shared/ui-imports';
 
-interface PersonDetails { id: string; name: string; email: string | null; version: number; }
+interface PersonDetails {
+  id: string;
+  name: string;
+  email: string | null;
+  version: number;
+}
 
 @Component({
   selector: 'app-people',
-  imports: [ReactiveFormsModule, ZardButtonComponent],
-  template: `
-    <section class="mt-8 max-w-lg">
-      <h2 class="text-xl font-semibold" i18n>Persones</h2>
-      @if (loading()) { <p role="status" i18n>Carregant…</p> }
-      <ul class="mt-4 space-y-3">
-        @for (person of people(); track person.id) {
-          <li class="rounded-lg border border-border bg-white p-3">
-            <span>{{ person.name }}</span>
-            @if (person.email) { <span class="ml-3 text-sm">{{ person.email }}</span> }
-            @if (canEdit()) {
-              <button z-button zType="outline" type="button" class="ml-3" (click)="edit(person)" i18n>Edita</button>
-            }
-          </li>
-        } @empty {
-          @if (!loading()) { <li i18n>Encara no hi ha persones.</li> }
-        }
-      </ul>
-      <div class="mt-3 flex gap-3">
-        <button z-button zType="outline" type="button" [disabled]="loading() || page() === 1"
-          (click)="changePage(-1)" i18n>Anterior</button>
-        <button z-button zType="outline" type="button" [disabled]="loading() || people().length < 50"
-          (click)="changePage(1)" i18n>Següent</button>
-        <button z-button zType="outline" type="button" [disabled]="loading() || busy()"
-          (click)="reload()" i18n>Recarrega</button>
-      </div>
-      @if (canEdit()) {
-        <form [formGroup]="form" (ngSubmit)="save()" class="mt-6 space-y-3">
-          <h3 class="font-semibold">{{ editingId() ? editLabel : createLabel }}</h3>
-          <label for="person-name" class="block" i18n>Nom de la persona</label>
-          <input id="person-name" formControlName="name" required maxlength="200"
-            class="w-full rounded-lg border border-border bg-white p-3">
-          <label for="person-email" class="block" i18n>Correu electrònic opcional</label>
-          <input id="person-email" type="email" formControlName="email" maxlength="256"
-            class="w-full rounded-lg border border-border bg-white p-3">
-          <button z-button type="submit" [disabled]="busy() || form.invalid" i18n>Desa la persona</button>
-          @if (editingId()) {
-            <button z-button zType="outline" type="button" (click)="reset()" i18n>Cancel·la</button>
-          }
-        </form>
-      }
-      @if (message()) { <p role="status" class="mt-3">{{ message() }}</p> }
-    </section>
-  `,
+  imports: [ReactiveFormsModule, ...UI_IMPORTS],
+  templateUrl: './people.html',
 })
 export class People {
   readonly communityId = input.required<string>();
@@ -63,34 +26,83 @@ export class People {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
+  private requestVersion = 0;
+  protected readonly search = new FormControl('', { nonNullable: true });
+  protected readonly searchForm = new FormGroup({ search: this.search });
+  protected appliedSearch = '';
   private editingVersion = 1;
   protected readonly editingId = signal<string | null>(null);
+  protected readonly noEmailLabel = $localize`Sense correu`;
   protected readonly editLabel = $localize`Edita la persona`;
   protected readonly createLabel = $localize`Afegeix una persona`;
   protected readonly form = new FormGroup({
-    name: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(200)] }),
-    email: new FormControl('', { nonNullable: true, validators: [Validators.email, Validators.maxLength(256)] }),
+    name: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(200)],
+    }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.email, Validators.maxLength(256)],
+    }),
   });
 
   constructor() {
-    effect(() => { const id = this.communityId(); this.page.set(1); this.reset(); void this.load(id); });
+    effect(() => {
+      const id = this.communityId();
+      this.page.set(1);
+      this.search.reset();
+      this.appliedSearch = '';
+      this.reset();
+      void this.load(id);
+    });
   }
 
   private async load(communityId: string, page = 1): Promise<void> {
+    const requestVersion = ++this.requestVersion;
     this.loading.set(true);
     this.people.set([]);
     try {
-      const rows = await this.session.get<PersonDetails[]>('/api/communities/' + communityId + '/people/?page=' + page + '&pageSize=50');
-      if (communityId === this.communityId() && page === this.page()) this.people.set(rows);
+      const rows = await this.session.get<PersonDetails[]>(
+        '/api/communities/' +
+          communityId +
+          '/people/?page=' +
+          page +
+          '&pageSize=50&search=' +
+          encodeURIComponent(this.appliedSearch),
+      );
+      if (
+        requestVersion === this.requestVersion &&
+        communityId === this.communityId() &&
+        page === this.page()
+      )
+        this.people.set(rows);
     } catch {
-      if (communityId === this.communityId() && page === this.page()) this.message.set($localize`No s'han pogut carregar les persones.`);
+      if (
+        requestVersion === this.requestVersion &&
+        communityId === this.communityId() &&
+        page === this.page()
+      )
+        this.message.set($localize`No s'han pogut carregar les persones.`);
     } finally {
-      if (communityId === this.communityId() && page === this.page()) this.loading.set(false);
+      if (
+        requestVersion === this.requestVersion &&
+        communityId === this.communityId() &&
+        page === this.page()
+      )
+        this.loading.set(false);
     }
   }
 
+  protected applySearch(): void {
+    this.appliedSearch = this.search.value.trim();
+    this.page.set(1);
+    this.reset();
+    this.message.set('');
+    void this.load(this.communityId());
+  }
+
   protected changePage(delta: number): void {
-    this.page.update(page => Math.max(1, page + delta));
+    this.page.update((page) => Math.max(1, page + delta));
     this.reset();
     void this.load(this.communityId(), this.page());
   }
@@ -120,13 +132,21 @@ export class People {
     const communityId = this.communityId();
     const id = this.editingId();
     try {
-      await this.session.post('/api/communities/' + communityId + '/people/' + (id ?? ''),
-        { ...this.form.getRawValue(), version: id ? this.editingVersion : 1 }, id ? 'PUT' : 'POST');
+      await this.session.post(
+        '/api/communities/' + communityId + '/people/' + (id ?? ''),
+        { ...this.form.getRawValue(), version: id ? this.editingVersion : 1 },
+        id ? 'PUT' : 'POST',
+      );
       this.reset();
       await this.load(communityId, this.page());
       this.message.set($localize`Persona desada.`);
     } catch (error) {
-      this.message.set(apiErrorMessage(error, $localize`No s'ha pogut desar la persona. Revisa les dades i els permisos.`));
+      this.message.set(
+        apiErrorMessage(
+          error,
+          $localize`No s'ha pogut desar la persona. Revisa les dades i els permisos.`,
+        ),
+      );
     } finally {
       this.busy.set(false);
     }

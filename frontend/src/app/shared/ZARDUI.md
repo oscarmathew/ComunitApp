@@ -1,0 +1,39 @@
+# Components ZardUI
+
+Font oficial: https://github.com/zard-ui/zardui
+Versió de referència: `v1.9.0`, commit `dee818d853f97e44fe11120e1067668935c453b7`.
+Llicència: [MIT](LICENSE.zardui).
+
+Components incorporats com a codi font, segons el model de distribució de ZardUI:
+button, card, field, input, input-group (dependència d'input i textarea),
+native-select, textarea, table, alert, badge i separator. També s'incorporen
+string-template-outlet i noop, dependències oficials.
+
+Adaptacions locals: imports relatius a l'estructura del projecte; l'import
+barrel `shared/core` de card apunta directament a string-template-outlet per
+no incorporar proveïdors i dependències que la pantalla no utilitza.
+Les variants i el comportament dels components provenen del codi oficial.
+
+Els components seleccionats s'han compilat i provat en Angular 21 i Tailwind 4.
+El repositori upstream de referència utilitza Angular 22; això no implica una
+actualització de l'stack de ComunitAPP ni compatibilitat de tots els components
+upstream amb Angular 21. Cada incorporació futura ha de comprovar els imports,
+les API d'Angular i les dependències necessàries abans de copiar-la.
+
+`styles.css` declara els tokens semàntics del tema neutral oficial: background,
+foreground, card, primary, secondary, muted, accent, destructive, border,
+input, ring i sidebar, i els radis. La tipografia és la pila de sistema.
+No s'activa un tema fosc fins que existeixi el flux de preferències corresponent.
+
+`frontend/components.json` configura els directoris i àlies per a futures incorporacions;
+la procedència fixada aquí té prioritat sobre una descàrrega no revisada de latest.
+
+`ui-imports.ts` agrupa els components standalone per a les vistes actuals.
+Les pantalles de producte componen aquests components amb Tailwind per al layout.
+Un formulari en línia no necessita un diàleg. Si s'incorpora un modal, menú emergent
+o selector no natiu, cal incorporar el component oficial i les seves dependències,
+incloent CDK quan pertoqui, sense implementar un substitut amb el mateix selector.
+
+Validació: build de producció, proves Angular dels fluxos i permisos, extracció
+i18n i recorregut en Chromium en escriptori i mòbil. Una classe o selector `z-*`
+per si sol no demostra una integració completa; també es revisa la pantalla renderitzada.

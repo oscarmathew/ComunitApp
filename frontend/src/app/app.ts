@@ -5,15 +5,61 @@ import { CommunityForm } from './community-form';
 import { Invitations } from './invitations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionService, CommunitySummary } from './session.service';
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ZardButtonComponent } from './shared/button/button.component';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import {
+  lucideBuilding2,
+  lucideMenu,
+  lucideLogOut,
+  lucideGlobe,
+  lucideArrowRight,
+  lucideShieldCheck,
+  lucideLayoutDashboard,
+  lucideHouse,
+  lucideUsers,
+  lucideSettings,
+  lucideUserPlus,
+} from '@ng-icons/lucide';
+import { UI_IMPORTS } from './shared/ui-imports';
 import { UiPreferencesStore } from './ui-preferences.store';
+
+type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations';
 
 @Component({
   selector: 'app-root',
-  imports: [ReactiveFormsModule, ZardButtonComponent, Invitations, CommunityForm, Properties, People],
+  imports: [
+    ReactiveFormsModule,
+    NgIcon,
+    ...UI_IMPORTS,
+    Invitations,
+    CommunityForm,
+    Properties,
+    People,
+  ],
+  viewProviders: [
+    provideIcons({
+      lucideBuilding2,
+      lucideMenu,
+      lucideLogOut,
+      lucideGlobe,
+      lucideArrowRight,
+      lucideShieldCheck,
+      lucideLayoutDashboard,
+      lucideHouse,
+      lucideUsers,
+      lucideSettings,
+      lucideUserPlus,
+    }),
+  ],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -26,11 +72,14 @@ export class App {
   protected readonly busy = signal(true);
   protected readonly error = signal('');
   protected readonly loginForm = new FormGroup({
-    email: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.email] }),
+    email: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.email],
+    }),
     password: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
   });
   private readonly preferences = inject(UiPreferencesStore);
-  protected readonly selectedCommunity = computed(() => {
+  protected readonly selectedCommunity = computed<CommunitySummary | undefined>(() => {
     const savedId = this.preferences.lastCommunityId();
     return this.communities().find(({ id }) => id === savedId) ?? this.communities()[0];
   });
@@ -39,9 +88,69 @@ export class App {
   });
   protected readonly communityName = computed(() => this.selectedCommunity()?.name);
   protected readonly menuOpen = signal(false);
+  protected readonly activeSection = signal<Section>('overview');
+  protected readonly noCommunityLabel = $localize`Sense comunitat assignada`;
+  protected readonly administratorLabel = $localize`Administració`;
+  protected readonly memberLabel = $localize`Consulta`;
+  protected readonly navigation = computed(() => {
+    const items: { id: Section; label: string; icon: string; description: string }[] = [
+      {
+        id: 'overview',
+        label: $localize`Inici`,
+        icon: 'lucideLayoutDashboard',
+        description: $localize`El teu espai de comunitat.`,
+      },
+    ];
+    if (this.selectedCommunity())
+      items.push({
+        id: 'properties',
+        label: $localize`Finques`,
+        icon: 'lucideHouse',
+        description: $localize`Consulta i gestiona els habitatges i locals.`,
+      });
+    if (this.selectedCommunity()?.canInvite)
+      items.push({
+        id: 'people',
+        label: $localize`Persones`,
+        icon: 'lucideUsers',
+        description: $localize`Organitza les fitxes i les dades de contacte.`,
+      });
+    items.push({
+      id: 'invitations',
+      label: $localize`Invitacions`,
+      icon: 'lucideUserPlus',
+      description: $localize`Gestiona les invitacions d’accés a la comunitat.`,
+    });
+    if (this.canCreateCommunity() || this.selectedCommunity()?.canInvite)
+      items.push({
+        id: 'settings',
+        label: $localize`Comunitats`,
+        icon: 'lucideSettings',
+        description: $localize`Configura les dades generals de les comunitats.`,
+      });
+    return items;
+  });
+  protected readonly sectionTitle = computed(
+    () => this.navigation().find((item) => item.id === this.activeSection())?.label ?? '',
+  );
+  protected readonly sectionDescription = computed(() =>
+    this.activeSection() === 'overview'
+      ? $localize`Benvingut al teu espai. Tria una secció per començar.`
+      : (this.navigation().find((item) => item.id === this.activeSection())?.description ?? ''),
+  );
+
+  protected navigate(section: Section): void {
+    if (!this.navigation().some((item) => item.id === section)) return;
+    this.activeSection.set(section);
+    this.menuOpen.set(false);
+  }
 
   constructor() {
     void this.restore();
+    effect(() => {
+      if (!this.navigation().some((item) => item.id === this.activeSection()))
+        this.activeSection.set('overview');
+    });
     this.community.valueChanges.pipe(takeUntilDestroyed()).subscribe((id) => {
       if (this.communities().some((community) => community.id === id)) {
         this.preferences.setLastCommunity(id);
@@ -57,10 +166,11 @@ export class App {
   protected async restore(): Promise<void> {
     try {
       const [communities, capabilities] = await Promise.all([
-        this.session.communities(this.communityPage()), this.session.capabilities(),
+        this.session.communities(this.communityPage()),
+        this.session.capabilities(),
       ]);
       const savedId = this.preferences.lastCommunityId();
-      if (savedId && !communities.some(item => item.id === savedId)) {
+      if (savedId && !communities.some((item) => item.id === savedId)) {
         try {
           const selected = await this.session.get<CommunitySummary>('/api/communities/' + savedId);
           if (selected?.id) communities.push(selected);
@@ -83,7 +193,7 @@ export class App {
   }
 
   protected async changeCommunityPage(delta: number): Promise<void> {
-    this.communityPage.update(page => Math.max(1, page + delta));
+    this.communityPage.update((page) => Math.max(1, page + delta));
     this.preferences.setLastCommunity('');
     this.busy.set(true);
     await this.restore();
@@ -100,10 +210,13 @@ export class App {
     this.error.set('');
     try {
       await this.session.changeSession('login', this.loginForm.getRawValue());
+      this.activeSection.set('overview');
       this.loginForm.controls.password.reset();
       await this.restore();
     } catch {
-      this.error.set($localize`No s'ha pogut iniciar la sessió. Revisa les dades i torna-ho a provar.`);
+      this.error.set(
+        $localize`No s'ha pogut iniciar la sessió. Revisa les dades i torna-ho a provar.`,
+      );
     } finally {
       this.busy.set(false);
     }
@@ -123,5 +236,4 @@ export class App {
       this.busy.set(false);
     }
   }
-
 }

@@ -1,0 +1,69 @@
+<z-card>
+  <z-card-header
+    ><h2 class="font-semibold">{{ community() ? editLabel : createLabel }}</h2>
+    <p class="text-sm text-muted-foreground" i18n>
+      Configura el nom i la zona horària de la comunitat.
+    </p></z-card-header
+  >
+  <z-card-content>
+    <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+      <z-field
+        ><label z-field-label [for]="fieldId + '-name'" i18n>Nom de la comunitat</label
+        ><input
+          z-input
+          [id]="fieldId + '-name'"
+          formControlName="name"
+          maxlength="200"
+          required
+          [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+        />
+        @if (form.controls.name.touched && form.controls.name.invalid) {
+          <z-field-error i18n
+            >El nom és obligatori i ha de tenir com a màxim 200 caràcters.</z-field-error
+          >
+        }
+      </z-field>
+      <z-field
+        ><label z-field-label [for]="fieldId + '-zone'" i18n>Zona horària</label
+        ><input
+          z-input
+          [id]="fieldId + '-zone'"
+          formControlName="timeZoneId"
+          maxlength="100"
+          required
+          placeholder="Europe/Madrid"
+          [attr.aria-describedby]="fieldId + '-zone-help'"
+        />
+        <p z-field-description [id]="fieldId + '-zone-help'" i18n>
+          Per exemple, Europe/Madrid. S’utilitza per mostrar les dates i les hores.
+        </p>
+      </z-field>
+      <div class="flex flex-wrap gap-2">
+        <button
+          z-button
+          type="submit"
+          [zLoading]="busy()"
+          [zDisabled]="busy() || form.invalid"
+          i18n
+        >
+          Desa
+        </button>
+        @if (community()) {
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy()"
+            (click)="reload()"
+            i18n
+          >
+            Recarrega les dades
+          </button>
+        }
+      </div>
+    </form>
+    @if (message()) {
+      <z-alert zRole="status" class="mt-5" [zDescription]="message()" />
+    }
+  </z-card-content>
+</z-card>

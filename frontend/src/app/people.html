@@ -1,0 +1,191 @@
+<div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+  <z-card class="min-w-0">
+    <z-card-header
+      ><div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="font-semibold" i18n>Directori de persones</h2>
+        <button
+          z-button
+          zType="outline"
+          zSize="sm"
+          type="button"
+          [zDisabled]="loading() || busy()"
+          (click)="reload()"
+          i18n
+        >
+          Recarrega
+        </button>
+      </div>
+      <p class="text-sm text-muted-foreground" i18n>
+        Les fitxes de persones de la comunitat. No impliquen tenir un compte d’accés.
+      </p></z-card-header
+    >
+    <z-card-content>
+      <form
+        [formGroup]="searchForm"
+        role="search"
+        (ngSubmit)="applySearch()"
+        class="mb-5 flex flex-wrap items-end gap-2"
+      >
+        <z-field class="min-w-0 flex-1"
+          ><label z-field-label for="people-search" i18n>Cerca per nom</label
+          ><input z-input id="people-search" type="search" formControlName="search" maxlength="100"
+        /></z-field>
+        <button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>Cerca</button>
+      </form>
+      @if (loading()) {
+        <p role="status" class="py-10 text-center text-sm text-muted-foreground" i18n>Carregant…</p>
+      } @else {
+        <div class="overflow-x-auto">
+          <table z-table>
+            <caption class="sr-only" i18n>
+              Directori de persones de la comunitat
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Nom</th>
+                <th z-table-head i18n>Correu electrònic</th>
+                @if (canEdit()) {
+                  <th z-table-head class="text-right" i18n>Accions</th>
+                }
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (person of people(); track person.id) {
+                <tr z-table-row>
+                  <td z-table-cell class="font-medium">{{ person.name }}</td>
+                  <td z-table-cell class="text-muted-foreground break-all">
+                    {{ person.email || noEmailLabel }}
+                  </td>
+                  @if (canEdit()) {
+                    <td z-table-cell class="text-right">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="sm"
+                        type="button"
+                        (click)="edit(person)"
+                        [attr.aria-label]="editLabel + ': ' + person.name"
+                        i18n
+                      >
+                        Edita
+                      </button>
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr z-table-row>
+                  <td z-table-cell [attr.colspan]="canEdit() ? 3 : 2" class="h-36 text-center">
+                    @if (appliedSearch) {
+                      <p class="font-medium" i18n>No s’han trobat resultats per a aquesta cerca.</p>
+                    } @else {
+                      <p class="font-medium" i18n>Encara no hi ha persones.</p>
+                    }
+                    <p class="mt-1 text-sm text-muted-foreground" i18n>
+                      Les fitxes que afegeixis apareixeran aquí.
+                    </p>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </z-card-content>
+    <z-card-footer class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+      ><span class="text-xs text-muted-foreground"><span i18n>Pàgina</span> {{ page() }}</span>
+      <div class="flex gap-2">
+        <button
+          z-button
+          zType="outline"
+          zSize="sm"
+          type="button"
+          [zDisabled]="loading() || page() === 1"
+          (click)="changePage(-1)"
+          i18n
+        >
+          Anterior</button
+        ><button
+          z-button
+          zType="outline"
+          zSize="sm"
+          type="button"
+          [zDisabled]="loading() || people().length < 50"
+          (click)="changePage(1)"
+          i18n
+        >
+          Següent
+        </button>
+      </div></z-card-footer
+    >
+  </z-card>
+  @if (canEdit()) {
+    <z-card
+      ><z-card-header
+        ><h2 class="font-semibold">{{ editingId() ? editLabel : createLabel }}</h2>
+        <p class="text-sm text-muted-foreground" i18n>
+          Desa les dades bàsiques de contacte.
+        </p></z-card-header
+      >
+      <z-card-content
+        ><form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+          <z-field
+            ><label z-field-label for="person-name" i18n>Nom de la persona</label
+            ><input
+              z-input
+              id="person-name"
+              formControlName="name"
+              required
+              maxlength="200"
+              [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+            />
+            @if (form.controls.name.touched && form.controls.name.invalid) {
+              <z-field-error i18n
+                >El nom és obligatori i ha de tenir com a màxim 200 caràcters.</z-field-error
+              >
+            }
+          </z-field>
+          <z-field
+            ><label z-field-label for="person-email" i18n>Correu electrònic opcional</label
+            ><input
+              z-input
+              id="person-email"
+              type="email"
+              formControlName="email"
+              maxlength="256"
+              [attr.aria-invalid]="form.controls.email.touched && form.controls.email.invalid"
+            />
+            @if (form.controls.email.touched && form.controls.email.invalid) {
+              <z-field-error i18n>Introdueix un correu electrònic vàlid.</z-field-error>
+            }
+          </z-field>
+          <div class="flex flex-wrap gap-2">
+            <button
+              z-button
+              type="submit"
+              [zLoading]="busy()"
+              [zDisabled]="busy() || form.invalid"
+              i18n
+            >
+              Desa la persona
+            </button>
+            @if (editingId()) {
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                [zDisabled]="busy()"
+                (click)="reset()"
+                i18n
+              >
+                Cancel·la
+              </button>
+            }
+          </div>
+        </form></z-card-content
+      >
+    </z-card>
+  }
+</div>
+@if (message()) {
+  <z-alert zRole="status" class="mt-5" [zDescription]="message()" />
+}

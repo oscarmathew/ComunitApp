@@ -17,10 +17,13 @@ it('creates a person without requiring an email or account', async () => {
   name.value = 'Example person';
   name.dispatchEvent(new Event('input'));
   await fixture.whenStable();
-  root.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+  name.closest('form')!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
   await fixture.whenStable();
-  expect(post).toHaveBeenCalledWith('/api/communities/community-a/people/',
-    { name: 'Example person', email: '', version: 1 }, 'POST');
+  expect(post).toHaveBeenCalledWith(
+    '/api/communities/community-a/people/',
+    { name: 'Example person', email: '', version: 1 },
+    'POST',
+  );
 });
 
 it('hides the editing form without administration capability', async () => {
@@ -30,5 +33,38 @@ it('hides the editing form without administration capability', async () => {
   const fixture = TestBed.createComponent(People);
   fixture.componentRef.setInput('communityId', 'community-a');
   await fixture.whenStable();
-  expect(fixture.nativeElement.querySelector('form')).toBeNull();
+  expect(fixture.nativeElement.querySelector('#person-name')).toBeNull();
+  expect(fixture.nativeElement.querySelector('form[role="search"]')).not.toBeNull();
+});
+
+it('submits a server search without submitting the editing form', async () => {
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce([
+      { id: 'a', name: 'Anna', email: null, version: 1 },
+      { id: 'b', name: 'Bernat', email: null, version: 1 },
+    ])
+    .mockResolvedValueOnce([{ id: 'a', name: 'Anna', email: null, version: 1 }]);
+  const post = vi.fn();
+  TestBed.configureTestingModule({
+    providers: [{ provide: SessionService, useValue: { get, post } }],
+  });
+  const fixture = TestBed.createComponent(People);
+  fixture.componentRef.setInput('communityId', 'community-a');
+  fixture.componentRef.setInput('canEdit', true);
+  await fixture.whenStable();
+  const root: HTMLElement = fixture.nativeElement;
+  expect(root.querySelector('tbody')?.textContent).toContain('Bernat');
+  const search = root.querySelector<HTMLInputElement>('#people-search')!;
+  search.value = 'Anna';
+  search.dispatchEvent(new Event('input'));
+  await fixture.whenStable();
+  search.closest('form')!.querySelector<HTMLButtonElement>('button')!.click();
+  await fixture.whenStable();
+  expect(root.querySelector('tbody')?.textContent).toContain('Anna');
+  expect(root.querySelector('tbody')?.textContent).not.toContain('Bernat');
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/communities/community-a/people/?page=1&pageSize=50&search=Anna',
+  );
+  expect(post).not.toHaveBeenCalled();
 });
