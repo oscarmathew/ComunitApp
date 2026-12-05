@@ -70,3 +70,14 @@ La verificació completa passa 32 proves unitàries, 22 proves HTTP,
 arquitectura i persistència amb PostgreSQL real i 8 proves Angular.
 El build del frontend també passa. La revisió cobreix les funcionalitats
 actuals i conserva les condicions operatives dels mòduls futurs i de producció.
+
+## Aplicació a titularitats
+
+OwnershipService i IOwnershipRepository mantenen els límits de capes. El nou
+controlador hereta BaseController i passa les proves generals d'arquitectura.
+Ownership encapsula construcció i finalització; les dates es validen a domini
+i Application. La finalització comprova versió i permís en SQL, preservant l'alta.
+OwnershipRepositoryTests comprova relació molts a molts, FK compostes, autorització,
+paginació i carreres de duplicació/finalització amb PostgreSQL. PostgresSessionTests
+cobreix CSRF, HTTP, conflictes i exclusió de membres i administradors globals
+sense administració local. Vegeu ADR 0009 per a l'exclusió temporal i la traçabilitat.

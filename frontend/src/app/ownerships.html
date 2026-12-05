@@ -1,0 +1,343 @@
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold" i18n>Titularitats</h2>
+      <p class="mt-1 text-sm text-muted-foreground">{{ propertyName() }}</p>
+    </div>
+    <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back.emit()" i18n>
+      Torna a finques
+    </button>
+  </div>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @switch (mode()) {
+    @case ('list') {
+      <z-card
+        ><z-card-header
+          ><div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="font-semibold" i18n>Històric de titulars</h3>
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                [zDisabled]="loading() || busy()"
+                (click)="reload()"
+                i18n
+              >
+                Recarrega</button
+              ><button z-button type="button" [zDisabled]="busy()" (click)="create()" i18n>
+                Afegeix un titular
+              </button>
+            </div>
+          </div>
+          <p class="text-sm text-muted-foreground" i18n>
+            Una finca pot tenir diversos titulars. Una persona pot ser titular de diverses finques.
+          </p></z-card-header
+        >
+        <z-card-content>
+          @if (loading()) {
+            <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
+              Carregant…
+            </p>
+          } @else {
+            <div class="space-y-3 sm:hidden">
+              @for (ownership of ownerships(); track ownership.id) {
+                <z-card zSize="sm"
+                  ><z-card-header
+                    ><h4 class="font-medium">{{ ownership.personName }}</h4></z-card-header
+                  ><z-card-content>
+                    <dl class="grid grid-cols-2 gap-3 text-sm">
+                      <div>
+                        <dt class="text-muted-foreground" i18n>Des de</dt>
+                        <dd class="mt-1">{{ ownership.validFrom | civilDate }}</dd>
+                      </div>
+                      <div>
+                        <dt class="text-muted-foreground" i18n>Fins a (inclòs)</dt>
+                        <dd class="mt-1">
+                          @if (ownership.validTo) {
+                            {{ ownership.validTo | civilDate }}
+                          } @else {
+                            <span i18n>Sense data final</span>
+                          }
+                        </dd>
+                      </div>
+                    </dl>
+                  </z-card-content>
+                  @if (!ownership.validTo) {
+                    <z-card-footer
+                      ><button
+                        z-button
+                        zType="outline"
+                        type="button"
+                        class="w-full"
+                        (click)="end(ownership)"
+                        i18n
+                      >
+                        Finalitza
+                      </button></z-card-footer
+                    >
+                  }
+                </z-card>
+              } @empty {
+                <p class="py-6 text-center text-sm text-muted-foreground" i18n>
+                  Encara no s’han registrat titularitats.
+                </p>
+              }
+            </div>
+            <div class="hidden overflow-x-auto sm:block">
+              <table z-table>
+                <caption class="sr-only" i18n>
+                  Períodes de titularitat de la finca
+                </caption>
+                <thead z-table-header>
+                  <tr z-table-row>
+                    <th z-table-head i18n>Persona</th>
+                    <th z-table-head i18n>Des de</th>
+                    <th z-table-head i18n>Fins a (inclòs)</th>
+                    <th z-table-head class="text-right" i18n>Accions</th>
+                  </tr>
+                </thead>
+                <tbody z-table-body>
+                  @for (ownership of ownerships(); track ownership.id) {
+                    <tr z-table-row>
+                      <td z-table-cell class="font-medium">{{ ownership.personName }}</td>
+                      <td z-table-cell class="whitespace-nowrap">
+                        {{ ownership.validFrom | civilDate }}
+                      </td>
+                      <td z-table-cell class="whitespace-nowrap">
+                        @if (ownership.validTo) {
+                          {{ ownership.validTo | civilDate }}
+                        } @else {
+                          <span class="text-muted-foreground" i18n>Sense data final</span>
+                        }
+                      </td>
+                      <td z-table-cell class="text-right">
+                        @if (!ownership.validTo) {
+                          <button
+                            z-button
+                            zType="ghost"
+                            zSize="sm"
+                            type="button"
+                            (click)="end(ownership)"
+                            i18n
+                          >
+                            Finalitza
+                          </button>
+                        }
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr z-table-row>
+                      <td
+                        z-table-cell
+                        colspan="4"
+                        class="h-28 text-center text-muted-foreground"
+                        i18n
+                      >
+                        Encara no s’han registrat titularitats.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        </z-card-content>
+        <z-card-footer class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+          ><span class="text-xs text-muted-foreground"><span i18n>Pàgina</span> {{ page() }}</span>
+          <div class="flex gap-2">
+            <button
+              z-button
+              zType="outline"
+              zSize="sm"
+              type="button"
+              [zDisabled]="loading() || page() === 1"
+              (click)="changePage(-1)"
+              i18n
+            >
+              Anterior</button
+            ><button
+              z-button
+              zType="outline"
+              zSize="sm"
+              type="button"
+              [zDisabled]="loading() || ownerships().length < 50"
+              (click)="changePage(1)"
+              i18n
+            >
+              Següent
+            </button>
+          </div></z-card-footer
+        >
+      </z-card>
+    }
+    @case ('create') {
+      <z-card class="max-w-2xl"
+        ><z-card-header
+          ><h3 class="font-semibold" i18n>Afegeix un titular</h3>
+          <p class="text-sm text-muted-foreground" i18n>
+            Selecciona una persona de la comunitat i indica la data d’inici de la seva titularitat.
+          </p></z-card-header
+        ><z-card-content class="space-y-5">
+          <form
+            [formGroup]="searchForm"
+            (ngSubmit)="searchPeople()"
+            role="search"
+            class="flex flex-wrap items-end gap-2"
+          >
+            <z-field class="min-w-0 flex-1"
+              ><label z-field-label for="ownership-person-search" i18n>Cerca una persona</label
+              ><input
+                z-input
+                id="ownership-person-search"
+                formControlName="search"
+                type="search"
+                maxlength="100" /></z-field
+            ><button
+              z-button
+              zType="outline"
+              type="submit"
+              [zDisabled]="loadingPeople() || busy()"
+              i18n
+            >
+              Cerca
+            </button>
+          </form>
+          @if (loadingPeople()) {
+            <p role="status" class="text-sm text-muted-foreground" i18n>Carregant persones…</p>
+          }
+          <form [formGroup]="createForm" (ngSubmit)="save()" class="space-y-5">
+            <z-field
+              ><label z-field-label for="ownership-person" i18n>Persona titular</label
+              ><select
+                z-native-select
+                id="ownership-person"
+                formControlName="personId"
+                class="w-full"
+                required
+              >
+                <option value="" i18n>Selecciona una persona</option>
+                @for (person of people(); track person.id) {
+                  <option [value]="person.id">{{ person.name }}</option>
+                }
+              </select>
+              <p z-field-description i18n>
+                Les persones es donen d’alta des de la secció Persones.
+              </p></z-field
+            >
+            @if (!loadingPeople() && !people().length) {
+              <p class="text-sm text-muted-foreground" i18n>
+                No s’han trobat persones. Revisa la cerca o afegeix-ne una a la comunitat.
+              </p>
+            }
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs text-muted-foreground"
+                ><span i18n>Pàgina de persones</span> {{ peoplePage() }}</span
+              >
+              <div class="flex gap-2">
+                <button
+                  z-button
+                  zType="outline"
+                  zSize="sm"
+                  type="button"
+                  [zDisabled]="loadingPeople() || busy() || peoplePage() === 1"
+                  (click)="changePeoplePage(-1)"
+                  i18n
+                >
+                  Anterior</button
+                ><button
+                  z-button
+                  zType="outline"
+                  zSize="sm"
+                  type="button"
+                  [zDisabled]="loadingPeople() || busy() || people().length < 50"
+                  (click)="changePeoplePage(1)"
+                  i18n
+                >
+                  Següent
+                </button>
+              </div>
+            </div>
+            <z-field
+              ><label z-field-label for="ownership-from" i18n>Data d’inici</label
+              ><input z-input id="ownership-from" formControlName="validFrom" type="date" required
+            /></z-field>
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                type="submit"
+                [zLoading]="busy()"
+                [zDisabled]="busy() || loadingPeople() || createForm.invalid"
+                i18n
+              >
+                Desa la titularitat</button
+              ><button
+                z-button
+                zType="outline"
+                type="button"
+                [zDisabled]="busy()"
+                (click)="cancel()"
+                i18n
+              >
+                Cancel·la
+              </button>
+            </div>
+          </form>
+        </z-card-content></z-card
+      >
+    }
+    @case ('end') {
+      @if (ending(); as ownership) {
+        <z-card class="max-w-2xl"
+          ><z-card-header
+            ><h3 class="font-semibold" i18n>Finalitza la titularitat</h3>
+            <p class="text-sm text-muted-foreground">{{ ownership.personName }}</p></z-card-header
+          ><z-card-content
+            ><p class="mb-5 text-sm text-muted-foreground">
+              <span i18n>Data d’inici:</span> {{ ownership.validFrom | civilDate }}
+            </p>
+            <form [formGroup]="endForm" (ngSubmit)="finish()" class="space-y-5">
+              <z-field
+                ><label z-field-label for="ownership-to" i18n
+                  >Últim dia de titularitat (inclòs)</label
+                ><input
+                  z-input
+                  id="ownership-to"
+                  formControlName="validTo"
+                  type="date"
+                  [min]="ownership.validFrom"
+                  required
+                />
+                <p z-field-description i18n>
+                  El període es conserva a l’històric després de finalitzar-lo.
+                </p></z-field
+              >
+              <div class="flex flex-wrap gap-2">
+                <button
+                  z-button
+                  type="submit"
+                  [zLoading]="busy()"
+                  [zDisabled]="busy() || endForm.invalid"
+                  i18n
+                >
+                  Desa la finalització</button
+                ><button
+                  z-button
+                  zType="outline"
+                  type="button"
+                  [zDisabled]="busy()"
+                  (click)="cancel()"
+                  i18n
+                >
+                  Cancel·la
+                </button>
+              </div>
+            </form>
+          </z-card-content></z-card
+        >
+      }
+    }
+  }
+</div>

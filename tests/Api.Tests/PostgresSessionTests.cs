@@ -25,6 +25,7 @@ public sealed class PostgresSessionTests
             .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Postgres", connectionString));
 
         var communities = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var propertyIds = new Guid[communities.Length];
         var emails = communities.Select(id => $"{id:N}@example.test").ToArray();
         var globalEmail = $"{Guid.NewGuid():N}@example.test";
         var invitedEmail = $"{Guid.NewGuid():N}@example.test";
@@ -102,6 +103,10 @@ public sealed class PostgresSessionTests
                 (HttpMethod.Post, $"/api/communities/{communities[index]}/invitations",
                     new { email = "person@example.test" }),
                 (HttpMethod.Post, "/api/invitations/accept", new { token = new string('A', 64), password }),
+                (HttpMethod.Post, $"/api/communities/{communities[index]}/properties/{Guid.NewGuid()}/ownerships",
+                    new { personId = Guid.NewGuid(), validFrom = "2026-01-01" }),
+                (HttpMethod.Put, $"/api/communities/{communities[index]}/properties/{Guid.NewGuid()}/ownerships/{Guid.NewGuid()}/end",
+                    new { validTo = "2026-02-01", version = 1 }),
                 (HttpMethod.Post, "/api/session/logout", new { }),
             };
             foreach (var write in writes)
@@ -120,6 +125,7 @@ public sealed class PostgresSessionTests
             Assert.Equal(HttpStatusCode.Created, newProperty.StatusCode);
             var propertyRow = await newProperty.Content.ReadFromJsonAsync<JsonElement>();
             var propertyId = propertyRow.GetProperty("id").GetGuid();
+            propertyIds[index] = propertyId;
             using var ownProperty = await client.GetAsync(propertyPath + propertyId);
             Assert.Equal(HttpStatusCode.OK, ownProperty.StatusCode);
             var crossPath = $"/api/communities/{communities[1 - index]}/properties/";
@@ -143,6 +149,31 @@ public sealed class PostgresSessionTests
             using var invalidProperty = await SendWithCsrfAsync(client, propertyPath,
                 new { name = "", kind = "Unknown" });
             Assert.Equal(HttpStatusCode.BadRequest, invalidProperty.StatusCode);
+            using var createdPerson = await SendWithCsrfAsync(client, $"/api/communities/{communities[index]}/people",
+                new { name = "Owner", email = (string?)null });
+            Assert.Equal(HttpStatusCode.Created, createdPerson.StatusCode);
+            var personId = (await createdPerson.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            var ownershipPath = propertyPath + propertyId + "/ownerships";
+            var ownershipBody = new { personId, validFrom = "2026-01-01" };
+            using var createdOwnership = await SendWithCsrfAsync(client, ownershipPath, ownershipBody);
+            Assert.Equal(HttpStatusCode.Created, createdOwnership.StatusCode);
+            var ownershipId = (await createdOwnership.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            using var duplicate = await SendWithCsrfAsync(client, ownershipPath, ownershipBody);
+            Assert.Equal(HttpStatusCode.Conflict, duplicate.StatusCode);
+            var ownershipRows = await client.GetFromJsonAsync<JsonElement[]>(ownershipPath);
+            Assert.Equal(ownershipId, Assert.Single(ownershipRows!).GetProperty("id").GetGuid());
+            using var crossOwnership = await client.GetAsync(crossPath + propertyId + "/ownerships/" + ownershipId);
+            Assert.Equal(HttpStatusCode.NotFound, crossOwnership.StatusCode);
+            using var invalidEnd = await SendWithCsrfAsync(client, ownershipPath + "/" + ownershipId + "/end",
+                new { validTo = "2025-12-31", version = 1 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.BadRequest, invalidEnd.StatusCode);
+            using var endOwnership = await SendWithCsrfAsync(client, ownershipPath + "/" + ownershipId + "/end",
+                new { validTo = "2026-06-30", version = 1 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.NoContent, endOwnership.StatusCode);
+            using var repeatedEnd = await SendWithCsrfAsync(client, ownershipPath + "/" + ownershipId + "/end",
+                new { validTo = "2026-07-01", version = 1 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.Conflict, repeatedEnd.StatusCode);
+
 
             using var crossCommunity = await SendWithCsrfAsync(client,
                 $"/api/communities/{communities[1 - index]}/invitations", new { email = invitedEmail });
@@ -171,6 +202,8 @@ public sealed class PostgresSessionTests
                 await SignInAsync(invited, invitedEmail, password);
                 var invitedRows = await invited.GetFromJsonAsync<JsonElement[]>("/api/session/communities");
                 Assert.Equal(communities[index], Assert.Single(invitedRows!).GetProperty("id").GetGuid());
+                using var memberOwnership = await invited.GetAsync(ownershipPath);
+                Assert.Equal(HttpStatusCode.NotFound, memberOwnership.StatusCode);
                 using var memberInvitation = await SendWithCsrfAsync(invited,
                     $"/api/communities/{communities[index]}/invitations", new { email = emails[1] });
                 Assert.Equal(HttpStatusCode.Forbidden, memberInvitation.StatusCode);
@@ -191,6 +224,8 @@ public sealed class PostgresSessionTests
 
         using var globalDetails = await globalClient.GetAsync($"/api/communities/{communities[0]}");
         Assert.Equal(HttpStatusCode.OK, globalDetails.StatusCode);
+        using var globalOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/ownerships");
+        Assert.Equal(HttpStatusCode.NotFound, globalOwnerships.StatusCode);
 
         using var createdCommunity = await SendWithCsrfAsync(globalClient, "/api/communities",
             new { name = "Created community", timeZoneId = "Europe/Madrid" });

@@ -19,12 +19,14 @@ public sealed class ApiSmokeTests
         Assert.Equal(expected, response.StatusCode);
     }
 
-    [Fact]
-    public async Task CommunityListRequiresAuthentication()
+    [Theory]
+    [InlineData("/api/session/communities")]
+    [InlineData("/api/communities/00000000-0000-0000-0000-000000000001/properties/00000000-0000-0000-0000-000000000002/ownerships")]
+    public async Task CommunityDataRequiresAuthentication(string path)
     {
         using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient(new() { AllowAutoRedirect = false });
-        using var response = await client.GetAsync("/api/session/communities");
+        using var response = await client.GetAsync(path);
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }

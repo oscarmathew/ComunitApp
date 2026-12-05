@@ -170,3 +170,34 @@ accions explícites de crear/editar; no es munten tots dos formularis alhora.
 Finques i Persones comencen en llista, obren l'alta amb Afegeix i tanquen
 l'editor després de desar/cancel·lar. La recàrrega de comunitat és un esdeveniment
 separat del desat. Build i 17 proves Angular correctes.
+
+## Titularitats · primer increment funcional
+
+Implementats Ownership, ports i servei Application, repositori PostgreSQL,
+controlador i UI des de Finques → Titularitats. Una persona pot tenir diverses
+finques i una finca diversos titulars. Noms i correus no creen comptes ni donen
+permisos. Els actors es deriven del compte autenticat, mai de l'entrada HTTP.
+
+Hi ha alta de període i finalització una sola vegada, amb dates civils i final
+inclòs, versió, actor i instant UTC. La finalització conserva l'alta. No hi ha
+esborrat, reobertura ni modificació destructiva de l'històric. Les rectificacions
+requereixen un flux posterior traçable. Percentatges, drets jurídics i efectes
+econòmics continuen pendents de concretar.
+
+La migració OwnershipHistory utilitza btree_gist a public i una exclusió GiST
+SQL sobre comunitat/finca/persona i daterange inclusiu. Vegeu ADR 0009 i README
+per a permisos de migració. El model EF no inclou l'exclusió nativa: es manté
+amb SQL versionat. Les claus foranes compostes impedeixen referències creuades.
+
+La vista Angular es carrega amb defer; els tests que importen Properties han
+de fer compileComponents abans de crear el fixture. CivilDatePipe preserva el
+dia amb Intl i UTC. La UI reutilitza components oficials ZardUI, amb targetes
+mòbils, cerca/paginació de persones i modes de consulta/alta/finalització separats.
+
+Verificació local: 39 unitàries, 26 API/arquitectura/PostgreSQL, 23 Angular,
+build de producció i model EF sense canvis pendents. Recorregut Chromium amb
+copropietat, diverses finques, duplicats, finalització i historial, també amb
+zona horària de navegador diferent. La previsualització privada segueix al port 3000.
+La revisió visual final usa targetes mòbils amb accions visibles, evita la
+necessitat de desplaçament horitzontal i confirma formularis excloents.
+Extracció i18n completada: 201 missatges. Total local: 88 proves correctes.

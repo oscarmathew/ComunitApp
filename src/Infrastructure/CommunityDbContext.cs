@@ -1,4 +1,5 @@
 using ComunitApp.Domain.People;
+using ComunitApp.Domain.Ownerships;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using ComunitApp.Domain.Communities;
 using ComunitApp.Infrastructure.Identity;
@@ -19,12 +20,14 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<Person> People => Set<Person>();
 
+    public DbSet<Ownership> Ownerships => Set<Ownership>();
+
     public DbSet<Property> Properties => Set<Property>();
 
     private void AdvanceVersions()
     {
         foreach (var entry in ChangeTracker.Entries().Where(entry => entry.State == EntityState.Modified &&
-            (entry.Entity is Community || entry.Entity is Property || entry.Entity is Person)))
+            (entry.Entity is Community || entry.Entity is Property || entry.Entity is Person || entry.Entity is Ownership)))
         {
             var version = entry.Property("Version");
             version.CurrentValue = checked((long)version.OriginalValue! + 1);
@@ -46,6 +49,24 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasPostgresExtension("btree_gist");
+        builder.Entity<Ownership>(ownership =>
+        {
+            ownership.HasKey(item => new { item.CommunityId, item.Id });
+            ownership.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            ownership.HasIndex(item => new { item.CommunityId, item.PropertyId, item.ValidFrom, item.Id });
+            ownership.HasOne<Property>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PropertyId })
+                .OnDelete(DeleteBehavior.Restrict);
+            ownership.HasOne<Person>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PersonId })
+                .OnDelete(DeleteBehavior.Restrict);
+            ownership.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            ownership.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.EndedByUserId).OnDelete(DeleteBehavior.Restrict);
+            ownership.ToTable("Ownerships", table =>
+            {
+                table.HasCheckConstraint("CK_Ownerships_Period", "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
+                table.HasCheckConstraint("CK_Ownerships_Audit", "(\"ValidTo\" IS NULL AND \"EndedByUserId\" IS NULL AND \"EndedAt\" IS NULL) OR (\"ValidTo\" IS NOT NULL AND \"EndedByUserId\" IS NOT NULL AND \"EndedAt\" IS NOT NULL AND \"EndedAt\" >= \"CreatedAt\")");
+            });
+        });
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();
 
         builder.Entity<Person>(person =>

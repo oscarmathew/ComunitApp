@@ -5,6 +5,10 @@
 ## Perfils i domini
 Una persona pot ser propietària de diverses finques i pertànyer a diverses comunitats. Una finca pot tenir diversos titulars. Un propietari no necessita tenir un usuari de l'aplicació. Cal conservar l'històric de titularitats, coeficients, càrrecs i regles amb vigència temporal. Distingir propietat, drets de vot, representació i permisos informàtics.
 
+El vincle de titularitat és molts a molts: una persona pot tenir diversos
+habitatges o locals, i una finca pot tenir diversos propietaris simultanis.
+Cada vincle conserva els seus períodes i historial dins de la comunitat.
+
 Entitats candidates (no esquema definitiu): Community, CommunityMembership, User, Property, Person, Ownership, GovernanceAppointment, ParticipationQuota, ExpenseCategory, AllocationRule, Budget, BudgetLine, Assessment, Fee, Receipt, Expense, Income, BankAccount, BankTransaction, SepaMandate, CollectionBatch, CollectionBatchItem, Meeting, AgendaItem, Attendance, Proxy, Vote, Resolution, Minute, Incident, Supplier, Contract, InsurancePolicy, Document, CalendarEvent, Announcement, AuditLog.
 
 ## Mòduls funcionals

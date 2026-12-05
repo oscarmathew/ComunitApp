@@ -3,6 +3,7 @@ import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
+import { Ownerships } from './ownerships';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface PropertyDetails {
@@ -14,7 +15,7 @@ interface PropertyDetails {
 
 @Component({
   selector: 'app-properties',
-  imports: [ReactiveFormsModule, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, Ownerships, ...UI_IMPORTS],
   templateUrl: './properties.html',
 })
 export class Properties {
@@ -26,6 +27,7 @@ export class Properties {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
+  protected readonly ownershipProperty = signal<PropertyDetails | null>(null);
   protected readonly editorOpen = signal(false);
   private requestVersion = 0;
   protected readonly search = new FormControl('', { nonNullable: true });
@@ -112,6 +114,12 @@ export class Properties {
     void this.load(this.communityId(), this.page());
   }
 
+  protected showOwnerships(property: PropertyDetails): void {
+    if (!this.canEdit() || this.busy()) return;
+    this.reset();
+    this.ownershipProperty.set(property);
+  }
+
   protected create(): void {
     if (!this.canEdit() || this.busy()) return;
     this.reset();
@@ -128,6 +136,7 @@ export class Properties {
   }
 
   protected reset(): void {
+    this.ownershipProperty.set(null);
     this.editorOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ name: '', kind: 'Residential' });

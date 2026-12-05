@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<IAccountSessions, AccountSessions>();
         services.AddScoped<ICommunityRepository, CommunityRepository>();
         services.AddScoped<ComunitApp.Application.People.IPersonRepository, PersonRepository>();
+        services.AddScoped<ComunitApp.Application.Ownerships.IOwnershipRepository, OwnershipRepository>();
         services.AddScoped<IPropertyRepository, PropertyRepository>();
         services.AddScoped<IInvitationRepository, InvitationRepository>();
         services.AddScoped<IInvitationAccounts, InvitationAccounts>();

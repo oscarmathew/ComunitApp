@@ -22,8 +22,10 @@ for (const { component, field, record, createLabel, path } of [
   it(`${path}: editing and cancelling never opens a creation form`, async () => {
     const post = vi.fn().mockResolvedValue(null);
     TestBed.configureTestingModule({
+      imports: [component],
       providers: [{ provide: SessionService, useValue: { get: async () => [record], post } }],
     });
+    await TestBed.compileComponents();
     const fixture = TestBed.createComponent<People | Properties>(component);
     fixture.componentRef.setInput('communityId', 'community-a');
     fixture.componentRef.setInput('canEdit', true);
@@ -35,7 +37,7 @@ for (const { component, field, record, createLabel, path } of [
       );
     expect(root.querySelector(field)).toBeNull();
     expect(button(createLabel)).toBeDefined();
-    root.querySelector<HTMLButtonElement>('tbody button')!.click();
+    root.querySelector<HTMLButtonElement>('tbody button[aria-label]')!.click();
     await fixture.whenStable();
     expect(root.querySelector<HTMLInputElement>(field)?.value).toBe(record.name);
     expect(button(createLabel)).toBeUndefined();

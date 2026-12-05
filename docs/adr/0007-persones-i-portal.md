@@ -33,7 +33,8 @@ la representació i els permisos informàtics es modelen separadament.
 Cada funcionalitat del portal incorporarà autorització al servidor i proves
 d'accés propi, accés aliè i separació entre comunitats. El disseny del vincle
 i els seus canvis han d'evitar associacions automàtiques basades només en un correu.
-Les titularitats conservaran la vigència temporal quan s'incorporin.
+Les titularitats preserven vigència i historial segons
+l’[ADR 0009](0009-titularitats-historic.md).
 
 [Identitat](0002-identitat-i-pertinenca.md) ·
 [Regles d'arquitectura](0006-escalabilitat-testabilitat-solid.md).

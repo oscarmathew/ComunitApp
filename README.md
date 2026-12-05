@@ -177,3 +177,16 @@ Les migracions s'executen en un pas de desplegament controlat.
 Les futures tasques en segon pla requeriran coordinació i idempotència abans
 d'habilitar-ne l'execució distribuïda. Actualment l'aplicació no té tasques
 de negoci en segon pla.
+
+### Titularitats i extensió PostgreSQL
+
+L'increment de titularitats es descriu a [l'ADR 0009](docs/adr/0009-titularitats-historic.md).
+La migració `20261205133408_OwnershipHistory` necessita `btree_gist` a l'esquema
+`public`. La connexió que executa les migracions ha de poder instal·lar aquesta
+extensió; l'aplicació en execució no n'ha de gestionar la instal·lació.
+La restricció d'exclusió SQL de la migració protegeix contra períodes duplicats
+sota concurrència. Cal preservar-la en canvis posteriors de l'esquema.
+
+Des de **Finques → Titularitats**, l'administrador local pot registrar diversos
+titulars i finalitzar-ne els períodes, conservant l'històric. La data final és
+l'últim dia inclòs. Les altes de persones i de comptes continuen sent fluxos separats.

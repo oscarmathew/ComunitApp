@@ -48,7 +48,7 @@ general quan el codi requereix tractament addicional.
 
 ## Concurrència optimista
 
-Community i Property tenen una propietat Version de tipus long,
+Community, Property, Person i Ownership tenen una propietat Version de tipus long,
 inicialitzada a 1. Les lectures retornen aquesta versió.
 El client envia la versió llegida en una edició.
 

@@ -118,3 +118,23 @@ Build i 17 proves Angular correctes, incloent regressió de modes i PUT d'edici�
 Recorregut Chromium d'aquesta correcció: modes de comunitat excloents,
 alta explícita i cancel·lació/edició de finques i persones; revisió visual
 en escriptori i a 390 px, sense desbordament horitzontal.
+
+## Titularitats amb històric · primer increment
+
+- [x] Relació molts a molts entre persones i finques d'una mateixa comunitat.
+- [x] Registre de període i finalització amb DateOnly, data final inclosa i versió.
+- [x] Actor i instant UTC de cada operació, preservació del registre original.
+- [x] Claus foranes compostes i exclusió temporal PostgreSQL sota concurrència.
+- [x] Consulta/alta/finalització per administradors locals amb CSRF i control al servidor.
+- [x] UI ZardUI amb modes excloents, selector de persones paginat i vista mòbil de targetes.
+- [ ] Flux de rectificació històrica amb traçabilitat addicional.
+- [ ] Percentatges de copropietat i efectes econòmics/jurídics, segons regles per concretar.
+
+Validació: 39 proves unitàries, 26 d'API/arquitectura/PostgreSQL i 23 Angular
+correctes. Model EF sense canvis pendents i build Angular dins del pressupost.
+Chromium: dos copropietaris d'un habitatge, una mateixa persona en habitatge i
+local, rebuig de solapament, finalització, registre de període posterior i
+històric conservat. Dates comprovades amb navegador en zona America/Los_Angeles.
+Vegeu ADR 0009. La fase activa continua essent la 1.
+La revisió visual final confirma targetes mòbils amb dates i accions visibles,
+i formulari de finalització separat. Extracció i18n completada amb 201 missatges.
