@@ -67,3 +67,5 @@ Infrastructure. Endpoints HTTP simplificats. Projecte de proves unitàries
 Application.Tests i proves d'arquitectura afegits. Vegeu ADR 0004.
 
 Classes base incorporades i aplicades segons ADR 0005: BaseController, BaseLogic i BaseRepository<TEntity>. Migració a controladors ASP.NET Core amb rutes explícites i verificació HTTP/CSRF amb PostgreSQL.
+
+ADR 0006 documenta l'evolució arquitectònica acordada per a escalabilitat, testabilitat, Clean Architecture i SOLID. Implementació pendent, amb prioritat de domini, validació i concurrència abans d'ampliar titularitats i economia.

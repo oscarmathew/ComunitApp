@@ -98,3 +98,7 @@ Els quatre controladors hereten de BaseController. Els serveis i repositoris
 concrets reutilitzen les bases a les capes corresponents, amb els permisos
 i filtres de tenant explícits. Verificació local: 22 proves unitàries i
 8 HTTP/arquitectura correctes amb PostgreSQL real i cap prova omesa.
+
+## Evolució arquitectònica pendent
+
+Llegiu ADR 0006 abans de continuar. Documenta casos d'ús, invariants, FluentValidation, errors estables, concurrència, transaccions, aïllament, paginació, proves d'arquitectura i preparació per a diverses instàncies. És una decisió de direcció arquitectònica amb implementació pendent.
