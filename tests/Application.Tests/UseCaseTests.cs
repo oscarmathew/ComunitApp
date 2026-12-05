@@ -1,0 +1,227 @@
+using ComunitApp.Application.Common;
+using ComunitApp.Application.Communities;
+using ComunitApp.Application.Properties;
+using ComunitApp.Application.Identity;
+using ComunitApp.Application.Invitations;
+using ComunitApp.Domain.Communities;
+using NSubstitute;
+using Xunit;
+
+namespace ComunitApp.Application.Tests;
+
+public sealed class UseCaseTests
+{
+    private readonly ICurrentAccount current = Substitute.For<ICurrentAccount>();
+    private readonly ICommunityRepository communities = Substitute.For<ICommunityRepository>();
+    private readonly IPropertyRepository properties = Substitute.For<IPropertyRepository>();
+    private readonly IInvitationRepository invitations = Substitute.For<IInvitationRepository>();
+    private readonly IInvitationAccounts accounts = Substitute.For<IInvitationAccounts>();
+    private readonly IInvitationTokens tokens = Substitute.For<IInvitationTokens>();
+    private readonly IApplicationTransaction transaction = Substitute.For<IApplicationTransaction>();
+    private readonly Guid communityId = Guid.NewGuid();
+    private readonly Guid userId = Guid.NewGuid();
+    private readonly DateTimeOffset now = new(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
+
+    public UseCaseTests()
+    {
+        current.UserId.Returns(userId);
+        current.GetAsync(default).Returns(new Account(userId, false));
+        invitations.BeginAsync(default).Returns(transaction);
+        tokens.Hash(Arg.Any<string>()).Returns("hash");
+        tokens.Create().Returns(new string('A', 64));
+    }
+
+    [Fact]
+    public async Task GlobalVisibilityDoesNotGrantCommunityEditing()
+    {
+        current.GetAsync(default).Returns(new Account(userId, true));
+        var service = new CommunityService(communities, current);
+        var result = await service.UpdateAsync(communityId, new("Example", "Europe/Madrid"), default);
+        Assert.Equal(Failure.NotFound, result.Error);
+        await communities.Received().UpdateAsAdministratorAsync(communityId, userId,
+            new CommunityInput("Example", "Europe/Madrid"), default);
+    }
+
+    [Fact]
+    public async Task OnlyGlobalAdministratorCanCreateCommunity()
+    {
+        var service = new CommunityService(communities, current);
+        var denied = await service.CreateAsync(new("Example", "Europe/Madrid"), default);
+        Assert.Equal(Failure.Forbidden, denied.Error);
+        await communities.DidNotReceive().AddAsync(Arg.Any<Community>(), default);
+        current.GetAsync(default).Returns(new Account(userId, true));
+        var created = await service.CreateAsync(new(" Example ", "Europe/Madrid"), default);
+        Assert.Null(created.Error);
+        Assert.Equal("Example", created.Value!.Name);
+        await communities.Received().AddAsync(Arg.Is<Community>(item => item.Name == "Example"), default);
+    }
+
+    [Theory]
+    [InlineData("", "Europe/Madrid")]
+    [InlineData("Example", "invalid/zone")]
+    public async Task InvalidCommunityNeverReachesPersistence(string name, string zone)
+    {
+        current.GetAsync(default).Returns(new Account(userId, true));
+        var result = await new CommunityService(communities, current).CreateAsync(new(name, zone), default);
+        Assert.Equal(Failure.Invalid, result.Error);
+        await communities.DidNotReceive().AddAsync(Arg.Any<Community>(), default);
+    }
+
+    [Fact]
+    public async Task InaccessibleCommunityNeverLoadsProperties()
+    {
+        var result = await new PropertyService(properties, communities, current).ListAsync(communityId, default);
+        Assert.Equal(Failure.NotFound, result.Error);
+        await properties.DidNotReceive().ListAsync(Arg.Any<Guid>(), default);
+    }
+
+    [Fact]
+    public async Task PropertyCreationRequiresLocalAdministration()
+    {
+        var service = new PropertyService(properties, communities, current);
+        var denied = await service.CreateAsync(communityId, new("Flat", "Residential"), default);
+        Assert.Equal(Failure.NotFound, denied.Error);
+        await properties.DidNotReceive().AddAsync(Arg.Any<Property>(), default);
+        communities.IsAdministratorAsync(communityId, userId, default).Returns(true);
+        var created = await service.CreateAsync(communityId, new(" Flat ", "Residential"), default);
+        Assert.Null(created.Error);
+        await properties.Received().AddAsync(Arg.Is<Property>(item =>
+            item.CommunityId == communityId && item.Name == "Flat"), default);
+    }
+
+    [Fact]
+    public async Task PropertyUpdateCarriesBothTenantAndActorToAtomicWrite()
+    {
+        var id = Guid.NewGuid();
+        var input = new PropertyInput("Flat", "Commercial");
+        var result = await new PropertyService(properties, communities, current)
+            .UpdateAsync(communityId, id, input, default);
+        Assert.Equal(Failure.NotFound, result.Error);
+        await properties.Received().UpdateAsAdministratorAsync(communityId, id, userId, input, default);
+    }
+
+    private InvitationService InvitationService() =>
+        new(invitations, accounts, communities, current, tokens, new FixedClock(now));
+
+    private CommunityInvitation Invitation() => new()
+    {
+        Id = Guid.NewGuid(), CommunityId = communityId, IssuedByUserId = userId,
+        Email = "person@example.test", TokenHash = "hash", ExpiresAt = now.AddDays(1),
+    };
+
+    [Fact]
+    public async Task InvitationUsesInjectedClockAndOnlyStoresHash()
+    {
+        communities.IsAdministratorAsync(communityId, userId, default).Returns(true);
+        var result = await InvitationService().IssueAsync(communityId, " person@example.test ", default);
+        Assert.Equal(now.AddDays(3), result.Value!.ExpiresAt);
+        await invitations.Received().AddAsync(Arg.Is<CommunityInvitation>(item =>
+            item.TokenHash == "hash" && item.Email == "person@example.test" &&
+            item.ExpiresAt == now.AddDays(3)), default);
+    }
+
+    [Fact]
+    public async Task InvitationRequiresLocalAdministrator()
+    {
+        var result = await InvitationService().IssueAsync(communityId, "person@example.test", default);
+        Assert.Equal(Failure.Forbidden, result.Error);
+        await invitations.DidNotReceive().AddAsync(Arg.Any<CommunityInvitation>(), default);
+    }
+
+    [Fact]
+    public async Task ExpiredOrRevokedInvitationDoesNotBeginTransaction()
+    {
+        var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
+        Assert.Equal(Failure.NotFound, result.Error);
+        await invitations.Received().FindEligibleAsync("hash", now, default);
+        await invitations.DidNotReceive().BeginAsync(default);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public async Task ExpirationBoundaryIsRejectedBeforeAccountLookup(int seconds)
+    {
+        var invitation = new CommunityInvitation
+        {
+            Id = Guid.NewGuid(), CommunityId = communityId, IssuedByUserId = userId,
+            Email = "person@example.test", TokenHash = "hash", ExpiresAt = now.AddSeconds(seconds),
+        };
+        invitations.FindEligibleAsync("hash", now, default).Returns(invitation);
+        var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
+        Assert.Equal(Failure.NotFound, result.Error);
+        await accounts.DidNotReceive().FindByEmailAsync(Arg.Any<string>(), default);
+    }
+
+    [Fact]
+    public void AcceptedInvitationCannotBeAcceptedAgain()
+    {
+        var invitation = Invitation();
+        Assert.True(invitation.CanBeAcceptedAt(now));
+        invitation.AcceptedAt = now;
+        Assert.False(invitation.CanBeAcceptedAt(now));
+    }
+
+    [Fact]
+    public async Task ExistingAccountRequiresMatchingSession()
+    {
+        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
+        accounts.FindByEmailAsync("person@example.test", default).Returns(Guid.NewGuid());
+        var result = await InvitationService().AcceptAsync(new string('A', 64), null, default);
+        Assert.Equal(Failure.Forbidden, result.Error);
+        await invitations.DidNotReceive().BeginAsync(default);
+    }
+
+    [Fact]
+    public async Task ConcurrentConsumptionDoesNotCreateAccount()
+    {
+        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
+        var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
+        Assert.Equal(Failure.NotFound, result.Error);
+        await accounts.DidNotReceive().CreateAsync(Arg.Any<string>(), Arg.Any<string>(), default);
+        await transaction.DidNotReceive().CommitAsync(default);
+        await transaction.Received().DisposeAsync();
+    }
+
+    [Fact]
+    public async Task InvalidPasswordDisposesTransactionWithoutCommitting()
+    {
+        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
+        invitations.ConsumeEligibleAsync("hash", now, default).Returns(true);
+        accounts.CreateAsync("person@example.test", "weak", default).Returns(new AccountCreation(null, ["Weak password"]));
+        var result = await InvitationService().AcceptAsync(new string('A', 64), "weak", default);
+        Assert.Equal(Failure.Invalid, result.Error);
+        Assert.Equal("Weak password", result.ValidationErrors!["account"][0]);
+        await transaction.DidNotReceive().CommitAsync(default);
+        await transaction.Received().DisposeAsync();
+    }
+
+    [Fact]
+    public async Task AcceptanceAddsMembershipBeforeCommit()
+    {
+        invitations.FindEligibleAsync("hash", now, default).Returns(Invitation());
+        invitations.ConsumeEligibleAsync("hash", now, default).Returns(true);
+        accounts.CreateAsync("person@example.test", "strong", default).Returns(new AccountCreation(userId, []));
+        var result = await InvitationService().AcceptAsync(new string('A', 64), "strong", default);
+        Assert.Null(result.Error);
+        Received.InOrder(() =>
+        {
+            invitations.EnsureMembershipAsync(communityId, userId, default);
+            transaction.CommitAsync(default);
+        });
+    }
+
+    [Fact]
+    public async Task InvalidCredentialsDoNotCallIdentity()
+    {
+        var sessions = Substitute.For<IAccountSessions>();
+        var result = await new SessionService(sessions).LoginAsync("", "", default);
+        Assert.Equal(Failure.Invalid, result.Error);
+        await sessions.DidNotReceive().SignInAsync(Arg.Any<string>(), Arg.Any<string>(), default);
+    }
+
+    private sealed class FixedClock(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+}

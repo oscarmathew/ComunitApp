@@ -60,3 +60,8 @@ Increment de finques: habitatges i locals amb clau composta per comunitat,
 migració EF, llista/consulta/alta/edició a l'API i formularis Angular.
 Els repartiments podran ser per coeficient o a parts iguals segons configuració.
 Pendent de validar els formularis de finques en navegador.
+
+Refactorització arquitectònica del 5 de desembre de 2026: casos d'ús extrets
+a Application amb interfícies de persistència i Identity implementades a
+Infrastructure. Endpoints HTTP simplificats. Projecte de proves unitàries
+Application.Tests i proves d'arquitectura afegits. Vegeu ADR 0004.

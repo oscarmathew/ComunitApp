@@ -1,0 +1,34 @@
+using ComunitApp.Application.Communities;
+using ComunitApp.Application.Properties;
+using ComunitApp.Application.Identity;
+using ComunitApp.Application.Invitations;
+using ComunitApp.Infrastructure.Identity;
+using ComunitApp.Infrastructure.Services;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ComunitApp.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, string? connectionString)
+    {
+        services.AddDbContext<CommunityDbContext>(options => options.UseNpgsql(connectionString));
+        services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
+        {
+            options.SignIn.RequireConfirmedEmail = true;
+            options.User.RequireUniqueEmail = true;
+        }).AddEntityFrameworkStores<CommunityDbContext>().AddDefaultTokenProviders();
+        services.AddScoped<IAdministratorStore, AdministratorStore>();
+        services.AddHttpContextAccessor();
+        services.AddScoped<ICurrentAccount, CurrentAccount>();
+        services.AddScoped<IAccountSessions, AccountSessions>();
+        services.AddScoped<ICommunityRepository, CommunityRepository>();
+        services.AddScoped<IPropertyRepository, PropertyRepository>();
+        services.AddScoped<IInvitationRepository, InvitationRepository>();
+        services.AddScoped<IInvitationAccounts, InvitationAccounts>();
+        services.AddSingleton<IInvitationTokens, InvitationTokens>();
+        return services;
+    }
+}

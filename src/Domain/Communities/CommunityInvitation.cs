@@ -9,4 +9,6 @@ public sealed class CommunityInvitation
     public required string TokenHash { get; init; }
     public required DateTimeOffset ExpiresAt { get; init; }
     public DateTimeOffset? AcceptedAt { get; set; }
+
+    public bool CanBeAcceptedAt(DateTimeOffset now) => AcceptedAt is null && ExpiresAt > now;
 }

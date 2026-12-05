@@ -108,3 +108,20 @@ Evita posar-la a la línia d'ordres o en fitxers versionats. L'operació és
 transaccional i serialitza execucions concurrents. Si ja hi ha usuaris,
 la creació inicial queda rebutjada. Repetir l'assignació global al mateix
 compte és idempotent.
+
+## Separació i proves del backend
+
+Domain defineix entitats i regles. Application conté els casos d'ús i les
+interfícies dels serveis externs. Infrastructure implementa persistència,
+Identity i transaccions. Api adapta HTTP i configura la injecció de dependències.
+Vegeu [ADR 0004](docs/adr/0004-separacio-casos-us.md).
+
+Les proves unitàries funcionen sense base de dades.
+
+```sh
+dotnet test tests/Application.Tests --configuration Release
+```
+
+Per executar també totes les proves HTTP amb base real, defineix
+COMUNITAPP_TEST_POSTGRES amb una cadena de connexió a una base de dades dedicada
+i executa la solució completa. La CI ja proporciona aquesta configuració.

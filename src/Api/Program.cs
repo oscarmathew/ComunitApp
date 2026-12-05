@@ -1,10 +1,9 @@
 using ComunitApp.Api;
-using ComunitApp.Infrastructure.Identity;
+using ComunitApp.Infrastructure.Services;
 using Microsoft.AspNetCore.Identity;
 using System.Threading.RateLimiting;
 using ComunitApp.Infrastructure;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
 
@@ -15,15 +14,12 @@ builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddDbContext<CommunityDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("Postgres")));
-builder.Services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
-{
-    options.SignIn.RequireConfirmedEmail = true;
-    options.User.RequireUniqueEmail = true;
-})
-.AddEntityFrameworkStores<CommunityDbContext>()
-.AddDefaultTokenProviders();
+builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Postgres"));
+builder.Services.AddScoped<ComunitApp.Application.Identity.AdministratorService>();
+builder.Services.AddScoped<ComunitApp.Application.Communities.CommunityService>();
+builder.Services.AddScoped<ComunitApp.Application.Properties.PropertyService>();
+builder.Services.AddScoped<ComunitApp.Application.Identity.SessionService>();
+builder.Services.AddScoped<ComunitApp.Application.Invitations.InvitationService>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
@@ -92,17 +88,4 @@ app.Run();
 
 public partial class Program
 {
-}
-
-internal sealed class PostgresHealthCheck(IServiceScopeFactory scopeFactory) : IHealthCheck
-{
-    public async Task<HealthCheckResult> CheckHealthAsync(
-        HealthCheckContext context, CancellationToken cancellationToken = default)
-    {
-        await using var scope = scopeFactory.CreateAsyncScope();
-        var database = scope.ServiceProvider.GetRequiredService<CommunityDbContext>().Database;
-        return await database.CanConnectAsync(cancellationToken)
-            ? HealthCheckResult.Healthy()
-            : HealthCheckResult.Unhealthy();
-    }
 }

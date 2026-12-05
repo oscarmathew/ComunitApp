@@ -77,3 +77,15 @@ formularis d'alta i edició. Pendent validar en navegador aquests nous formulari
 L'usuari ha aclarit que els repartiments poden ser per coeficient o a parts
 iguals. Les finques no exigeixen coeficient. La fase econòmica definirà regles
 amb vigència i participants elegibles.
+
+## Separació del backend
+
+Prioritat de l'usuari del 5 de desembre de 2026: completar la separació abans
+d'afegir funcionalitats. Vegeu ADR 0004. Els casos d'ús són a Application,
+els ports s'implementen a Infrastructure i els endpoints són adaptadors HTTP.
+Application.Tests referencia Application i prova casos d'ús amb NSubstitute,
+sense ASP.NET ni PostgreSQL. Api.Tests conserva la cobertura HTTP i PostgreSQL.
+L'aprovisionament local també delega a Application. No hi ha canvis d'esquema
+en aquesta refactorització.
+
+Verificació local de la refactorització: 22 proves unitàries i 8 proves HTTP/arquitectura, totes correctes, amb PostgreSQL real i cap prova omesa.
