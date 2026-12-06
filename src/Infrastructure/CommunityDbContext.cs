@@ -20,6 +20,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<Person> People => Set<Person>();
 
+    public DbSet<OwnershipCorrection> OwnershipCorrections => Set<OwnershipCorrection>();
+
     public DbSet<Ownership> Ownerships => Set<Ownership>();
 
     public DbSet<Property> Properties => Set<Property>();
@@ -53,6 +55,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
         builder.Entity<Ownership>(ownership =>
         {
             ownership.HasKey(item => new { item.CommunityId, item.Id });
+            ownership.HasAlternateKey(item => new { item.CommunityId, item.PropertyId, item.Id });
+            ownership.Property(item => item.IsSuperseded).HasDefaultValue(false);
             ownership.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
             ownership.HasIndex(item => new { item.CommunityId, item.PropertyId, item.ValidFrom, item.Id });
             ownership.HasOne<Property>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PropertyId })
@@ -65,6 +69,26 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             {
                 table.HasCheckConstraint("CK_Ownerships_Period", "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
                 table.HasCheckConstraint("CK_Ownerships_Audit", "(\"ValidTo\" IS NULL AND \"EndedByUserId\" IS NULL AND \"EndedAt\" IS NULL) OR (\"ValidTo\" IS NOT NULL AND \"EndedByUserId\" IS NOT NULL AND \"EndedAt\" IS NOT NULL AND \"EndedAt\" >= \"CreatedAt\")");
+            });
+        });
+        builder.Entity<OwnershipCorrection>(correction =>
+        {
+            correction.HasKey(item => new { item.CommunityId, item.Id });
+            correction.Property(item => item.Reason).HasMaxLength(1000);
+            correction.Property(item => item.OriginalPersonName).HasMaxLength(200);
+            correction.Property(item => item.ReplacementPersonName).HasMaxLength(200);
+            correction.HasIndex(item => new { item.CommunityId, item.OriginalOwnershipId }).IsUnique();
+            correction.HasIndex(item => new { item.CommunityId, item.ReplacementOwnershipId }).IsUnique();
+            correction.HasIndex(item => new { item.CommunityId, item.PropertyId, item.CorrectedAt, item.Id });
+            correction.HasOne<Ownership>().WithMany().HasForeignKey(item => new { item.CommunityId, item.PropertyId, Id = item.OriginalOwnershipId })
+                .HasPrincipalKey(item => new { item.CommunityId, item.PropertyId, item.Id }).OnDelete(DeleteBehavior.Restrict);
+            correction.HasOne<Ownership>().WithMany().HasForeignKey(item => new { item.CommunityId, item.PropertyId, Id = item.ReplacementOwnershipId })
+                .HasPrincipalKey(item => new { item.CommunityId, item.PropertyId, item.Id }).OnDelete(DeleteBehavior.Restrict);
+            correction.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.CorrectedByUserId).OnDelete(DeleteBehavior.Restrict);
+            correction.ToTable("OwnershipCorrections", table =>
+            {
+                table.HasCheckConstraint("CK_OwnershipCorrections_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+                table.HasCheckConstraint("CK_OwnershipCorrections_Original", "\"OriginalOwnershipId\" <> \"ReplacementOwnershipId\" AND \"OriginalVersion\" > 0");
             });
         });
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();

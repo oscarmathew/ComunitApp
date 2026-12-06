@@ -13,6 +13,7 @@ Estat vigent revisat el 5 de desembre de 2026.
 | [0007 · Persones i portal](0007-persones-i-portal.md) | Fitxes de persones, permisos i abast del portal del propietari |
 | [0008 · Interfície ZardUI](0008-interficie-zardui.md) | Components oficials, tema, accessibilitat i validació visual |
 | [0009 · Titularitats amb històric](0009-titularitats-historic.md) | Relació molts a molts, períodes, traçabilitat i permisos |
+| [0010 · Rectificació de titularitats](0010-rectificacio-titularitats.md) | Substitució, auditoria immutable, transacció i concurrència |
 
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.

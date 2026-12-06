@@ -20,6 +20,7 @@ interface PropertyDetails {
 })
 export class Properties {
   readonly communityId = input.required<string>();
+  readonly timeZone = input('UTC');
   readonly canEdit = input(false);
   private readonly session = inject(SessionService);
   protected readonly properties = signal<PropertyDetails[]>([]);

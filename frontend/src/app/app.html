@@ -198,7 +198,11 @@
           }
           @case ('properties') {
             @if (selectedCommunity(); as selected) {
-              <app-properties [communityId]="selected.id" [canEdit]="selected.canInvite" />
+              <app-properties
+                [communityId]="selected.id"
+                [canEdit]="selected.canInvite"
+                [timeZone]="selected.timeZoneId"
+              />
             }
           }
           @case ('people') {

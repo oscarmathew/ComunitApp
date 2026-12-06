@@ -192,3 +192,16 @@ titulars i finalitzar-ne els períodes, conservant l'històric. L'alta també ad
 la data final per incorporar períodes antics ja tancats sense alterar el període
 vigent. La data final és
 l'últim dia inclòs. Les altes de persones i de comptes continuen sent fluxos separats.
+
+### Rectificació de titularitats
+
+Des de **Finques → Titularitats → Rectifica**, l'administrador local pot corregir
+persona i dates amb motiu obligatori. L'original es conserva marcat com a
+rectificat, i **Historial de rectificacions** mostra autor, instant, motiu i
+instantànies. Vegeu [ADR 0010](docs/adr/0010-rectificacio-titularitats.md).
+
+Cal aplicar `20261206054246_OwnershipCorrections` i actualitzar l'API i el frontend
+conjuntament. Els clients anteriors no interpreten `IsSuperseded`; les futures
+consultes de titularitat efectiva han d'excloure aquests originals rectificats.
+La migració preserva els registres previs. El rollback es rebutja si ja hi ha
+rectificacions, per evitar perdre auditoria o restaurar una exclusió incompatible.

@@ -107,6 +107,8 @@ public sealed class PostgresSessionTests
                     new { personId = Guid.NewGuid(), validFrom = "2026-01-01" }),
                 (HttpMethod.Put, $"/api/communities/{communities[index]}/properties/{Guid.NewGuid()}/ownerships/{Guid.NewGuid()}/end",
                     new { validTo = "2026-02-01", version = 1 }),
+                (HttpMethod.Post, $"/api/communities/{communities[index]}/properties/{Guid.NewGuid()}/ownerships/{Guid.NewGuid()}/corrections",
+                    new { personId = Guid.NewGuid(), validFrom = "2026-01-01", validTo = (string?)null, reason = "Correct entry", version = 1 }),
                 (HttpMethod.Post, "/api/session/logout", new { }),
             };
             foreach (var write in writes)
@@ -178,6 +180,23 @@ public sealed class PostgresSessionTests
                 new { personId, validFrom = "2019-01-01", validTo = "2020-01-01" });
             Assert.Equal(HttpStatusCode.Conflict, overlappingHistory.StatusCode);
             Assert.Equal(2, (await client.GetFromJsonAsync<JsonElement[]>(ownershipPath))!.Length);
+            var correctionPath = ownershipPath + "/" + historicalId + "/corrections";
+            var correctionInput = new { personId, validFrom = "2020-01-02", validTo = "2025-12-31", reason = "Correct start date", version = 1 };
+            using var blankReason = await SendWithCsrfAsync(client, correctionPath, correctionInput with { reason = "  " });
+            Assert.Equal(HttpStatusCode.BadRequest, blankReason.StatusCode);
+            using var corrected = await SendWithCsrfAsync(client, correctionPath, correctionInput);
+            Assert.Equal(HttpStatusCode.Created, corrected.StatusCode);
+            var replacementId = (await corrected.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            var preserved = await client.GetFromJsonAsync<JsonElement>(ownershipPath + "/" + historicalId);
+            Assert.True(preserved.GetProperty("isSuperseded").GetBoolean());
+            Assert.Equal("2020-01-01", preserved.GetProperty("validFrom").GetString());
+            using var duplicateCorrection = await SendWithCsrfAsync(client, correctionPath, correctionInput);
+            Assert.Equal(HttpStatusCode.Conflict, duplicateCorrection.StatusCode);
+            var correctionLog = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(ownershipPath + "/corrections"))!);
+            Assert.Equal("Correct start date", correctionLog.GetProperty("reason").GetString());
+            Assert.Equal(replacementId, correctionLog.GetProperty("replacementOwnershipId").GetGuid());
+            using var crossCorrection = await SendWithCsrfAsync(client, crossPath + propertyId + "/ownerships/" + historicalId + "/corrections", correctionInput);
+            Assert.Equal(HttpStatusCode.NotFound, crossCorrection.StatusCode);
             using var crossOwnership = await client.GetAsync(crossPath + propertyId + "/ownerships/" + ownershipId);
             Assert.Equal(HttpStatusCode.NotFound, crossOwnership.StatusCode);
             using var invalidEnd = await SendWithCsrfAsync(client, ownershipPath + "/" + ownershipId + "/end",
@@ -220,6 +239,10 @@ public sealed class PostgresSessionTests
                 Assert.Equal(communities[index], Assert.Single(invitedRows!).GetProperty("id").GetGuid());
                 using var memberOwnership = await invited.GetAsync(ownershipPath);
                 Assert.Equal(HttpStatusCode.NotFound, memberOwnership.StatusCode);
+                using var memberCorrectionLog = await invited.GetAsync(ownershipPath + "/corrections");
+                Assert.Equal(HttpStatusCode.NotFound, memberCorrectionLog.StatusCode);
+                using var memberCorrection = await SendWithCsrfAsync(invited, correctionPath, correctionInput);
+                Assert.Equal(HttpStatusCode.NotFound, memberCorrection.StatusCode);
                 using var memberInvitation = await SendWithCsrfAsync(invited,
                     $"/api/communities/{communities[index]}/invitations", new { email = emails[1] });
                 Assert.Equal(HttpStatusCode.Forbidden, memberInvitation.StatusCode);
@@ -242,6 +265,8 @@ public sealed class PostgresSessionTests
         Assert.Equal(HttpStatusCode.OK, globalDetails.StatusCode);
         using var globalOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/ownerships");
         Assert.Equal(HttpStatusCode.NotFound, globalOwnerships.StatusCode);
+        using var globalCorrections = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/ownerships/corrections");
+        Assert.Equal(HttpStatusCode.NotFound, globalCorrections.StatusCode);
 
         using var createdCommunity = await SendWithCsrfAsync(globalClient, "/api/communities",
             new { name = "Created community", timeZoneId = "Europe/Madrid" });

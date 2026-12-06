@@ -217,3 +217,31 @@ No s'han alterat permisos ni esquema; l'exclusió GiST manté les garanties.
 Proves locals: 40 unitàries, 26 API/arquitectura/PostgreSQL, 25 Angular;
 build i recorregut en navegador d'escriptori i mòbil correctes.
 Les rectificacions de períodes existents continuen pendents.
+
+## Rectificacions implementades
+
+L'usuari ha aprovat el flux de rectificació amb motiu obligatori, conservació
+de dades originals, actor/instant i controls de versions i solapaments.
+OwnershipService.CorrectAsync crea un substitut; el repositori marca l'original,
+insereix el substitut i l'auditoria en una sola transacció. Les fallades
+reverteixen tot. OwnershipCorrection és immutable, amb instantànies dels noms
+i de la data final inicial del substitut. L'original conserva persona, dates
+i auditoria; només canvien IsSuperseded i Version.
+
+La migració OwnershipCorrections afegeix auditoria i FK compostes per finca,
+i transforma l'exclusió en parcial: WHERE NOT IsSuperseded. No incloure originals
+rectificats en futures consultes de titularitat efectiva ni càlculs. Els clients
+anteriors s'han d'actualitzar juntament amb l'API. Rollback bloquejat si hi ha
+rectificacions per preservar dades. ADR 0010, README i matriu de conformitat
+recullen els contractes.
+
+La UI incorpora Rectifica i Historial de rectificacions en modes excloents.
+Mostra motiu, autor, instant en zona de comunitat i dades anteriors/rectificades.
+El selector preemplenat reté la persona original encara que no sigui a la pàgina
+actual. Dates/selector i cancel·lació segueixen ZardUI. Zona no reconeguda pel
+navegador: fallback explícit UTC, provat.
+
+Proves locals: 45 unitàries, 30 API/arquitectura/PostgreSQL, 28 Angular (103).
+Cobertura de rollback, dues correccions concurrents i finalització contra
+rectificació, migració amb dades anteriors i permisos. Build, model EF i
+recorregut real Chromium d'escriptori/mòbil correctes. La fase activa és la 1.

@@ -18,7 +18,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
         from item in query
         join person in Context.People on new { item.CommunityId, Id = item.PersonId } equals new { person.CommunityId, person.Id }
         select new OwnershipDetails(item.Id, item.PropertyId, item.PersonId, person.Name, item.ValidFrom, item.ValidTo,
-            item.Version, item.CreatedByUserId, item.CreatedAt, item.EndedByUserId, item.EndedAt);
+            item.Version, item.CreatedByUserId, item.CreatedAt, item.EndedByUserId, item.EndedAt, item.IsSuperseded);
 
     public async Task<IReadOnlyList<OwnershipDetails>> ListAsAdministratorAsync(Guid communityId, Guid propertyId,
         Guid userId, PageQuery page, CancellationToken cancellationToken)
@@ -31,7 +31,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
             .Skip(page.Offset).Take(page.PageSize)
             .Select(row => new OwnershipDetails(row.Ownership.Id, row.Ownership.PropertyId, row.Ownership.PersonId,
                 row.Person.Name, row.Ownership.ValidFrom, row.Ownership.ValidTo, row.Ownership.Version,
-                row.Ownership.CreatedByUserId, row.Ownership.CreatedAt, row.Ownership.EndedByUserId, row.Ownership.EndedAt))
+                row.Ownership.CreatedByUserId, row.Ownership.CreatedAt, row.Ownership.EndedByUserId, row.Ownership.EndedAt, row.Ownership.IsSuperseded))
             .ToListAsync(cancellationToken);
     }
 
@@ -42,6 +42,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
 
     public async Task<WriteStatus> AddAsAdministratorAsync(Ownership ownership, Guid userId, CancellationToken cancellationToken)
     {
+        if (ownership.IsSuperseded) throw new DomainRuleException("ownership.superseded");
         if (ownership.CreatedByUserId != userId) throw new ArgumentException("Ownership actor must match the administrator.");
         try
         {
@@ -70,7 +71,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
         if (input.Version < 1 || input.Version == long.MaxValue) throw new DomainRuleException("version.invalid");
         if (endedAt.Offset != TimeSpan.Zero) throw new DomainRuleException("ownership.audit.invalid");
         var query = Authorized(communityId, propertyId, userId).Where(item => item.Id == ownershipId);
-        var changed = await query.Where(item => item.Version == input.Version && item.ValidTo == null &&
+        var changed = await query.Where(item => item.Version == input.Version && !item.IsSuperseded && item.ValidTo == null &&
             input.ValidTo >= item.ValidFrom && endedAt >= item.CreatedAt).ExecuteUpdateAsync(update => update
                 .SetProperty(item => item.ValidTo, input.ValidTo)
                 .SetProperty(item => item.EndedByUserId, userId)
@@ -79,4 +80,56 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
         if (changed != 0) return WriteStatus.Updated;
         return await query.AnyAsync(cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
     }
+    public async Task<WriteStatus> CorrectAsAdministratorAsync(Ownership replacement, Guid originalOwnershipId, long originalVersion,
+        string reason, Guid userId, CancellationToken cancellationToken)
+    {
+        if (!OwnershipCorrection.ValidReason(reason)) throw new DomainRuleException("ownership.correction.reason.invalid");
+        if (originalVersion < 1 || originalVersion == long.MaxValue) throw new DomainRuleException("version.invalid");
+        await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        var original = Authorized(replacement.CommunityId, replacement.PropertyId, userId).Where(item => item.Id == originalOwnershipId);
+        var changed = await original.Where(item => !item.IsSuperseded && item.Version == originalVersion &&
+            item.CreatedAt <= replacement.CreatedAt && (item.EndedAt == null || item.EndedAt <= replacement.CreatedAt)).ExecuteUpdateAsync(update => update
+                .SetProperty(item => item.IsSuperseded, true)
+                .SetProperty(item => item.Version, item => item.Version + 1), cancellationToken);
+        if (changed == 0) return await original.AnyAsync(cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
+        var status = await AddAsAdministratorAsync(replacement, userId, cancellationToken);
+        if (status != WriteStatus.Updated) return status;
+        var originalDetails = await GetAsAdministratorAsync(replacement.CommunityId, replacement.PropertyId, originalOwnershipId, userId, cancellationToken);
+        var replacementDetails = await GetAsAdministratorAsync(replacement.CommunityId, replacement.PropertyId, replacement.Id, userId, cancellationToken);
+        if (originalDetails is null || replacementDetails is null) return WriteStatus.NotFound;
+        var audit = new OwnershipCorrection(replacement.CommunityId, Guid.NewGuid(), replacement.PropertyId,
+            originalOwnershipId, replacement.Id, originalVersion, reason, userId, replacement.CreatedAt,
+            originalDetails.PersonName, replacementDetails.PersonName, replacement.ValidTo);
+        var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "OwnershipCorrections" ("CommunityId", "Id", "PropertyId", "OriginalOwnershipId", "ReplacementOwnershipId",
+                "OriginalVersion", "Reason", "CorrectedByUserId", "CorrectedAt", "OriginalPersonName", "ReplacementPersonName", "ReplacementValidTo")
+            SELECT {audit.CommunityId}, {audit.Id}, {audit.PropertyId}, {audit.OriginalOwnershipId}, {audit.ReplacementOwnershipId},
+                {audit.OriginalVersion}, {audit.Reason}, {audit.CorrectedByUserId}, {audit.CorrectedAt},
+                {audit.OriginalPersonName}, {audit.ReplacementPersonName}, {audit.ReplacementValidTo}
+            WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {audit.CommunityId}
+                AND "UserId" = {userId} AND "IsAdministrator")
+            """, cancellationToken);
+        if (inserted == 0) return WriteStatus.NotFound;
+        await transaction.CommitAsync(cancellationToken);
+        return WriteStatus.Updated;
+    }
+
+    public async Task<IReadOnlyList<OwnershipCorrectionDetails>> ListCorrectionsAsAdministratorAsync(Guid communityId, Guid propertyId,
+        Guid userId, PageQuery page, CancellationToken cancellationToken)
+    {
+        var query = from correction in Context.OwnershipCorrections.AsNoTracking()
+            where correction.CommunityId == communityId && correction.PropertyId == propertyId &&
+                Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator)
+            join original in Context.Ownerships on new { correction.CommunityId, Id = correction.OriginalOwnershipId } equals new { original.CommunityId, original.Id }
+            join replacement in Context.Ownerships on new { correction.CommunityId, Id = correction.ReplacementOwnershipId } equals new { replacement.CommunityId, replacement.Id }
+            join actor in Context.Users on correction.CorrectedByUserId equals actor.Id
+            select new { Correction = correction, Original = original, Replacement = replacement, Actor = actor };
+        if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(row => row.Correction.Reason.Contains(page.Search));
+        return await query.OrderByDescending(row => row.Correction.CorrectedAt).ThenBy(row => row.Correction.Id)
+            .Skip(page.Offset).Take(page.PageSize).Select(row => new OwnershipCorrectionDetails(row.Correction.Id,
+                row.Original.Id, row.Replacement.Id, row.Correction.OriginalPersonName, row.Original.ValidFrom, row.Original.ValidTo,
+                row.Correction.ReplacementPersonName, row.Replacement.ValidFrom, row.Correction.ReplacementValidTo, row.Correction.Reason,
+                row.Correction.CorrectedByUserId, row.Actor.UserName, row.Correction.CorrectedAt)).ToListAsync(cancellationToken);
+    }
+
 }

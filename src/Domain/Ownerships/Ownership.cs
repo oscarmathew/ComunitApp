@@ -32,13 +32,21 @@ public sealed class Ownership
     public DateTimeOffset CreatedAt { get; private set; }
     public Guid? EndedByUserId { get; private set; }
     public DateTimeOffset? EndedAt { get; private set; }
+    public bool IsSuperseded { get; private set; }
     public long Version { get; private set; } = 1;
 
     public static bool ValidStart(DateOnly date) => date != default;
     public static bool ValidEnd(DateOnly start, DateOnly end) => ValidStart(end) && end >= start;
 
+    public void Supersede()
+    {
+        if (IsSuperseded) throw new DomainRuleException("ownership.superseded");
+        IsSuperseded = true;
+    }
+
     public void End(DateOnly validTo, Guid endedByUserId, DateTimeOffset endedAt)
     {
+        if (IsSuperseded) throw new DomainRuleException("ownership.superseded");
         if (ValidTo.HasValue) throw new DomainRuleException("ownership.ended");
         if (!ValidEnd(ValidFrom, validTo)) throw new DomainRuleException("ownership.end.invalid");
         if (endedByUserId == Guid.Empty || endedAt.Offset != TimeSpan.Zero || endedAt < CreatedAt)

@@ -134,3 +134,77 @@ it('blocks historical registration with a final date before the initial date', a
   expect(save.disabled).toBe(true);
   expect(post).not.toHaveBeenCalled();
 });
+
+it('requires a changed value and a reason before submitting a correction with the original version', async () => {
+  const { click, fill, root, post, fixture } = await setup([record]);
+  await click('Rectifica');
+  expect(root.querySelector('#ownership-to')).toBeNull();
+  expect(root.querySelector<HTMLInputElement>('#ownership-from')?.value).toBe('2026-01-01');
+  await fill('#ownership-from', '2026-01-02');
+  const save = () =>
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Desa la rectificació',
+    )!;
+  expect(save().disabled).toBe(true);
+  const reason = root.querySelector<HTMLTextAreaElement>('#ownership-correction-reason')!;
+  reason.value = 'Correct start date';
+  reason.dispatchEvent(new Event('input'));
+  await fixture.whenStable();
+  await click('Desa la rectificació');
+  expect(post).toHaveBeenCalledWith(
+    '/api/communities/community-a/properties/property-a/ownerships/ownership-a/corrections',
+    {
+      personId: 'person-a',
+      validFrom: '2026-01-02',
+      validTo: null,
+      reason: 'Correct start date',
+      version: 3,
+    },
+  );
+  expect(root.querySelector('#ownership-correction-reason')).toBeNull();
+});
+
+it('offers no mutations for superseded records and can cancel a correction without writing', async () => {
+  const { click, post, root } = await setup([{ ...record, isSuperseded: true }]);
+  expect(root.querySelector('tbody')?.textContent).toContain('Rectificada');
+  expect(
+    [...root.querySelectorAll('button')].some((button) =>
+      ['Rectifica', 'Finalitza'].includes(button.textContent?.trim() ?? ''),
+    ),
+  ).toBe(false);
+  await click('Afegeix un titular');
+  await click('Cancel·la');
+  expect(post).not.toHaveBeenCalled();
+});
+
+it('shows correction audit snapshots in a read-only history view', async () => {
+  const { get, click, root, post, fixture } = await setup([record]);
+  fixture.componentRef.setInput('timeZone', 'W. Europe Standard Time');
+  get.mockResolvedValueOnce([
+    {
+      id: 'correction-a',
+      originalOwnershipId: 'original',
+      replacementOwnershipId: 'replacement',
+      originalPersonName: 'Anna',
+      originalValidFrom: '2025-01-01',
+      originalValidTo: null,
+      replacementPersonName: 'Bernat',
+      replacementValidFrom: '2025-01-02',
+      replacementValidTo: null,
+      reason: 'Wrong owner recorded',
+      correctedByName: 'admin@example.test',
+      correctedAt: '2026-12-06T12:00:00Z',
+    },
+  ]);
+  await click('Historial de rectificacions');
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/communities/community-a/properties/property-a/ownerships/corrections?page=1&pageSize=50',
+  );
+  expect(root.textContent).toContain('Wrong owner recorded');
+  expect(root.textContent).toContain('Anna');
+  expect(root.textContent).toContain('Bernat');
+  expect(root.textContent).toContain('admin@example.test');
+  expect(root.textContent).toContain('UTC');
+  expect(root.querySelector('#ownership-correction-reason')).toBeNull();
+  expect(post).not.toHaveBeenCalled();
+});

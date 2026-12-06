@@ -1,7 +1,17 @@
 /// <reference types="@angular/localize" />
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  LOCALE_ID,
+  output,
+  signal,
+  untracked,
+} from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from './api-error';
 import { SessionService } from './session.service';
@@ -15,7 +25,23 @@ interface OwnershipDetails {
   validFrom: string;
   validTo: string | null;
   version: number;
+  isSuperseded?: boolean;
 }
+interface OwnershipCorrectionDetails {
+  id: string;
+  originalOwnershipId: string;
+  replacementOwnershipId: string;
+  originalPersonName: string;
+  originalValidFrom: string;
+  originalValidTo: string | null;
+  replacementPersonName: string;
+  replacementValidFrom: string;
+  replacementValidTo: string | null;
+  reason: string;
+  correctedByName: string | null;
+  correctedAt: string;
+}
+
 interface PersonOption {
   id: string;
   name: string;
@@ -30,9 +56,42 @@ export class Ownerships {
   readonly communityId = input.required<string>();
   readonly propertyId = input.required<string>();
   readonly propertyName = input.required<string>();
+  readonly timeZone = input('UTC');
   readonly back = output<void>();
   private readonly session = inject(SessionService);
-  protected readonly mode = signal<'list' | 'create' | 'end'>('list');
+  private readonly locale = inject(LOCALE_ID);
+  private readonly auditClock = computed(() => {
+    const zone = this.timeZone() || 'UTC';
+    const options: Intl.DateTimeFormatOptions = {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    };
+    try {
+      return {
+        zone,
+        formatter: new Intl.DateTimeFormat(this.locale, { ...options, timeZone: zone }),
+      };
+    } catch {
+      return {
+        zone: 'UTC',
+        formatter: new Intl.DateTimeFormat(this.locale, { ...options, timeZone: 'UTC' }),
+      };
+    }
+  });
+  protected readonly auditTimeZone = computed(() => this.auditClock().zone);
+  protected readonly corrections = signal<OwnershipCorrectionDetails[]>([]);
+  protected readonly historyPage = signal(1);
+  protected readonly correcting = signal<OwnershipDetails | null>(null);
+  protected readonly correctionReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(1000)],
+  });
+  protected readonly administrationLabel = $localize`Compte d’administració`;
+
+  protected readonly mode = signal<'list' | 'create' | 'end' | 'correct' | 'history'>('list');
   protected readonly ownerships = signal<OwnershipDetails[]>([]);
   protected readonly ending = signal<OwnershipDetails | null>(null);
   protected readonly people = signal<PersonOption[]>([]);
@@ -129,18 +188,22 @@ export class Ownerships {
     void this.loadPeople();
   }
 
-  private async loadPeople(): Promise<void> {
+  private async loadPeople(selection?: PersonOption): Promise<void> {
     const request = ++this.peopleRequest;
     const community = this.communityId();
     this.loadingPeople.set(true);
     this.people.set([]);
-    this.createForm.controls.personId.reset();
+    if (!selection) this.createForm.controls.personId.reset();
     try {
       const people = await this.session.get<PersonOption[]>(
         `/api/communities/${community}/people?page=${this.peoplePage()}&pageSize=50&search=${encodeURIComponent(this.peopleSearch)}`,
       );
       if (request === this.peopleRequest && community === this.communityId())
-        this.people.set(people);
+        this.people.set(
+          selection && !people.some((person) => person.id === selection.id)
+            ? [...people, selection]
+            : people,
+        );
     } catch {
       if (request === this.peopleRequest)
         this.message.set($localize`No s’han pogut carregar les persones.`);
@@ -160,6 +223,9 @@ export class Ownerships {
     this.message.set('');
     this.mode.set('list');
     this.ending.set(null);
+    this.correcting.set(null);
+    this.correctionReason.reset();
+    this.corrections.set([]);
     this.createForm.reset();
     this.endForm.reset();
     ++this.peopleRequest;
@@ -171,31 +237,121 @@ export class Ownerships {
     return !!validTo && validTo < validFrom;
   }
 
+  protected get invalidCorrection(): boolean {
+    if (this.mode() !== 'correct') return false;
+    const old = this.correcting();
+    const values = this.createForm.getRawValue();
+    return (
+      !old ||
+      this.correctionReason.invalid ||
+      !this.correctionReason.value.trim() ||
+      (old.personId === values.personId &&
+        old.validFrom === values.validFrom &&
+        old.validTo === (values.validTo || null))
+    );
+  }
+
+  protected correct(ownership: OwnershipDetails): void {
+    if (ownership.isSuperseded) return;
+    this.cancel();
+    this.correcting.set(ownership);
+    this.mode.set('correct');
+    this.createForm.setValue({
+      personId: ownership.personId,
+      validFrom: ownership.validFrom,
+      validTo: ownership.validTo ?? '',
+    });
+    this.peopleSearch = '';
+    this.personSearch.reset();
+    this.peoplePage.set(1);
+    void this.loadPeople({ id: ownership.personId, name: ownership.personName });
+  }
+
+  protected auditTime(value: string): string {
+    return this.auditClock().formatter.format(new Date(value));
+  }
+
+  protected history(): void {
+    this.cancel();
+    this.mode.set('history');
+    this.historyPage.set(1);
+    void this.loadHistory();
+  }
+
+  protected historyPageChange(delta: number): void {
+    this.historyPage.update((page) => Math.max(1, page + delta));
+    void this.loadHistory();
+  }
+
+  private async loadHistory(): Promise<void> {
+    const request = ++this.request;
+    const community = this.communityId();
+    const property = this.propertyId();
+    this.loading.set(true);
+    this.corrections.set([]);
+    try {
+      const rows = await this.session.get<OwnershipCorrectionDetails[]>(
+        this.path() + `/corrections?page=${this.historyPage()}&pageSize=50`,
+      );
+      if (
+        request === this.request &&
+        community === this.communityId() &&
+        property === this.propertyId()
+      )
+        this.corrections.set(rows);
+    } catch {
+      if (request === this.request)
+        this.message.set($localize`No s’ha pogut carregar l’historial de rectificacions.`);
+    } finally {
+      if (request === this.request) this.loading.set(false);
+    }
+  }
+
+  protected returnToList(): void {
+    this.cancel();
+    void this.load();
+  }
+
   protected async save(): Promise<void> {
     if (
       this.busy() ||
       this.createForm.invalid ||
       this.invalidCreatePeriod ||
-      this.mode() !== 'create'
+      this.invalidCorrection ||
+      (this.mode() !== 'create' && this.mode() !== 'correct')
     )
       return;
+    const correction = this.correcting();
     const community = this.communityId();
     const property = this.propertyId();
     this.busy.set(true);
     this.message.set('');
     try {
       const values = this.createForm.getRawValue();
-      await this.session.post(this.path(), { ...values, validTo: values.validTo || null });
+      const body = { ...values, validTo: values.validTo || null };
+      if (correction)
+        await this.session.post(this.path() + `/${correction.id}/corrections`, {
+          ...body,
+          reason: this.correctionReason.value.trim(),
+          version: correction.version,
+        });
+      else await this.session.post(this.path(), body);
       if (community !== this.communityId() || property !== this.propertyId()) return;
       this.cancel();
       this.page.set(1);
       await this.load();
-      this.message.set($localize`Titularitat registrada.`);
+      this.message.set(
+        correction
+          ? $localize`Rectificació registrada. Es conserven les dades originals.`
+          : $localize`Titularitat registrada.`,
+      );
     } catch (error) {
       if (community !== this.communityId() || property !== this.propertyId()) return;
       this.message.set(
         error instanceof HttpErrorResponse && error.status === 409
-          ? $localize`Aquesta persona ja té un període de titularitat que se superposa. Revisa l’històric abans de tornar-la a afegir.`
+          ? correction
+            ? $localize`Les dades han canviat o el període se superposa. Recarrega i revisa l’històric abans de rectificar.`
+            : $localize`Aquesta persona ja té un període de titularitat que se superposa. Revisa l’històric abans de tornar-la a afegir.`
           : apiErrorMessage(
               error,
               $localize`No s’ha pogut registrar la titularitat. Revisa la persona, la data i els permisos.`,

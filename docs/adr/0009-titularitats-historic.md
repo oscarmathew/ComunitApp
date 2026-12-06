@@ -25,7 +25,8 @@ La finalització registra la data final amb la versió llegida. No modifica la
 persona, la finca ni la data inicial. Una titularitat finalitzada no es torna
 a obrir ni se sobreescriu. No s'exposa una operació d'esborrat.
 
-El mateix vincle comunitat/finca/persona no pot tenir períodes superposats.
+El mateix vincle comunitat/finca/persona no pot tenir períodes superposats
+entre registres no rectificats.
 Aquesta regla no impedeix que persones diferents siguin copropietàries de la
 mateixa finca. PostgreSQL aplica una exclusió GiST amb daterange inclusiu i
 btree_gist, també sota insercions concurrents. Els períodes consecutius poden
@@ -49,8 +50,8 @@ mateixa actualització atòmica. Per a les dues operacions actuals, aquests camp
 conserven tots els canvis del període. En una alta amb data final, els dos
 parells d'auditoria corresponen al compte i instant actuals de registre i es
 desen en la mateixa inserció. No representen l'instant històric de transmissió
-de la propietat, expressat per les dates civils. Les futures rectificacions requeriran
-un registre addicional traçable abans d'habilitar-ne el flux.
+de la propietat, expressat per les dates civils. Les rectificacions utilitzen un registre addicional traçable i una substitució
+segons l’[ADR 0010](0010-rectificacio-titularitats.md).
 
 La titularitat no crea comptes ni vincula automàticament correus amb usuaris.
 Els percentatges de copropietat, els coeficients, els drets de vot, l'usdefruit,

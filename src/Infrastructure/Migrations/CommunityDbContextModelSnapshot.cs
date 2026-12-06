@@ -164,6 +164,11 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.Property<Guid?>("EndedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("IsSuperseded")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<Guid>("PersonId")
                         .HasColumnType("uuid");
 
@@ -197,6 +202,74 @@ namespace ComunitApp.Infrastructure.Migrations
                             t.HasCheckConstraint("CK_Ownerships_Audit", "(\"ValidTo\" IS NULL AND \"EndedByUserId\" IS NULL AND \"EndedAt\" IS NULL) OR (\"ValidTo\" IS NOT NULL AND \"EndedByUserId\" IS NOT NULL AND \"EndedAt\" IS NOT NULL AND \"EndedAt\" >= \"CreatedAt\")");
 
                             t.HasCheckConstraint("CK_Ownerships_Period", "\"ValidTo\" IS NULL OR \"ValidTo\" >= \"ValidFrom\"");
+                        });
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Ownerships.OwnershipCorrection", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CorrectedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CorrectedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OriginalOwnershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OriginalPersonName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<long>("OriginalVersion")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("ReplacementOwnershipId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ReplacementPersonName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateOnly?>("ReplacementValidTo")
+                        .HasColumnType("date");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CorrectedByUserId");
+
+                    b.HasIndex("CommunityId", "OriginalOwnershipId")
+                        .IsUnique();
+
+                    b.HasIndex("CommunityId", "ReplacementOwnershipId")
+                        .IsUnique();
+
+                    b.HasIndex("CommunityId", "PropertyId", "OriginalOwnershipId");
+
+                    b.HasIndex("CommunityId", "PropertyId", "ReplacementOwnershipId");
+
+                    b.HasIndex("CommunityId", "PropertyId", "CorrectedAt", "Id");
+
+                    b.ToTable("OwnershipCorrections", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_OwnershipCorrections_Original", "\"OriginalOwnershipId\" <> \"ReplacementOwnershipId\" AND \"OriginalVersion\" > 0");
+
+                            t.HasCheckConstraint("CK_OwnershipCorrections_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
                         });
                 });
 
@@ -506,6 +579,29 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasOne("ComunitApp.Domain.Communities.Property", null)
                         .WithMany()
                         .HasForeignKey("CommunityId", "PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Ownerships.OwnershipCorrection", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CorrectedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Ownerships.Ownership", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PropertyId", "OriginalOwnershipId")
+                        .HasPrincipalKey("CommunityId", "PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Ownerships.Ownership", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PropertyId", "ReplacementOwnershipId")
+                        .HasPrincipalKey("CommunityId", "PropertyId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

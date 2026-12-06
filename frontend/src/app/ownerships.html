@@ -22,6 +22,16 @@
                 z-button
                 zType="outline"
                 type="button"
+                [zDisabled]="busy()"
+                (click)="history()"
+                i18n
+              >
+                Historial de rectificacions
+              </button>
+              <button
+                z-button
+                zType="outline"
+                type="button"
                 [zDisabled]="loading() || busy()"
                 (click)="reload()"
                 i18n
@@ -46,7 +56,10 @@
               @for (ownership of ownerships(); track ownership.id) {
                 <z-card zSize="sm"
                   ><z-card-header
-                    ><h4 class="font-medium">{{ ownership.personName }}</h4></z-card-header
+                    ><h4 class="font-medium">{{ ownership.personName }}</h4>
+                    @if (ownership.isSuperseded) {
+                      <z-badge zType="secondary" i18n>Rectificada</z-badge>
+                    }</z-card-header
                   ><z-card-content>
                     <dl class="grid grid-cols-2 gap-3 text-sm">
                       <div>
@@ -65,7 +78,7 @@
                       </div>
                     </dl>
                   </z-card-content>
-                  @if (!ownership.validTo) {
+                  @if (!ownership.validTo && !ownership.isSuperseded) {
                     <z-card-footer
                       ><button
                         z-button
@@ -76,6 +89,20 @@
                         i18n
                       >
                         Finalitza
+                      </button></z-card-footer
+                    >
+                  }
+                  @if (!ownership.isSuperseded) {
+                    <z-card-footer
+                      ><button
+                        z-button
+                        zType="outline"
+                        type="button"
+                        class="w-full"
+                        (click)="correct(ownership)"
+                        i18n
+                      >
+                        Rectifica
                       </button></z-card-footer
                     >
                   }
@@ -102,7 +129,12 @@
                 <tbody z-table-body>
                   @for (ownership of ownerships(); track ownership.id) {
                     <tr z-table-row>
-                      <td z-table-cell class="font-medium">{{ ownership.personName }}</td>
+                      <td z-table-cell class="font-medium">
+                        {{ ownership.personName }}
+                        @if (ownership.isSuperseded) {
+                          <z-badge zType="secondary" class="ml-2" i18n>Rectificada</z-badge>
+                        }
+                      </td>
                       <td z-table-cell class="whitespace-nowrap">
                         {{ ownership.validFrom | civilDate }}
                       </td>
@@ -114,7 +146,19 @@
                         }
                       </td>
                       <td z-table-cell class="text-right">
-                        @if (!ownership.validTo) {
+                        @if (!ownership.isSuperseded) {
+                          <button
+                            z-button
+                            zType="ghost"
+                            zSize="sm"
+                            type="button"
+                            (click)="correct(ownership)"
+                            i18n
+                          >
+                            Rectifica
+                          </button>
+                        }
+                        @if (!ownership.validTo && !ownership.isSuperseded) {
                           <button
                             z-button
                             zType="ghost"
@@ -173,10 +217,17 @@
         >
       </z-card>
     }
-    @case ('create') {
+    @default {
       <z-card class="max-w-2xl"
-        ><z-card-header
-          ><h3 class="font-semibold" i18n>Afegeix un titular</h3>
+        ><z-card-header>
+          @if (mode() === 'correct') {
+            <h3 class="font-semibold" i18n>Rectifica la titularitat</h3>
+            <p class="text-sm text-muted-foreground" i18n>
+              Es conservarà el registre original i se’n crearà un de substitutiu.
+            </p>
+          } @else {
+            <h3 class="font-semibold" i18n>Afegeix un titular</h3>
+          }
           <p class="text-sm text-muted-foreground" i18n>
             Selecciona una persona de la comunitat i indica la data d’inici de la seva titularitat.
           </p></z-card-header
@@ -286,14 +337,40 @@
               }
             </z-field>
             <div class="flex flex-wrap gap-2">
+              @if (mode() === 'correct') {
+                <z-field class="w-full"
+                  ><label z-field-label for="ownership-correction-reason" i18n
+                    >Motiu de la rectificació</label
+                  ><textarea
+                    z-textarea
+                    id="ownership-correction-reason"
+                    [formControl]="correctionReason"
+                    maxlength="1000"
+                    required
+                    aria-describedby="ownership-correction-help"
+                  ></textarea>
+                  <p z-field-description id="ownership-correction-help" i18n>
+                    Explica què s’ha de corregir. Màxim 1.000 caràcters.
+                  </p></z-field
+                >
+              }
               <button
                 z-button
                 type="submit"
                 [zLoading]="busy()"
-                [zDisabled]="busy() || loadingPeople() || createForm.invalid || invalidCreatePeriod"
-                i18n
+                [zDisabled]="
+                  busy() ||
+                  loadingPeople() ||
+                  createForm.invalid ||
+                  invalidCreatePeriod ||
+                  invalidCorrection
+                "
               >
-                Desa la titularitat</button
+                @if (mode() === 'correct') {
+                  <span i18n>Desa la rectificació</span>
+                } @else {
+                  <span i18n>Desa la titularitat</span>
+                }</button
               ><button
                 z-button
                 zType="outline"
@@ -308,6 +385,89 @@
           </form>
         </z-card-content></z-card
       >
+    }
+    @case ('history') {
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-semibold" i18n>Historial de rectificacions</h3>
+          <button z-button zType="outline" type="button" (click)="returnToList()" i18n>
+            Torna a titularitats
+          </button>
+        </div>
+        @if (loading()) {
+          <p role="status" i18n>Carregant…</p>
+        }
+        @for (event of corrections(); track event.id) {
+          <z-card
+            ><z-card-header
+              ><h4 class="font-medium">
+                {{ auditTime(event.correctedAt) }} · {{ auditTimeZone() }}
+              </h4>
+              <p class="text-sm text-muted-foreground">
+                <span i18n>Registrat per</span> {{ event.correctedByName || administrationLabel }}
+              </p></z-card-header
+            ><z-card-content class="space-y-4">
+              <dl class="grid gap-4 sm:grid-cols-2">
+                <div class="min-w-0">
+                  <dt class="text-sm text-muted-foreground" i18n>Dades originals</dt>
+                  <dd class="mt-1 break-words font-medium">{{ event.originalPersonName }}</dd>
+                  <dd class="mt-1 text-sm">
+                    {{ event.originalValidFrom | civilDate }} —
+                    @if (event.originalValidTo) {
+                      {{ event.originalValidTo | civilDate }}
+                    } @else {
+                      <span i18n>Sense data final</span>
+                    }
+                  </dd>
+                </div>
+                <div class="min-w-0">
+                  <dt class="text-sm text-muted-foreground" i18n>Dades rectificades</dt>
+                  <dd class="mt-1 break-words font-medium">{{ event.replacementPersonName }}</dd>
+                  <dd class="mt-1 text-sm">
+                    {{ event.replacementValidFrom | civilDate }} —
+                    @if (event.replacementValidTo) {
+                      {{ event.replacementValidTo | civilDate }}
+                    } @else {
+                      <span i18n>Sense data final</span>
+                    }
+                  </dd>
+                </div>
+              </dl>
+              <div class="border-t pt-4">
+                <p class="text-sm text-muted-foreground" i18n>Motiu</p>
+                <p class="mt-1 whitespace-pre-wrap break-all text-sm">{{ event.reason }}</p>
+              </div>
+            </z-card-content></z-card
+          >
+        } @empty {
+          @if (!loading()) {
+            <p class="py-8 text-sm text-muted-foreground" i18n>
+              Encara no s’han registrat rectificacions.
+            </p>
+          }
+        }
+        <div class="flex justify-end gap-2">
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="loading() || historyPage() === 1"
+            (click)="historyPageChange(-1)"
+            i18n
+          >
+            Anterior</button
+          ><button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="loading() || corrections().length < 50"
+            (click)="historyPageChange(1)"
+            i18n
+          >
+            Següent
+          </button>
+        </div>
+      </div>
     }
     @case ('end') {
       @if (ending(); as ownership) {

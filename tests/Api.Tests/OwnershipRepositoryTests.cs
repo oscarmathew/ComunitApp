@@ -7,6 +7,8 @@ using ComunitApp.Infrastructure;
 using ComunitApp.Infrastructure.Identity;
 using ComunitApp.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 using Xunit;
 
@@ -109,6 +111,104 @@ public sealed class OwnershipRepositoryTests
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.IsAdministrator, false));
         Assert.Equal(WriteStatus.NotFound, await new OwnershipRepository(revoked).AddAsAdministratorAsync(new(ids.Community,
             Guid.NewGuid(), ids.OtherProperty, ids.Person, Start, ids.Admin, Now), ids.Admin, default));
+    }
+
+
+    [PostgresFact]
+    public async Task CorrectionsPreserveOriginalSnapshotsAndRollbackConflicts()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var ids = await SeedAsync(fixture);
+        var original = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start, ids.Admin, Now);
+        await using var db = fixture.Context(); var repository = new OwnershipRepository(db);
+        Assert.Equal(WriteStatus.Updated, await repository.AddAsAdministratorAsync(original, ids.Admin, default));
+        var replacement = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.OtherPerson, Start.AddDays(1), ids.Admin, Now.AddMinutes(1));
+        Assert.Equal(WriteStatus.Updated, await repository.CorrectAsAdministratorAsync(replacement, original.Id, 1, "Wrong person and date", ids.Admin, default));
+        var old = await repository.GetAsAdministratorAsync(ids.Community, ids.Property, original.Id, ids.Admin, default);
+        Assert.True(old!.IsSuperseded); Assert.Equal(ids.Person, old.PersonId); Assert.Equal(Start, old.ValidFrom);
+        Assert.Null(old.ValidTo); Assert.Equal(2, old.Version); Assert.Equal(Now, old.CreatedAt, TimeSpan.FromMilliseconds(1));
+        var audit = Assert.Single(await repository.ListCorrectionsAsAdministratorAsync(ids.Community, ids.Property, ids.Admin, new(), default));
+        Assert.Equal(original.Id, audit.OriginalOwnershipId); Assert.Equal(replacement.Id, audit.ReplacementOwnershipId);
+        Assert.Equal("Wrong person and date", audit.Reason); Assert.Equal(ids.Admin, audit.CorrectedByUserId);
+        Assert.Empty(await repository.ListCorrectionsAsAdministratorAsync(ids.OtherCommunity, ids.Property, ids.Admin, new(), default));
+        Assert.Empty(await repository.ListCorrectionsAsAdministratorAsync(ids.Community, ids.Property, ids.Member, new(), default));
+        Assert.Equal(WriteStatus.Conflict, await repository.EndAsAdministratorAsync(ids.Community, ids.Property, original.Id, ids.Admin, new(Start, 2), Now.AddMinutes(2), default));
+        Assert.Equal(WriteStatus.Updated, await repository.EndAsAdministratorAsync(ids.Community, ids.Property, replacement.Id, ids.Admin, new(Start.AddDays(2)), Now.AddMinutes(2), default));
+        // Later finalization must not rewrite the correction's snapshot of an open period.
+        Assert.Null(Assert.Single(await repository.ListCorrectionsAsAdministratorAsync(ids.Community, ids.Property, ids.Admin, new(), default)).ReplacementValidTo);
+        var overlapping = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start.AddYears(-1), ids.Admin, Now);
+        Assert.Equal(WriteStatus.Updated, await repository.AddAsAdministratorAsync(overlapping, ids.Admin, default));
+        var invalid = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start, ids.Admin, Now.AddMinutes(3));
+        Assert.Equal(WriteStatus.Conflict, await repository.CorrectAsAdministratorAsync(invalid, replacement.Id, 2, "Overlaps another period", ids.Admin, default));
+        Assert.False((await repository.GetAsAdministratorAsync(ids.Community, ids.Property, replacement.Id, ids.Admin, default))!.IsSuperseded);
+        Assert.Equal(2, (await repository.GetAsAdministratorAsync(ids.Community, ids.Property, replacement.Id, ids.Admin, default))!.Version);
+        Assert.Null(await repository.GetAsAdministratorAsync(ids.Community, ids.Property, invalid.Id, ids.Admin, default));
+        var foreign = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.ForeignPerson, Start, ids.Admin, Now.AddMinutes(3));
+        Assert.Equal(WriteStatus.NotFound, await repository.CorrectAsAdministratorAsync(foreign, replacement.Id, 2, "Foreign person", ids.Admin, default));
+        Assert.Equal(WriteStatus.NotFound, await repository.CorrectAsAdministratorAsync(new(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start, ids.Member, Now.AddMinutes(3)), replacement.Id, 2, "Member denied", ids.Member, default));
+        Assert.Equal(WriteStatus.NotFound, await repository.CorrectAsAdministratorAsync(new(ids.Community, Guid.NewGuid(), ids.OtherProperty,
+            ids.Person, Start, ids.Admin, Now.AddMinutes(3)), replacement.Id, 2, "Wrong property", ids.Admin, default));
+        Assert.False((await repository.GetAsAdministratorAsync(ids.Community, ids.Property, replacement.Id, ids.Admin, default))!.IsSuperseded);
+        Assert.Single(await repository.ListCorrectionsAsAdministratorAsync(ids.Community, ids.Property, ids.Admin, new(), default));
+        await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync("20261205133408_OwnershipHistory"));
+        await using var verify = fixture.Context();
+        Assert.Single(await verify.OwnershipCorrections.ToListAsync());
+    }
+
+    [PostgresFact]
+    public async Task ConcurrentCorrectionsProduceOneReplacementAndOneAuditEvent()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync(); var ids = await SeedAsync(fixture);
+        var original = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start, ids.Admin, Now);
+        await using (var seed = fixture.Context()) await new OwnershipRepository(seed).AddAsAdministratorAsync(original, ids.Admin, default);
+        async Task<WriteStatus> CorrectAsync()
+        {
+            await using var db = fixture.Context();
+            return await new OwnershipRepository(db).CorrectAsAdministratorAsync(new(ids.Community, Guid.NewGuid(), ids.Property, ids.OtherPerson,
+                Start, ids.Admin, Now.AddMinutes(1)), original.Id, 1, "Correct owner", ids.Admin, default);
+        }
+        var results = await Task.WhenAll(CorrectAsync(), CorrectAsync());
+        Assert.Single(results, item => item == WriteStatus.Updated); Assert.Single(results, item => item == WriteStatus.Conflict);
+        await using var read = fixture.Context(); Assert.Equal(2, await read.Ownerships.CountAsync()); Assert.Single(await read.OwnershipCorrections.ToListAsync());
+    }
+
+
+    [PostgresFact]
+    public async Task EndingAndCorrectingTheSameVersionNeverBothSucceed()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync(); var ids = await SeedAsync(fixture);
+        var original = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start, ids.Admin, Now);
+        await using (var seed = fixture.Context()) await new OwnershipRepository(seed).AddAsAdministratorAsync(original, ids.Admin, default);
+        async Task<WriteStatus> CorrectAsync()
+        {
+            await using var db = fixture.Context();
+            return await new OwnershipRepository(db).CorrectAsAdministratorAsync(new(ids.Community, Guid.NewGuid(), ids.Property,
+                ids.OtherPerson, Start, ids.Admin, Now.AddMinutes(1)), original.Id, 1, "Correct person", ids.Admin, default);
+        }
+        async Task<WriteStatus> EndAsync()
+        {
+            await using var db = fixture.Context();
+            return await new OwnershipRepository(db).EndAsAdministratorAsync(ids.Community, ids.Property, original.Id,
+                ids.Admin, new(Start), Now.AddMinutes(1), default);
+        }
+        var results = await Task.WhenAll(CorrectAsync(), EndAsync());
+        Assert.Single(results, item => item == WriteStatus.Updated); Assert.Single(results, item => item == WriteStatus.Conflict);
+    }
+
+    [PostgresFact]
+    public async Task CorrectionMigrationPreservesPreviouslyRegisteredOwnerships()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync("20261205133408_OwnershipHistory");
+        var ids = await SeedAsync(fixture);
+        var original = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start, ids.Admin, Now);
+        await using var db = fixture.Context(); var repository = new OwnershipRepository(db);
+        Assert.Equal(WriteStatus.Updated, await repository.AddAsAdministratorAsync(original, ids.Admin, default));
+        await db.Database.MigrateAsync();
+        var preserved = await repository.GetAsAdministratorAsync(ids.Community, ids.Property, original.Id, ids.Admin, default);
+        Assert.False(preserved!.IsSuperseded); Assert.Equal(1, preserved.Version);
+        Assert.Equal(Start, preserved.ValidFrom); Assert.Null(preserved.ValidTo); Assert.Equal(ids.Person, preserved.PersonId);
+        Assert.Equal(ids.Admin, preserved.CreatedByUserId); Assert.Equal(Now, preserved.CreatedAt, TimeSpan.FromMilliseconds(1));
+        Assert.Empty(await repository.ListCorrectionsAsAdministratorAsync(ids.Community, ids.Property, ids.Admin, new(), default));
     }
 
     private sealed record SeedIds(Guid Community, Guid OtherCommunity, Guid Admin, Guid Member, Guid Property,

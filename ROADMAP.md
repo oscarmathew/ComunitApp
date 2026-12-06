@@ -127,7 +127,7 @@ en escriptori i a 390 px, sense desbordament horitzontal.
 - [x] Claus foranes compostes i exclusió temporal PostgreSQL sota concurrència.
 - [x] Consulta/alta/finalització per administradors locals amb CSRF i control al servidor.
 - [x] UI ZardUI amb modes excloents, selector de persones paginat i vista mòbil de targetes.
-- [ ] Flux de rectificació històrica amb traçabilitat addicional.
+- [x] Flux de rectificació històrica amb traçabilitat addicional (ADR 0010).
 - [ ] Percentatges de copropietat i efectes econòmics/jurídics, segons regles per concretar.
 
 Validació: 39 proves unitàries, 26 d'API/arquitectura/PostgreSQL i 23 Angular
@@ -152,3 +152,22 @@ i 25 Angular correctes (91 en total). Verificat amb navegador: alta d'històric
 posterior al registre vigent, auditoria vigent intacta, dates invàlides bloquejades,
 rebuig de solapament inclusiu i UI ZardUI en escriptori i mòbil.
 No requereix migració nova; la fase activa continua essent la 1.
+
+## Rectificació de titularitats · 6 de desembre de 2026
+
+Rectificacions implementades amb registre substitutiu, motiu obligatori i
+auditoria d'actor/instant/instantànies. Es conserva l'original, que queda marcat
+com a rectificat. Les escriptures són transaccionals, autoritzades i condicionades
+a versió; un conflicte desfà també el marcat de l'original. L'exclusió temporal
+considera només registres no rectificats. Vegeu ADR 0010.
+
+UI ZardUI amb mode de rectificació propi, dades preemplenades, cancel·lació i
+vista d'auditoria paginada; validada en Chromium en escriptori i a 390 px,
+sense desbordament horitzontal. Recorregut: rectificació de període tancat,
+preservació de l'original i rollback davant d'un solapament.
+
+Proves locals: 45 unitàries, 30 API/arquitectura/PostgreSQL i 28 Angular.
+Build de producció dins del pressupost i model EF sense canvis pendents.
+La fase activa continua essent la 1.
+Extracció i18n completada amb 230 missatges. La migració preserva titularitats
+anteriors; el rollback destructiu després d'una rectificació es rebutja.

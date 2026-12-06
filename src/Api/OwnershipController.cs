@@ -29,4 +29,15 @@ public sealed class OwnershipController(OwnershipService service, IAntiforgery a
         CancellationToken cancellationToken) =>
         ExecuteWriteAsync(() => service.EndAsync(communityId, propertyId, ownershipId, input, cancellationToken),
             _ => TypedResults.NoContent());
+    [HttpPost("{ownershipId:guid}/corrections")]
+    public Task<IResult> CorrectAsync(Guid communityId, Guid propertyId, Guid ownershipId, CorrectOwnershipInput input,
+        CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => service.CorrectAsync(communityId, propertyId, ownershipId, input, cancellationToken),
+            id => TypedResults.Created($"/api/communities/{communityId}/properties/{propertyId}/ownerships/{id}", new { id }));
+
+    [HttpGet("corrections")]
+    public async Task<IResult> CorrectionsAsync(Guid communityId, Guid propertyId, CancellationToken cancellationToken,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50) =>
+        Respond(await service.CorrectionsAsync(communityId, propertyId, new PageQuery(page, pageSize), cancellationToken));
+
 }

@@ -81,3 +81,14 @@ OwnershipRepositoryTests comprova relació molts a molts, FK compostes, autoritz
 paginació i carreres de duplicació/finalització amb PostgreSQL. PostgresSessionTests
 cobreix CSRF, HTTP, conflictes i exclusió de membres i administradors globals
 sense administració local. Vegeu ADR 0009 per a l'exclusió temporal i la traçabilitat.
+
+## Aplicació a rectificacions
+
+ADR 0010 afegeix una substitució transaccional amb auditoria immutable.
+OwnershipCorrection té propietats restringides; les proves generals inclouen
+la nova entitat. FV valida motiu/dates/versió, i SQL condiciona la mutació a
+administració local i versió. Les FK de l'auditoria vinculen la mateixa comunitat
+i finca. PostgreSQL cobreix rollback de solapaments, persones alienes, carreres
+de rectificació i competència amb finalització; la migració preserva dades i
+bloqueja un rollback destructiu. HTTP comprova CSRF i denegació a membres,
+comunitats alienes i administració global sense administració local.
