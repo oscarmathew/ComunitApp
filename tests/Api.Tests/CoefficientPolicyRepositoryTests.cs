@@ -54,7 +54,7 @@ public sealed class CoefficientPolicyRepositoryTests
         Assert.Equal(WriteStatus.NotFound, await repository.AppendAsAdministratorAsync(new(community, Guid.NewGuid(), 3,
             CoefficientModel.Percentage, "Revoked", user, now.AddMinutes(2)), 2, user, default));
         Assert.Equal(2, await db.CoefficientPolicyRevisions.CountAsync());
-        var previousMigration = (await db.Database.GetAppliedMigrationsAsync()).Reverse().Skip(1).First();
+        var previousMigration = (await db.Database.GetAppliedMigrationsAsync()).TakeWhile(id => !id.EndsWith("_CoefficientPolicy")).Last();
         var rollback = await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync(previousMigration));
         Assert.Contains("history must be preserved", rollback.MessageText);
         Assert.Equal(2, await db.CoefficientPolicyRevisions.CountAsync());

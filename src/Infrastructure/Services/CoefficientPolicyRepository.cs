@@ -17,7 +17,7 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
                 .OrderByDescending(item => item.Version).FirstOrDefault() }).SingleOrDefaultAsync(cancellationToken);
         if (state is null) return null;
         return state.Latest is null ? new(nameof(CoefficientModel.Percentage), 0, null, null)
-            : new(state.Latest.Model.ToString(), state.Latest.Version, state.Latest.EffectiveFrom, state.Latest.Reason);
+            : new(state.Latest.Model.ToString(), state.Latest.Version, state.Latest.EffectiveFrom, state.Latest.Reason, state.Latest.Id);
     }
 
     public async Task<IReadOnlyList<CoefficientPolicyRevisionDetails>> HistoryAsAdministratorAsync(Guid communityId, Guid userId,
@@ -37,6 +37,12 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
     {
         if (expectedVersion < 0 || expectedVersion == long.MaxValue || revision.Version != expectedVersion + 1 || revision.ChangedByUserId != userId)
             throw new ArgumentException("Invalid revision or actor.");
+        await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT 1 FROM "Communities" WHERE "Id" = {revision.CommunityId}
+            AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+            FOR UPDATE
+            """, cancellationToken);
         try
         {
             var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
@@ -46,7 +52,7 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
                 AND COALESCE((SELECT MAX("Version") FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId}), 0) = {expectedVersion}
                 AND NOT EXISTS (SELECT 1 FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "EffectiveFrom" > {revision.EffectiveFrom})
                 """, cancellationToken);
-            if (inserted > 0) return WriteStatus.Updated;
+            if (inserted > 0) { await transaction.CommitAsync(cancellationToken); return WriteStatus.Updated; }
         }
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation &&
             exception.ConstraintName == "IX_CoefficientPolicyRevisions_CommunityId_Version")

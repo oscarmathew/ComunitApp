@@ -11,7 +11,7 @@ public sealed class PropertyService(IPropertyRepository properties, ICommunityAc
     {
         if (!await access.CanReadAsync(communityId, cancellationToken))
             return Outcome<IReadOnlyList<PropertyDetails>>.Fail(Failure.NotFound);
-        var invalidPage = Validation.Check<IReadOnlyList<PropertyDetails>, PageQuery>(new PageQueryValidator(), page ?? new());
+        var invalidPage = Validation.Check<IReadOnlyList<PropertyDetails>, PageQuery>(new PageQueryValidator("name", "kind"), page ?? new());
         if (invalidPage is not null) return invalidPage;
         return Outcome<IReadOnlyList<PropertyDetails>>.Success(await properties.ListAsync(communityId, cancellationToken, page));
     }

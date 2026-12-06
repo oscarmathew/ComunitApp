@@ -6,7 +6,7 @@ using FluentValidation;
 
 namespace ComunitApp.Application.Coefficients;
 
-public sealed record CoefficientPolicyState(string Model, long Version, DateTimeOffset? EffectiveFrom, string? Reason);
+public sealed record CoefficientPolicyState(string Model, long Version, DateTimeOffset? EffectiveFrom, string? Reason, Guid? RevisionId = null);
 public sealed record CoefficientPolicyRevisionDetails(Guid Id, string Model, long Version, DateTimeOffset EffectiveFrom,
     string Reason, Guid ChangedByUserId, string? ChangedByName);
 public sealed record CoefficientPolicyInput(string Model, string Reason, long Version);

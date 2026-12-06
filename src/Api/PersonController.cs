@@ -12,8 +12,8 @@ public sealed class PersonController(PersonService service, PersonOwnershipServi
 {
     [HttpGet]
     public async Task<IResult> ListAsync(Guid communityId, CancellationToken cancellationToken,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
-        Respond(await service.ListAsync(communityId, new PageQuery(page, pageSize, search), cancellationToken));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false, [FromQuery] bool window = false) =>
+        RespondPage(await service.ListAsync(communityId, new PageQuery(page, pageSize, search, sortBy, descending, window), cancellationToken), window, page, pageSize);
 
     [HttpGet("{personId:guid}")]
     public async Task<IResult> GetAsync(Guid communityId, Guid personId, CancellationToken cancellationToken) =>
@@ -30,7 +30,7 @@ public sealed class PersonController(PersonService service, PersonOwnershipServi
             _ => TypedResults.NoContent());
     [HttpGet("{personId:guid}/ownerships")]
     public async Task<IResult> OwnershipsAsync(Guid communityId, Guid personId, CancellationToken cancellationToken,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
-        Respond(await ownerships.ListAsync(communityId, personId, new PageQuery(page, pageSize, search), cancellationToken));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false, [FromQuery] bool window = false) =>
+        RespondPage(await ownerships.ListAsync(communityId, personId, new PageQuery(page, pageSize, search, sortBy, descending, window), cancellationToken), window, page, pageSize);
 
 }

@@ -37,3 +37,25 @@ incloent CDK quan pertoqui, sense implementar un substitut amb el mateix selecto
 Validació: build de producció, proves Angular dels fluxos i permisos, extracció
 i18n i recorregut en Chromium en escriptori i mòbil. Una classe o selector `z-*`
 per si sol no demostra una integració completa; també es revisa la pantalla renderitzada.
+
+## Taules i paginació · revisió del 6 de desembre de 2026
+
+Table i pagination s'han recuperat del repositori oficial, tag v1.9.0,
+commit indicat a l'inici d'aquest document. Pagination conserva els seus
+components i variants oficials, amb imports relatius. La composició usa
+zContent per mostrar Primera/Anterior/Pàgina/Següent sense inventar un total.
+La variant compact de table redueix localment el padding vertical a py-1
+i l'alçada de capçalera a h-8, per diferenciar-la d'estàndard i confort.
+
+ListControls i TablePager són composicions de producte, amb selectors app-*,
+sobre native-select, button i pagination oficials. La densitat i mida de
+pàgina són preferències persistents de UiPreferencesStore. Ordenació i
+paginació són remotes: columnes permeses al servidor, desempat estable per ID,
+50 files inicials i opcions 10/25/50/100. L'API optativa window=true consulta
+una fila addicional per determinar HasNext; no presenta totals o última
+pàgina desconeguts. La resposta anterior de llista es manté per compatibilitat.
+
+Els headers ordenables exposen aria-sort. El mateix ordre es pot triar en
+mòbil, on finques, persones i titularitats es mostren en targetes. No s'ordena
+només la pàgina carregada. Els controls comparteixen espaiat i jerarquia,
+les accions de creació són explícites i els formularis continuen separats.

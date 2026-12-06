@@ -21,7 +21,7 @@ public sealed class PersonOwnershipService(IPersonOwnershipReader reader, IPerso
         if (!CurrentUserId.HasValue) return Outcome<IReadOnlyList<PersonOwnershipDetails>>.Fail(Failure.Unauthorized);
         if (await people.GetAsAdministratorAsync(communityId, personId, CurrentUserId.Value, cancellationToken) is null)
             return Outcome<IReadOnlyList<PersonOwnershipDetails>>.Fail(Failure.NotFound);
-        var invalid = Validation.Check<IReadOnlyList<PersonOwnershipDetails>, PageQuery>(new PageQueryValidator(), page);
+        var invalid = Validation.Check<IReadOnlyList<PersonOwnershipDetails>, PageQuery>(new PageQueryValidator("name", "kind", "validFrom", "validTo", "status"), page);
         if (invalid is not null) return invalid;
         return Outcome<IReadOnlyList<PersonOwnershipDetails>>.Success(await reader.ListAsAdministratorAsync(
             communityId, personId, CurrentUserId.Value, page, cancellationToken));

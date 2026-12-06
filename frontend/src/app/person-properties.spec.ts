@@ -56,7 +56,7 @@ it('submits the property search as a read request and resets its page', async ()
   input.closest('form')!.querySelector<HTMLButtonElement>('button')!.click();
   await fixture.whenStable();
   expect(get).toHaveBeenLastCalledWith(
-    '/api/communities/community-a/people/person-a/ownerships?page=1&pageSize=50&search=Local',
+    '/api/communities/community-a/people/person-a/ownerships?page=1&pageSize=50&window=true&sortBy=name&descending=false&search=Local',
   );
   expect(root.querySelector('tbody')?.textContent).not.toContain('1r 1a');
 });
@@ -72,7 +72,7 @@ it('keeps pagination stable and discards a late response from the previous commu
     .click();
   fixture.detectChanges();
   expect(get).toHaveBeenLastCalledWith(
-    '/api/communities/community-a/people/person-a/ownerships?page=2&pageSize=50&search=',
+    '/api/communities/community-a/people/person-a/ownerships?page=2&pageSize=50&window=true&sortBy=name&descending=false&search=',
   );
   get.mockResolvedValueOnce([shop]);
   fixture.componentRef.setInput('communityId', 'community-b');

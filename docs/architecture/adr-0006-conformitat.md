@@ -112,3 +112,25 @@ garanties i la revocació de permisos; HTTP verifica CSRF i denegacions.
 UI ZardUI validada en Chromium a 1440 i 390 px: configuració, historial,
 cancel·lació i edició concurrent. 115 proves locals correctes; build de
 producció dins del pressupost i model EF sense canvis pendents.
+
+## Valors de coeficient i taules
+
+ADR 0012: domini decimal exacte, port específic, servei amb identitat i temps
+injectats, API sense referències d'infraestructura, repositori autoritzat i
+condicionat a versions de finca/model. FK compostes, historial append-only,
+rollback bloquejat, lock de comunitat compartit amb la configuració de model.
+Proves reals cobreixen precisió màxima, zero, aïllament, revocació, versions
+concurrents, model obsolet, auditoria, CSRF i denegació a membres/globals.
+
+Les consultes de taula ordenen al servidor abans de paginar, només per camps
+permesos, amb ID de desempat. El lookahead és com a màxim una fila addicional
+a la mida validada (fins a 100). Els formularis no es barregen amb les llistes.
+ZardUI oficial, composicions app-* i preferències persistents verificades.
+141 proves locals correctes, build sota pressupost i model EF coherent.
+
+Revisió visual final en Chromium: compacta/confort, ordenació entre pàgines,
+última pàgina completa sense navegació a una buida, preferències després de
+recarregar i targetes mòbils sense desbordament horitzontal. Coeficients amb
+coma i sis decimals, rang percentual, zero explícit, historial i conflicte de
+model verificats. Cerca conservada en canviar ordre i mida de pàgina.
+Extracció i18n: 374 missatges.

@@ -1,0 +1,204 @@
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="min-w-0 break-words text-xl font-semibold">
+      <span i18n>Coeficient de</span> {{ propertyName() }}
+    </h2>
+    <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back.emit()" i18n>
+      Torna a finques
+    </button>
+  </div>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @if (loading()) {
+    <p role="status" class="py-6 text-sm text-muted-foreground" i18n>Carregant…</p>
+  }
+  @switch (mode()) {
+    @case ('view') {
+      @if (state(); as state) {
+        <z-card class="max-w-2xl"
+          ><z-card-header
+            ><h3 class="font-semibold">{{ label(state.model) }}</h3>
+            <p class="text-sm text-muted-foreground" i18n>
+              Valor de la finca per a la configuració actual de la comunitat.
+            </p> </z-card-header
+          ><z-card-content class="space-y-4">
+            @if (state.value !== null) {
+              <p class="break-all text-2xl font-semibold">
+                {{ display(state.value) }}
+                @if (state.model === 'Percentage') {
+                  %
+                }
+              </p>
+              <p class="text-sm text-muted-foreground">
+                <span i18n>Revisió</span> {{ state.version }} · <span i18n>Vigent des de</span>
+                {{ instant(state.effectiveFrom!) }} · {{ clock().zone }}
+              </p>
+            } @else {
+              <z-badge zType="secondary" i18n>Pendent d’informar</z-badge>
+            }
+            @if (state.policyVersion === 0) {
+              <p class="text-sm" i18n>
+                Confirma primer el model a Comunitats → Model de coeficients abans d’informar
+                valors.
+              </p>
+            } @else {
+              <p class="text-sm text-muted-foreground">
+                <span i18n>Revisió del model</span> {{ state.policyVersion }}
+              </p>
+            }
+            <p class="text-sm text-muted-foreground" i18n>
+              El zero és un valor explícit. Les exempcions de serveis es definiran a les regles de
+              despesa. Encara no es generen repartiments.
+            </p> </z-card-content
+          ><z-card-footer class="flex flex-wrap gap-2">
+            @if (state.policyVersion > 0) {
+              <button z-button type="button" (click)="edit()" i18n>Configura el coeficient</button>
+            }
+            <button z-button zType="outline" type="button" (click)="showHistory()" i18n>
+              Historial del coeficient
+            </button>
+          </z-card-footer></z-card
+        >
+      } @else if (!loading()) {
+        <button z-button zType="outline" type="button" (click)="reload()" i18n>Recarrega</button>
+      }
+    }
+    @case ('edit') {
+      <z-card class="max-w-2xl"
+        ><z-card-header
+          ><h3 class="font-semibold" i18n>Configura el coeficient</h3>
+          <p class="text-sm text-muted-foreground" i18n>
+            El canvi entra en vigor quan el desis. Es conserva l’historial anterior.
+          </p> </z-card-header
+        ><z-card-content>
+          <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+            <z-field
+              ><label z-field-label for="property-coefficient-value">{{
+                label(state()!.model)
+              }}</label>
+              <input
+                z-input
+                id="property-coefficient-value"
+                type="text"
+                inputmode="decimal"
+                formControlName="value"
+                maxlength="29"
+                required
+                aria-describedby="property-coefficient-help"
+              />
+              <p z-field-description id="property-coefficient-help" i18n>
+                Fins a 6 decimals, amb coma o punt. Sense arrodoniment automàtic. Els percentatges
+                han d’estar entre 0 i 100; els pesos no poden ser negatius.
+              </p>
+            </z-field>
+            <z-field
+              ><label z-field-label for="property-coefficient-reason" i18n>Motiu del canvi</label>
+              <textarea
+                z-textarea
+                id="property-coefficient-reason"
+                formControlName="reason"
+                maxlength="1000"
+                required
+              ></textarea>
+            </z-field>
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                type="submit"
+                [zLoading]="busy()"
+                [zDisabled]="busy() || invalidChange"
+                i18n
+              >
+                Desa el coeficient
+              </button>
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                [zDisabled]="busy()"
+                (click)="cancel()"
+                i18n
+              >
+                Cancel·la
+              </button>
+              <button
+                z-button
+                zType="ghost"
+                type="button"
+                [zDisabled]="busy()"
+                (click)="reload()"
+                i18n
+              >
+                Recarrega
+              </button>
+            </div>
+          </form>
+        </z-card-content></z-card
+      >
+    }
+    @case ('history') {
+      <div class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-semibold" i18n>Historial del coeficient</h3>
+          <button z-button zType="outline" type="button" (click)="reload()" i18n>
+            Torna al coeficient
+          </button>
+        </div>
+        @for (revision of history(); track revision.id) {
+          <z-card
+            ><z-card-header
+              ><h4 class="break-all font-semibold">
+                {{ display(revision.value) }}
+                @if (revision.model === 'Percentage') {
+                  %
+                }
+                · {{ label(revision.model) }}
+              </h4>
+              <p class="text-sm text-muted-foreground">
+                <span i18n>Revisió</span> {{ revision.version }} ·
+                <span i18n>Revisió del model</span> {{ revision.policyVersion }}
+              </p>
+              <p class="text-sm text-muted-foreground">
+                {{ instant(revision.effectiveFrom) }} · {{ clock().zone }}
+              </p> </z-card-header
+            ><z-card-content class="space-y-3">
+              <p class="break-all text-sm text-muted-foreground">
+                <span i18n>Registrat per</span> {{ revision.changedByName || administratorLabel }}
+              </p>
+              <p class="whitespace-pre-wrap break-all text-sm">{{ revision.reason }}</p>
+            </z-card-content></z-card
+          >
+        } @empty {
+          @if (!loading()) {
+            <p class="py-6 text-sm text-muted-foreground" i18n>
+              Encara no s’ha informat cap coeficient.
+            </p>
+          }
+        }
+        <div class="flex justify-end gap-2">
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="loading() || page() === 1"
+            (click)="changePage(-1)"
+            i18n
+          >
+            Anterior
+          </button>
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="loading() || history().length < 50"
+            (click)="changePage(1)"
+            i18n
+          >
+            Següent
+          </button>
+        </div>
+      </div>
+    }
+  }
+</div>

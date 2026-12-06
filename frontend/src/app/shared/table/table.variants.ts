@@ -11,7 +11,7 @@ export const tableVariants = cva(
       },
       zSize: {
         default: '',
-        compact: '[&_td]:py-2 [&_th]:py-2',
+        compact: '[&_td]:py-1 [&_th]:h-8 [&_th]:py-1',
         comfortable: '[&_td]:py-4 [&_th]:py-4',
       },
     },

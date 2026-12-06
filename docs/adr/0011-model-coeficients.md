@@ -13,7 +13,8 @@ Percentage representarà percentatges que han de sumar 100% abans d'aplicar
 un repartiment. RelativeWeight representarà pesos que es normalitzaran entre
 les finques elegibles. Els valors per finca, precisió decimal, arrodoniment,
 residus i validació de totals s'implementaran abans d'habilitar els càlculs.
-Aquest increment només configura el model; no desa coeficients ni reparteix imports.
+El primer increment només configura el model. Els valors per finca es defineixen
+a l’ADR 0012; els repartiments encara no estan habilitats.
 
 El model és independent de les regles de despesa. Aquestes admetran repartiment
 per coeficient o a parts iguals, participants i exempcions explícits per finca

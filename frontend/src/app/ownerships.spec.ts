@@ -94,7 +94,7 @@ it('keeps ownership pagination stable when the page changes', async () => {
   );
   await click('Següent');
   expect(get).toHaveBeenLastCalledWith(
-    '/api/communities/community-a/properties/property-a/ownerships?page=2&pageSize=50',
+    '/api/communities/community-a/properties/property-a/ownerships?page=2&pageSize=50&window=true&sortBy=validFrom&descending=true',
   );
 });
 

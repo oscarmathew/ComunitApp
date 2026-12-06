@@ -15,7 +15,7 @@ public sealed class OwnershipService(IOwnershipRepository ownerships, IPropertyR
         if (!CurrentUserId.HasValue || !await access.CanAdministerAsync(communityId, cancellationToken) ||
             await properties.GetAsync(communityId, propertyId, cancellationToken) is null)
             return Outcome<IReadOnlyList<OwnershipDetails>>.Fail(Failure.NotFound);
-        var invalid = Validation.Check<IReadOnlyList<OwnershipDetails>, PageQuery>(new PageQueryValidator(), page);
+        var invalid = Validation.Check<IReadOnlyList<OwnershipDetails>, PageQuery>(new PageQueryValidator("name", "validFrom", "validTo"), page);
         if (invalid is not null) return invalid;
         return Outcome<IReadOnlyList<OwnershipDetails>>.Success(await ownerships.ListAsAdministratorAsync(
             communityId, propertyId, CurrentUserId.Value, page, cancellationToken));

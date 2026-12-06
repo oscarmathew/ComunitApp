@@ -2,6 +2,8 @@
 import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CivilDatePipe } from './shared/civil-date.pipe';
+import { LIST_IMPORTS } from './shared/list-controls';
+import { TableView, PageWindow } from './shared/table-view';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { SessionService } from './session.service';
 
@@ -17,10 +19,18 @@ interface PersonOwnershipDetails {
 
 @Component({
   selector: 'app-person-properties',
-  imports: [ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, CivilDatePipe, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './person-properties.html',
 })
 export class PersonProperties {
+  protected readonly table = new TableView('name', false);
+  protected readonly sortOptions = [
+    { value: 'name', label: $localize`Finca` },
+    { value: 'kind', label: $localize`Tipus` },
+    { value: 'validFrom', label: $localize`Des de` },
+    { value: 'validTo', label: $localize`Fins a (inclòs)` },
+    { value: 'status', label: $localize`Registre` },
+  ];
   readonly communityId = input.required<string>();
   readonly personId = input.required<string>();
   readonly personName = input.required<string>();
@@ -57,15 +67,17 @@ export class PersonProperties {
     this.rows.set([]);
     this.message.set('');
     try {
-      const rows = await this.session.get<PersonOwnershipDetails[]>(
-        `/api/communities/${community}/people/${person}/ownerships?page=${this.page()}&pageSize=50&search=${encodeURIComponent(this.appliedSearch)}`,
+      const rows = await this.session.get<
+        PageWindow<PersonOwnershipDetails> | PersonOwnershipDetails[]
+      >(
+        `/api/communities/${community}/people/${person}/ownerships?page=${this.page()}&pageSize=${this.table.preferences.tablePageSize()}${this.table.query()}&search=${encodeURIComponent(this.appliedSearch)}`,
       );
       if (
         request === this.request &&
         community === this.communityId() &&
         person === this.personId()
       )
-        this.rows.set(rows);
+        this.rows.set(this.table.read(rows));
     } catch {
       if (request === this.request)
         this.message.set($localize`No s’han pogut carregar les finques d’aquesta persona.`);
@@ -79,6 +91,24 @@ export class PersonProperties {
     this.page.set(1);
     void this.load();
   }
+  protected sortTable(column: string, descending?: boolean): void {
+    if (descending === undefined) this.table.sort(column);
+    else {
+      this.table.sortBy.set(column);
+      this.table.descending.set(descending);
+    }
+    this.page.set(1);
+    this.reload();
+  }
+  protected tableSize(size: number): void {
+    this.table.preferences.setTablePageSize(size);
+    this.page.set(1);
+    this.reload();
+  }
+  protected tablePage(page: number): void {
+    this.changePage(page - this.page());
+  }
+
   protected changePage(delta: number): void {
     this.page.update((page) => Math.max(1, page + delta));
     void this.load();

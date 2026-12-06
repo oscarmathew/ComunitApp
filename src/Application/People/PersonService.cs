@@ -13,7 +13,7 @@ public sealed class PersonService(IPersonRepository people, ICommunityAccessPoli
     {
         if (!CurrentUserId.HasValue || !await access.CanAdministerAsync(communityId, cancellationToken))
             return Outcome<IReadOnlyList<PersonDetails>>.Fail(Failure.NotFound);
-        var invalid = Validation.Check<IReadOnlyList<PersonDetails>, PageQuery>(new PageQueryValidator(), page);
+        var invalid = Validation.Check<IReadOnlyList<PersonDetails>, PageQuery>(new PageQueryValidator("name", "email"), page);
         if (invalid is not null) return invalid;
         return Outcome<IReadOnlyList<PersonDetails>>.Success(
             await people.ListAsAdministratorAsync(communityId, CurrentUserId.Value, page, cancellationToken));

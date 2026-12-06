@@ -14,8 +14,15 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         var query = ReadOnlyQuery.Where(item => item.CommunityId == communityId);
         if (!string.IsNullOrWhiteSpace(page.Search))
             query = query.Where(item => item.Name.Contains(page.Search));
-        return await query.OrderBy(item => item.Name).ThenBy(item => item.Id)
-            .Skip(page.Offset).Take(page.PageSize)
+        var ordered = (page.SortBy, page.Descending) switch
+        {
+            ("kind", false) => query.OrderBy(item => item.Kind),
+            ("kind", true) => query.OrderByDescending(item => item.Kind),
+            (_, true) => query.OrderByDescending(item => item.Name),
+            _ => query.OrderBy(item => item.Name),
+        };
+        return await ordered.ThenBy(item => item.Id)
+            .Skip(page.Offset).Take(page.Limit)
             .Select(item => new PropertyDetails(item.Id, item.Name, item.Kind.ToString(), item.Version))
             .ToListAsync(cancellationToken);
     }

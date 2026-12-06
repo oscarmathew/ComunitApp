@@ -25,6 +25,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<Ownership> Ownerships => Set<Ownership>();
 
+    public DbSet<PropertyCoefficientRevision> PropertyCoefficientRevisions => Set<PropertyCoefficientRevision>();
+
     public DbSet<CoefficientPolicyRevision> CoefficientPolicyRevisions => Set<CoefficientPolicyRevision>();
 
     public DbSet<Property> Properties => Set<Property>();
@@ -92,6 +94,22 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             {
                 table.HasCheckConstraint("CK_OwnershipCorrections_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
                 table.HasCheckConstraint("CK_OwnershipCorrections_Original", "\"OriginalOwnershipId\" <> \"ReplacementOwnershipId\" AND \"OriginalVersion\" > 0");
+            });
+        });
+        builder.Entity<PropertyCoefficientRevision>(revision =>
+        {
+            revision.HasKey(item => new { item.CommunityId, item.Id });
+            revision.Property(item => item.Value).HasPrecision(28, 6);
+            revision.Property(item => item.Reason).HasMaxLength(1000);
+            revision.HasIndex(item => new { item.CommunityId, item.PropertyId, item.Version }).IsUnique();
+            revision.HasOne<Property>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PropertyId }).OnDelete(DeleteBehavior.Restrict);
+            revision.HasOne<CoefficientPolicyRevision>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PolicyRevisionId }).OnDelete(DeleteBehavior.Restrict);
+            revision.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ChangedByUserId).OnDelete(DeleteBehavior.Restrict);
+            revision.ToTable("PropertyCoefficientRevisions", table =>
+            {
+                table.HasCheckConstraint("CK_PropertyCoefficientRevisions_Value", "\"Value\" >= 0");
+                table.HasCheckConstraint("CK_PropertyCoefficientRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+                table.HasCheckConstraint("CK_PropertyCoefficientRevisions_Version", "\"Version\" > 0");
             });
         });
         builder.Entity<CoefficientPolicyRevision>(revision =>

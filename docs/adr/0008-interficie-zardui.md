@@ -44,3 +44,15 @@ No habilita finances, tiquets, agenda ni portal del propietari encara pendents.
 La procedència dels components es documenta a
 [ZARDUI.md](../../frontend/src/app/shared/ZARDUI.md). Les evidències de validació
 es registren a ROADMAP.md i a la continuïtat del projecte.
+
+## Patró de llistes de gestió
+
+Taules oficials ZardUI amb densitat compacta/estàndard/confort, preferència
+persistent i columnes ordenables accessibles. Ordenació global al servidor
+amb llista explícita de columnes, estable entre pàgines. Paginació amb mida
+10/25/50/100, primera/anterior/següent i detecció real de pàgina següent.
+No presentar totals inventats ni ordenar només les files de la pàgina actual.
+Els controls de cerca, ordenació, vista i paginació comparteixen composicions.
+En mòbil, les targetes mantenen dades i accions visibles. Capçalera clara,
+acció principal explícita, estats buits/errors i formularis separats de la llista.
+Les vistes de gestió es carreguen sota demanda, mantenint el pressupost del shell.

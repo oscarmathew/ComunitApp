@@ -1,9 +1,12 @@
 /// <reference types="@angular/localize" />
 import { apiErrorMessage } from './api-error';
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
+import { PropertyCoefficient } from './property-coefficient';
 import { Ownerships } from './ownerships';
+import { LIST_IMPORTS } from './shared/list-controls';
+import { TableView, PageWindow } from './shared/table-view';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface PropertyDetails {
@@ -15,10 +18,15 @@ interface PropertyDetails {
 
 @Component({
   selector: 'app-properties',
-  imports: [ReactiveFormsModule, Ownerships, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, Ownerships, PropertyCoefficient, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './properties.html',
 })
 export class Properties {
+  protected readonly table = new TableView('name', false);
+  protected readonly sortOptions = [
+    { value: 'name', label: $localize`Nom` },
+    { value: 'kind', label: $localize`Tipus` },
+  ];
   readonly communityId = input.required<string>();
   readonly timeZone = input('UTC');
   readonly canEdit = input(false);
@@ -28,6 +36,7 @@ export class Properties {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
+  protected readonly coefficientProperty = signal<PropertyDetails | null>(null);
   protected readonly ownershipProperty = signal<PropertyDetails | null>(null);
   protected readonly editorOpen = signal(false);
   private requestVersion = 0;
@@ -51,11 +60,13 @@ export class Properties {
   constructor() {
     effect(() => {
       const id = this.communityId();
-      this.page.set(1);
-      this.search.reset();
-      this.appliedSearch = '';
-      this.reset();
-      void this.load(id);
+      untracked(() => {
+        this.page.set(1);
+        this.search.reset();
+        this.appliedSearch = '';
+        this.reset();
+        void this.load(id);
+      });
     });
   }
 
@@ -64,12 +75,15 @@ export class Properties {
     this.loading.set(true);
     this.properties.set([]);
     try {
-      const rows = await this.session.get<PropertyDetails[]>(
+      const rows = await this.session.get<PageWindow<PropertyDetails> | PropertyDetails[]>(
         '/api/communities/' +
           communityId +
           '/properties/?page=' +
           page +
-          '&pageSize=50&search=' +
+          '&pageSize=' +
+          this.table.preferences.tablePageSize() +
+          this.table.query() +
+          '&search=' +
           encodeURIComponent(this.appliedSearch),
       );
       if (
@@ -77,7 +91,7 @@ export class Properties {
         communityId === this.communityId() &&
         page === this.page()
       )
-        this.properties.set(rows);
+        this.properties.set(this.table.read(rows));
     } catch {
       if (
         requestVersion === this.requestVersion &&
@@ -103,6 +117,24 @@ export class Properties {
     void this.load(this.communityId());
   }
 
+  protected sortTable(column: string, descending?: boolean): void {
+    if (descending === undefined) this.table.sort(column);
+    else {
+      this.table.sortBy.set(column);
+      this.table.descending.set(descending);
+    }
+    this.page.set(1);
+    this.reload();
+  }
+  protected tableSize(size: number): void {
+    this.table.preferences.setTablePageSize(size);
+    this.page.set(1);
+    this.reload();
+  }
+  protected tablePage(page: number): void {
+    this.changePage(page - this.page());
+  }
+
   protected changePage(delta: number): void {
     this.page.update((page) => Math.max(1, page + delta));
     this.reset();
@@ -113,6 +145,12 @@ export class Properties {
     this.reset();
     this.message.set('');
     void this.load(this.communityId(), this.page());
+  }
+
+  protected showCoefficient(property: PropertyDetails): void {
+    if (!this.canEdit() || this.busy()) return;
+    this.reset();
+    this.coefficientProperty.set(property);
   }
 
   protected showOwnerships(property: PropertyDetails): void {
@@ -138,6 +176,7 @@ export class Properties {
 
   protected reset(): void {
     this.ownershipProperty.set(null);
+    this.coefficientProperty.set(null);
     this.editorOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ name: '', kind: 'Residential' });

@@ -47,6 +47,16 @@
           </p></z-card-header
         >
         <z-card-content>
+          <app-list-controls
+            [options]="sortOptions"
+            [sortBy]="table.sortBy()"
+            [descending]="table.descending()"
+            [density]="table.preferences.tableDensity()"
+            [disabled]="loading() || busy()"
+            (sortChange)="sortTable($event, false)"
+            (directionChange)="sortTable(table.sortBy(), $event)"
+            (densityChange)="table.preferences.setTableDensity($event)"
+          />
           @if (loading()) {
             <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
               Carregant…
@@ -79,18 +89,16 @@
                     </dl>
                   </z-card-content>
                   @if (!ownership.validTo && !ownership.isSuperseded) {
-                    <z-card-footer
-                      ><button
-                        z-button
-                        zType="outline"
-                        type="button"
-                        class="w-full"
-                        (click)="end(ownership)"
-                        i18n
-                      >
-                        Finalitza
-                      </button></z-card-footer
-                    >
+                    <z-card-footer class="border-t py-4"
+                      ><app-table-pager
+                        [page]="page()"
+                        [pageSize]="table.preferences.tablePageSize()"
+                        [count]="ownerships().length"
+                        [hasNext]="table.hasNext()"
+                        [disabled]="loading() || busy()"
+                        (pageChange)="tablePage($event)"
+                        (sizeChange)="tableSize($event)"
+                    /></z-card-footer>
                   }
                   @if (!ownership.isSuperseded) {
                     <z-card-footer
@@ -114,15 +122,54 @@
               }
             </div>
             <div class="hidden overflow-x-auto sm:block">
-              <table z-table>
+              <table z-table [zSize]="table.preferences.tableDensity()">
                 <caption class="sr-only" i18n>
                   Períodes de titularitat de la finca
                 </caption>
                 <thead z-table-header>
                   <tr z-table-row>
-                    <th z-table-head i18n>Persona</th>
-                    <th z-table-head i18n>Des de</th>
-                    <th z-table-head i18n>Fins a (inclòs)</th>
+                    <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="sm"
+                        type="button"
+                        class="-ml-2"
+                        [zDisabled]="loading()"
+                        (click)="sortTable('name')"
+                      >
+                        <span i18n>Persona</span>
+                        <span aria-hidden="true">{{ table.indicator('name') }}</span>
+                      </button>
+                    </th>
+                    <th z-table-head [attr.aria-sort]="table.ariaSort('validFrom')">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="sm"
+                        type="button"
+                        class="-ml-2"
+                        [zDisabled]="loading()"
+                        (click)="sortTable('validFrom')"
+                      >
+                        <span i18n>Des de</span>
+                        <span aria-hidden="true">{{ table.indicator('validFrom') }}</span>
+                      </button>
+                    </th>
+                    <th z-table-head [attr.aria-sort]="table.ariaSort('validTo')">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="sm"
+                        type="button"
+                        class="-ml-2"
+                        [zDisabled]="loading()"
+                        (click)="sortTable('validTo')"
+                      >
+                        <span i18n>Fins a (inclòs)</span>
+                        <span aria-hidden="true">{{ table.indicator('validTo') }}</span>
+                      </button>
+                    </th>
                     <th z-table-head class="text-right" i18n>Accions</th>
                   </tr>
                 </thead>

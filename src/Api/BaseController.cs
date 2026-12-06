@@ -40,6 +40,9 @@ public abstract class BaseController(IAntiforgery antiforgery) : ControllerBase
         });
     }
 
+    protected static IResult RespondPage<T>(Outcome<IReadOnlyList<T>> outcome, bool window, int page, int pageSize) =>
+        Respond(outcome, rows => window ? TypedResults.Ok(PageWindow<T>.From(rows, page, pageSize)) : TypedResults.Ok(rows));
+
     protected async Task<IResult> ExecuteWriteAsync<T>(
         Func<Task<Outcome<T>>> operation, Func<T, IResult>? success = null)
     {

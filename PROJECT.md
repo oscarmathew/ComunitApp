@@ -115,4 +115,11 @@ normalitzaran entre els participants elegibles. Les regles de despesa són
 independents: coeficients o parts iguals, finques participants i exempcions
 explícites, amb vigència. El tipus local/habitatge no implica exempcions.
 La configuració del model ja conserva revisions immediates amb motiu, actor
-i instant UTC (ADR 0011). Valors per finca i repartiments encara pendents.
+i instant UTC (ADR 0011). Els valors per finca ja conserven revisions, motiu,
+autor i instant (ADR 0012). Fins a sis decimals sense arrodoniment, zero explícit
+i valors pendents diferenciats. Els repartiments i validació agregada encara pendents.
+
+La UI de gestió comparteix cerca, ordenació remota, densitat persistent
+(compacta/estàndard/confort), mida de pàgina i navegació. Les quatre taules
+actuals es componen amb Table i Pagination oficials ZardUI. En mòbil les
+llistes es mostren com a targetes amb les accions accessibles.

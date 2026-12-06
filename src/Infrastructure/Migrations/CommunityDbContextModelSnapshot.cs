@@ -67,6 +67,57 @@ namespace ComunitApp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Coefficients.PropertyCoefficientRevision", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PolicyRevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(28, 6)
+                        .HasColumnType("numeric(28,6)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("CommunityId", "PolicyRevisionId");
+
+                    b.HasIndex("CommunityId", "PropertyId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("PropertyCoefficientRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_PropertyCoefficientRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("CK_PropertyCoefficientRevisions_Value", "\"Value\" >= 0");
+
+                            t.HasCheckConstraint("CK_PropertyCoefficientRevisions_Version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Communities.Community", b =>
                 {
                     b.Property<Guid>("Id")
@@ -573,6 +624,27 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasOne("ComunitApp.Domain.Communities.Community", null)
                         .WithMany()
                         .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Coefficients.PropertyCoefficientRevision", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Coefficients.CoefficientPolicyRevision", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PolicyRevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Communities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PropertyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

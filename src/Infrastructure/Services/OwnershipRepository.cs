@@ -28,8 +28,17 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
             join person in Context.People on new { item.CommunityId, Id = item.PersonId } equals new { person.CommunityId, person.Id }
             select new { Ownership = item, Person = person };
         if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(row => row.Person.Name.Contains(page.Search));
-        return await query.OrderByDescending(row => row.Ownership.ValidFrom).ThenBy(row => row.Ownership.Id)
-            .Skip(page.Offset).Take(page.PageSize)
+        var ordered = (page.SortBy, page.Descending) switch
+        {
+            ("name", false) => query.OrderBy(row => row.Person.Name),
+            ("name", true) => query.OrderByDescending(row => row.Person.Name),
+            ("validTo", false) => query.OrderBy(row => row.Ownership.ValidTo),
+            ("validTo", true) => query.OrderByDescending(row => row.Ownership.ValidTo),
+            ("validFrom", false) => query.OrderBy(row => row.Ownership.ValidFrom),
+            _ => query.OrderByDescending(row => row.Ownership.ValidFrom),
+        };
+        return await ordered.ThenBy(row => row.Ownership.Id)
+            .Skip(page.Offset).Take(page.Limit)
             .Select(row => new OwnershipDetails(row.Ownership.Id, row.Ownership.PropertyId, row.Ownership.PersonId,
                 row.Person.Name, row.Ownership.ValidFrom, row.Ownership.ValidTo, row.Ownership.Version,
                 row.Ownership.CreatedByUserId, row.Ownership.CreatedAt, row.Ownership.EndedByUserId, row.Ownership.EndedAt, row.Ownership.IsSuperseded))
@@ -127,7 +136,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
             select new { Correction = correction, Original = original, Replacement = replacement, Actor = actor };
         if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(row => row.Correction.Reason.Contains(page.Search));
         return await query.OrderByDescending(row => row.Correction.CorrectedAt).ThenBy(row => row.Correction.Id)
-            .Skip(page.Offset).Take(page.PageSize).Select(row => new OwnershipCorrectionDetails(row.Correction.Id,
+            .Skip(page.Offset).Take(page.Limit).Select(row => new OwnershipCorrectionDetails(row.Correction.Id,
                 row.Original.Id, row.Replacement.Id, row.Correction.OriginalPersonName, row.Original.ValidFrom, row.Original.ValidTo,
                 row.Correction.ReplacementPersonName, row.Replacement.ValidFrom, row.Correction.ReplacementValidTo, row.Correction.Reason,
                 row.Correction.CorrectedByUserId, row.Actor.UserName, row.Correction.CorrectedAt)).ToListAsync(cancellationToken);
@@ -142,8 +151,21 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
             join property in Context.Properties on new { ownership.CommunityId, Id = ownership.PropertyId } equals new { property.CommunityId, property.Id }
             select new { Ownership = ownership, Property = property };
         if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(row => row.Property.Name.Contains(page.Search));
-        return await query.OrderBy(row => row.Property.Name).ThenByDescending(row => row.Ownership.ValidFrom).ThenBy(row => row.Ownership.Id)
-            .Skip(page.Offset).Take(page.PageSize).Select(row => new PersonOwnershipDetails(row.Ownership.Id,
+        var ordered = (page.SortBy, page.Descending) switch
+        {
+            ("kind", false) => query.OrderBy(row => row.Property.Kind),
+            ("kind", true) => query.OrderByDescending(row => row.Property.Kind),
+            ("validFrom", false) => query.OrderBy(row => row.Ownership.ValidFrom),
+            ("validFrom", true) => query.OrderByDescending(row => row.Ownership.ValidFrom),
+            ("validTo", false) => query.OrderBy(row => row.Ownership.ValidTo),
+            ("validTo", true) => query.OrderByDescending(row => row.Ownership.ValidTo),
+            ("status", false) => query.OrderBy(row => row.Ownership.IsSuperseded),
+            ("status", true) => query.OrderByDescending(row => row.Ownership.IsSuperseded),
+            (_, true) => query.OrderByDescending(row => row.Property.Name),
+            _ => query.OrderBy(row => row.Property.Name),
+        };
+        return await ordered.ThenByDescending(row => row.Ownership.ValidFrom).ThenBy(row => row.Ownership.Id)
+            .Skip(page.Offset).Take(page.Limit).Select(row => new PersonOwnershipDetails(row.Ownership.Id,
                 row.Property.Id, row.Property.Name, row.Property.Kind.ToString(), row.Ownership.ValidFrom, row.Ownership.ValidTo, row.Ownership.IsSuperseded))
             .ToListAsync(cancellationToken);
     }

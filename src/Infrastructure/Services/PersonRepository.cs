@@ -18,8 +18,15 @@ public sealed class PersonRepository(CommunityDbContext db) : BaseRepository<Per
     {
         var query = Authorized(communityId, userId).AsNoTracking();
         if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(person => person.Name.Contains(page.Search));
-        return await query.OrderBy(person => person.Name).ThenBy(person => person.Id)
-            .Skip(page.Offset).Take(page.PageSize)
+        var ordered = (page.SortBy, page.Descending) switch
+        {
+            ("email", false) => query.OrderBy(person => person.Email),
+            ("email", true) => query.OrderByDescending(person => person.Email),
+            (_, true) => query.OrderByDescending(person => person.Name),
+            _ => query.OrderBy(person => person.Name),
+        };
+        return await ordered.ThenBy(person => person.Id)
+            .Skip(page.Offset).Take(page.Limit)
             .Select(person => new PersonDetails(person.Id, person.Name, person.Email, person.Version))
             .ToListAsync(cancellationToken);
     }

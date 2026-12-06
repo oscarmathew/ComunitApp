@@ -70,6 +70,10 @@
           <p class="text-sm text-muted-foreground" i18n>
             El canvi s’aplicarà des del moment en què el desis. Es conservaran les configuracions
             anteriors.
+          </p>
+          <p class="text-sm text-muted-foreground" i18n>
+            En canviar de model, caldrà informar de nou els coeficients de les finques. Els valors
+            anteriors es conservaran a l’historial.
           </p></z-card-header
         ><z-card-content
           ><form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">

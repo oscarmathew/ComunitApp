@@ -12,8 +12,8 @@ public sealed class OwnershipController(OwnershipService service, IAntiforgery a
 {
     [HttpGet]
     public async Task<IResult> ListAsync(Guid communityId, Guid propertyId, CancellationToken cancellationToken,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
-        Respond(await service.ListAsync(communityId, propertyId, new PageQuery(page, pageSize, search), cancellationToken));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false, [FromQuery] bool window = false) =>
+        RespondPage(await service.ListAsync(communityId, propertyId, new PageQuery(page, pageSize, search, sortBy, descending, window), cancellationToken), window, page, pageSize);
 
     [HttpGet("{ownershipId:guid}")]
     public async Task<IResult> GetAsync(Guid communityId, Guid propertyId, Guid ownershipId, CancellationToken cancellationToken) =>

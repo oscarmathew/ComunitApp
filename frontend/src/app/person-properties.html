@@ -48,6 +48,16 @@
             maxlength="100" /></z-field
         ><button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>Cerca</button>
       </form>
+      <app-list-controls
+        [options]="sortOptions"
+        [sortBy]="table.sortBy()"
+        [descending]="table.descending()"
+        [density]="table.preferences.tableDensity()"
+        [disabled]="loading()"
+        (sortChange)="sortTable($event, false)"
+        (directionChange)="sortTable(table.sortBy(), $event)"
+        (densityChange)="table.preferences.setTableDensity($event)"
+      />
       @if (loading()) {
         <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>Carregant…</p>
       } @else {
@@ -90,17 +100,82 @@
           }
         </div>
         <div class="hidden overflow-x-auto sm:block">
-          <table z-table>
+          <table z-table [zSize]="table.preferences.tableDensity()">
             <caption class="sr-only" i18n>
               Finques i períodes de titularitat de la persona
             </caption>
             <thead z-table-header>
               <tr z-table-row>
-                <th z-table-head i18n>Finca</th>
-                <th z-table-head i18n>Tipus</th>
-                <th z-table-head i18n>Des de</th>
-                <th z-table-head i18n>Fins a (inclòs)</th>
-                <th z-table-head i18n>Registre</th>
+                <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="sm"
+                    type="button"
+                    class="-ml-2"
+                    [zDisabled]="loading()"
+                    (click)="sortTable('name')"
+                  >
+                    <span i18n>Finca</span>
+                    <span aria-hidden="true">{{ table.indicator('name') }}</span>
+                  </button>
+                </th>
+                <th z-table-head [attr.aria-sort]="table.ariaSort('kind')">
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="sm"
+                    type="button"
+                    class="-ml-2"
+                    [zDisabled]="loading()"
+                    (click)="sortTable('kind')"
+                  >
+                    <span i18n>Tipus</span>
+                    <span aria-hidden="true">{{ table.indicator('kind') }}</span>
+                  </button>
+                </th>
+                <th z-table-head [attr.aria-sort]="table.ariaSort('validFrom')">
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="sm"
+                    type="button"
+                    class="-ml-2"
+                    [zDisabled]="loading()"
+                    (click)="sortTable('validFrom')"
+                  >
+                    <span i18n>Des de</span>
+                    <span aria-hidden="true">{{ table.indicator('validFrom') }}</span>
+                  </button>
+                </th>
+                <th z-table-head [attr.aria-sort]="table.ariaSort('validTo')">
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="sm"
+                    type="button"
+                    class="-ml-2"
+                    [zDisabled]="loading()"
+                    (click)="sortTable('validTo')"
+                  >
+                    <span i18n>Fins a (inclòs)</span>
+                    <span aria-hidden="true">{{ table.indicator('validTo') }}</span>
+                  </button>
+                </th>
+                <th z-table-head [attr.aria-sort]="table.ariaSort('status')">
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="sm"
+                    type="button"
+                    class="-ml-2"
+                    [zDisabled]="loading()"
+                    (click)="sortTable('status')"
+                  >
+                    <span i18n>Registre</span>
+                    <span aria-hidden="true">{{ table.indicator('status') }}</span>
+                  </button>
+                </th>
               </tr>
             </thead>
             <tbody z-table-body>
@@ -138,31 +213,15 @@
         </div>
       }
     </z-card-content>
-    <z-card-footer class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
-      ><span class="text-xs text-muted-foreground"><span i18n>Pàgina</span> {{ page() }}</span>
-      <div class="flex gap-2">
-        <button
-          z-button
-          zType="outline"
-          zSize="sm"
-          type="button"
-          [zDisabled]="loading() || page() === 1"
-          (click)="changePage(-1)"
-          i18n
-        >
-          Anterior</button
-        ><button
-          z-button
-          zType="outline"
-          zSize="sm"
-          type="button"
-          [zDisabled]="loading() || rows().length < 50"
-          (click)="changePage(1)"
-          i18n
-        >
-          Següent
-        </button>
-      </div></z-card-footer
-    >
+    <z-card-footer class="border-t py-4"
+      ><app-table-pager
+        [page]="page()"
+        [pageSize]="table.preferences.tablePageSize()"
+        [count]="rows().length"
+        [hasNext]="table.hasNext()"
+        [disabled]="loading()"
+        (pageChange)="tablePage($event)"
+        (sizeChange)="tableSize($event)"
+    /></z-card-footer>
   </z-card>
 </div>

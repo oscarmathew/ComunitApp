@@ -285,3 +285,40 @@ Verificació del model: 115 proves correctes, build de producció dins del
 pressupost, model EF sense canvis pendents i extracció i18n (305 missatges).
 Chromium confirma configuració inicial, canvi, historial i conflicte entre
 pestanyes; vista d'escriptori i mòbil sense desbordament horitzontal.
+
+## Valors per finca i UI de gestió
+
+Criteri confirmat per l'usuari: màxim sis decimals, rebutjar decimals sobrants
+sense arrodonir, zero explícit diferent de pendent; percentatges 0..100 i
+pesos no negatius. Implementats PropertyCoefficientRevision, servei i port,
+repositori i controlador. Ruta /api/communities/{communityId}/properties/{propertyId}/coefficient
+(GET/PUT) i /history. Abans dels valors cal un model explícit, versió >0.
+
+Cada valor referencia una revisió de model amb FK composta per comunitat.
+Canviar el model deixa el valor actual pendent; l'historial no canvia. Versions
+consecutives per finca entre models, motiu/actor/instant, serialització amb
+lock de comunitat per evitar curses entre canvi de model i valors. La migració
+PropertyCoefficients preserva dades i bloqueja rollback si hi ha valors.
+Numeric(28,6); DTOs decimals com a text invariant per evitar Number en Angular.
+
+L'usuari també demana taules ZardUI amb densitat, paginació i ordenació, i una
+UI més professional, intuïtiva i ordenada. Les quatre taules existents utilitzen
+ListControls/TablePager i TableView, amb UiPreferencesStore per densitat/mida.
+Table i Pagination oficials v1.9.0, imports relatius i compact py-1 documentat.
+PageQuery incorpora SortBy/Descending/IncludeNext; validació per cas d'ús,
+ordre LINQ tipat i ID estable abans de Skip/Take. window=true retorna PageWindow,
+sense alterar la resposta de llista anterior. No hi ha total fictici ni última
+pàgina si no es coneix. Targetes mòbils, accions agrupades i càrrega defer.
+
+Proves locals 65 + 33 + 43 =141. Build inicial ~471 kB; migració aplicada
+a la base de previsualització i model EF sense canvis pendents. Dades de prova
+en comunitat explícitament fictícia, sense modificar dades que ha introduït
+l'usuari. Següent treball: validació agregada abans d'habilitar repartiments,
+regles de despesa amb participants/exempcions i vigència; arrodoniment pendent.
+
+Revisió visual final en Chromium: compacta/confort, ordenació entre pàgines,
+última pàgina completa sense navegació a una buida, preferències després de
+recarregar i targetes mòbils sense desbordament horitzontal. Coeficients amb
+coma i sis decimals, rang percentual, zero explícit, historial i conflicte de
+model verificats. Cerca conservada en canviar ordre i mida de pàgina.
+Extracció i18n: 374 missatges.

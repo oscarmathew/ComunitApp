@@ -16,6 +16,8 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from './api-error';
 import { SessionService } from './session.service';
+import { LIST_IMPORTS } from './shared/list-controls';
+import { TableView, PageWindow } from './shared/table-view';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface OwnershipDetails {
@@ -50,10 +52,16 @@ interface PersonOption {
 
 @Component({
   selector: 'app-ownerships',
-  imports: [CivilDatePipe, ReactiveFormsModule, ...UI_IMPORTS],
+  imports: [CivilDatePipe, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './ownerships.html',
 })
 export class Ownerships {
+  protected readonly table = new TableView('validFrom', true);
+  protected readonly sortOptions = [
+    { value: 'name', label: $localize`Persona` },
+    { value: 'validFrom', label: $localize`Des de` },
+    { value: 'validTo', label: $localize`Fins a (inclòs)` },
+  ];
   readonly communityId = input.required<string>();
   readonly propertyId = input.required<string>();
   readonly propertyName = input.required<string>();
@@ -120,21 +128,40 @@ export class Ownerships {
     this.loading.set(true);
     this.ownerships.set([]);
     try {
-      const rows = await this.session.get<OwnershipDetails[]>(
-        this.path(community, property) + `?page=${this.page()}&pageSize=50`,
+      const rows = await this.session.get<PageWindow<OwnershipDetails> | OwnershipDetails[]>(
+        this.path(community, property) +
+          `?page=${this.page()}&pageSize=${this.table.preferences.tablePageSize()}${this.table.query()}`,
       );
       if (
         request === this.request &&
         community === this.communityId() &&
         property === this.propertyId()
       )
-        this.ownerships.set(rows);
+        this.ownerships.set(this.table.read(rows));
     } catch {
       if (request === this.request)
         this.message.set($localize`No s’han pogut carregar les titularitats.`);
     } finally {
       if (request === this.request) this.loading.set(false);
     }
+  }
+
+  protected sortTable(column: string, descending?: boolean): void {
+    if (descending === undefined) this.table.sort(column);
+    else {
+      this.table.sortBy.set(column);
+      this.table.descending.set(descending);
+    }
+    this.page.set(1);
+    this.reload();
+  }
+  protected tableSize(size: number): void {
+    this.table.preferences.setTablePageSize(size);
+    this.page.set(1);
+    this.reload();
+  }
+  protected tablePage(page: number): void {
+    this.changePage(page - this.page());
   }
 
   protected changePage(delta: number): void {

@@ -145,6 +145,28 @@ public sealed class PostgresSessionTests
             var propertyRow = await newProperty.Content.ReadFromJsonAsync<JsonElement>();
             var propertyId = propertyRow.GetProperty("id").GetGuid();
             propertyIds[index] = propertyId;
+            var coefficientPath = propertyPath + propertyId + "/coefficient";
+            var coefficient = await client.GetFromJsonAsync<JsonElement>(coefficientPath);
+            Assert.Equal(JsonValueKind.Null, coefficient.GetProperty("value").ValueKind);
+            using var coefficientNoCsrf = await client.PutAsJsonAsync(coefficientPath, new { value = "12", reason = "Setup", version = 0, policyVersion = 1 });
+            Assert.Equal(HttpStatusCode.BadRequest, coefficientNoCsrf.StatusCode);
+            using var coefficientPrecision = await SendWithCsrfAsync(client, coefficientPath, new { value = "0.1234567", reason = "Precision", version = 0, policyVersion = 1 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.BadRequest, coefficientPrecision.StatusCode);
+            using var coefficientChange = await SendWithCsrfAsync(client, coefficientPath, new { value = "12.123456", reason = "Initial value", version = 0, policyVersion = 1 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.NoContent, coefficientChange.StatusCode);
+            Assert.Equal("12.123456", (await client.GetFromJsonAsync<JsonElement>(coefficientPath)).GetProperty("value").GetString());
+            using var coefficientStale = await SendWithCsrfAsync(client, coefficientPath, new { value = "0", reason = "Stale", version = 0, policyVersion = 1 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.Conflict, coefficientStale.StatusCode);
+            var coefficientLog = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(coefficientPath + "/history"))!);
+            Assert.Equal("Initial value", coefficientLog.GetProperty("reason").GetString());
+            using var coefficientCross = await client.GetAsync($"/api/communities/{communities[1-index]}/properties/{propertyId}/coefficient");
+            Assert.Equal(HttpStatusCode.NotFound, coefficientCross.StatusCode);
+            var propertyWindow = await client.GetFromJsonAsync<JsonElement>(propertyPath + "?window=true&pageSize=10&sortBy=name&descending=true");
+            Assert.False(propertyWindow.GetProperty("hasNext").GetBoolean());
+            Assert.Single(propertyWindow.GetProperty("items").EnumerateArray());
+            using var invalidSort = await client.GetAsync(propertyPath + "?window=true&sortBy=unknown");
+            Assert.Equal(HttpStatusCode.BadRequest, invalidSort.StatusCode);
+
             using var ownProperty = await client.GetAsync(propertyPath + propertyId);
             Assert.Equal(HttpStatusCode.OK, ownProperty.StatusCode);
             var crossPath = $"/api/communities/{communities[1 - index]}/properties/";
@@ -269,6 +291,10 @@ public sealed class PostgresSessionTests
                 Assert.Equal(HttpStatusCode.NotFound, memberCorrectionLog.StatusCode);
                 using var memberPersonHistory = await invited.GetAsync(personOwnershipPath);
                 Assert.Equal(HttpStatusCode.NotFound, memberPersonHistory.StatusCode);
+                using var memberCoefficient = await invited.GetAsync(coefficientPath);
+                Assert.Equal(HttpStatusCode.NotFound, memberCoefficient.StatusCode);
+                using var memberCoefficientWrite = await SendWithCsrfAsync(invited, coefficientPath, new { value = "0", reason = "Denied", version = 1, policyVersion = 1 }, HttpMethod.Put);
+                Assert.Equal(HttpStatusCode.NotFound, memberCoefficientWrite.StatusCode);
                 using var memberPolicy = await invited.GetAsync(policyPath);
                 Assert.Equal(HttpStatusCode.NotFound, memberPolicy.StatusCode);
                 using var memberCorrection = await SendWithCsrfAsync(invited, correctionPath, correctionInput);
@@ -299,6 +325,8 @@ public sealed class PostgresSessionTests
         Assert.Equal(HttpStatusCode.NotFound, globalCorrections.StatusCode);
         using var globalPersonOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/people/{personIds[0]}/ownerships");
         Assert.Equal(HttpStatusCode.NotFound, globalPersonOwnerships.StatusCode);
+        using var globalCoefficient = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/coefficient");
+        Assert.Equal(HttpStatusCode.NotFound, globalCoefficient.StatusCode);
         using var globalPolicy = await globalClient.GetAsync($"/api/communities/{communities[0]}/coefficient-policy");
         Assert.Equal(HttpStatusCode.NotFound, globalPolicy.StatusCode);
 

@@ -17,6 +17,8 @@ Estat vigent revisat el 5 de desembre de 2026.
 
 | [0011 · Model de coeficients](0011-model-coeficients.md) | Model configurable, revisions, permisos i concurrència |
 
+| [0012 · Valors de coeficient](0012-valors-coeficients.md) | Precisió decimal, revisions per finca i canvis de model |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

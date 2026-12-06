@@ -1,9 +1,11 @@
 /// <reference types="@angular/localize" />
 import { apiErrorMessage } from './api-error';
-import { Component, effect, inject, input, signal } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
 import { PersonProperties } from './person-properties';
+import { LIST_IMPORTS } from './shared/list-controls';
+import { TableView, PageWindow } from './shared/table-view';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface PersonDetails {
@@ -15,10 +17,15 @@ interface PersonDetails {
 
 @Component({
   selector: 'app-people',
-  imports: [ReactiveFormsModule, PersonProperties, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, PersonProperties, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './people.html',
 })
 export class People {
+  protected readonly table = new TableView('name', false);
+  protected readonly sortOptions = [
+    { value: 'name', label: $localize`Nom` },
+    { value: 'email', label: $localize`Correu electrònic` },
+  ];
   readonly communityId = input.required<string>();
   readonly canEdit = input(false);
   private readonly session = inject(SessionService);
@@ -52,11 +59,13 @@ export class People {
   constructor() {
     effect(() => {
       const id = this.communityId();
-      this.page.set(1);
-      this.search.reset();
-      this.appliedSearch = '';
-      this.reset();
-      void this.load(id);
+      untracked(() => {
+        this.page.set(1);
+        this.search.reset();
+        this.appliedSearch = '';
+        this.reset();
+        void this.load(id);
+      });
     });
   }
 
@@ -65,12 +74,15 @@ export class People {
     this.loading.set(true);
     this.people.set([]);
     try {
-      const rows = await this.session.get<PersonDetails[]>(
+      const rows = await this.session.get<PageWindow<PersonDetails> | PersonDetails[]>(
         '/api/communities/' +
           communityId +
           '/people/?page=' +
           page +
-          '&pageSize=50&search=' +
+          '&pageSize=' +
+          this.table.preferences.tablePageSize() +
+          this.table.query() +
+          '&search=' +
           encodeURIComponent(this.appliedSearch),
       );
       if (
@@ -78,7 +90,7 @@ export class People {
         communityId === this.communityId() &&
         page === this.page()
       )
-        this.people.set(rows);
+        this.people.set(this.table.read(rows));
     } catch {
       if (
         requestVersion === this.requestVersion &&
@@ -102,6 +114,24 @@ export class People {
     this.reset();
     this.message.set('');
     void this.load(this.communityId());
+  }
+
+  protected sortTable(column: string, descending?: boolean): void {
+    if (descending === undefined) this.table.sort(column);
+    else {
+      this.table.sortBy.set(column);
+      this.table.descending.set(descending);
+    }
+    this.page.set(1);
+    this.reload();
+  }
+  protected tableSize(size: number): void {
+    this.table.preferences.setTablePageSize(size);
+    this.page.set(1);
+    this.reload();
+  }
+  protected tablePage(page: number): void {
+    this.changePage(page - this.page());
   }
 
   protected changePage(delta: number): void {

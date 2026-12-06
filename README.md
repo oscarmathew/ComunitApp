@@ -216,5 +216,17 @@ Els administradors locals disposen de Comunitats → Model de coeficients,
 amb percentatges per defecte o pesos relatius. Cada configuració explícita
 conserva motiu, autor, instant i versió. La migració CoefficientPolicy afegeix
 l'historial; el rollback es bloqueja després de registrar-hi revisions.
-Vegeu [ADR 0011](docs/adr/0011-model-coeficients.md). Encara no hi ha valors per
-finca ni càlculs de repartiment.
+Vegeu [ADR 0011](docs/adr/0011-model-coeficients.md). Els valors es gestionen a Finques → Coeficient,
+amb historial i precisió de sis decimals (ADR 0012). Encara no hi ha càlculs
+de repartiment. Canviar el model deixa els valors pendents per al nou model;
+els anteriors romanen a l’historial.
+
+### Taules de gestió
+
+Finques, Persones, Titularitats i Finques per persona comparteixen les taules
+oficials ZardUI. Pots triar densitat compacta, estàndard o confort i mida de
+pàgina (10/25/50/100); la UI store recorda aquestes preferències al navegador.
+L'ordenació actua sobre el conjunt de resultats al servidor, abans de paginar.
+La navegació detecta si hi ha més resultats, sense mostrar totals desconeguts.
+Els endpoints mantenen la llista anterior i admeten window=true per obtenir
+{items, page, pageSize, hasNext}, sortBy amb columnes permeses i descending.

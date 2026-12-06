@@ -119,9 +119,9 @@
         </div>
       </div>
     </aside>
-    <div class="min-w-0">
+    <div class="min-w-0 bg-muted/20">
       <header
-        class="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b px-5 py-3 lg:px-10"
+        class="bg-background flex min-h-16 flex-wrap items-center justify-between gap-3 border-b px-5 py-3 lg:px-10"
       >
         <div class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <ng-icon name="lucideBuilding2" class="shrink-0" /><span class="truncate">{{
@@ -132,7 +132,11 @@
           selectedCommunity()?.canInvite ? administratorLabel : memberLabel
         }}</z-badge>
       </header>
-      <main id="main" tabindex="-1" class="mx-auto max-w-7xl space-y-7 px-5 py-8 lg:px-10 lg:py-10">
+      <main
+        id="main"
+        tabindex="-1"
+        class="mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8"
+      >
         @if (error()) {
           <z-alert zType="destructive" [zDescription]="error()" />
         }
@@ -140,7 +144,7 @@
           <p class="text-xs font-medium tracking-widest text-muted-foreground" i18n>
             ESPAI DE COMUNITAT
           </p>
-          <h1 class="text-3xl font-semibold tracking-tight">{{ sectionTitle() }}</h1>
+          <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ sectionTitle() }}</h1>
           <p class="max-w-2xl text-sm leading-6 text-muted-foreground">
             {{ sectionDescription() }}
           </p>
@@ -198,17 +202,35 @@
           }
           @case ('properties') {
             @if (selectedCommunity(); as selected) {
-              <app-properties
-                [communityId]="selected.id"
-                [canEdit]="selected.canInvite"
-                [timeZone]="selected.timeZoneId"
-              />
+              @defer (on immediate) {
+                <app-properties
+                  [communityId]="selected.id"
+                  [canEdit]="selected.canInvite"
+                  [timeZone]="selected.timeZoneId"
+                />
+              } @placeholder {
+                <p role="status" i18n>Carregant finques…</p>
+              } @error {
+                <z-alert
+                  zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+                  i18n-zDescription
+                />
+              }
             }
           }
           @case ('people') {
             @if (selectedCommunity(); as selected) {
               @if (selected.canInvite) {
-                <app-people [communityId]="selected.id" [canEdit]="true" />
+                @defer (on immediate) {
+                  <app-people [communityId]="selected.id" [canEdit]="true" />
+                } @placeholder {
+                  <p role="status" i18n>Carregant persones…</p>
+                } @error {
+                  <z-alert
+                    zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+                    i18n-zDescription
+                  />
+                }
               }
             }
           }

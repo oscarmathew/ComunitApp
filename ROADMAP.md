@@ -203,3 +203,31 @@ Verificació del model: 115 proves correctes, build de producció dins del
 pressupost, model EF sense canvis pendents i extracció i18n (305 missatges).
 Chromium confirma configuració inicial, canvi, historial i conflicte entre
 pestanyes; vista d'escriptori i mòbil sense desbordament horitzontal.
+
+## Valors de coeficient i patró de gestió · 6 de desembre de 2026
+
+Implementat Finques → Coeficient: consulta, configuració i historial separats.
+Numeric(28,6), API de text decimal exacte, zero explícit, valors pendents i
+model versionat. Canvis immediats amb motiu/actor/instant, FK compostes, CSRF,
+versions i lock de comunitat compartit amb canvis de model. ADR 0012.
+No es converteixen ni es reutilitzen valors antics després d'un canvi de model.
+
+Aplicat Table i Pagination oficials ZardUI a les quatre taules actuals, amb
+densitat persistent, mida de pàgina, ordenació remota estable i lookahead.
+API window optativa compatible amb clients anteriors. Targetes en mòbil,
+jerarquia i espaiat comuns, accions agrupades i vistes sota demanda.
+
+Validació local: 65 unitàries, 33 API/arquitectura/PostgreSQL i 43 Angular
+(141). Build inicial aproximadament 471 kB, sota el pressupost de 500 kB.
+Migració aplicada a previsualització i model EF sense canvis pendents.
+
+Pendents abans dels càlculs: validació agregada de coeficients/participants,
+regles de despesa i vigència, arrodoniment monetari i tractament de residus.
+La fase activa continua essent la 1.
+
+Revisió visual final en Chromium: compacta/confort, ordenació entre pàgines,
+última pàgina completa sense navegació a una buida, preferències després de
+recarregar i targetes mòbils sense desbordament horitzontal. Coeficients amb
+coma i sis decimals, rang percentual, zero explícit, historial i conflicte de
+model verificats. Cerca conservada en canviar ordre i mida de pàgina.
+Extracció i18n: 374 missatges.
