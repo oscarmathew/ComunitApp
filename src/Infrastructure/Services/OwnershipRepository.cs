@@ -1,4 +1,5 @@
 using ComunitApp.Application.Common;
+using ComunitApp.Application.People;
 using ComunitApp.Application.Ownerships;
 using ComunitApp.Domain.Ownerships;
 using ComunitApp.Domain.Communities;
@@ -7,7 +8,7 @@ using Npgsql;
 
 namespace ComunitApp.Infrastructure.Services;
 
-public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<Ownership>(db), IOwnershipRepository
+public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<Ownership>(db), IOwnershipRepository, IPersonOwnershipReader
 {
     private IQueryable<Ownership> Authorized(Guid communityId, Guid propertyId, Guid userId) =>
         Context.Ownerships.AsNoTracking().Where(item => item.CommunityId == communityId && item.PropertyId == propertyId &&
@@ -130,6 +131,21 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
                 row.Original.Id, row.Replacement.Id, row.Correction.OriginalPersonName, row.Original.ValidFrom, row.Original.ValidTo,
                 row.Correction.ReplacementPersonName, row.Replacement.ValidFrom, row.Correction.ReplacementValidTo, row.Correction.Reason,
                 row.Correction.CorrectedByUserId, row.Actor.UserName, row.Correction.CorrectedAt)).ToListAsync(cancellationToken);
+    }
+
+    async Task<IReadOnlyList<PersonOwnershipDetails>> IPersonOwnershipReader.ListAsAdministratorAsync(Guid communityId, Guid personId,
+        Guid userId, PageQuery page, CancellationToken cancellationToken)
+    {
+        var query = from ownership in Context.Ownerships.AsNoTracking()
+            where ownership.CommunityId == communityId && ownership.PersonId == personId &&
+                Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator)
+            join property in Context.Properties on new { ownership.CommunityId, Id = ownership.PropertyId } equals new { property.CommunityId, property.Id }
+            select new { Ownership = ownership, Property = property };
+        if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(row => row.Property.Name.Contains(page.Search));
+        return await query.OrderBy(row => row.Property.Name).ThenByDescending(row => row.Ownership.ValidFrom).ThenBy(row => row.Ownership.Id)
+            .Skip(page.Offset).Take(page.PageSize).Select(row => new PersonOwnershipDetails(row.Ownership.Id,
+                row.Property.Id, row.Property.Name, row.Property.Kind.ToString(), row.Ownership.ValidFrom, row.Ownership.ValidTo, row.Ownership.IsSuperseded))
+            .ToListAsync(cancellationToken);
     }
 
 }

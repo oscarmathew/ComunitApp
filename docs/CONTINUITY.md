@@ -245,3 +245,21 @@ Proves locals: 45 unitàries, 30 API/arquitectura/PostgreSQL, 28 Angular (103).
 Cobertura de rollback, dues correccions concurrents i finalització contra
 rectificació, migració amb dades anteriors i permisos. Build, model EF i
 recorregut real Chromium d'escriptori/mòbil correctes. La fase activa és la 1.
+
+## Consulta inversa de titularitats per persona
+
+Implementats PersonOwnershipService i IPersonOwnershipReader, amb DTO explícit
+PersonOwnershipDetails. OwnershipRepository implementa aquest port de lectura
+separat d'IOwnershipRepository. La consulta verifica comunitat i administració
+local; la persona pare es verifica amb IPersonRepository. API a
+GET /api/communities/{communityId}/people/{personId}/ownerships, amb PageQuery.
+
+Persones → Finques mostra tots els períodes, amb marca explícita de rectificats,
+habitatges/locals, cerca i paginació. Vista de consulta separada, ZardUI, targetes
+mòbils i càrrega defer. Els tests de People compilen el component abans del fixture.
+No hi ha migració nova ni canvis de permisos. ADR 0007 actualitzat.
+
+Validació: 47 unitàries, 30 API/arquitectura/PostgreSQL, 31 Angular (108), build
+i recorregut real en escriptori/mòbil. L'usuari té pendent respondre la pregunta
+sobre coeficients percentuals (total 100% abans del repartiment) o pesos relatius.
+No implementar aquesta decisió econòmica assumint una resposta per defecte.

@@ -26,6 +26,7 @@ public sealed class PostgresSessionTests
 
         var communities = new[] { Guid.NewGuid(), Guid.NewGuid() };
         var propertyIds = new Guid[communities.Length];
+        var personIds = new Guid[communities.Length];
         var emails = communities.Select(id => $"{id:N}@example.test").ToArray();
         var globalEmail = $"{Guid.NewGuid():N}@example.test";
         var invitedEmail = $"{Guid.NewGuid():N}@example.test";
@@ -155,6 +156,7 @@ public sealed class PostgresSessionTests
                 new { name = "Owner", email = (string?)null });
             Assert.Equal(HttpStatusCode.Created, createdPerson.StatusCode);
             var personId = (await createdPerson.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+            personIds[index] = personId;
             var ownershipPath = propertyPath + propertyId + "/ownerships";
             var ownershipBody = new { personId, validFrom = "2026-01-01" };
             using var createdOwnership = await SendWithCsrfAsync(client, ownershipPath, ownershipBody);
@@ -197,6 +199,14 @@ public sealed class PostgresSessionTests
             Assert.Equal(replacementId, correctionLog.GetProperty("replacementOwnershipId").GetGuid());
             using var crossCorrection = await SendWithCsrfAsync(client, crossPath + propertyId + "/ownerships/" + historicalId + "/corrections", correctionInput);
             Assert.Equal(HttpStatusCode.NotFound, crossCorrection.StatusCode);
+            var personOwnershipPath = $"/api/communities/{communities[index]}/people/{personId}/ownerships";
+            var personOwnerships = await client.GetFromJsonAsync<JsonElement[]>(personOwnershipPath);
+            Assert.Equal(3, personOwnerships!.Length);
+            Assert.Contains(personOwnerships, row => row.GetProperty("isSuperseded").GetBoolean());
+            using var crossPersonOwnerships = await client.GetAsync($"/api/communities/{communities[1 - index]}/people/{personId}/ownerships");
+            Assert.Equal(HttpStatusCode.NotFound, crossPersonOwnerships.StatusCode);
+            using var invalidPersonPage = await client.GetAsync(personOwnershipPath + "?page=0");
+            Assert.Equal(HttpStatusCode.BadRequest, invalidPersonPage.StatusCode);
             using var crossOwnership = await client.GetAsync(crossPath + propertyId + "/ownerships/" + ownershipId);
             Assert.Equal(HttpStatusCode.NotFound, crossOwnership.StatusCode);
             using var invalidEnd = await SendWithCsrfAsync(client, ownershipPath + "/" + ownershipId + "/end",
@@ -241,6 +251,8 @@ public sealed class PostgresSessionTests
                 Assert.Equal(HttpStatusCode.NotFound, memberOwnership.StatusCode);
                 using var memberCorrectionLog = await invited.GetAsync(ownershipPath + "/corrections");
                 Assert.Equal(HttpStatusCode.NotFound, memberCorrectionLog.StatusCode);
+                using var memberPersonHistory = await invited.GetAsync(personOwnershipPath);
+                Assert.Equal(HttpStatusCode.NotFound, memberPersonHistory.StatusCode);
                 using var memberCorrection = await SendWithCsrfAsync(invited, correctionPath, correctionInput);
                 Assert.Equal(HttpStatusCode.NotFound, memberCorrection.StatusCode);
                 using var memberInvitation = await SendWithCsrfAsync(invited,
@@ -267,6 +279,8 @@ public sealed class PostgresSessionTests
         Assert.Equal(HttpStatusCode.NotFound, globalOwnerships.StatusCode);
         using var globalCorrections = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/ownerships/corrections");
         Assert.Equal(HttpStatusCode.NotFound, globalCorrections.StatusCode);
+        using var globalPersonOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/people/{personIds[0]}/ownerships");
+        Assert.Equal(HttpStatusCode.NotFound, globalPersonOwnerships.StatusCode);
 
         using var createdCommunity = await SendWithCsrfAsync(globalClient, "/api/communities",
             new { name = "Created community", timeZoneId = "Europe/Madrid" });

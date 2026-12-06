@@ -205,3 +205,7 @@ conjuntament. Els clients anteriors no interpreten `IsSuperseded`; les futures
 consultes de titularitat efectiva han d'excloure aquests originals rectificats.
 La migració preserva els registres previs. El rollback es rebutja si ja hi ha
 rectificacions, per evitar perdre auditoria o restaurar una exclusió incompatible.
+
+Des de **Persones → Finques**, l'administrador local consulta els habitatges,
+locals i l'històric de titularitats d'una persona, amb cerca i paginació.
+Els registres rectificats estan identificats i no impliquen titularitat corregida.

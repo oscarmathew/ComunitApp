@@ -6,8 +6,10 @@ it('creates a person without requiring an email or account', async () => {
   const post = vi.fn().mockResolvedValue(null);
   const get = vi.fn().mockResolvedValue([]);
   TestBed.configureTestingModule({
+    imports: [People],
     providers: [{ provide: SessionService, useValue: { get, post } }],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(People);
   fixture.componentRef.setInput('communityId', 'community-a');
   fixture.componentRef.setInput('canEdit', true);
@@ -32,8 +34,10 @@ it('creates a person without requiring an email or account', async () => {
 
 it('hides the editing form without administration capability', async () => {
   TestBed.configureTestingModule({
+    imports: [People],
     providers: [{ provide: SessionService, useValue: { get: async () => [] } }],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(People);
   fixture.componentRef.setInput('communityId', 'community-a');
   await fixture.whenStable();
@@ -51,8 +55,10 @@ it('submits a server search without submitting the editing form', async () => {
     .mockResolvedValueOnce([{ id: 'a', name: 'Anna', email: null, version: 1 }]);
   const post = vi.fn();
   TestBed.configureTestingModule({
+    imports: [People],
     providers: [{ provide: SessionService, useValue: { get, post } }],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(People);
   fixture.componentRef.setInput('communityId', 'community-a');
   fixture.componentRef.setInput('canEdit', true);

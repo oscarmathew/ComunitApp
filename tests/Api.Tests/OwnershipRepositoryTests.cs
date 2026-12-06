@@ -1,4 +1,5 @@
 using ComunitApp.Application.Common;
+using ComunitApp.Application.People;
 using ComunitApp.Application.Ownerships;
 using ComunitApp.Domain.Communities;
 using ComunitApp.Domain.Ownerships;
@@ -35,6 +36,17 @@ public sealed class OwnershipRepositoryTests
         Assert.Equal(WriteStatus.Updated, await repository.AddAsAdministratorAsync(new(ids.Community, Guid.NewGuid(), ids.OtherProperty,
             ids.Person, Start, ids.Admin, Now), ids.Admin, default));
         Assert.Equal(2, (await repository.ListAsAdministratorAsync(ids.Community, ids.Property, ids.Admin, new(), default)).Count);
+        var reader = (IPersonOwnershipReader)repository;
+        var personRows = await reader.ListAsAdministratorAsync(ids.Community, ids.Person, ids.Admin, new(), default);
+        Assert.Equal(2, personRows.Count); Assert.Contains(personRows, row => row.PropertyKind == "Residential");
+        Assert.Contains(personRows, row => row.PropertyKind == "Commercial");
+        Assert.Single(await reader.ListAsAdministratorAsync(ids.Community, ids.Person, ids.Admin, new(Search: "Shop"), default));
+        Assert.Empty(await reader.ListAsAdministratorAsync(ids.OtherCommunity, ids.Person, ids.Admin, new(), default));
+        Assert.Empty(await reader.ListAsAdministratorAsync(ids.Community, ids.Person, ids.Member, new(), default));
+        var personPage1 = Assert.Single(await reader.ListAsAdministratorAsync(ids.Community, ids.Person, ids.Admin, new(1, 1), default));
+        var personPage2 = Assert.Single(await reader.ListAsAdministratorAsync(ids.Community, ids.Person, ids.Admin, new(2, 1), default));
+        Assert.NotEqual(personPage1.Id, personPage2.Id);
+
         Assert.Empty(await repository.ListAsAdministratorAsync(ids.Community, ids.Property, ids.Member, new(), default));
         Assert.Null(await repository.GetAsAdministratorAsync(ids.OtherCommunity, ids.Property, ownership.Id, ids.Admin, default));
         Assert.Null(await repository.GetAsAdministratorAsync(ids.Community, ids.OtherProperty, ownership.Id, ids.Admin, default));
@@ -126,6 +138,8 @@ public sealed class OwnershipRepositoryTests
         Assert.Equal(WriteStatus.Updated, await repository.CorrectAsAdministratorAsync(replacement, original.Id, 1, "Wrong person and date", ids.Admin, default));
         var old = await repository.GetAsAdministratorAsync(ids.Community, ids.Property, original.Id, ids.Admin, default);
         Assert.True(old!.IsSuperseded); Assert.Equal(ids.Person, old.PersonId); Assert.Equal(Start, old.ValidFrom);
+        Assert.True(Assert.Single(await ((IPersonOwnershipReader)repository).ListAsAdministratorAsync(ids.Community, ids.Person, ids.Admin, new(), default)).IsSuperseded);
+        Assert.False(Assert.Single(await ((IPersonOwnershipReader)repository).ListAsAdministratorAsync(ids.Community, ids.OtherPerson, ids.Admin, new(), default)).IsSuperseded);
         Assert.Null(old.ValidTo); Assert.Equal(2, old.Version); Assert.Equal(Now, old.CreatedAt, TimeSpan.FromMilliseconds(1));
         var audit = Assert.Single(await repository.ListCorrectionsAsAdministratorAsync(ids.Community, ids.Property, ids.Admin, new(), default));
         Assert.Equal(original.Id, audit.OriginalOwnershipId); Assert.Equal(replacement.Id, audit.ReplacementOwnershipId);

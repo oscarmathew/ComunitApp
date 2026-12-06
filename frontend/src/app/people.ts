@@ -3,6 +3,7 @@ import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
+import { PersonProperties } from './person-properties';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface PersonDetails {
@@ -14,7 +15,7 @@ interface PersonDetails {
 
 @Component({
   selector: 'app-people',
-  imports: [ReactiveFormsModule, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, PersonProperties, ...UI_IMPORTS],
   templateUrl: './people.html',
 })
 export class People {
@@ -26,6 +27,7 @@ export class People {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
+  protected readonly selectedPerson = signal<PersonDetails | null>(null);
   protected readonly editorOpen = signal(false);
   private requestVersion = 0;
   protected readonly search = new FormControl('', { nonNullable: true });
@@ -114,6 +116,12 @@ export class People {
     void this.load(this.communityId(), this.page());
   }
 
+  protected showProperties(person: PersonDetails): void {
+    if (!this.canEdit() || this.busy()) return;
+    this.reset();
+    this.selectedPerson.set(person);
+  }
+
   protected create(): void {
     if (!this.canEdit() || this.busy()) return;
     this.reset();
@@ -130,6 +138,7 @@ export class People {
   }
 
   protected reset(): void {
+    this.selectedPerson.set(null);
     this.editorOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ name: '', email: '' });

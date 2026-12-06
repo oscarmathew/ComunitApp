@@ -92,3 +92,11 @@ i finca. PostgreSQL cobreix rollback de solapaments, persones alienes, carreres
 de rectificació i competència amb finalització; la migració preserva dades i
 bloqueja un rollback destructiu. HTTP comprova CSRF i denegació a membres,
 comunitats alienes i administració global sense administració local.
+
+## Consulta inversa per persona
+
+El nou port IPersonOwnershipReader limita el consumidor a lectura. Les files es
+projecten a DTO amb filtre de comunitat/administració, ordre estable i PageQuery.
+Les proves cobreixen filtre per nom, tipus de finca, paginació disjunta, registres
+rectificats i denegacions. El client descarta respostes anteriors quan canvia el
+context i conserva els formularis d'alta/edició fora de la vista de consulta.

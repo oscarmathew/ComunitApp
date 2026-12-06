@@ -21,6 +21,25 @@ Les escriptures comproven administració de manera atòmica.
 Llistes paginades, versions, CSRF, codis d'error i concurrència segueixen
 els ADR 0004 a 0006. Les dades de proves són fictícies.
 
+## Consulta de finques des d'una persona
+
+L'administrador local pot consultar les finques i tots els períodes de titularitat
+vinculats a una fitxa mitjançant GET /api/communities/{communityId}/people/{personId}/ownerships.
+La persona i les files es comproven dins de la comunitat i amb administració local.
+Un recurs inaccessible retorna 404. La consulta és paginada, filtrable pel nom
+de finca i ordenada per nom, data inicial descendent i identificador de titularitat.
+
+PersonOwnershipService depèn d'un port de lectura IPersonOwnershipReader i del
+port de persones per verificar el recurs pare. OwnershipRepository implementa
+la projecció amb SQL via EF, amb una nova comprovació d'administració. Aquest
+port de lectura no exposa escriptures. L'API no retorna entitats de persistència.
+
+La UI Persones → Finques és una vista pròpia de consulta, sense formulari d'alta
+o edició. Inclou habitatges, locals, dates i la marca Rectificada; els originals
+rectificats es mostren només com a historial segons ADR 0010. La consulta es carrega
+sota demanda i conserva les garanties d'aïllament i respostes obsoletes del client.
+No requereix un compte d'aplicació per a la persona ni concedeix accés al portal.
+
 ## Portal del propietari
 
 L'usuari confirma accés convidat per consultar dades i rebuts propis, reportar

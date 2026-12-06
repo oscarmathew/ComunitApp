@@ -171,3 +171,22 @@ Build de producció dins del pressupost i model EF sense canvis pendents.
 La fase activa continua essent la 1.
 Extracció i18n completada amb 230 missatges. La migració preserva titularitats
 anteriors; el rollback destructiu després d'una rectificació es rebutja.
+
+## Consulta de titularitats des de Persones
+
+Persones → Finques mostra la consulta inversa de titularitats, amb habitatges,
+locals i períodes, cerca, paginació i indicació de registres rectificats.
+El servei consumeix un port de lectura específic i comprova la persona i les
+files al servidor, segons els permisos d'administració local ja acordats.
+La UI és de consulta, separada de les altes/edicions, i usa ZardUI amb targetes
+mòbils i taula d'escriptori. No canvia l'esquema ni els permisos.
+
+Verificació: 47 unitàries, 30 API/arquitectura/PostgreSQL i 31 Angular (108),
+build de producció dins del pressupost i recorregut Chromium d'escriptori/mòbil.
+Cobertura de diverses finques per persona, tipus, filtres, pàgines disjuntes,
+versions rectificades, denegació a membres/globals sense administració local
+i respostes antigues després de canviar de comunitat.
+
+Abans d'implementar coeficients, s'ha demanat si es representen com a
+percentatges amb total 100% quan s'utilitzen o com a pesos relatius. La decisió
+continua pendent; aquest increment no n'assumeix les regles econòmiques.

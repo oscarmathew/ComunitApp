@@ -8,7 +8,7 @@ namespace ComunitApp.Api;
 
 [Authorize]
 [Route("api/communities/{communityId:guid}/people")]
-public sealed class PersonController(PersonService service, IAntiforgery antiforgery) : BaseController(antiforgery)
+public sealed class PersonController(PersonService service, PersonOwnershipService ownerships, IAntiforgery antiforgery) : BaseController(antiforgery)
 {
     [HttpGet]
     public async Task<IResult> ListAsync(Guid communityId, CancellationToken cancellationToken,
@@ -28,4 +28,9 @@ public sealed class PersonController(PersonService service, IAntiforgery antifor
     public Task<IResult> UpdateAsync(Guid communityId, Guid personId, PersonInput input, CancellationToken cancellationToken) =>
         ExecuteWriteAsync(() => service.UpdateAsync(communityId, personId, input, cancellationToken),
             _ => TypedResults.NoContent());
+    [HttpGet("{personId:guid}/ownerships")]
+    public async Task<IResult> OwnershipsAsync(Guid communityId, Guid personId, CancellationToken cancellationToken,
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
+        Respond(await ownerships.ListAsync(communityId, personId, new PageQuery(page, pageSize, search), cancellationToken));
+
 }

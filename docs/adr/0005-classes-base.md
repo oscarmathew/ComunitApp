@@ -20,8 +20,8 @@ contractes explícits i proves HTTP.
 BaseLogic depèn d'ICurrentAccount i proporciona accés protegit al compte
 actual, l'identificador i l'estat d'autenticació.
 
-CommunityService, PropertyService, PersonService, OwnershipService i
-InvitationService reutilitzen aquesta base.
+CommunityService, PropertyService, PersonService, PersonOwnershipService,
+OwnershipService i InvitationService reutilitzen aquesta base.
 Els casos d'ús determinen els permisos i la validació. Els serveis amb altres
 dependències, com SessionService i AdministratorService, utilitzen composició
 directa de les capacitats que necessiten.

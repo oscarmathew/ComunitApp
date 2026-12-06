@@ -1,0 +1,168 @@
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold" i18n>Finques i titularitats</h2>
+      <p class="mt-1 text-sm text-muted-foreground">{{ personName() }}</p>
+    </div>
+    <button z-button zType="outline" type="button" (click)="back.emit()" i18n>
+      Torna a persones
+    </button>
+  </div>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  <z-card
+    ><z-card-header
+      ><div class="flex flex-wrap items-center justify-between gap-3">
+        <h3 class="font-semibold" i18n>Històric de finques vinculades</h3>
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          [zDisabled]="loading()"
+          (click)="reload()"
+          i18n
+        >
+          Recarrega
+        </button>
+      </div>
+      <p class="text-sm text-muted-foreground" i18n>
+        Consulta les finques i els períodes de titularitat d’aquesta persona. Els registres
+        rectificats es conserven com a historial.
+      </p></z-card-header
+    >
+    <z-card-content>
+      <form
+        [formGroup]="searchForm"
+        (ngSubmit)="applySearch()"
+        role="search"
+        class="mb-5 flex flex-wrap items-end gap-2"
+      >
+        <z-field class="min-w-0 flex-1"
+          ><label z-field-label for="person-property-search" i18n>Cerca una finca</label
+          ><input
+            z-input
+            id="person-property-search"
+            type="search"
+            formControlName="search"
+            maxlength="100" /></z-field
+        ><button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>Cerca</button>
+      </form>
+      @if (loading()) {
+        <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>Carregant…</p>
+      } @else {
+        <div class="space-y-3 sm:hidden">
+          @for (row of rows(); track row.id) {
+            <z-card zSize="sm"
+              ><z-card-header
+                ><h4 class="break-words font-medium">{{ row.propertyName }}</h4>
+                <div class="flex flex-wrap gap-2">
+                  <z-badge zType="outline">{{
+                    row.propertyKind === 'Residential' ? residentialLabel : commercialLabel
+                  }}</z-badge>
+                  @if (row.isSuperseded) {
+                    <z-badge zType="secondary" i18n>Rectificada</z-badge>
+                  }
+                </div></z-card-header
+              ><z-card-content
+                ><dl class="grid grid-cols-2 gap-3 text-sm">
+                  <div>
+                    <dt class="text-muted-foreground" i18n>Des de</dt>
+                    <dd class="mt-1">{{ row.validFrom | civilDate }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-muted-foreground" i18n>Fins a (inclòs)</dt>
+                    <dd class="mt-1">
+                      @if (row.validTo) {
+                        {{ row.validTo | civilDate }}
+                      } @else {
+                        <span i18n>Sense data final</span>
+                      }
+                    </dd>
+                  </div>
+                </dl></z-card-content
+              ></z-card
+            >
+          } @empty {
+            <p class="py-6 text-center text-sm text-muted-foreground" i18n>
+              No s’han trobat titularitats amb aquesta cerca.
+            </p>
+          }
+        </div>
+        <div class="hidden overflow-x-auto sm:block">
+          <table z-table>
+            <caption class="sr-only" i18n>
+              Finques i períodes de titularitat de la persona
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Finca</th>
+                <th z-table-head i18n>Tipus</th>
+                <th z-table-head i18n>Des de</th>
+                <th z-table-head i18n>Fins a (inclòs)</th>
+                <th z-table-head i18n>Registre</th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (row of rows(); track row.id) {
+                <tr z-table-row>
+                  <td z-table-cell class="font-medium">{{ row.propertyName }}</td>
+                  <td z-table-cell>
+                    {{ row.propertyKind === 'Residential' ? residentialLabel : commercialLabel }}
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap">{{ row.validFrom | civilDate }}</td>
+                  <td z-table-cell class="whitespace-nowrap">
+                    @if (row.validTo) {
+                      {{ row.validTo | civilDate }}
+                    } @else {
+                      <span class="text-muted-foreground" i18n>Sense data final</span>
+                    }
+                  </td>
+                  <td z-table-cell>
+                    @if (row.isSuperseded) {
+                      <z-badge zType="secondary" i18n>Rectificada</z-badge>
+                    } @else {
+                      <span class="text-sm text-muted-foreground" i18n>Sense rectificació</span>
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row>
+                  <td z-table-cell colspan="5" class="h-28 text-center text-muted-foreground" i18n>
+                    No s’han trobat titularitats amb aquesta cerca.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </z-card-content>
+    <z-card-footer class="flex flex-wrap items-center justify-between gap-3 border-t py-3"
+      ><span class="text-xs text-muted-foreground"><span i18n>Pàgina</span> {{ page() }}</span>
+      <div class="flex gap-2">
+        <button
+          z-button
+          zType="outline"
+          zSize="sm"
+          type="button"
+          [zDisabled]="loading() || page() === 1"
+          (click)="changePage(-1)"
+          i18n
+        >
+          Anterior</button
+        ><button
+          z-button
+          zType="outline"
+          zSize="sm"
+          type="button"
+          [zDisabled]="loading() || rows().length < 50"
+          (click)="changePage(1)"
+          i18n
+        >
+          Següent
+        </button>
+      </div></z-card-footer
+    >
+  </z-card>
+</div>
