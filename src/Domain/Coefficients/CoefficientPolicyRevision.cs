@@ -1,3 +1,5 @@
+using ComunitApp.Domain.Communities;
+
 namespace ComunitApp.Domain.Coefficients;
 
 public enum CoefficientModel { Percentage, RelativeWeight }
