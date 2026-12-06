@@ -209,3 +209,12 @@ rectificacions, per evitar perdre auditoria o restaurar una exclusió incompatib
 Des de **Persones → Finques**, l'administrador local consulta els habitatges,
 locals i l'històric de titularitats d'una persona, amb cerca i paginació.
 Els registres rectificats estan identificats i no impliquen titularitat corregida.
+
+### Model de coeficients
+
+Els administradors locals disposen de Comunitats → Model de coeficients,
+amb percentatges per defecte o pesos relatius. Cada configuració explícita
+conserva motiu, autor, instant i versió. La migració CoefficientPolicy afegeix
+l'historial; el rollback es bloqueja després de registrar-hi revisions.
+Vegeu [ADR 0011](docs/adr/0011-model-coeficients.md). Encara no hi ha valors per
+finca ni càlculs de repartiment.

@@ -187,6 +187,19 @@ Cobertura de diverses finques per persona, tipus, filtres, pàgines disjuntes,
 versions rectificades, denegació a membres/globals sense administració local
 i respostes antigues després de canviar de comunitat.
 
-Abans d'implementar coeficients, s'ha demanat si es representen com a
-percentatges amb total 100% quan s'utilitzen o com a pesos relatius. La decisió
-continua pendent; aquest increment no n'assumeix les regles econòmiques.
+## Configuració del model de coeficients
+
+Implementat el model per comunitat: percentatges per defecte o pesos relatius,
+amb historial de revisions immediates, motiu, actor i instant, administració
+local, versió optimista i protecció CSRF. UI ZardUI amb consulta, configuració
+i historial separats. ADR 0011 defineix el contracte i les garanties.
+
+Pendents: valors decimals per finca amb històric, validació de totals, regles de
+despesa amb participants/exempcions i vigència, arrodoniment i repartiments.
+El model de coeficients i les regles de despesa són conceptes independents.
+La fase activa continua essent la 1.
+
+Verificació del model: 115 proves correctes, build de producció dins del
+pressupost, model EF sense canvis pendents i extracció i18n (305 missatges).
+Chromium confirma configuració inicial, canvi, historial i conflicte entre
+pestanyes; vista d'escriptori i mòbil sense desbordament horitzontal.

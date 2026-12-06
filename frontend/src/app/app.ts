@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { CoefficientPolicy } from './coefficient-policy';
 import { People } from './people';
 import { Properties } from './properties';
 import { CommunityForm } from './community-form';
@@ -44,6 +45,7 @@ type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations'
     CommunityForm,
     Properties,
     People,
+    CoefficientPolicy,
   ],
   viewProviders: [
     provideIcons({
@@ -89,7 +91,9 @@ export class App {
   protected readonly communityName = computed(() => this.selectedCommunity()?.name);
   protected readonly menuOpen = signal(false);
   protected readonly activeSection = signal<Section>('overview');
-  protected readonly communityMode = signal<'view' | 'create' | 'edit'>('view');
+  protected readonly communityMode = signal<'view' | 'create' | 'edit' | 'coefficient-policy'>(
+    'view',
+  );
   protected readonly noCommunityLabel = $localize`Sense comunitat assignada`;
   protected readonly administratorLabel = $localize`Administració`;
   protected readonly memberLabel = $localize`Consulta`;

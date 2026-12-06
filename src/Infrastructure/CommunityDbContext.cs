@@ -1,4 +1,5 @@
 using ComunitApp.Domain.People;
+using ComunitApp.Domain.Coefficients;
 using ComunitApp.Domain.Ownerships;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using ComunitApp.Domain.Communities;
@@ -23,6 +24,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<OwnershipCorrection> OwnershipCorrections => Set<OwnershipCorrection>();
 
     public DbSet<Ownership> Ownerships => Set<Ownership>();
+
+    public DbSet<CoefficientPolicyRevision> CoefficientPolicyRevisions => Set<CoefficientPolicyRevision>();
 
     public DbSet<Property> Properties => Set<Property>();
 
@@ -89,6 +92,21 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             {
                 table.HasCheckConstraint("CK_OwnershipCorrections_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
                 table.HasCheckConstraint("CK_OwnershipCorrections_Original", "\"OriginalOwnershipId\" <> \"ReplacementOwnershipId\" AND \"OriginalVersion\" > 0");
+            });
+        });
+        builder.Entity<CoefficientPolicyRevision>(revision =>
+        {
+            revision.HasKey(item => new { item.CommunityId, item.Id });
+            revision.Property(item => item.Model).HasConversion<string>().HasMaxLength(30);
+            revision.Property(item => item.Reason).HasMaxLength(1000);
+            revision.HasIndex(item => new { item.CommunityId, item.Version }).IsUnique();
+            revision.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            revision.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ChangedByUserId).OnDelete(DeleteBehavior.Restrict);
+            revision.ToTable("CoefficientPolicyRevisions", table =>
+            {
+                table.HasCheckConstraint("CK_CoefficientPolicyRevisions_Model", "\"Model\" IN ('Percentage', 'RelativeWeight')");
+                table.HasCheckConstraint("CK_CoefficientPolicyRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+                table.HasCheckConstraint("CK_CoefficientPolicyRevisions_Version", "\"Version\" > 0");
             });
         });
         builder.Entity<ApplicationUser>().HasIndex(user => user.NormalizedEmail).IsUnique();

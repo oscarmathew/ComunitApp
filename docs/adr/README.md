@@ -15,6 +15,8 @@ Estat vigent revisat el 5 de desembre de 2026.
 | [0009 · Titularitats amb històric](0009-titularitats-historic.md) | Relació molts a molts, períodes, traçabilitat i permisos |
 | [0010 · Rectificació de titularitats](0010-rectificacio-titularitats.md) | Substitució, auditoria immutable, transacció i concurrència |
 
+| [0011 · Model de coeficients](0011-model-coeficients.md) | Model configurable, revisions, permisos i concurrència |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

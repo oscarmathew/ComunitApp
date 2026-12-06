@@ -45,3 +45,5 @@ Angular envia la versió llegida i gestiona els conflictes.
 
 [Permisos](0002-identitat-i-pertinenca.md) ·
 [Concurrència i paginació](0006-escalabilitat-testabilitat-solid.md).
+
+El model configurable i el seu historial es concreten a [ADR 0011](0011-model-coeficients.md).

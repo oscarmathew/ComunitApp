@@ -106,3 +106,13 @@ Les fotos i el seguiment previstos al mòdul d'incidències es gestionen amb
 autorització. Els contactes i tiquets es mantenen aïllats per comunitat.
 L'enviament d'avisos o de dades a un professional requereix un flux explícit
 amb els permisos i la configuració d'integració corresponents.
+
+## Model de coeficients · criteri confirmat
+
+Model configurable per comunitat: percentatges (valor inicial) o pesos relatius.
+Els percentatges hauran de sumar 100% abans del repartiment; els pesos es
+normalitzaran entre els participants elegibles. Les regles de despesa són
+independents: coeficients o parts iguals, finques participants i exempcions
+explícites, amb vigència. El tipus local/habitatge no implica exempcions.
+La configuració del model ja conserva revisions immediates amb motiu, actor
+i instant UTC (ADR 0011). Valors per finca i repartiments encara pendents.

@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { communityClock } from './shared/community-clock';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
 import {
@@ -60,27 +61,7 @@ export class Ownerships {
   readonly back = output<void>();
   private readonly session = inject(SessionService);
   private readonly locale = inject(LOCALE_ID);
-  private readonly auditClock = computed(() => {
-    const zone = this.timeZone() || 'UTC';
-    const options: Intl.DateTimeFormatOptions = {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    };
-    try {
-      return {
-        zone,
-        formatter: new Intl.DateTimeFormat(this.locale, { ...options, timeZone: zone }),
-      };
-    } catch {
-      return {
-        zone: 'UTC',
-        formatter: new Intl.DateTimeFormat(this.locale, { ...options, timeZone: 'UTC' }),
-      };
-    }
-  });
+  private readonly auditClock = computed(() => communityClock(this.locale, this.timeZone()));
   protected readonly auditTimeZone = computed(() => this.auditClock().zone);
   protected readonly corrections = signal<OwnershipCorrectionDetails[]>([]);
   protected readonly historyPage = signal(1);

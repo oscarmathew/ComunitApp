@@ -110,6 +110,7 @@ public sealed class PostgresSessionTests
                     new { validTo = "2026-02-01", version = 1 }),
                 (HttpMethod.Post, $"/api/communities/{communities[index]}/properties/{Guid.NewGuid()}/ownerships/{Guid.NewGuid()}/corrections",
                     new { personId = Guid.NewGuid(), validFrom = "2026-01-01", validTo = (string?)null, reason = "Correct entry", version = 1 }),
+                (HttpMethod.Put, $"/api/communities/{communities[index]}/coefficient-policy", new { model = "Percentage", reason = "Setup", version = 0 }),
                 (HttpMethod.Post, "/api/session/logout", new { }),
             };
             foreach (var write in writes)
@@ -121,6 +122,21 @@ public sealed class PostgresSessionTests
                 using var deniedWrite = await client.SendAsync(requestWithoutCsrf);
                 Assert.Equal(HttpStatusCode.BadRequest, deniedWrite.StatusCode);
             }
+
+            var policyPath = $"/api/communities/{communities[index]}/coefficient-policy";
+            var policy = await client.GetFromJsonAsync<JsonElement>(policyPath);
+            Assert.Equal("Percentage", policy.GetProperty("model").GetString());
+            Assert.Equal(0, policy.GetProperty("version").GetInt64());
+            using var invalidPolicy = await SendWithCsrfAsync(client, policyPath, new { model = "Unknown", reason = "Invalid", version = 0 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.BadRequest, invalidPolicy.StatusCode);
+            using var changedPolicy = await SendWithCsrfAsync(client, policyPath, new { model = "RelativeWeight", reason = "Community decision", version = 0 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.NoContent, changedPolicy.StatusCode);
+            using var stalePolicy = await SendWithCsrfAsync(client, policyPath, new { model = "Percentage", reason = "Stale", version = 0 }, HttpMethod.Put);
+            Assert.Equal(HttpStatusCode.Conflict, stalePolicy.StatusCode);
+            var policyLog = Assert.Single((await client.GetFromJsonAsync<JsonElement[]>(policyPath + "/history"))!);
+            Assert.Equal("Community decision", policyLog.GetProperty("reason").GetString());
+            using var foreignPolicy = await client.GetAsync($"/api/communities/{communities[1 - index]}/coefficient-policy");
+            Assert.Equal(HttpStatusCode.NotFound, foreignPolicy.StatusCode);
 
             var propertyBody = new { name = "Example property", kind = "Residential" };
             var propertyPath = $"/api/communities/{communities[index]}/properties/";
@@ -253,6 +269,8 @@ public sealed class PostgresSessionTests
                 Assert.Equal(HttpStatusCode.NotFound, memberCorrectionLog.StatusCode);
                 using var memberPersonHistory = await invited.GetAsync(personOwnershipPath);
                 Assert.Equal(HttpStatusCode.NotFound, memberPersonHistory.StatusCode);
+                using var memberPolicy = await invited.GetAsync(policyPath);
+                Assert.Equal(HttpStatusCode.NotFound, memberPolicy.StatusCode);
                 using var memberCorrection = await SendWithCsrfAsync(invited, correctionPath, correctionInput);
                 Assert.Equal(HttpStatusCode.NotFound, memberCorrection.StatusCode);
                 using var memberInvitation = await SendWithCsrfAsync(invited,
@@ -281,6 +299,8 @@ public sealed class PostgresSessionTests
         Assert.Equal(HttpStatusCode.NotFound, globalCorrections.StatusCode);
         using var globalPersonOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/people/{personIds[0]}/ownerships");
         Assert.Equal(HttpStatusCode.NotFound, globalPersonOwnerships.StatusCode);
+        using var globalPolicy = await globalClient.GetAsync($"/api/communities/{communities[0]}/coefficient-policy");
+        Assert.Equal(HttpStatusCode.NotFound, globalPolicy.StatusCode);
 
         using var createdCommunity = await SendWithCsrfAsync(globalClient, "/api/communities",
             new { name = "Created community", timeZoneId = "Europe/Madrid" });

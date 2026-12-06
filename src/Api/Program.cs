@@ -48,6 +48,7 @@ builder.Services.AddScoped<ComunitApp.Application.Communities.ICommunityAccessPo
     ComunitApp.Application.Communities.CommunityAccessPolicy>();
 builder.Services.AddScoped<ComunitApp.Application.Properties.PropertyService>();
 builder.Services.AddScoped<ComunitApp.Application.People.PersonService>();
+builder.Services.AddScoped<ComunitApp.Application.Coefficients.CoefficientPolicyService>();
 builder.Services.AddScoped<ComunitApp.Application.People.PersonOwnershipService>();
 builder.Services.AddScoped<ComunitApp.Application.Ownerships.OwnershipService>();
 builder.Services.AddScoped<ComunitApp.Application.Identity.SessionService>();

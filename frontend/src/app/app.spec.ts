@@ -5,6 +5,7 @@ import { App } from './app';
 describe('Community shell', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
+      imports: [App],
       providers: [
         {
           provide: SessionService,
@@ -26,6 +27,7 @@ describe('Community shell', () => {
   afterEach(() => localStorage.removeItem(preferenceKey));
 
   it('updates the displayed community when the selection changes', async () => {
+    await TestBed.compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
@@ -43,6 +45,7 @@ describe('Community shell', () => {
     ['unknown', 'demo-a', 'Comunitat de mostra A'],
   ])('restores a valid stored community and falls back for %s', async (saved, expected, name) => {
     localStorage.setItem(preferenceKey, saved);
+    await TestBed.compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
@@ -52,6 +55,7 @@ describe('Community shell', () => {
   });
 
   it('opens the mobile menu and exposes its expanded state', async () => {
+    await TestBed.compileComponents();
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const root: HTMLElement = fixture.nativeElement;
@@ -66,6 +70,7 @@ describe('Community shell', () => {
 
 it('only exposes member sections when local administration is unavailable', async () => {
   TestBed.configureTestingModule({
+    imports: [App],
     providers: [
       {
         provide: SessionService,
@@ -79,6 +84,7 @@ it('only exposes member sections when local administration is unavailable', asyn
       },
     ],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const nav: HTMLElement = fixture.nativeElement.querySelector('nav');
@@ -91,6 +97,7 @@ it('only exposes member sections when local administration is unavailable', asyn
 
 it('leaves the people section when switching to a community without administration access', async () => {
   TestBed.configureTestingModule({
+    imports: [App],
     providers: [
       {
         provide: SessionService,
@@ -105,6 +112,7 @@ it('leaves the people section when switching to a community without administrati
       },
     ],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const root: HTMLElement = fixture.nativeElement;
@@ -126,6 +134,7 @@ it('leaves the people section when switching to a community without administrati
 it('separates community viewing, editing and creation into exclusive modes', async () => {
   localStorage.removeItem('comunitapp.ui.last-community');
   TestBed.configureTestingModule({
+    imports: [App],
     providers: [
       {
         provide: SessionService,
@@ -145,6 +154,7 @@ it('separates community viewing, editing and creation into exclusive modes', asy
       },
     ],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const root: HTMLElement = fixture.nativeElement;

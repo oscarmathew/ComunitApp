@@ -213,7 +213,30 @@
             }
           }
           @case ('settings') {
-            @if (communityMode() === 'create' && canCreateCommunity()) {
+            @if (communityMode() === 'coefficient-policy' && selectedCommunity()?.canInvite) {
+              @defer (on immediate) {
+                <app-coefficient-policy
+                  [communityId]="selectedCommunity()!.id"
+                  [timeZone]="selectedCommunity()!.timeZoneId"
+                  (back)="communityMode.set('view')"
+                />
+              } @placeholder {
+                <p role="status" i18n>Carregant configuració…</p>
+              } @error {
+                <z-alert
+                  zDescription="No s’ha pogut carregar la configuració."
+                  i18n-zDescription
+                /><button
+                  z-button
+                  zType="outline"
+                  type="button"
+                  (click)="communityMode.set('view')"
+                  i18n
+                >
+                  Torna a comunitats
+                </button>
+              }
+            } @else if (communityMode() === 'create' && canCreateCommunity()) {
               <div class="max-w-2xl">
                 <app-community-form
                   (saved)="communitySaved($event)"
@@ -244,7 +267,15 @@
                 <z-card-footer class="flex flex-wrap gap-2">
                   @if (selectedCommunity()?.canInvite) {
                     <button z-button type="button" (click)="communityMode.set('edit')" i18n>
-                      Edita la comunitat
+                      Edita la comunitat</button
+                    ><button
+                      z-button
+                      zType="outline"
+                      type="button"
+                      (click)="communityMode.set('coefficient-policy')"
+                      i18n
+                    >
+                      Model de coeficients
                     </button>
                   }
                   @if (canCreateCommunity()) {

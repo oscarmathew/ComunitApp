@@ -100,3 +100,15 @@ projecten a DTO amb filtre de comunitat/administració, ordre estable i PageQuer
 Les proves cobreixen filtre per nom, tipus de finca, paginació disjunta, registres
 rectificats i denegacions. El client descarta respostes anteriors quan canvia el
 context i conserva els formularis d'alta/edició fora de la vista de consulta.
+
+## Configuració del model de coeficients
+
+ADR 0011: servei amb port explícit, domini amb setters privats i validació FV.
+Les consultes i la inserció comproven administració local i comunitat; la
+versió única per comunitat resol canvis concurrents amb 409. TimeProvider
+i identitat s'injecten. Les revisions conserven actor/motiu/instant, i el
+rollback es rebutja si hi ha historial. PostgreSQL real cobreix aquestes
+garanties i la revocació de permisos; HTTP verifica CSRF i denegacions.
+UI ZardUI validada en Chromium a 1440 i 390 px: configuració, historial,
+cancel·lació i edició concurrent. 115 proves locals correctes; build de
+producció dins del pressupost i model EF sense canvis pendents.

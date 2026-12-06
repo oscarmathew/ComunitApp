@@ -260,6 +260,28 @@ mòbils i càrrega defer. Els tests de People compilen el component abans del fi
 No hi ha migració nova ni canvis de permisos. ADR 0007 actualitzat.
 
 Validació: 47 unitàries, 30 API/arquitectura/PostgreSQL, 31 Angular (108), build
-i recorregut real en escriptori/mòbil. L'usuari té pendent respondre la pregunta
-sobre coeficients percentuals (total 100% abans del repartiment) o pesos relatius.
-No implementar aquesta decisió econòmica assumint una resposta per defecte.
+i recorregut real en escriptori/mòbil.
+
+## Model de coeficients per comunitat
+
+Criteri aprovat: Percentage per defecte, configurable a RelativeWeight.
+Implementats CoefficientPolicyRevision, CoefficientPolicyService i port de
+repositori, API GET/PUT coefficient-policy i GET history dins de comunitat.
+Versions append-only immediates amb motiu, actor i instant UTC. Només administració
+local. Inserció SQL autoritzada i condicionada a versió; índex únic resol curses.
+Primera configuració pot confirmar Percentage; després es rebutgen no-op.
+Rollback de migració bloquejat quan hi ha revisions. Vegeu ADR 0011.
+
+Comunitats → Model de coeficients: consulta, edició i historial separats amb
+ZardUI. No s'han implementat valors per finca ni càlculs. Següent increment:
+valors decimals amb històric i validació abans d'ús. Després, regles de despesa
+(coeficients/parts iguals, participants/exempcions explícits i vigència).
+No deduir exempcions automàtiques pel tipus de finca. Les futures consolidacions
+han de conservar snapshots de model/revisió/valors/regles.
+
+Proves locals: 50 unitàries, 31 API/arquitectura/PostgreSQL, 34 Angular (115).
+
+Verificació del model: 115 proves correctes, build de producció dins del
+pressupost, model EF sense canvis pendents i extracció i18n (305 missatges).
+Chromium confirma configuració inicial, canvi, historial i conflicte entre
+pestanyes; vista d'escriptori i mòbil sense desbordament horitzontal.

@@ -23,6 +23,50 @@ namespace ComunitApp.Infrastructure.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ComunitApp.Domain.Coefficients.CoefficientPolicyRevision", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("EffectiveFrom")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("CommunityId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("CoefficientPolicyRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CoefficientPolicyRevisions_Model", "\"Model\" IN ('Percentage', 'RelativeWeight')");
+
+                            t.HasCheckConstraint("CK_CoefficientPolicyRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("CK_CoefficientPolicyRevisions_Version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Communities.Community", b =>
                 {
                     b.Property<Guid>("Id")
@@ -516,6 +560,21 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasKey("UserId", "LoginProvider", "Name");
 
                     b.ToTable("AspNetUserTokens", (string)null);
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Coefficients.CoefficientPolicyRevision", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("ComunitApp.Domain.Communities.CommunityInvitation", b =>
