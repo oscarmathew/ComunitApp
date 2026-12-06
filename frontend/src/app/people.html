@@ -87,48 +87,14 @@
             Carregant…
           </p>
         } @else {
-          <div class="space-y-3 sm:hidden">
-            @for (person of people(); track person.id) {
-              <z-card zSize="sm"
-                ><z-card-header
-                  ><h3 class="break-words font-medium">{{ person.name }}</h3>
-                  <p class="break-all text-sm text-muted-foreground">
-                    {{ person.email || noEmailLabel }}
-                  </p></z-card-header
-                >
-                @if (canEdit()) {
-                  <z-card-footer class="flex flex-wrap gap-2"
-                    ><button
-                      z-button
-                      zType="outline"
-                      zSize="sm"
-                      type="button"
-                      (click)="showProperties(person)"
-                      i18n
-                    >
-                      Finques</button
-                    ><button
-                      z-button
-                      zType="ghost"
-                      zSize="sm"
-                      type="button"
-                      (click)="edit(person)"
-                      [attr.aria-label]="editLabel + ': ' + person.name"
-                      i18n
-                    >
-                      Edita
-                    </button></z-card-footer
-                  >
-                }
-              </z-card>
-            } @empty {
-              <p class="py-8 text-center text-sm text-muted-foreground" i18n>
-                Encara no hi ha persones.
-              </p>
-            }
-          </div>
-          <div class="hidden overflow-x-auto sm:block">
-            <table z-table [zSize]="table.preferences.tableDensity()">
+          <div
+            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            role="region"
+            tabindex="0"
+            aria-label="Taula de persones"
+            i18n-aria-label
+          >
+            <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
               <caption class="sr-only" i18n>
                 Directori de persones de la comunitat
               </caption>
@@ -175,7 +141,7 @@
                       {{ person.email || noEmailLabel }}
                     </td>
                     @if (canEdit()) {
-                      <td z-table-cell class="text-right">
+                      <td z-table-cell class="whitespace-nowrap text-right">
                         <button
                           z-button
                           zType="ghost"

@@ -322,3 +322,16 @@ recarregar i targetes mòbils sense desbordament horitzontal. Coeficients amb
 coma i sis decimals, rang percentual, zero explícit, historial i conflicte de
 model verificats. Cerca conservada en canviar ordre i mida de pàgina.
 Extracció i18n: 374 missatges.
+
+## Correcció de presentació de Persones i Finques
+
+L’usuari demana explícitament taules per a Persones i Finques. Eliminades les
+targetes alternatives en mòbil. Les taules ZardUI es mostren en totes les
+amplades, amb scroll horitzontal local accessible i accions sense trencaments.
+Es conserven densitat, cerca, ordenació, paginació i formularis separats.
+Aquest criteri substitueix la decisió anterior de targetes mòbils per a aquestes
+dues llistes. No altera les dades, els permisos ni la presentació de titularitats.
+
+Verificat amb Chromium a 390/768/1440 px: taules visibles, scroll local,
+accions d’edició i cancel·lació operatives i cap desbordament de la pàgina.
+Build de producció i 43 proves Angular correctes.

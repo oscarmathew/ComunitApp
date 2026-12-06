@@ -56,6 +56,8 @@ una fila addicional per determinar HasNext; no presenta totals o última
 pàgina desconeguts. La resposta anterior de llista es manté per compatibilitat.
 
 Els headers ordenables exposen aria-sort. El mateix ordre es pot triar en
-mòbil, on finques, persones i titularitats es mostren en targetes. No s'ordena
+mòbil. Persones i Finques mantenen les taules en totes les amplades, amb
+scroll horitzontal dins d’una regió amb nom i accessible amb teclat. Les
+titularitats conserven la seva composició mòbil actual. No s'ordena
 només la pàgina carregada. Els controls comparteixen espaiat i jerarquia,
 les accions de creació són explícites i els formularis continuen separats.

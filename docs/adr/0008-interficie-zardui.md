@@ -53,6 +53,8 @@ amb llista explícita de columnes, estable entre pàgines. Paginació amb mida
 10/25/50/100, primera/anterior/següent i detecció real de pàgina següent.
 No presentar totals inventats ni ordenar només les files de la pàgina actual.
 Els controls de cerca, ordenació, vista i paginació comparteixen composicions.
-En mòbil, les targetes mantenen dades i accions visibles. Capçalera clara,
+Persones i Finques utilitzen sempre taules, també en mòbil: contenidor
+amb desplaçament horitzontal local, accessible amb teclat i amb nom. No
+substituir-les per targetes segons l’amplada. Capçalera clara,
 acció principal explícita, estats buits/errors i formularis separats de la llista.
 Les vistes de gestió es carreguen sota demanda, mantenint el pressupost del shell.

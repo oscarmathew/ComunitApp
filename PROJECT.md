@@ -121,5 +121,5 @@ i valors pendents diferenciats. Els repartiments i validació agregada encara pe
 
 La UI de gestió comparteix cerca, ordenació remota, densitat persistent
 (compacta/estàndard/confort), mida de pàgina i navegació. Les quatre taules
-actuals es componen amb Table i Pagination oficials ZardUI. En mòbil les
-llistes es mostren com a targetes amb les accions accessibles.
+actuals es componen amb Table i Pagination oficials ZardUI. Persones i Finques sempre es mostren com a taules, també en mòbil, amb
+desplaçament horitzontal local quan calgui; no tenen una vista alternativa de targetes.

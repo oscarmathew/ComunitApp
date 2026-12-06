@@ -102,57 +102,14 @@
             Carregant…
           </p>
         } @else {
-          <div class="space-y-3 sm:hidden">
-            @for (property of properties(); track property.id) {
-              <z-card zSize="sm"
-                ><z-card-header
-                  ><h3 class="break-words font-medium">{{ property.name }}</h3>
-                  <z-badge zType="outline">{{
-                    property.kind === 'Residential' ? residentialLabel : commercialLabel
-                  }}</z-badge></z-card-header
-                >
-                @if (canEdit()) {
-                  <z-card-footer class="flex flex-wrap gap-2"
-                    ><button
-                      z-button
-                      zType="outline"
-                      zSize="sm"
-                      type="button"
-                      (click)="showOwnerships(property)"
-                      i18n
-                    >
-                      Titularitats</button
-                    ><button
-                      z-button
-                      zType="outline"
-                      zSize="sm"
-                      type="button"
-                      (click)="showCoefficient(property)"
-                      i18n
-                    >
-                      Coeficient</button
-                    ><button
-                      z-button
-                      zType="ghost"
-                      zSize="sm"
-                      type="button"
-                      (click)="edit(property)"
-                      [attr.aria-label]="editLabel + ': ' + property.name"
-                      i18n
-                    >
-                      Edita
-                    </button></z-card-footer
-                  >
-                }
-              </z-card>
-            } @empty {
-              <p class="py-8 text-center text-sm text-muted-foreground" i18n>
-                Encara no hi ha finques.
-              </p>
-            }
-          </div>
-          <div class="hidden overflow-x-auto sm:block">
-            <table z-table [zSize]="table.preferences.tableDensity()">
+          <div
+            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            role="region"
+            tabindex="0"
+            aria-label="Taula de finques"
+            i18n-aria-label
+          >
+            <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
               <caption class="sr-only" i18n>
                 Relació de finques de la comunitat
               </caption>
@@ -199,7 +156,7 @@
                       {{ property.kind === 'Residential' ? residentialLabel : commercialLabel }}
                     </td>
                     @if (canEdit()) {
-                      <td z-table-cell class="text-right">
+                      <td z-table-cell class="whitespace-nowrap text-right">
                         <button
                           z-button
                           zType="ghost"
