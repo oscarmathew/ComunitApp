@@ -1,0 +1,254 @@
+@if (selected(); as row) {
+  @defer (on immediate) {
+    <app-property-coefficient
+      [communityId]="communityId()"
+      [propertyId]="row.id"
+      [propertyName]="row.name"
+      [timeZone]="timeZone()"
+      backLabel="Torna a la revisió"
+      i18n-backLabel
+      (back)="closeEditor()"
+    />
+  } @placeholder {
+    <p role="status" i18n>Carregant coeficient…</p>
+  } @error {
+    <z-alert zDescription="No s’ha pogut carregar el coeficient." i18n-zDescription /><button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="closeEditor()"
+      i18n
+    >
+      Torna a la revisió
+    </button>
+  }
+} @else {
+  <div class="space-y-5">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 class="text-xl font-semibold" i18n>Revisió de coeficients</h2>
+        <p class="mt-1 text-sm text-muted-foreground" i18n>
+          Comprova els valors de totes les finques de la comunitat.
+        </p>
+      </div>
+      <button z-button zType="outline" type="button" (click)="back.emit()" i18n>
+        Torna a finques
+      </button>
+    </div>
+    @if (message()) {
+      <z-alert zRole="status" [zDescription]="message()" />
+    }
+    @if (review(); as review) {
+      <z-card
+        ><z-card-header
+          ><div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-semibold" i18n>Resum de la comunitat</h3>
+            <z-badge [zType]="review.status === 'Valid' ? 'default' : 'secondary'">
+              @if (review.status === 'Valid') {
+                <span i18n>Total correcte</span>
+              } @else {
+                <span i18n>Revisió pendent</span>
+              }
+            </z-badge>
+          </div></z-card-header
+        >
+        <z-card-content class="space-y-4"
+          ><dl class="grid gap-4 sm:grid-cols-3">
+            <div>
+              <dt class="text-sm text-muted-foreground" i18n>Model</dt>
+              <dd class="mt-1 font-medium">
+                @if (review.model === 'Percentage') {
+                  <span i18n>Percentatges</span>
+                } @else {
+                  <span i18n>Pesos relatius</span>
+                }
+              </dd>
+              <dd class="text-xs text-muted-foreground">
+                <span i18n>Revisió</span> {{ review.policyVersion }}
+              </dd>
+            </div>
+            <div>
+              <dt class="text-sm text-muted-foreground" i18n>Finques pendents</dt>
+              <dd class="mt-1 text-xl font-semibold">
+                {{ review.pendingCount }}
+                <span class="text-sm font-normal text-muted-foreground" i18n
+                  >de {{ review.propertyCount }}</span
+                >
+              </dd>
+            </div>
+            <div>
+              <dt class="text-sm text-muted-foreground" i18n>Total informat</dt>
+              <dd class="mt-1 break-all text-xl font-semibold">
+                {{ display(review.total) }}
+                @if (review.model === 'Percentage') {
+                  %
+                }
+              </dd>
+            </div>
+          </dl>
+          <p role="status" class="text-sm">{{ statusText(review.status) }}</p>
+          <p class="text-xs text-muted-foreground" i18n>
+            El resum inclou totes les finques. La cerca i els filtres només afecten la taula. Els
+            repartiments requeriran també les regles de despesa i els participants corresponents.
+          </p></z-card-content
+        >
+      </z-card>
+    }
+    <z-card
+      ><z-card-header
+        ><div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="font-semibold" i18n>Coeficients per finca</h3>
+          <button
+            z-button
+            zType="outline"
+            zSize="sm"
+            type="button"
+            [zDisabled]="loading()"
+            (click)="reload()"
+            i18n
+          >
+            Actualitza la revisió
+          </button>
+        </div></z-card-header
+      >
+      <z-card-content>
+        <form
+          [formGroup]="searchForm"
+          (ngSubmit)="applySearch()"
+          role="search"
+          class="mb-4 flex flex-wrap items-end gap-2"
+        >
+          <z-field class="min-w-0 flex-1"
+            ><label z-field-label for="coefficient-review-search" i18n>Cerca una finca</label
+            ><input
+              z-input
+              id="coefficient-review-search"
+              formControlName="search"
+              type="search"
+              maxlength="100" /></z-field
+          ><button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>
+            Cerca
+          </button>
+        </form>
+        <label class="mb-4 grid max-w-xs gap-1.5 text-xs font-medium text-muted-foreground"
+          ><span i18n>Mostra</span
+          ><select z-native-select [formControl]="filter" (change)="applySearch()">
+            <option value="all" i18n>Totes les finques</option>
+            <option value="pending" i18n>Només pendents</option>
+          </select></label
+        >
+        <app-list-controls
+          [options]="sortOptions"
+          [sortBy]="table.sortBy()"
+          [descending]="table.descending()"
+          [density]="table.preferences.tableDensity()"
+          [disabled]="loading()"
+          (sortChange)="sortTable($event, false)"
+          (directionChange)="sortTable(table.sortBy(), $event)"
+          (densityChange)="table.preferences.setTableDensity($event)"
+        />
+        @if (loading()) {
+          <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
+            Carregant…
+          </p>
+        }
+        @if (review(); as review) {
+          <div
+            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            role="region"
+            tabindex="0"
+            aria-label="Taula de revisió de coeficients"
+            i18n-aria-label
+          >
+            <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+              <caption class="sr-only" i18n>
+                Coeficients actuals per finca
+              </caption>
+              <thead z-table-header>
+                <tr z-table-row>
+                  @for (option of sortOptions; track option.value) {
+                    <th z-table-head [attr.aria-sort]="table.ariaSort(option.value)">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="sm"
+                        type="button"
+                        class="-ml-2"
+                        (click)="sortTable(option.value)"
+                      >
+                        {{ option.label }}
+                        <span aria-hidden="true">{{ table.indicator(option.value) }}</span>
+                      </button>
+                    </th>
+                  }
+                  <th z-table-head class="text-right" i18n>Accions</th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (row of review.properties.items; track row.id) {
+                  <tr z-table-row>
+                    <td z-table-cell class="font-medium">{{ row.name }}</td>
+                    <td z-table-cell>
+                      {{ row.kind === 'Residential' ? residential : commercial }}
+                    </td>
+                    <td z-table-cell class="whitespace-nowrap tabular-nums">
+                      @if (row.value !== null) {
+                        {{ display(row.value) }}
+                        @if (review.model === 'Percentage') {
+                          %
+                        }
+                      } @else {
+                        —
+                      }
+                    </td>
+                    <td z-table-cell>
+                      <z-badge [zType]="row.value === null ? 'secondary' : 'outline'">
+                        @if (row.value === null) {
+                          <span i18n>Pendent</span>
+                        } @else {
+                          <span i18n>Informat</span>
+                        }
+                      </z-badge>
+                    </td>
+                    <td z-table-cell class="whitespace-nowrap text-right">
+                      <button
+                        z-button
+                        zType="outline"
+                        zSize="sm"
+                        type="button"
+                        (click)="edit(row)"
+                        i18n
+                      >
+                        Configura
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr z-table-row>
+                    <td
+                      z-table-cell
+                      colspan="5"
+                      class="py-10 text-center text-muted-foreground"
+                      i18n
+                    >
+                      No hi ha finques que coincideixin amb aquesta consulta.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }</z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="review()?.properties?.items?.length || 0"
+          [hasNext]="review()?.properties?.hasNext || false"
+          [disabled]="loading()"
+          (pageChange)="tablePage($event)"
+          (sizeChange)="tableSize($event)"
+      /></z-card-footer>
+    </z-card>
+  </div>
+}

@@ -3,6 +3,7 @@ import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
+import { CoefficientReview } from './coefficient-review';
 import { PropertyCoefficient } from './property-coefficient';
 import { Ownerships } from './ownerships';
 import { LIST_IMPORTS } from './shared/list-controls';
@@ -18,7 +19,14 @@ interface PropertyDetails {
 
 @Component({
   selector: 'app-properties',
-  imports: [ReactiveFormsModule, Ownerships, PropertyCoefficient, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [
+    ReactiveFormsModule,
+    Ownerships,
+    PropertyCoefficient,
+    CoefficientReview,
+    ...LIST_IMPORTS,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './properties.html',
 })
 export class Properties {
@@ -36,6 +44,7 @@ export class Properties {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
+  protected readonly reviewOpen = signal(false);
   protected readonly coefficientProperty = signal<PropertyDetails | null>(null);
   protected readonly ownershipProperty = signal<PropertyDetails | null>(null);
   protected readonly editorOpen = signal(false);
@@ -147,6 +156,12 @@ export class Properties {
     void this.load(this.communityId(), this.page());
   }
 
+  protected showReview(): void {
+    if (!this.canEdit() || this.busy()) return;
+    this.reset();
+    this.reviewOpen.set(true);
+  }
+
   protected showCoefficient(property: PropertyDetails): void {
     if (!this.canEdit() || this.busy()) return;
     this.reset();
@@ -177,6 +192,7 @@ export class Properties {
   protected reset(): void {
     this.ownershipProperty.set(null);
     this.coefficientProperty.set(null);
+    this.reviewOpen.set(false);
     this.editorOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ name: '', kind: 'Residential' });

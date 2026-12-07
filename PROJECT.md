@@ -123,3 +123,22 @@ La UI de gestió comparteix cerca, ordenació remota, densitat persistent
 (compacta/estàndard/confort), mida de pàgina i navegació. Les quatre taules
 actuals es componen amb Table i Pagination oficials ZardUI. Persones i Finques sempre es mostren com a taules, també en mòbil, amb
 desplaçament horitzontal local quan calgui; no tenen una vista alternativa de targetes.
+
+## Revisió conjunta dels coeficients · 7 de desembre de 2026
+
+Finques → Revisa coeficients mostra model/revisió, total de tota la comunitat
+i finques pendents. Taula ZardUI en totes les amplades amb cerca, filtre de
+pendents, ordenació, densitat i paginació. Configura obre la finca en vista
+separada i tornar actualitza la revisió. No es generen repartiments.
+
+Coeficients complets: model explícit, almenys una finca, cap valor pendent,
+percentatges amb total exacte 100 o pesos amb suma positiva. Zero és informat.
+Els filtres i la pàgina només afecten les files, no els totals de comunitat.
+Port de lectura ICoefficientReviewReader, transacció RepeatableRead i comprovació
+d'administració local. SUM numeric materialitzat com a text; avaluació exacta
+en milionèsimes enteres (BigInteger), sense perdre decimals en sumar pesos grans.
+Vegeu ADR 0013. La consulta és informativa i no equival a validació financera.
+
+Següent pas: definir regles de despesa amb vigència, participants i exempcions,
+abans d'habilitar repartiments, arrodoniment monetari i consolidacions.
+La fase activa continua essent la 1.

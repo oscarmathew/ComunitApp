@@ -335,3 +335,29 @@ dues llistes. No altera les dades, els permisos ni la presentació de titularita
 Verificat amb Chromium a 390/768/1440 px: taules visibles, scroll local,
 accions d’edició i cancel·lació operatives i cap desbordament de la pàgina.
 Build de producció i 43 proves Angular correctes.
+
+## Revisió conjunta dels coeficients · 7 de desembre de 2026
+
+Finques → Revisa coeficients mostra model/revisió, total de tota la comunitat
+i finques pendents. Taula ZardUI en totes les amplades amb cerca, filtre de
+pendents, ordenació, densitat i paginació. Configura obre la finca en vista
+separada i tornar actualitza la revisió. No es generen repartiments.
+
+Coeficients complets: model explícit, almenys una finca, cap valor pendent,
+percentatges amb total exacte 100 o pesos amb suma positiva. Zero és informat.
+Els filtres i la pàgina només afecten les files, no els totals de comunitat.
+Port de lectura ICoefficientReviewReader, transacció RepeatableRead i comprovació
+d'administració local. SUM numeric materialitzat com a text; avaluació exacta
+en milionèsimes enteres (BigInteger), sense perdre decimals en sumar pesos grans.
+Vegeu ADR 0013. La consulta és informativa i no equival a validació financera.
+
+Següent pas: definir regles de despesa amb vigència, participants i exempcions,
+abans d'habilitar repartiments, arrodoniment monetari i consolidacions.
+La fase activa continua essent la 1.
+
+Verificació: 76 unitàries, 34 API/arquitectura/PostgreSQL i 47 Angular (157).
+Build de producció sota 500 kB inicials; no hi ha canvis de model EF ni migració.
+Chromium confirma 100% exacte, 99.999999% invàlid, totals globals en filtrar i
+paginar, suma de pesos grans, transició de pendent a zero informat, retorn
+des de l’edició i canvi de comunitat. Taula visible a 390/768/1440 px, sense
+desbordament de la pàgina ni errors JavaScript. Dades de prova només fictícies.

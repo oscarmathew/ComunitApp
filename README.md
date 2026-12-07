@@ -230,3 +230,12 @@ L'ordenació actua sobre el conjunt de resultats al servidor, abans de paginar.
 La navegació detecta si hi ha més resultats, sense mostrar totals desconeguts.
 Els endpoints mantenen la llista anterior i admeten window=true per obtenir
 {items, page, pageSize, hasNext}, sortBy amb columnes permeses i descending.
+
+### Revisió de coeficients
+
+A **Finques → Revisa coeficients** pots consultar els totals de tota la
+comunitat i les finques pendents per al model actual. La taula admet cerca,
+filtre de pendents i ordenació, i permet obrir la configuració de cada finca.
+Un total coherent no habilita encara repartiments: caldran regles de despesa
+i participants. GET `/api/communities/{communityId}/coefficient-review`, només
+per a administració local. Vegeu [ADR 0013](docs/adr/0013-revisio-coeficients.md).

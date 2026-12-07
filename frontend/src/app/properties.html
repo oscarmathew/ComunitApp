@@ -1,4 +1,24 @@
-@if (canEdit() ? ownershipProperty() : null; as property) {
+@if (canEdit() && reviewOpen()) {
+  @defer (on immediate) {
+    <app-coefficient-review
+      [communityId]="communityId()"
+      [timeZone]="timeZone()"
+      (back)="reviewOpen.set(false)"
+    />
+  } @placeholder {
+    <p role="status" i18n>Carregant revisió…</p>
+  } @error {
+    <z-alert zDescription="No s’ha pogut carregar la revisió." i18n-zDescription /><button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="reviewOpen.set(false)"
+      i18n
+    >
+      Torna a finques
+    </button>
+  }
+} @else if (canEdit() ? ownershipProperty() : null; as property) {
   @defer (on immediate) {
     <app-ownerships
       [communityId]="communityId()"
@@ -45,6 +65,19 @@
         ><div class="flex flex-wrap items-center justify-between gap-3">
           <h2 class="font-semibold" i18n>Relació de finques</h2>
           <div class="ml-auto flex flex-wrap items-center gap-2">
+            @if (canEdit() && !editorOpen()) {
+              <button
+                z-button
+                zType="outline"
+                zSize="sm"
+                type="button"
+                [zDisabled]="busy()"
+                (click)="showReview()"
+                i18n
+              >
+                Revisa coeficients
+              </button>
+            }
             <button
               z-button
               zType="outline"

@@ -44,6 +44,7 @@ export class PropertyCoefficient {
   readonly propertyName = input.required<string>();
   readonly timeZone = input('UTC');
   readonly back = output<void>();
+  readonly backLabel = input($localize`Torna a finques`);
   private readonly session = inject(SessionService);
   private readonly locale = inject(LOCALE_ID);
   protected readonly clock = computed(() => communityClock(this.locale, this.timeZone()));

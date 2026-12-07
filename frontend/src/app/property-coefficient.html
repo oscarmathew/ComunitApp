@@ -3,8 +3,8 @@
     <h2 class="min-w-0 break-words text-xl font-semibold">
       <span i18n>Coeficient de</span> {{ propertyName() }}
     </h2>
-    <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back.emit()" i18n>
-      Torna a finques
+    <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back.emit()">
+      {{ backLabel() }}
     </button>
   </div>
   @if (message()) {

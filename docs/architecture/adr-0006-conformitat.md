@@ -134,3 +134,16 @@ recarregar i targetes mòbils sense desbordament horitzontal. Coeficients amb
 coma i sis decimals, rang percentual, zero explícit, historial i conflicte de
 model verificats. Cerca conservada en canviar ordre i mida de pàgina.
 Extracció i18n: 374 missatges.
+
+## Revisió conjunta dels coeficients
+
+ADR 0013 incorpora una consulta segregada ICoefficientReviewReader i una
+avaluació de domini pura, sense dependències EF/HTTP. Totals numeric exactes,
+DTOs de text decimal i comparació sense toleràncies. La transacció de lectura
+RepeatableRead manté autorització, revisió de model, totals i files coherents.
+Cerca i paginació limiten les files, però no els totals de comunitat. SQL
+parametritzat i LINQ amb camps permesos, scope de comunitat i rol local.
+
+157 proves locals correctes. Cobertura de suma de vuit pesos màxims, zero,
+pendents, percentatges límit, permisos, revocació, paginació i context Angular.
+No hi ha canvis de persistència ni una aprovació financera desada.
