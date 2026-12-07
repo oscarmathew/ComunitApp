@@ -1,5 +1,6 @@
 @layer ng-icon, theme, base, components, utilities;
 @import 'tailwindcss';
+@import '@angular/cdk/overlay-prebuilt.css';
 @custom-variant dark (&:is(.dark *));
 
 :root {

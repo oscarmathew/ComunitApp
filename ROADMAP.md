@@ -326,3 +326,26 @@ Chromium comprova color/fletxa en hover i focus visible, activació amb Espai,
 tap tàctil, absència del peu i de Comunitats a l'inici local, catàleg global,
 creació/cancel·lació globals i entrada explícita al context. Configuració local
 sense alta de comunitats. Cap dada modificada en el recorregut visual.
+
+## Patró compacte de les taules · 7 de desembre de 2026
+
+A petició de l'usuari, s'elimina el bloc redundant «Relació de finques» i
+s'estén el patró a les llistes de gestió: acció principal a la capçalera,
+opcions al menú de tres punts de l'extrem dret i refresh amb icona al peu.
+Cerca visible; ordre/densitat dins del Popover oficial ZardUI. Paginació i
+preferències es conserven. Revisa coeficients queda disponible al menú de
+Finques. Les titularitats i la consulta de finques per persona també són
+taules en totes les amplades. No es modifiquen permisos ni regles de negoci.
+
+Popover i id.directive oficials de ZardUI v1.9.0, amb imports relatius i listener
+click natiu equivalent a click.stop, documentat a ZARDUI.md. CDK 21.2.14 amb
+compatibilitat Angular 21 comprovada; overlay CSS i gestió de focus accessibles.
+El peu de titularitats utilitza un únic paginador comú fora de les files.
+
+Verificació del patró compacte: 54 proves Angular correctes, build de producció
+amb bundle inicial de 498,82 kB i extracció i18n (459 missatges). Chromium valida
+les set llistes, ordre remot, persistència de densitat, refresh únic al peu,
+obertura per teclat, focus/Escape, tancament explícit i toc exterior. Revisió
+visual en escriptori i mòbil: menú dins del viewport i sense desbordament de
+pàgina; les taules amples conserven el desplaçament horitzontal local.
+Canvi exclusivament de frontend i documentació, sense migracions.

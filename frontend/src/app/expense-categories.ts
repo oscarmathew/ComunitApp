@@ -243,6 +243,9 @@ export class ExpenseCategories {
       if (request === this.request) this.loading.set(false);
     }
   }
+  protected reloadHistory() {
+    void this.loadHistory();
+  }
   protected historyResize(size: number) {
     this.table.preferences.setTablePageSize(size);
     this.historyPage.set(1);

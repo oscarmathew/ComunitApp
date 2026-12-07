@@ -150,3 +150,18 @@ i historial de nom/descripció, motiu, autor i instant. Administració local,
 versions i escriptures transaccionals. Taula ZardUI en totes les amplades amb
 cerca, ordre, densitat i paginació. Les categories preparen les regles per
 conceptes com serveis comuns; encara no registren imports ni reparteixen diners.
+
+## Patró compacte de les taules · 7 de desembre de 2026
+
+A petició de l'usuari, s'elimina el bloc redundant «Relació de finques» i
+s'estén el patró a les llistes de gestió: acció principal a la capçalera,
+opcions al menú de tres punts de l'extrem dret i refresh amb icona al peu.
+Cerca visible; ordre/densitat dins del Popover oficial ZardUI. Paginació i
+preferències es conserven. Revisa coeficients queda disponible al menú de
+Finques. Les titularitats i la consulta de finques per persona també són
+taules en totes les amplades. No es modifiquen permisos ni regles de negoci.
+
+Popover i id.directive oficials de ZardUI v1.9.0, amb imports relatius i listener
+click natiu equivalent a click.stop, documentat a ZARDUI.md. CDK 21.2.14 amb
+compatibilitat Angular 21 comprovada; overlay CSS i gestió de focus accessibles.
+El peu de titularitats utilitza un únic paginador comú fora de les files.

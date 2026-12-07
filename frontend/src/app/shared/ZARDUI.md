@@ -6,7 +6,7 @@ Llicència: [MIT](LICENSE.zardui).
 
 Components incorporats com a codi font, segons el model de distribució de ZardUI:
 button, card, field, input, input-group (dependència d'input i textarea),
-native-select, textarea, table, alert, badge i separator. També s'incorporen
+native-select, textarea, table, alert, badge, separator, pagination i popover. També s'incorporen
 string-template-outlet i noop, dependències oficials.
 
 Adaptacions locals: imports relatius a l'estructura del projecte; l'import
@@ -56,8 +56,26 @@ una fila addicional per determinar HasNext; no presenta totals o última
 pàgina desconeguts. La resposta anterior de llista es manté per compatibilitat.
 
 Els headers ordenables exposen aria-sort. El mateix ordre es pot triar en
-mòbil. Persones i Finques mantenen les taules en totes les amplades, amb
-scroll horitzontal dins d’una regió amb nom i accessible amb teclat. Les
-titularitats conserven la seva composició mòbil actual. No s'ordena
+mòbil. Les llistes mantenen les taules en totes les amplades, amb
+scroll horitzontal dins d’una regió amb nom i accessible amb teclat. No s'ordena
 només la pàgina carregada. Els controls comparteixen espaiat i jerarquia,
 les accions de creació són explícites i els formularis continuen separats.
+
+## Menú d'opcions de taula
+
+Popover i core/directives/id.directive.ts s'incorporen de la mateixa font
+oficial v1.9.0. Imports relatius; core apunta explícitament a id.directive.
+Adaptació de compatibilitat: el listener upstream `click.stop`, que requereix
+un EventManagerPlugin propi, utilitza `click` natiu amb stopPropagation explícit.
+Es conserva el mateix comportament sense introduir un plugin global d'esdeveniments.
+
+Dependència nova @angular/cdk 21.2.14, compatible amb Angular 21 segons els seus
+peerDependencies. S'incorporen els estils oficials overlay-prebuilt.css per als
+overlays. A11yModule gestiona la captura i el retorn de focus dins del Popover.
+No s'ha actualitzat Angular ni s'han creat selectors ZardUI alternatius.
+
+ListControls és el botó de tres punts de l'extrem dret de cada capçalera.
+El Popover conté ordre i densitat, i admet accions secundàries opcionals.
+TablePager mostra la icona refresh al peu, amb nom accessible i un output
+per recarregar la llista o l'historial corresponent. No es duplica un paginador
+dins de cada fila o registre.

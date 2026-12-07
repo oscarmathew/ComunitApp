@@ -107,9 +107,7 @@ it('clears unfinished editing and discards late results after a community switch
   const { fixture, root, get, click } = await setup();
   let resolve!: (data: unknown) => void;
   get.mockReturnValueOnce(new Promise((r) => (resolve = r)));
-  [...root.querySelectorAll<HTMLButtonElement>('button')]
-    .find((b) => b.textContent?.trim() === 'Recarrega')!
-    .click();
+  root.querySelector<HTMLButtonElement>('button[aria-label="Actualitza la taula"]')!.click();
   fixture.detectChanges();
   get.mockResolvedValue({
     items: [{ ...category, id: 'b', name: 'Comunitat B', description: null }],

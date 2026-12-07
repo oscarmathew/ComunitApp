@@ -67,8 +67,8 @@ les escriptures amb CSRF. Les dependències continuen segons ADR 0004–0006.
 
 La UI s'obre des de Finques → Titularitats i reutilitza ZardUI. Consulta,
 alta i finalització són modes excloents. El selector de persones té cerca i
-paginació. En mòbil, l'històric usa targetes amb les accions visibles; en
-escriptori usa taula. Les dates civils es formaten amb Intl i zona UTC per
+paginació. La llista utilitza una taula en totes les amplades, amb
+desplaçament horitzontal local quan calgui, segons el patró de l’ADR 0008. Les dates civils es formaten amb Intl i zona UTC per
 preservar el mateix dia independentment de la zona del navegador.
 
 La vista de titularitats es carrega sota demanda amb Angular defer, mantenint

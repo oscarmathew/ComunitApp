@@ -23,7 +23,9 @@ for (const { component, field } of [
     search.dispatchEvent(new Event('input'));
     search.closest('form')!.querySelector<HTMLButtonElement>('button')!.click();
     await fixture.whenStable();
-    const order = root.querySelectorAll<HTMLSelectElement>('app-list-controls select')[1];
+    root.querySelector<HTMLButtonElement>('app-list-controls button')!.click();
+    await fixture.whenStable();
+    const order = document.querySelectorAll<HTMLSelectElement>('[role=dialog] select')[1];
     order.value = 'desc';
     order.dispatchEvent(new Event('change'));
     await fixture.whenStable();
@@ -36,6 +38,11 @@ for (const { component, field } of [
     expect(get).toHaveBeenLastCalledWith(expect.stringContaining('pageSize=10'));
     expect(get).toHaveBeenLastCalledWith(expect.stringContaining('&search=Example'));
     expect(root.querySelector<HTMLInputElement>(field)!.value).toBe('Example');
+    const calls = get.mock.calls.length;
+    root.querySelector<HTMLButtonElement>('button[aria-label="Actualitza la taula"]')!.click();
+    await fixture.whenStable();
+    expect(get).toHaveBeenCalledTimes(calls + 1);
+    expect(get).toHaveBeenLastCalledWith(expect.stringContaining('&search=Example'));
   });
 }
 afterEach(() => localStorage.removeItem('comunitapp.ui.table-page-size'));

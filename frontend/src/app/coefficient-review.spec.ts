@@ -60,9 +60,7 @@ it('discards late results after switching community and resets the query context
   const { fixture, root, get } = await setup();
   let resolve!: (value: unknown) => void;
   get.mockReturnValueOnce(new Promise((r) => (resolve = r)));
-  [...root.querySelectorAll<HTMLButtonElement>('button')]
-    .find((b) => b.textContent?.trim() === 'Actualitza la revisió')!
-    .click();
+  root.querySelector<HTMLButtonElement>('button[aria-label="Actualitza la taula"]')!.click();
   fixture.detectChanges();
   get.mockResolvedValue({ ...review, total: '25', status: 'PercentageTotalInvalid' });
   fixture.componentRef.setInput('communityId', 'community-b');
@@ -76,15 +74,11 @@ it('discards late results after switching community and resets the query context
 it('keeps an error visible and reloads the review on request', async () => {
   const { fixture, root, get } = await setup();
   get.mockRejectedValueOnce(new Error('Unavailable'));
-  [...root.querySelectorAll<HTMLButtonElement>('button')]
-    .find((b) => b.textContent?.trim() === 'Actualitza la revisió')!
-    .click();
+  root.querySelector<HTMLButtonElement>('button[aria-label="Actualitza la taula"]')!.click();
   await fixture.whenStable();
   expect(root.textContent).toContain('No s’ha pogut carregar');
   get.mockResolvedValue(review);
-  [...root.querySelectorAll<HTMLButtonElement>('button')]
-    .find((b) => b.textContent?.trim() === 'Actualitza la revisió')!
-    .click();
+  root.querySelector<HTMLButtonElement>('button[aria-label="Actualitza la taula"]')!.click();
   await fixture.whenStable();
   expect(root.querySelector('table')).not.toBeNull();
 });

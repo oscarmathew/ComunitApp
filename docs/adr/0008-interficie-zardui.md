@@ -53,7 +53,7 @@ amb llista explícita de columnes, estable entre pàgines. Paginació amb mida
 10/25/50/100, primera/anterior/següent i detecció real de pàgina següent.
 No presentar totals inventats ni ordenar només les files de la pàgina actual.
 Els controls de cerca, ordenació, vista i paginació comparteixen composicions.
-Persones i Finques utilitzen sempre taules, també en mòbil: contenidor
+Les llistes de gestió utilitzen sempre taules, també en mòbil: contenidor
 amb desplaçament horitzontal local, accessible amb teclat i amb nom. No
 substituir-les per targetes segons l’amplada. Capçalera clara,
 acció principal explícita, estats buits/errors i formularis separats de la llista.
@@ -70,3 +70,18 @@ prefers-reduced-motion. No hi ha controls interactius imbricats a la targeta.
 L'inici comunitari mostra accessos a les seves funcions, sense el catàleg
 global de Comunitats. L'administració global té un menú, una capçalera i un
 catàleg propis. La configuració de la comunitat queda al menú local.
+
+## Capçalera i peu comuns de les taules
+
+Cada llista evita un segon bloc d'overview amb títol/descripció redundants.
+La capçalera compacta conserva l'acció principal i el menú de tres punts
+a l'extrem dret. Ordenació i densitat es troben dins d'aquest menú; la cerca
+queda visible. El peu concentra paginació, mida de pàgina i un botó amb icona
+refresh i nom accessible, sense un botó textual de recàrrega a la capçalera.
+
+ListControls compon el Popover oficial ZardUI, amb seleccions natives i focus
+gestionat amb Angular CDK. És un diàleg d'opcions, no un menu ARIA amb controls
+de formulari incorrectament etiquetats. Escape/tancar retornen focus al botó;
+un clic fora tanca el desplegable. La configuració de densitat continua sent
+persistent i l'ordenació continua executant-se al servidor. Les llistes de
+titularitats i la consulta inversa també mantenen taules en mòbil.
