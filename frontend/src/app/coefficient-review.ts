@@ -71,7 +71,7 @@ export class CoefficientReview {
   protected statusText(status: string) {
     switch (status) {
       case 'ModelRequired':
-        return $localize`Confirma el model a Comunitats → Model de coeficients abans d’informar els valors.`;
+        return $localize`Confirma el model a Configuració → Model de coeficients abans d’informar els valors.`;
       case 'NoProperties':
         return $localize`Afegeix finques a la comunitat per poder revisar els coeficients.`;
       case 'MissingValues':

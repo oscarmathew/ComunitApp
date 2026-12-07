@@ -212,7 +212,7 @@ Els registres rectificats estan identificats i no impliquen titularitat corregid
 
 ### Model de coeficients
 
-Els administradors locals disposen de Comunitats → Model de coeficients,
+Els administradors locals disposen de Configuració → Model de coeficients,
 amb percentatges per defecte o pesos relatius. Cada configuració explícita
 conserva motiu, autor, instant i versió. La migració CoefficientPolicy afegeix
 l'historial; el rollback es bloqueja després de registrar-hi revisions.

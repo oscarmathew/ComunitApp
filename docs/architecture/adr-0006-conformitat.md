@@ -159,3 +159,12 @@ verifiquen rollback de la categoria, a més de dues edicions concurrents,
 duplicats, revocació, aïllament i protecció de rollback de migració.
 La UI aplica ZardUI i modes excloents, amb errors que conserven el formulari.
 166 proves locals correctes, build sota pressupost i model EF coherent.
+
+## Àmbits de navegació i catàleg global
+
+La separació entre catàleg global i Configuració local conserva els permisos
+existents. La nova resposta PageWindow és optativa; el selector anterior manté
+la llista. Proves PostgreSQL i HTTP cobreixen ordre, lookahead i filtre de
+comunitats pròpies per a comptes no globals. La creació segueix protegida al
+servidor i no assigna administració local. 168 proves locals correctes.
+Les targetes són botons natius amb focus i activació de teclat/tàctil verificats.

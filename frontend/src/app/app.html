@@ -44,6 +44,21 @@
         class="flex flex-col gap-6 p-4 lg:flex lg:h-[calc(100dvh-5rem)]"
         [class.hidden]="!menuOpen()"
       >
+        @if (canCreateCommunity()) {
+          <nav class="space-y-2 border-b pb-4" aria-label="Administració global" i18n-aria-label>
+            <p class="px-2 text-xs font-medium text-muted-foreground" i18n>ADMINISTRACIÓ GLOBAL</p>
+            <button
+              z-button
+              type="button"
+              class="w-full justify-start gap-3"
+              [zType]="activeSection() === 'communities' ? 'secondary' : 'ghost'"
+              [attr.aria-current]="activeSection() === 'communities' ? 'page' : null"
+              (click)="navigate('communities')"
+            >
+              <ng-icon name="lucideBuilding2" /><span i18n>Comunitats</span>
+            </button>
+          </nav>
+        }
         <div class="space-y-2">
           <label z-field-label for="community" class="text-xs text-muted-foreground" i18n
             >COMUNITAT ACTIVA</label
@@ -88,8 +103,8 @@
             </div>
           }
         </div>
-        <nav class="space-y-1" aria-label="Navegació principal" i18n-aria-label>
-          @for (item of navigation(); track item.id) {
+        <nav class="space-y-1" aria-label="Navegació de la comunitat" i18n-aria-label>
+          @for (item of communityNavigation(); track item.id) {
             <button
               z-button
               type="button"
@@ -125,11 +140,13 @@
       >
         <div class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
           <ng-icon name="lucideBuilding2" class="shrink-0" /><span class="truncate">{{
-            communityName() || noCommunityLabel
+            activeSection() === 'communities' ? globalLabel : communityName() || noCommunityLabel
           }}</span>
         </div>
         <z-badge zType="outline">{{
-          selectedCommunity()?.canInvite ? administratorLabel : memberLabel
+          activeSection() === 'communities' || selectedCommunity()?.canInvite
+            ? administratorLabel
+            : memberLabel
         }}</z-badge>
       </header>
       <main
@@ -141,8 +158,12 @@
           <z-alert zType="destructive" [zDescription]="error()" />
         }
         <div class="space-y-2">
-          <p class="text-xs font-medium tracking-widest text-muted-foreground" i18n>
-            ESPAI DE COMUNITAT
+          <p class="text-xs font-medium tracking-widest text-muted-foreground">
+            @if (activeSection() === 'communities') {
+              <span i18n>ADMINISTRACIÓ GLOBAL</span>
+            } @else {
+              <span i18n>ESPAI DE COMUNITAT</span>
+            }
           </p>
           <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ sectionTitle() }}</h1>
           <p class="max-w-2xl text-sm leading-6 text-muted-foreground">
@@ -176,26 +197,40 @@
               </z-card-content>
             </z-card>
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              @for (item of navigation(); track item.id) {
-                @if (item.id !== 'overview') {
-                  <z-card class="h-full"
-                    ><z-card-header
-                      ><ng-icon [name]="item.icon" class="mb-3 size-5 text-muted-foreground" />
-                      <h2 class="font-semibold">{{ item.label }}</h2>
-                      <p class="text-sm text-muted-foreground">
-                        {{ item.description }}
-                      </p></z-card-header
-                    ><z-card-footer
-                      ><button
-                        z-button
-                        zType="ghost"
-                        class="-ml-2"
-                        type="button"
-                        (click)="navigate(item.id)"
-                      >
-                        <span i18n>Obre la secció</span
-                        ><ng-icon name="lucideArrowRight" /></button></z-card-footer
-                  ></z-card>
+              @for (item of communityNavigation(); track item.id) {
+                @if (item.id !== 'overview' && item.id !== 'settings') {
+                  <button
+                    type="button"
+                    class="group h-full w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    [attr.aria-label]="item.label"
+                    [attr.aria-describedby]="'section-description-' + item.id"
+                    (click)="navigate(item.id)"
+                  >
+                    <z-card
+                      class="h-full transition-colors duration-150 group-hover:bg-accent group-focus-visible:bg-accent motion-reduce:transition-none"
+                    >
+                      <z-card-header>
+                        <div class="mb-3 flex items-center justify-between gap-3">
+                          <ng-icon
+                            [name]="item.icon"
+                            class="size-5 text-muted-foreground"
+                            aria-hidden="true"
+                          /><ng-icon
+                            name="lucideArrowRight"
+                            class="size-5 -translate-x-1 text-foreground opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                            aria-hidden="true"
+                          />
+                        </div>
+                        <h2 class="font-semibold">{{ item.label }}</h2>
+                        <p
+                          [id]="'section-description-' + item.id"
+                          class="text-sm text-muted-foreground"
+                        >
+                          {{ item.description }}
+                        </p>
+                      </z-card-header>
+                    </z-card>
+                  </button>
                 }
               }
             </div>
@@ -253,6 +288,20 @@
               }
             }
           }
+          @case ('communities') {
+            @if (canCreateCommunity()) {
+              @defer (on immediate) {
+                <app-global-communities (opened)="openCommunity($event)" (changed)="restore()" />
+              } @placeholder {
+                <p role="status" i18n>Carregant comunitats…</p>
+              } @error {
+                <z-alert
+                  zDescription="No s’ha pogut carregar el catàleg de comunitats. Recarrega la pàgina."
+                  i18n-zDescription
+                />
+              }
+            }
+          }
           @case ('settings') {
             @if (communityMode() === 'coefficient-policy' && selectedCommunity()?.canInvite) {
               @defer (on immediate) {
@@ -274,16 +323,9 @@
                   (click)="communityMode.set('view')"
                   i18n
                 >
-                  Torna a comunitats
+                  Torna a configuració
                 </button>
               }
-            } @else if (communityMode() === 'create' && canCreateCommunity()) {
-              <div class="max-w-2xl">
-                <app-community-form
-                  (saved)="communitySaved($event)"
-                  (cancelled)="communityMode.set('view')"
-                />
-              </div>
             } @else if (communityMode() === 'edit' && selectedCommunity()?.canInvite) {
               <div class="max-w-2xl">
                 <app-community-form
@@ -317,17 +359,6 @@
                       i18n
                     >
                       Model de coeficients
-                    </button>
-                  }
-                  @if (canCreateCommunity()) {
-                    <button
-                      z-button
-                      zType="outline"
-                      type="button"
-                      (click)="communityMode.set('create')"
-                      i18n
-                    >
-                      Crea una comunitat
                     </button>
                   }
                 </z-card-footer>

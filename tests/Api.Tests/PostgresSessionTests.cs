@@ -69,6 +69,11 @@ public sealed class PostgresSessionTests
             var rows = await client.GetFromJsonAsync<JsonElement[]>("/api/session/communities");
             Assert.Equal(communities[index], Assert.Single(rows!).GetProperty("id").GetGuid());
 
+            var scopedWindow = await client.GetFromJsonAsync<JsonElement>("/api/session/communities?window=true&pageSize=1&sortBy=name&descending=true");
+            Assert.Equal(communities[index], Assert.Single(scopedWindow.GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
+            Assert.False(scopedWindow.GetProperty("hasNext").GetBoolean());
+            using var invalidCommunitySort = await client.GetAsync("/api/session/communities?window=true&sortBy=unknown");
+            Assert.Equal(HttpStatusCode.BadRequest, invalidCommunitySort.StatusCode);
             using var ownDetails = await client.GetAsync($"/api/communities/{communities[index]}");
             Assert.Equal(HttpStatusCode.OK, ownDetails.StatusCode);
             using var otherDetails = await client.GetAsync($"/api/communities/{communities[1 - index]}");
@@ -365,6 +370,9 @@ public sealed class PostgresSessionTests
         Assert.Equal(HttpStatusCode.NotFound, globalCorrections.StatusCode);
         using var globalPersonOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/people/{personIds[0]}/ownerships");
         Assert.Equal(HttpStatusCode.NotFound, globalPersonOwnerships.StatusCode);
+        var globalCommunityWindow = await globalClient.GetFromJsonAsync<JsonElement>("/api/session/communities?window=true&pageSize=1&sortBy=name&descending=true");
+        Assert.Single(globalCommunityWindow.GetProperty("items").EnumerateArray());
+        Assert.True(globalCommunityWindow.GetProperty("hasNext").GetBoolean());
         using var globalCategories = await globalClient.GetAsync($"/api/communities/{communities[0]}/expense-categories");
         Assert.Equal(HttpStatusCode.NotFound, globalCategories.StatusCode);
         using var globalReview = await globalClient.GetAsync($"/api/communities/{communities[0]}/coefficient-review");

@@ -1,0 +1,93 @@
+/// <reference types="@angular/localize" />
+import { Component, inject, output, signal } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { CommunityForm } from './community-form';
+import { CommunitySummary, SessionService } from './session.service';
+import { UI_IMPORTS } from './shared/ui-imports';
+import { LIST_IMPORTS } from './shared/list-controls';
+import { PageWindow, TableView } from './shared/table-view';
+@Component({
+  selector: 'app-global-communities',
+  imports: [ReactiveFormsModule, CommunityForm, ...LIST_IMPORTS, ...UI_IMPORTS],
+  templateUrl: './global-communities.html',
+})
+export class GlobalCommunities {
+  readonly opened = output<CommunitySummary>();
+  readonly changed = output<void>();
+  private readonly session = inject(SessionService);
+  private request = 0;
+  private appliedSearch = '';
+  protected readonly table = new TableView();
+  protected readonly rows = signal<CommunitySummary[]>([]);
+  protected readonly page = signal(1);
+  protected readonly loading = signal(false);
+  protected readonly creating = signal(false);
+  protected readonly message = signal('');
+  protected readonly search = new FormControl('', { nonNullable: true });
+  protected readonly searchForm = new FormGroup({ search: this.search });
+  protected readonly sortOptions = [{ value: 'name', label: $localize`Nom` }];
+  constructor() {
+    void this.load();
+  }
+  private async load() {
+    const request = ++this.request;
+    this.loading.set(true);
+    this.rows.set([]);
+    this.message.set('');
+    try {
+      const result = await this.session.get<PageWindow<CommunitySummary>>(
+        `/api/session/communities?window=true&page=${this.page()}&pageSize=${this.table.preferences.tablePageSize()}&sortBy=name&descending=${this.table.descending()}&search=${encodeURIComponent(this.appliedSearch)}`,
+      );
+      if (request === this.request) this.rows.set(this.table.read(result));
+    } catch {
+      if (request === this.request)
+        this.message.set($localize`No s’ha pogut carregar el catàleg de comunitats.`);
+    } finally {
+      if (request === this.request) this.loading.set(false);
+    }
+  }
+  protected applySearch() {
+    this.appliedSearch = this.search.value.trim();
+    this.page.set(1);
+    void this.load();
+  }
+  protected reload() {
+    void this.load();
+  }
+  protected sortTable(column: string, descending?: boolean) {
+    if (descending === undefined) this.table.sort(column);
+    else {
+      this.table.sortBy.set(column);
+      this.table.descending.set(descending);
+    }
+    this.page.set(1);
+    void this.load();
+  }
+  protected tableSize(size: number) {
+    this.table.preferences.setTablePageSize(size);
+    this.page.set(1);
+    void this.load();
+  }
+  protected tablePage(page: number) {
+    this.page.set(page);
+    void this.load();
+  }
+  protected create() {
+    ++this.request;
+    this.loading.set(false);
+    this.message.set('');
+    this.creating.set(true);
+  }
+  protected cancel() {
+    this.creating.set(false);
+    void this.load();
+  }
+  protected saved() {
+    this.creating.set(false);
+    this.changed.emit();
+    this.page.set(1);
+    this.appliedSearch = '';
+    this.search.reset();
+    void this.load();
+  }
+}

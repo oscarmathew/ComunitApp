@@ -87,3 +87,17 @@ Les proves de navegador validen accés i invitacions amb comptes ficticis.
 
 [Transaccions i claus compartides](0006-escalabilitat-testabilitat-solid.md) ·
 [Conformitat](../architecture/adr-0006-conformitat.md).
+
+## Separació de l'administració global i el context comunitari
+
+Comunitats és una secció d'administració global, fora del menú i de les
+targetes de la comunitat activa. El catàleg global permet consultar, crear
+i obrir comunitats. Obrir-ne una selecciona explícitament el context i mostra
+el seu inici. Crear no concedeix administració local ni entra automàticament
+a la nova comunitat. Configuració és una secció de la comunitat activa,
+visible als seus administradors locals, amb dades generals i model de coeficients.
+
+Aquesta separació de navegació no canvia la matriu d'autorització. L'API
+continua filtrant el catàleg segons el compte i protegint les altes globals
+i les edicions locals. La resposta de llista existent es conserva; window=true
+incorpora paginació amb lookahead i ordenació per nom sense ampliar l'accés.

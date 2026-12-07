@@ -101,6 +101,13 @@ public sealed class RepositoryContractTests
             Assert.Null(await communityRepository.GetAsync(otherId, userId, false, default));
             Assert.Equal(2, (await communityRepository.ListAsync(userId, true, default, new(1, 100))).Count);
             Assert.Single(await communityRepository.ListAsync(userId, false, default, new(1, 100)));
+            var communityWindow = await communityRepository.ListAsync(userId, true, default, new(1, 1, null, "name", true, true));
+            Assert.Equal(2, communityWindow.Count);
+            Assert.True(string.CompareOrdinal(communityWindow[0].Name, communityWindow[1].Name) > 0);
+            Assert.True(PageWindow<CommunitySummary>.From(communityWindow, 1, 1).HasNext);
+            var localWindow = await communityRepository.ListAsync(userId, false, default, new(1, 1, null, "name", true, true));
+            Assert.Single(localWindow);
+            Assert.False(PageWindow<CommunitySummary>.From(localWindow, 1, 1).HasNext);
             for (var index = 0; index < 4; index++)
                 Assert.True(await repository.AddAsAdministratorAsync(new Property(
                     communityId, Guid.NewGuid(), $"Flat {index}", PropertyKind.Residential), userId, default));

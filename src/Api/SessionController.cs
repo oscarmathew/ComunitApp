@@ -27,8 +27,8 @@ public sealed class SessionController(SessionService sessions, CommunityService 
     [Authorize]
     [HttpGet("communities")]
     public async Task<IResult> CommunitiesAsync(CancellationToken cancellationToken,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null) =>
-        Respond(await communities.ListAsync(cancellationToken, new PageQuery(page, pageSize, search)));
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false, [FromQuery] bool window = false) =>
+        RespondPage(await communities.ListAsync(cancellationToken, new PageQuery(page, pageSize, search, sortBy, descending, window)), window, page, pageSize);
 
     [HttpPost("login")]
     [EnableRateLimiting("login")]

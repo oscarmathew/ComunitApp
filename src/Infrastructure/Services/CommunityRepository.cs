@@ -15,8 +15,9 @@ public sealed class CommunityRepository(CommunityDbContext db) : BaseRepository<
             member => member.CommunityId == item.Id && member.UserId == userId));
         if (!string.IsNullOrWhiteSpace(page.Search))
             query = query.Where(item => item.Name.Contains(page.Search));
-        return await query.OrderBy(item => item.Name).ThenBy(item => item.Id)
-            .Skip(page.Offset).Take(page.PageSize)
+        var ordered = page.Descending ? query.OrderByDescending(item => item.Name) : query.OrderBy(item => item.Name);
+        return await ordered.ThenBy(item => item.Id)
+            .Skip(page.Offset).Take(page.Limit)
             .Select(item => new CommunitySummary(item.Id, item.Name, item.TimeZoneId,
                 Context.CommunityMemberships.Any(member => member.CommunityId == item.Id &&
                     member.UserId == userId && member.IsAdministrator), item.Version)).ToListAsync(cancellationToken);

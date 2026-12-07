@@ -58,3 +58,15 @@ amb desplaçament horitzontal local, accessible amb teclat i amb nom. No
 substituir-les per targetes segons l’amplada. Capçalera clara,
 acció principal explícita, estats buits/errors i formularis separats de la llista.
 Les vistes de gestió es carreguen sota demanda, mantenint el pressupost del shell.
+
+## Targetes de navegació de l'inici
+
+La targeta sencera és un botó natiu amb nom de secció i descripció accessible,
+compost amb ZardCard. S'elimina el peu «Obre la secció». Hover i focus visible
+apliquen el color accent i mostren una fletxa decorativa; la navegació també
+funciona amb Enter/Espai i en pantalles tàctils. Transicions breus que respecten
+prefers-reduced-motion. No hi ha controls interactius imbricats a la targeta.
+
+L'inici comunitari mostra accessos a les seves funcions, sense el catàleg
+global de Comunitats. L'administració global té un menú, una capçalera i un
+catàleg propis. La configuració de la comunitat queda al menú local.

@@ -9,7 +9,7 @@ public sealed class CommunityService(ICommunityRepository communities, ICurrentA
     public async Task<Outcome<IReadOnlyList<CommunitySummary>>> ListAsync(CancellationToken cancellationToken, PageQuery? page = null)
     {
         var account = await GetAccountAsync(cancellationToken);
-        var invalidPage = Validation.Check<IReadOnlyList<CommunitySummary>, PageQuery>(new PageQueryValidator(), page ?? new());
+        var invalidPage = Validation.Check<IReadOnlyList<CommunitySummary>, PageQuery>(new PageQueryValidator("name"), page ?? new());
         if (invalidPage is not null) return invalidPage;
         return account is null ? Outcome<IReadOnlyList<CommunitySummary>>.Fail(Failure.Unauthorized) :
             Outcome<IReadOnlyList<CommunitySummary>>.Success(await communities.ListAsync(

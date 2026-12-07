@@ -1,0 +1,140 @@
+@if (creating()) {
+  <div class="max-w-2xl"><app-community-form (saved)="saved()" (cancelled)="cancel()" /></div>
+} @else {
+  <div class="space-y-4">
+    @if (message()) {
+      <z-alert zRole="status" [zDescription]="message()" />
+    }
+    <z-card
+      ><z-card-header
+        ><div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="font-semibold" i18n>Catàleg de comunitats</h2>
+          <div class="ml-auto flex flex-wrap gap-2">
+            <button
+              z-button
+              zType="outline"
+              zSize="sm"
+              type="button"
+              [zDisabled]="loading()"
+              (click)="reload()"
+              i18n
+            >
+              Recarrega</button
+            ><button z-button type="button" (click)="create()" i18n>Crea una comunitat</button>
+          </div>
+        </div>
+        <p class="text-sm text-muted-foreground" i18n>
+          Gestiona el catàleg global i obre la comunitat amb què vols treballar.
+        </p></z-card-header
+      >
+      <z-card-content
+        ><form
+          [formGroup]="searchForm"
+          (ngSubmit)="applySearch()"
+          role="search"
+          class="mb-4 flex flex-wrap items-end gap-2"
+        >
+          <z-field class="min-w-0 flex-1"
+            ><label z-field-label for="global-community-search" i18n>Cerca una comunitat</label
+            ><input
+              z-input
+              id="global-community-search"
+              formControlName="search"
+              type="search"
+              maxlength="100" /></z-field
+          ><button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>
+            Cerca
+          </button>
+        </form>
+        <app-list-controls
+          [options]="sortOptions"
+          [sortBy]="table.sortBy()"
+          [descending]="table.descending()"
+          [density]="table.preferences.tableDensity()"
+          [disabled]="loading()"
+          (sortChange)="sortTable($event, false)"
+          (directionChange)="sortTable('name', $event)"
+          (densityChange)="table.preferences.setTableDensity($event)"
+        />
+        @if (loading()) {
+          <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
+            Carregant…
+          </p>
+        } @else {
+          <div
+            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            role="region"
+            tabindex="0"
+            aria-label="Taula global de comunitats"
+            i18n-aria-label
+          >
+            <table z-table class="min-w-[36rem]" [zSize]="table.preferences.tableDensity()">
+              <caption class="sr-only" i18n>
+                Catàleg global de comunitats
+              </caption>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
+                      class="-ml-2"
+                      type="button"
+                      (click)="sortTable('name')"
+                    >
+                      <span i18n>Nom</span
+                      ><span aria-hidden="true">{{ table.indicator('name') }}</span>
+                    </button>
+                  </th>
+                  <th z-table-head i18n>Zona horària</th>
+                  <th z-table-head class="text-right" i18n>Accions</th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (row of rows(); track row.id) {
+                  <tr z-table-row>
+                    <td z-table-cell class="font-medium">{{ row.name }}</td>
+                    <td z-table-cell class="text-muted-foreground">{{ row.timeZoneId }}</td>
+                    <td z-table-cell class="whitespace-nowrap text-right">
+                      <button
+                        z-button
+                        zType="outline"
+                        zSize="sm"
+                        type="button"
+                        (click)="opened.emit(row)"
+                        i18n
+                      >
+                        Obre
+                      </button>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr z-table-row>
+                    <td
+                      z-table-cell
+                      colspan="3"
+                      class="py-10 text-center text-muted-foreground"
+                      i18n
+                    >
+                      No s’han trobat comunitats.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }</z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="rows().length"
+          [hasNext]="table.hasNext()"
+          [disabled]="loading()"
+          (pageChange)="tablePage($event)"
+          (sizeChange)="tableSize($event)"
+      /></z-card-footer>
+    </z-card>
+  </div>
+}

@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { GlobalCommunities } from './global-communities';
 import { ExpenseCategories } from './expense-categories';
 import { CoefficientPolicy } from './coefficient-policy';
 import { People } from './people';
@@ -35,7 +36,8 @@ import {
 import { UI_IMPORTS } from './shared/ui-imports';
 import { UiPreferencesStore } from './ui-preferences.store';
 
-type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations' | 'expenses';
+type Section =
+  'overview' | 'properties' | 'people' | 'settings' | 'invitations' | 'expenses' | 'communities';
 
 @Component({
   selector: 'app-root',
@@ -49,6 +51,7 @@ type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations'
     People,
     CoefficientPolicy,
     ExpenseCategories,
+    GlobalCommunities,
   ],
   viewProviders: [
     provideIcons({
@@ -95,9 +98,7 @@ export class App {
   protected readonly communityName = computed(() => this.selectedCommunity()?.name);
   protected readonly menuOpen = signal(false);
   protected readonly activeSection = signal<Section>('overview');
-  protected readonly communityMode = signal<'view' | 'create' | 'edit' | 'coefficient-policy'>(
-    'view',
-  );
+  protected readonly communityMode = signal<'view' | 'edit' | 'coefficient-policy'>('view');
   protected readonly noCommunityLabel = $localize`Sense comunitat assignada`;
   protected readonly administratorLabel = $localize`Administració`;
   protected readonly memberLabel = $localize`Consulta`;
@@ -137,15 +138,26 @@ export class App {
       icon: 'lucideUserPlus',
       description: $localize`Gestiona les invitacions d’accés a la comunitat.`,
     });
-    if (this.canCreateCommunity() || this.selectedCommunity()?.canInvite)
+    if (this.selectedCommunity()?.canInvite)
       items.push({
         id: 'settings',
-        label: $localize`Comunitats`,
+        label: $localize`Configuració`,
         icon: 'lucideSettings',
-        description: $localize`Configura les dades generals de les comunitats.`,
+        description: $localize`Configura les dades de la comunitat activa.`,
+      });
+    if (this.canCreateCommunity())
+      items.push({
+        id: 'communities',
+        label: $localize`Comunitats`,
+        icon: 'lucideBuilding2',
+        description: $localize`Catàleg i administració global de comunitats.`,
       });
     return items;
   });
+  protected readonly communityNavigation = computed(() =>
+    this.navigation().filter((item) => item.id !== 'communities'),
+  );
+  protected readonly globalLabel = $localize`Administració global`;
   protected readonly sectionTitle = computed(
     () => this.navigation().find((item) => item.id === this.activeSection())?.label ?? '',
   );
@@ -154,6 +166,13 @@ export class App {
       ? $localize`Benvingut al teu espai. Tria una secció per començar.`
       : (this.navigation().find((item) => item.id === this.activeSection())?.description ?? ''),
   );
+
+  protected openCommunity(community: CommunitySummary): void {
+    if (!this.communities().some((item) => item.id === community.id))
+      this.communities.update((items) => [...items, community]);
+    this.community.setValue(community.id);
+    this.navigate('overview');
+  }
 
   protected navigate(section: Section): void {
     if (!this.navigation().some((item) => item.id === section)) return;

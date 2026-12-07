@@ -93,6 +93,7 @@ it('only exposes member sections when local administration is unavailable', asyn
   expect(nav.textContent).not.toContain('Persones');
   expect(nav.textContent).not.toContain('Despeses');
   expect(nav.textContent).not.toContain('Comunitats');
+  expect(fixture.nativeElement.querySelector('nav[aria-label="Administració global"]')).toBeNull();
   expect(fixture.nativeElement.querySelector('app-people')).toBeNull();
 });
 
@@ -165,7 +166,7 @@ it('separates community viewing, editing and creation into exclusive modes', asy
       .click();
     await fixture.whenStable();
   };
-  await click('Comunitats');
+  await click('Configuració');
   expect(root.querySelector('app-community-form')).toBeNull();
   await click('Edita la comunitat');
   expect(root.querySelectorAll('app-community-form')).toHaveLength(1);
@@ -175,6 +176,12 @@ it('separates community viewing, editing and creation into exclusive modes', asy
   expect(root.querySelector('#create-community-name')).toBeNull();
   await click('Cancel·la');
   expect(root.querySelector('app-community-form')).toBeNull();
+  const scopedNav = root.querySelector('nav[aria-label="Navegació de la comunitat"]')!;
+  expect(scopedNav.textContent).not.toContain('Comunitats');
+  expect(root.querySelector('#main')?.textContent).not.toContain('Crea una comunitat');
+  await click('Comunitats');
+  expect(root.querySelector('h1')?.textContent).toBe('Comunitats');
+  expect(root.querySelector('#main')?.textContent).not.toContain('Edita la comunitat');
   await click('Crea una comunitat');
   expect(root.querySelectorAll('app-community-form')).toHaveLength(1);
   expect(root.querySelector<HTMLInputElement>('#create-community-name')?.value).toBe('');

@@ -302,3 +302,27 @@ Chromium comprova alta, edició/cancel·lació separades, nom duplicat, conflict
 entre pestanyes amb dades retingudes, historial intacte i paginació de l'historial.
 Cerca i ordenació remotes i taula a 390/768/1440 px, sense desbordament de
 pàgina ni errors JavaScript. Les dades de prova són explícitament fictícies.
+
+## Inici i àmbits de navegació · 7 de desembre de 2026
+
+A petició de l'usuari, les targetes de l'inici ja no tenen peu «Obre la secció».
+Tota la targeta és clicable, canvia al color accent i mostra una fletxa en hover
+o focus visible. Botó natiu amb accés per teclat i respecte a moviment reduït.
+
+Comunitats és ara un catàleg d'administració global, fora del menú i les
+targetes locals. Configuració agrupa les dades i model de coeficients de la
+comunitat activa, només per a administració local. La creació de comunitats
+queda al catàleg global i no concedeix rol local ni selecciona el context nou.
+Obre és l'acció explícita per entrar a una comunitat. Cap canvi de permisos.
+
+GlobalCommunities reutilitza la taula ZardUI i els controls de llista.
+GET session/communities manté el contracte de llista i admet window=true,
+sortBy=name i descending, amb lookahead i aïllament preservat. No hi ha migració.
+Les instruccions sobre coeficients apunten ara a Configuració → Model de coeficients.
+
+Verificació d'aquests canvis: 79 proves unitàries, 35 API/PostgreSQL/arquitectura
+i 54 Angular (168), build inicial de 484 kB i extracció i18n (485 missatges).
+Chromium comprova color/fletxa en hover i focus visible, activació amb Espai,
+tap tàctil, absència del peu i de Comunitats a l'inici local, catàleg global,
+creació/cancel·lació globals i entrada explícita al context. Configuració local
+sense alta de comunitats. Cap dada modificada en el recorregut visual.
