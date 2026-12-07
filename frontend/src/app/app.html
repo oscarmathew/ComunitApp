@@ -234,6 +234,25 @@
               }
             }
           }
+          @case ('expenses') {
+            @if (selectedCommunity(); as selected) {
+              @if (selected.canInvite) {
+                @defer (on immediate) {
+                  <app-expense-categories
+                    [communityId]="selected.id"
+                    [timeZone]="selected.timeZoneId"
+                  />
+                } @placeholder {
+                  <p role="status" i18n>Carregant categories…</p>
+                } @error {
+                  <z-alert
+                    zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+                    i18n-zDescription
+                  />
+                }
+              }
+            }
+          }
           @case ('settings') {
             @if (communityMode() === 'coefficient-policy' && selectedCommunity()?.canInvite) {
               @defer (on immediate) {

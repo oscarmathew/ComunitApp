@@ -147,3 +147,15 @@ parametritzat i LINQ amb camps permesos, scope de comunitat i rol local.
 157 proves locals correctes. Cobertura de suma de vuit pesos màxims, zero,
 pendents, percentatges límit, permisos, revocació, paginació i context Angular.
 No hi ha canvis de persistència ni una aprovació financera desada.
+
+## Catàleg de categories de despesa
+
+ADR 0014: domini amb validació i setters privats, servei amb port explícit,
+identitat/política/temps injectats i controlador HTTP sense infraestructura.
+Repo amb alta/edició autoritzades, versions en SQL i auditories transaccionals.
+Resultat DuplicateName separat de Conflict. FK compostes i índexs per tenant.
+Els tests PostgreSQL forcen una fallada d'auditoria després de l'UPDATE i
+verifiquen rollback de la categoria, a més de dues edicions concurrents,
+duplicats, revocació, aïllament i protecció de rollback de migració.
+La UI aplica ZardUI i modes excloents, amb errors que conserven el formulari.
+166 proves locals correctes, build sota pressupost i model EF coherent.

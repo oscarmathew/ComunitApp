@@ -117,7 +117,7 @@ explícites, amb vigència. El tipus local/habitatge no implica exempcions.
 La configuració del model ja conserva revisions immediates amb motiu, actor
 i instant UTC (ADR 0011). Els valors per finca ja conserven revisions, motiu,
 autor i instant (ADR 0012). Fins a sis decimals sense arrodoniment, zero explícit
-i valors pendents diferenciats. Els repartiments i validació agregada encara pendents.
+i valors pendents diferenciats. La revisió agregada està implementada (ADR 0013); els repartiments encara estan pendents.
 
 La UI de gestió comparteix cerca, ordenació remota, densitat persistent
 (compacta/estàndard/confort), mida de pàgina i navegació. Les quatre taules
@@ -142,3 +142,11 @@ Vegeu ADR 0013. La consulta és informativa i no equival a validació financera.
 Següent pas: definir regles de despesa amb vigència, participants i exempcions,
 abans d'habilitar repartiments, arrodoniment monetari i consolidacions.
 La fase activa continua essent la 1.
+
+## Catàleg de categories de despesa
+
+Despeses incorpora categories per comunitat amb nom únic, descripció opcional
+i historial de nom/descripció, motiu, autor i instant. Administració local,
+versions i escriptures transaccionals. Taula ZardUI en totes les amplades amb
+cerca, ordre, densitat i paginació. Les categories preparen les regles per
+conceptes com serveis comuns; encara no registren imports ni reparteixen diners.

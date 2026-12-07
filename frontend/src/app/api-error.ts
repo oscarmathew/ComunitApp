@@ -8,7 +8,12 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   }
   if (error.error?.code === 'validation.failed') {
     const codes = Object.values(error.error.errors ?? {}).flat();
-    if (codes.includes('community.timeZone.invalid')) return $localize`La zona horària no és vàlida.`;
+    if (codes.includes('expenseCategory.name.duplicate'))
+      return $localize`Ja hi ha una categoria amb aquest nom en aquesta comunitat.`;
+    if (codes.includes('expenseCategory.name.invalid'))
+      return $localize`Revisa el nom de la categoria. Màxim 100 caràcters.`;
+    if (codes.includes('community.timeZone.invalid'))
+      return $localize`La zona horària no és vàlida.`;
     if (codes.includes('property.name.invalid') || codes.includes('community.name.invalid')) {
       return $localize`Revisa el nom i la seva longitud.`;
     }

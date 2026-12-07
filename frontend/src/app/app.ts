@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { ExpenseCategories } from './expense-categories';
 import { CoefficientPolicy } from './coefficient-policy';
 import { People } from './people';
 import { Properties } from './properties';
@@ -28,12 +29,13 @@ import {
   lucideHouse,
   lucideUsers,
   lucideSettings,
+  lucideTags,
   lucideUserPlus,
 } from '@ng-icons/lucide';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { UiPreferencesStore } from './ui-preferences.store';
 
-type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations';
+type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations' | 'expenses';
 
 @Component({
   selector: 'app-root',
@@ -46,6 +48,7 @@ type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations'
     Properties,
     People,
     CoefficientPolicy,
+    ExpenseCategories,
   ],
   viewProviders: [
     provideIcons({
@@ -59,6 +62,7 @@ type Section = 'overview' | 'properties' | 'people' | 'settings' | 'invitations'
       lucideHouse,
       lucideUsers,
       lucideSettings,
+      lucideTags,
       lucideUserPlus,
     }),
   ],
@@ -119,6 +123,13 @@ export class App {
         label: $localize`Persones`,
         icon: 'lucideUsers',
         description: $localize`Organitza les fitxes i les dades de contacte.`,
+      });
+    if (this.selectedCommunity()?.canInvite)
+      items.push({
+        id: 'expenses',
+        label: $localize`Despeses`,
+        icon: 'lucideTags',
+        description: $localize`Defineix les categories de despesa de la comunitat.`,
       });
     items.push({
       id: 'invitations',

@@ -239,6 +239,100 @@ namespace ComunitApp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Expenses.ExpenseCategory", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CommunityId", "NormalizedName")
+                        .IsUnique();
+
+                    b.HasIndex("CommunityId", "Name", "Id");
+
+                    b.ToTable("ExpenseCategories", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ExpenseCategories_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("CK_ExpenseCategories_Version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Expenses.ExpenseCategoryRevision", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("ChangedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("ChangedByUserId");
+
+                    b.HasIndex("CommunityId", "CategoryId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ExpenseCategoryRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ExpenseCategoryRevisions_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("CK_ExpenseCategoryRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("CK_ExpenseCategoryRevisions_Version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Ownerships.Ownership", b =>
                 {
                     b.Property<Guid>("CommunityId")
@@ -684,6 +778,30 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasOne("ComunitApp.Domain.Communities.Community", null)
                         .WithMany()
                         .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Expenses.ExpenseCategory", b =>
+                {
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Expenses.ExpenseCategoryRevision", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Expenses.ExpenseCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

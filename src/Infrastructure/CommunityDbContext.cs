@@ -1,3 +1,4 @@
+using ComunitApp.Domain.Expenses;
 using ComunitApp.Domain.People;
 using ComunitApp.Domain.Coefficients;
 using ComunitApp.Domain.Ownerships;
@@ -29,12 +30,15 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<CoefficientPolicyRevision> CoefficientPolicyRevisions => Set<CoefficientPolicyRevision>();
 
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+    public DbSet<ExpenseCategoryRevision> ExpenseCategoryRevisions => Set<ExpenseCategoryRevision>();
+
     public DbSet<Property> Properties => Set<Property>();
 
     private void AdvanceVersions()
     {
         foreach (var entry in ChangeTracker.Entries().Where(entry => entry.State == EntityState.Modified &&
-            (entry.Entity is Community || entry.Entity is Property || entry.Entity is Person || entry.Entity is Ownership)))
+            (entry.Entity is Community || entry.Entity is Property || entry.Entity is Person || entry.Entity is Ownership || entry.Entity is ExpenseCategory)))
         {
             var version = entry.Property("Version");
             version.CurrentValue = checked((long)version.OriginalValue! + 1);
@@ -94,6 +98,38 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             {
                 table.HasCheckConstraint("CK_OwnershipCorrections_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
                 table.HasCheckConstraint("CK_OwnershipCorrections_Original", "\"OriginalOwnershipId\" <> \"ReplacementOwnershipId\" AND \"OriginalVersion\" > 0");
+            });
+        });
+        builder.Entity<ExpenseCategory>(category =>
+        {
+            category.HasKey(item => new { item.CommunityId, item.Id });
+            category.Property(item => item.Name).HasMaxLength(100);
+            category.Property(item => item.NormalizedName).HasMaxLength(100);
+            category.Property(item => item.Description).HasMaxLength(1000);
+            category.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            category.HasIndex(item => new { item.CommunityId, item.NormalizedName }).IsUnique();
+            category.HasIndex(item => new { item.CommunityId, item.Name, item.Id });
+            category.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            category.ToTable("ExpenseCategories", table =>
+            {
+                table.HasCheckConstraint("CK_ExpenseCategories_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
+                table.HasCheckConstraint("CK_ExpenseCategories_Version", "\"Version\" > 0");
+            });
+        });
+        builder.Entity<ExpenseCategoryRevision>(revision =>
+        {
+            revision.HasKey(item => new { item.CommunityId, item.Id });
+            revision.Property(item => item.Name).HasMaxLength(100);
+            revision.Property(item => item.Description).HasMaxLength(1000);
+            revision.Property(item => item.Reason).HasMaxLength(1000);
+            revision.HasIndex(item => new { item.CommunityId, item.CategoryId, item.Version }).IsUnique();
+            revision.HasOne<ExpenseCategory>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.CategoryId }).OnDelete(DeleteBehavior.Restrict);
+            revision.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ChangedByUserId).OnDelete(DeleteBehavior.Restrict);
+            revision.ToTable("ExpenseCategoryRevisions", table =>
+            {
+                table.HasCheckConstraint("CK_ExpenseCategoryRevisions_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100");
+                table.HasCheckConstraint("CK_ExpenseCategoryRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+                table.HasCheckConstraint("CK_ExpenseCategoryRevisions_Version", "\"Version\" > 0");
             });
         });
         builder.Entity<PropertyCoefficientRevision>(revision =>

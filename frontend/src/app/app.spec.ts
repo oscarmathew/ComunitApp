@@ -91,6 +91,7 @@ it('only exposes member sections when local administration is unavailable', asyn
   expect(nav.textContent).toContain('Finques');
   expect(nav.textContent).toContain('Invitacions');
   expect(nav.textContent).not.toContain('Persones');
+  expect(nav.textContent).not.toContain('Despeses');
   expect(nav.textContent).not.toContain('Comunitats');
   expect(fixture.nativeElement.querySelector('app-people')).toBeNull();
 });

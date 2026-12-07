@@ -21,6 +21,8 @@ Estat vigent revisat el 5 de desembre de 2026.
 
 | [0013 · Revisió de coeficients](0013-revisio-coeficients.md) | Totals exactes, instantània consistent i consulta per finca |
 
+| [0014 · Categories de despesa](0014-categories-despesa.md) | Catàleg comunitari, auditoria, noms únics i transaccions |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

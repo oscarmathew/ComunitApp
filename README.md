@@ -239,3 +239,13 @@ filtre de pendents i ordenació, i permet obrir la configuració de cada finca.
 Un total coherent no habilita encara repartiments: caldran regles de despesa
 i participants. GET `/api/communities/{communityId}/coefficient-review`, només
 per a administració local. Vegeu [ADR 0013](docs/adr/0013-revisio-coeficients.md).
+
+### Categories de despesa
+
+La secció **Despeses** permet als administradors locals crear i editar categories
+amb nom únic dins de la comunitat i descripció opcional. Cada canvi requereix
+motiu i conserva les dades anteriors, autor i instant a **Historial**.
+Taula ZardUI amb cerca, ordre, densitat i paginació també en mòbil.
+Aplica la migració `ExpenseCategories` abans d'actualitzar l'API; el rollback
+es bloqueja després de registrar categories per preservar-ne l'historial.
+El catàleg no genera despeses ni repartiments. Vegeu [ADR 0014](docs/adr/0014-categories-despesa.md).

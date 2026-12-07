@@ -82,7 +82,7 @@ public sealed class ArchitectureTests
     [Fact]
     public void DomainEntitiesHaveNoPublicPropertySetters()
     {
-        var entities = new[] { typeof(Community), typeof(Property), typeof(CommunityMembership), typeof(CommunityInvitation), typeof(ComunitApp.Domain.People.Person), typeof(ComunitApp.Domain.Ownerships.Ownership), typeof(ComunitApp.Domain.Ownerships.OwnershipCorrection), typeof(ComunitApp.Domain.Coefficients.CoefficientPolicyRevision), typeof(ComunitApp.Domain.Coefficients.PropertyCoefficientRevision) };
+        var entities = new[] { typeof(Community), typeof(Property), typeof(CommunityMembership), typeof(CommunityInvitation), typeof(ComunitApp.Domain.People.Person), typeof(ComunitApp.Domain.Ownerships.Ownership), typeof(ComunitApp.Domain.Ownerships.OwnershipCorrection), typeof(ComunitApp.Domain.Coefficients.CoefficientPolicyRevision), typeof(ComunitApp.Domain.Coefficients.PropertyCoefficientRevision), typeof(ComunitApp.Domain.Expenses.ExpenseCategory), typeof(ComunitApp.Domain.Expenses.ExpenseCategoryRevision) };
         foreach (var entity in entities)
             Assert.DoesNotContain(entity.GetProperties(), property => property.SetMethod?.IsPublic == true);
     }

@@ -23,7 +23,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Tests d'aïllament entre dues comunitats, incloses escriptures i accessos directes per ID.
 
 ## Fase 2 — Economia
-- [ ] Categories, regles de repartiment, pressupost, reserva, quotes i derrames.
+- [x] Catàleg de categories per comunitat amb historial i control de versions.
+- [ ] Regles de repartiment, pressupost, reserva, quotes i derrames.
 - [ ] Ingressos/despeses, rebuts, moviments i conciliació manual.
 - [ ] Tauler econòmic i exportacions; auditoria i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
@@ -270,3 +271,34 @@ Chromium confirma 100% exacte, 99.999999% invàlid, totals globals en filtrar i
 paginar, suma de pesos grans, transició de pendent a zero informat, retorn
 des de l’edició i canvi de comunitat. Taula visible a 390/768/1440 px, sense
 desbordament de la pàgina ni errors JavaScript. Dades de prova només fictícies.
+
+## Catàleg de categories de despesa · 7 de desembre de 2026
+
+Implementada la secció Despeses amb alta, edició i historial de categories.
+Nom únic per comunitat (sense distingir majúscules), descripció opcional,
+versions i motiu/actor/instant en cada alta/edició. IExpenseCategoryRepository
+i ExpenseCategoryService, amb classes base i separació de capes existents.
+
+ExpenseCategories i ExpenseCategoryRevisions amb FK composta, índexs i
+escriptures autoritzades. Categoria i auditoria es desen en una transacció;
+un error d'auditoria desfà el canvi. Duplicat de nom: 400 amb error explícit;
+versió obsoleta: 409. Rollback de migració bloquejat quan hi ha historial.
+API /api/communities/{communityId}/expense-categories, GET/POST i GET/PUT
+per ID, GET /{id}/history. Només administració local i CSRF en escriptures.
+
+Taula ZardUI en mòbil i escriptori, cerca/ordre remot, densitat i paginació
+compartides. Llista, alta, edició i historial en modes excloents. No es mostra
+el formulari d'alta després d'editar o cancel·lar. La UI reté entrades en error
+i descarta respostes d'una comunitat anterior. ADR 0014.
+
+Aquest catàleg és la base de les futures regles de despesa. Encara no hi ha
+imports, participants/exempcions ni càlculs. No dona per acabats els pendents
+d'identitat/correu i càrrecs de la fase 1, ni la fase econòmica del full de ruta.
+
+Verificació del catàleg: 79 proves unitàries, 35 API/arquitectura/PostgreSQL
+i 52 Angular (166), build de producció de 480 kB aproximats, model EF coherent
+i extracció i18n (462 missatges). Migració aplicada a previsualització.
+Chromium comprova alta, edició/cancel·lació separades, nom duplicat, conflicte
+entre pestanyes amb dades retingudes, historial intacte i paginació de l'historial.
+Cerca i ordenació remotes i taula a 390/768/1440 px, sense desbordament de
+pàgina ni errors JavaScript. Les dades de prova són explícitament fictícies.
