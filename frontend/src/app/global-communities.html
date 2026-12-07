@@ -6,18 +6,7 @@
       <z-alert zRole="status" [zDescription]="message()" />
     }
     <header class="flex items-start justify-between gap-3">
-      <button z-button type="button" (click)="create()" i18n>Crea una comunitat</button
-      ><app-list-controls
-        class="ml-auto self-start"
-        [options]="sortOptions"
-        [sortBy]="table.sortBy()"
-        [descending]="table.descending()"
-        [density]="table.preferences.tableDensity()"
-        [disabled]="loading()"
-        (sortChange)="sortTable($event, false)"
-        (directionChange)="sortTable('name', $event)"
-        (densityChange)="table.preferences.setTableDensity($event)"
-      />
+      <button z-button type="button" (click)="create()" i18n>Crea una comunitat</button>
     </header>
     <z-card>
       <z-card-content
@@ -44,71 +33,84 @@
           <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
             Carregant…
           </p>
-        } @else {
-          <div
-            class="w-full max-w-full overflow-x-auto rounded-lg border"
-            role="region"
-            tabindex="0"
-            aria-label="Taula global de comunitats"
-            i18n-aria-label
-          >
-            <table z-table class="min-w-[36rem]" [zSize]="table.preferences.tableDensity()">
-              <caption class="sr-only" i18n>
-                Catàleg global de comunitats
-              </caption>
-              <thead z-table-header>
+        }
+        <div
+          class="w-full max-w-full overflow-x-auto rounded-lg border"
+          role="region"
+          [attr.aria-busy]="loading()"
+          tabindex="0"
+          aria-label="Taula global de comunitats"
+          i18n-aria-label
+        >
+          <table z-table class="min-w-[36rem]" [zSize]="table.preferences.tableDensity()">
+            <caption class="sr-only" i18n>
+              Catàleg global de comunitats
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="sm"
+                    class="-ml-2"
+                    type="button"
+                    (click)="sortTable('name')"
+                  >
+                    <span i18n>Nom</span
+                    ><span aria-hidden="true">{{ table.indicator('name') }}</span>
+                  </button>
+                </th>
+                <th z-table-head i18n>Zona horària</th>
+                <th z-table-head class="text-right">
+                  <div class="flex items-center justify-end gap-2">
+                    <span i18n>Accions</span
+                    ><app-list-controls
+                      class="shrink-0"
+                      [options]="sortOptions"
+                      [sortBy]="table.sortBy()"
+                      [descending]="table.descending()"
+                      [density]="table.preferences.tableDensity()"
+                      [disabled]="loading()"
+                      (sortChange)="sortTable($event, false)"
+                      (directionChange)="sortTable('name', $event)"
+                      (densityChange)="table.preferences.setTableDensity($event)"
+                    />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (row of rows(); track row.id) {
                 <tr z-table-row>
-                  <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                  <td z-table-cell class="font-medium">{{ row.name }}</td>
+                  <td z-table-cell class="text-muted-foreground">{{ row.timeZoneId }}</td>
+                  <td z-table-cell class="whitespace-nowrap text-right">
                     <button
                       z-button
                       zType="ghost"
-                      zSize="sm"
-                      class="-ml-2"
+                      zSize="icon"
                       type="button"
-                      (click)="sortTable('name')"
+                      (click)="opened.emit(row)"
+                      aria-label="Obre la comunitat"
+                      i18n-aria-label
+                      title="Obre la comunitat"
+                      i18n-title
                     >
-                      <span i18n>Nom</span
-                      ><span aria-hidden="true">{{ table.indicator('name') }}</span>
+                      <ng-icon name="lucideArrowRight" size="18" aria-hidden="true" />
                     </button>
-                  </th>
-                  <th z-table-head i18n>Zona horària</th>
-                  <th z-table-head class="text-right" i18n>Accions</th>
+                  </td>
                 </tr>
-              </thead>
-              <tbody z-table-body>
-                @for (row of rows(); track row.id) {
-                  <tr z-table-row>
-                    <td z-table-cell class="font-medium">{{ row.name }}</td>
-                    <td z-table-cell class="text-muted-foreground">{{ row.timeZoneId }}</td>
-                    <td z-table-cell class="whitespace-nowrap text-right">
-                      <button
-                        z-button
-                        zType="outline"
-                        zSize="sm"
-                        type="button"
-                        (click)="opened.emit(row)"
-                        i18n
-                      >
-                        Obre
-                      </button>
-                    </td>
-                  </tr>
-                } @empty {
-                  <tr z-table-row>
-                    <td
-                      z-table-cell
-                      colspan="3"
-                      class="py-10 text-center text-muted-foreground"
-                      i18n
-                    >
-                      No s’han trobat comunitats.
-                    </td>
-                  </tr>
-                }
-              </tbody>
-            </table>
-          </div>
-        }</z-card-content
+              } @empty {
+                <tr z-table-row [hidden]="loading()">
+                  <td z-table-cell colspan="3" class="py-10 text-center text-muted-foreground" i18n>
+                    No s’han trobat comunitats.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div></z-card-content
       ><z-card-footer class="border-t py-4"
         ><app-table-pager
           (refresh)="reload()"

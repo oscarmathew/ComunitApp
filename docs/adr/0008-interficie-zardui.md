@@ -74,8 +74,8 @@ catàleg propis. La configuració de la comunitat queda al menú local.
 ## Capçalera i peu comuns de les taules
 
 Cada llista evita un segon bloc d'overview amb títol/descripció redundants.
-La capçalera compacta conserva l'acció principal i el menú de tres punts
-a l'extrem dret. Ordenació i densitat es troben dins d'aquest menú; la cerca
+La barra superior conserva l'acció principal. El menú de tres punts verticals
+se situa a l'extrem dret de l'última cel·la de la capçalera de la taula. Ordenació i densitat es troben dins d'aquest menú; la cerca
 queda visible. El peu concentra paginació, mida de pàgina i un botó amb icona
 refresh i nom accessible, sense un botó textual de recàrrega a la capçalera.
 
@@ -85,3 +85,12 @@ de formulari incorrectament etiquetats. Escape/tancar retornen focus al botó;
 un clic fora tanca el desplegable. La configuració de densitat continua sent
 persistent i l'ordenació continua executant-se al servidor. Les llistes de
 titularitats i la consulta inversa també mantenen taules en mòbil.
+
+Les accions de les files es representen amb icones Lucide dins de botons
+natius ZardUI, amb nom accessible traduïble i title descriptiu. Les accions
+primàries d'alta i els formularis conserven text. L'engranatge al costat del
+títol de cada secció local obre Configuració de la comunitat activa; només
+es mostra amb el permís local existent, fora del catàleg global i de la
+mateixa pantalla de configuració. No concedeix permisos nous.
+La capçalera i el disparador d'opcions es conserven durant les recàrregues;
+la regió de taula exposa aria-busy sense perdre el menú i el focus.

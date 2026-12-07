@@ -94,19 +94,7 @@
         >
       </z-card>
     }
-    <header class="flex items-start justify-between gap-3">
-      <app-list-controls
-        class="ml-auto self-start"
-        [options]="sortOptions"
-        [sortBy]="table.sortBy()"
-        [descending]="table.descending()"
-        [density]="table.preferences.tableDensity()"
-        [disabled]="loading()"
-        (sortChange)="sortTable($event, false)"
-        (directionChange)="sortTable(table.sortBy(), $event)"
-        (densityChange)="table.preferences.setTableDensity($event)"
-      />
-    </header>
+
     <z-card>
       <z-card-content>
         <form
@@ -145,6 +133,7 @@
             class="w-full max-w-full overflow-x-auto rounded-lg border"
             role="region"
             tabindex="0"
+            [attr.aria-busy]="loading()"
             aria-label="Taula de revisió de coeficients"
             i18n-aria-label
           >
@@ -169,7 +158,22 @@
                       </button>
                     </th>
                   }
-                  <th z-table-head class="text-right" i18n>Accions</th>
+                  <th z-table-head class="text-right">
+                    <div class="flex items-center justify-end gap-2">
+                      <span i18n>Accions</span
+                      ><app-list-controls
+                        class="shrink-0"
+                        [options]="sortOptions"
+                        [sortBy]="table.sortBy()"
+                        [descending]="table.descending()"
+                        [density]="table.preferences.tableDensity()"
+                        [disabled]="loading()"
+                        (sortChange)="sortTable($event, false)"
+                        (directionChange)="sortTable(table.sortBy(), $event)"
+                        (densityChange)="table.preferences.setTableDensity($event)"
+                      />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody z-table-body>
@@ -201,13 +205,17 @@
                     <td z-table-cell class="whitespace-nowrap text-right">
                       <button
                         z-button
-                        zType="outline"
-                        zSize="sm"
+                        zType="ghost"
+                        zSize="icon"
                         type="button"
                         (click)="edit(row)"
-                        i18n
+                        [zDisabled]="loading()"
+                        aria-label="Configura el coeficient"
+                        i18n-aria-label
+                        title="Configura el coeficient"
+                        i18n-title
                       >
-                        Configura
+                        <ng-icon name="lucideSlidersHorizontal" size="18" aria-hidden="true" />
                       </button>
                     </td>
                   </tr>

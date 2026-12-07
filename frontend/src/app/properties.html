@@ -70,18 +70,6 @@
           {{ createLabel }}
         </button>
       }
-      <app-list-controls
-        class="ml-auto self-start"
-        [actions]="propertyActions"
-        [options]="sortOptions"
-        [sortBy]="table.sortBy()"
-        [descending]="table.descending()"
-        [density]="table.preferences.tableDensity()"
-        [disabled]="loading() || busy()"
-        (sortChange)="sortTable($event, false)"
-        (directionChange)="sortTable(table.sortBy(), $event)"
-        (densityChange)="table.preferences.setTableDensity($event)"
-      />
     </header>
     <ng-template #propertyActions>
       @if (canEdit() && !editorOpen()) {
@@ -126,116 +114,139 @@
             <p role="status" class="py-10 text-center text-sm text-muted-foreground" i18n>
               Carregant…
             </p>
-          } @else {
-            <div
-              class="w-full max-w-full overflow-x-auto rounded-lg border"
-              role="region"
-              tabindex="0"
-              aria-label="Taula de finques"
-              i18n-aria-label
-            >
-              <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
-                <caption class="sr-only" i18n>
-                  Relació de finques de la comunitat
-                </caption>
-                <thead z-table-header>
+          }
+          <div
+            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            role="region"
+            [attr.aria-busy]="loading()"
+            tabindex="0"
+            aria-label="Taula de finques"
+            i18n-aria-label
+          >
+            <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+              <caption class="sr-only" i18n>
+                Relació de finques de la comunitat
+              </caption>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
+                      type="button"
+                      class="-ml-2"
+                      [zDisabled]="loading() || busy()"
+                      (click)="sortTable('name')"
+                    >
+                      <span i18n>Nom</span>
+                      <span aria-hidden="true">{{ table.indicator('name') }}</span>
+                    </button>
+                  </th>
+                  <th z-table-head [attr.aria-sort]="table.ariaSort('kind')">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
+                      type="button"
+                      class="-ml-2"
+                      [zDisabled]="loading() || busy()"
+                      (click)="sortTable('kind')"
+                    >
+                      <span i18n>Tipus</span>
+                      <span aria-hidden="true">{{ table.indicator('kind') }}</span>
+                    </button>
+                  </th>
+                  <th z-table-head class="text-right">
+                    <div class="flex items-center justify-end gap-2">
+                      <span i18n>Accions</span
+                      ><app-list-controls
+                        class="shrink-0"
+                        [actions]="propertyActions"
+                        [options]="sortOptions"
+                        [sortBy]="table.sortBy()"
+                        [descending]="table.descending()"
+                        [density]="table.preferences.tableDensity()"
+                        [disabled]="loading() || busy()"
+                        (sortChange)="sortTable($event, false)"
+                        (directionChange)="sortTable(table.sortBy(), $event)"
+                        (densityChange)="table.preferences.setTableDensity($event)"
+                      />
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (property of properties(); track property.id) {
                   <tr z-table-row>
-                    <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
-                      <button
-                        z-button
-                        zType="ghost"
-                        zSize="sm"
-                        type="button"
-                        class="-ml-2"
-                        [zDisabled]="loading() || busy()"
-                        (click)="sortTable('name')"
-                      >
-                        <span i18n>Nom</span>
-                        <span aria-hidden="true">{{ table.indicator('name') }}</span>
-                      </button>
-                    </th>
-                    <th z-table-head [attr.aria-sort]="table.ariaSort('kind')">
-                      <button
-                        z-button
-                        zType="ghost"
-                        zSize="sm"
-                        type="button"
-                        class="-ml-2"
-                        [zDisabled]="loading() || busy()"
-                        (click)="sortTable('kind')"
-                      >
-                        <span i18n>Tipus</span>
-                        <span aria-hidden="true">{{ table.indicator('kind') }}</span>
-                      </button>
-                    </th>
+                    <td z-table-cell class="font-medium">{{ property.name }}</td>
+                    <td z-table-cell class="whitespace-nowrap text-muted-foreground">
+                      {{ property.kind === 'Residential' ? residentialLabel : commercialLabel }}
+                    </td>
                     @if (canEdit()) {
-                      <th z-table-head class="text-right" i18n>Accions</th>
+                      <td z-table-cell class="whitespace-nowrap text-right">
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="showOwnerships(property)"
+                          aria-label="Titularitats"
+                          i18n-aria-label
+                          title="Titularitats"
+                          i18n-title
+                        >
+                          <ng-icon name="lucideUsers" size="18" aria-hidden="true" /></button
+                        ><button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="showCoefficient(property)"
+                          [zDisabled]="busy()"
+                          aria-label="Coeficient"
+                          i18n-aria-label
+                          title="Coeficient"
+                          i18n-title
+                        >
+                          <ng-icon name="lucidePercent" size="18" aria-hidden="true" />
+                        </button>
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="edit(property)"
+                          [attr.aria-label]="editLabel + ': ' + property.name"
+                          title="Edita la finca"
+                          i18n-title
+                        >
+                          <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
+                        </button>
+                      </td>
+                    } @else {
+                      <td z-table-cell></td>
                     }
                   </tr>
-                </thead>
-                <tbody z-table-body>
-                  @for (property of properties(); track property.id) {
-                    <tr z-table-row>
-                      <td z-table-cell class="font-medium">{{ property.name }}</td>
-                      <td z-table-cell class="whitespace-nowrap text-muted-foreground">
-                        {{ property.kind === 'Residential' ? residentialLabel : commercialLabel }}
-                      </td>
-                      @if (canEdit()) {
-                        <td z-table-cell class="whitespace-nowrap text-right">
-                          <button
-                            z-button
-                            zType="ghost"
-                            zSize="sm"
-                            type="button"
-                            (click)="showOwnerships(property)"
-                            i18n
-                          >
-                            Titularitats</button
-                          ><button
-                            z-button
-                            zType="outline"
-                            zSize="sm"
-                            type="button"
-                            (click)="showCoefficient(property)"
-                            [zDisabled]="busy()"
-                            i18n
-                          >
-                            Coeficient
-                          </button>
-                          <button
-                            z-button
-                            zType="ghost"
-                            zSize="sm"
-                            type="button"
-                            (click)="edit(property)"
-                            [attr.aria-label]="editLabel + ': ' + property.name"
-                            i18n
-                          >
-                            Edita
-                          </button>
-                        </td>
-                      }
-                    </tr>
-                  } @empty {
-                    <tr z-table-row>
-                      <td z-table-cell [attr.colspan]="canEdit() ? 3 : 2" class="h-36 text-center">
-                        @if (appliedSearch) {
-                          <p class="font-medium" i18n>
-                            No s’han trobat resultats per a aquesta cerca.
-                          </p>
-                        } @else {
-                          <p class="font-medium" i18n>Encara no hi ha finques.</p>
-                        }
-                        <p class="mt-1 text-sm text-muted-foreground" i18n>
-                          Aquí es mostren els habitatges i locals de la comunitat.
+                } @empty {
+                  <tr z-table-row [hidden]="loading()">
+                    <td z-table-cell colspan="3" class="h-36 text-center">
+                      @if (appliedSearch) {
+                        <p class="font-medium" i18n>
+                          No s’han trobat resultats per a aquesta cerca.
                         </p>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
-          }
+                      } @else {
+                        <p class="font-medium" i18n>Encara no hi ha finques.</p>
+                      }
+                      <p class="mt-1 text-sm text-muted-foreground" i18n>
+                        Aquí es mostren els habitatges i locals de la comunitat.
+                      </p>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </z-card-content>
         <z-card-footer class="border-t py-4"
           ><app-table-pager

@@ -165,7 +165,28 @@
               <span i18n>ESPAI DE COMUNITAT</span>
             }
           </p>
-          <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ sectionTitle() }}</h1>
+          <div class="flex items-center justify-between gap-3">
+            <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">{{ sectionTitle() }}</h1>
+            @if (
+              selectedCommunity()?.canInvite &&
+              activeSection() !== 'communities' &&
+              activeSection() !== 'settings'
+            ) {
+              <button
+                z-button
+                zType="ghost"
+                zSize="icon"
+                type="button"
+                (click)="navigate('settings')"
+                aria-label="Configuració de la comunitat"
+                i18n-aria-label
+                title="Configuració de la comunitat"
+                i18n-title
+              >
+                <ng-icon name="lucideSettings" size="20" aria-hidden="true" />
+              </button>
+            }
+          </div>
           <p class="max-w-2xl text-sm leading-6 text-muted-foreground">
             {{ sectionDescription() }}
           </p>

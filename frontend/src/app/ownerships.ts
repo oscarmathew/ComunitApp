@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideCalendarX, lucideFilePenLine } from '@ng-icons/lucide';
 import { communityClock } from './shared/community-clock';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -51,8 +53,9 @@ interface PersonOption {
 }
 
 @Component({
+  viewProviders: [provideIcons({ lucideCalendarX, lucideFilePenLine })],
   selector: 'app-ownerships',
-  imports: [CivilDatePipe, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [NgIcon, CivilDatePipe, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './ownerships.html',
 })
 export class Ownerships {

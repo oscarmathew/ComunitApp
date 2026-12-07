@@ -349,3 +349,24 @@ obertura per teclat, focus/Escape, tancament explícit i toc exterior. Revisió
 visual en escriptori i mòbil: menú dins del viewport i sense desbordament de
 pàgina; les taules amples conserven el desplaçament horitzontal local.
 Canvi exclusivament de frontend i documentació, sense migracions.
+
+## Accés a configuració i accions amb icones · 7 de desembre de 2026
+
+A petició de l'usuari, l'engranatge al costat del títol de les seccions locals
+obre la configuració de la comunitat activa, amb els permisos locals existents.
+No es mostra al catàleg global ni a la mateixa configuració. Les accions de
+les files de totes les llistes passen a icones Lucide amb nom accessible i
+title. Les accions primàries d'alta conserven text. Els tres punts verticals
+es mouen de la barra superior a l'extrem dret de la capçalera de la taula;
+el refresh es manté al peu. La capçalera es conserva durant les recàrregues
+per mantenir menú i focus. Sense canvis de backend, permisos ni migracions.
+
+Validació: 54 proves Angular correctes, extracció i18n (470 missatges) i build
+de producció correcte. Bundle inicial 502,29 kB: advertiment de 2,29 kB sobre
+el llindar orientatiu de 500 kB, sense canviar els pressupostos configurats.
+Chromium comprova accés a la configuració de la comunitat seleccionada,
+accions de fila amb icones i noms accessibles, menú a la darrera cel·la de
+capçalera de les set llistes, sorting remot, densitat persistent, refresh,
+focus/Escape i toc exterior. Revisió visual en mòbil i escriptori, sense
+desbordament de pàgina. Les proves de shell verifiquen que els membres sense
+administració local no disposen de l'engranatge.

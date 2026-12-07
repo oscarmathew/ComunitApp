@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideSlidersHorizontal } from '@ng-icons/lucide';
 import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { SessionService } from './session.service';
@@ -22,8 +24,9 @@ interface Review {
   properties: PageWindow<ReviewRow>;
 }
 @Component({
+  viewProviders: [provideIcons({ lucideSlidersHorizontal })],
   selector: 'app-coefficient-review',
-  imports: [ReactiveFormsModule, PropertyCoefficient, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [NgIcon, ReactiveFormsModule, PropertyCoefficient, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './coefficient-review.html',
 })
 export class CoefficientReview {
@@ -56,6 +59,7 @@ export class CoefficientReview {
       const community = this.communityId();
       untracked(() => {
         this.selected.set(null);
+        this.review.set(null);
         this.page.set(1);
         this.search.reset();
         this.filter.setValue('all');
@@ -87,7 +91,6 @@ export class CoefficientReview {
   private async load(community = this.communityId()) {
     const request = ++this.request;
     this.loading.set(true);
-    this.review.set(null);
     this.message.set('');
     try {
       const review = await this.session.get<Review>(

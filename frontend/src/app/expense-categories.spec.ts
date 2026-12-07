@@ -16,7 +16,7 @@ async function setup() {
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
     [...root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((b) => b.textContent?.trim() === label)!
+      .find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label)!
       .click();
     await fixture.whenStable();
   };
@@ -48,7 +48,7 @@ it('lists categories in a semantic table and separates creation from the list', 
 });
 it('prefills an edit and cancelling never opens a blank creation form', async () => {
   const { root, click, post } = await setup();
-  await click('Edita');
+  await click('Edita la categoria');
   expect(root.querySelector<HTMLInputElement>('#category-name')!.value).toBe('Aigua');
   expect(root.querySelector('table')).toBeNull();
   await click('Cancel·la');
@@ -58,7 +58,7 @@ it('prefills an edit and cancelling never opens a blank creation form', async ()
 });
 it('submits the loaded version and retains edits with an explicit duplicate-name message', async () => {
   const { root, click, fill, post } = await setup();
-  await click('Edita');
+  await click('Edita la categoria');
   await fill('#category-name', 'Gas');
   await fill('#category-reason', 'Canvi');
   post.mockRejectedValue(
@@ -94,7 +94,7 @@ it('shows immutable name and description snapshots in read-only history', async 
     pageSize: 50,
     hasNext: false,
   });
-  await click('Historial');
+  await click('Historial de la categoria');
   expect(root.querySelector('#category-name')).toBeNull();
   expect(root.textContent).toContain('Nom anterior');
   expect(root.textContent).toContain('Descripció anterior');
@@ -121,7 +121,7 @@ it('clears unfinished editing and discards late results after a community switch
   await fixture.whenStable();
   expect(root.textContent).toContain('Comunitat B');
   expect(root.textContent).not.toContain('Subministrament');
-  await click('Edita');
+  await click('Edita la categoria');
   fixture.componentRef.setInput('communityId', 'community-c');
   await fixture.whenStable();
   expect(root.querySelector('#category-name')).toBeNull();

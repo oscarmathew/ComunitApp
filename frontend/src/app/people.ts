@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideHouse, lucidePencil } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -16,8 +18,9 @@ interface PersonDetails {
 }
 
 @Component({
+  viewProviders: [provideIcons({ lucideHouse, lucidePencil })],
   selector: 'app-people',
-  imports: [ReactiveFormsModule, PersonProperties, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [NgIcon, ReactiveFormsModule, PersonProperties, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './people.html',
 })
 export class People {

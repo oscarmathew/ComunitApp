@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePencil, lucidePercent, lucideUsers } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -18,8 +20,10 @@ interface PropertyDetails {
 }
 
 @Component({
+  viewProviders: [provideIcons({ lucidePencil, lucidePercent, lucideUsers })],
   selector: 'app-properties',
   imports: [
+    NgIcon,
     ReactiveFormsModule,
     Ownerships,
     PropertyCoefficient,

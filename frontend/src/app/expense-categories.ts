@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideHistory, lucidePencil } from '@ng-icons/lucide';
 import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
@@ -29,8 +31,9 @@ interface Revision extends Category {
   changedAt: string;
 }
 @Component({
+  viewProviders: [provideIcons({ lucideHistory, lucidePencil })],
   selector: 'app-expense-categories',
-  imports: [ReactiveFormsModule, NgTemplateOutlet, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [NgIcon, ReactiveFormsModule, NgTemplateOutlet, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './expense-categories.html',
 })
 export class ExpenseCategories {

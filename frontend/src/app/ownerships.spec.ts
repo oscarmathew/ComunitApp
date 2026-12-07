@@ -33,7 +33,9 @@ async function setup(rows: object[] = []) {
   const root: HTMLElement = fixture.nativeElement;
   const click = async (label: string) => {
     [...root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === label)!
+      .find(
+        (button) => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === label,
+      )!
       .click();
     await fixture.whenStable();
   };
@@ -62,7 +64,7 @@ it('only creates a link after explicit selection of a person and start date', as
 
 it('preserves the version when finalizing and never shows a creation form during finalization', async () => {
   const { root, click, fill, post } = await setup([record]);
-  await click('Finalitza');
+  await click('Finalitza la titularitat');
   expect(root.querySelector('#ownership-person')).toBeNull();
   await fill('#ownership-to', '2026-02-01');
   await click('Desa la finalització');
@@ -79,7 +81,7 @@ it('cancels without sending a mutation and retains historical closed periods', a
   expect(root.querySelector('tbody')?.textContent).toContain('01/02/2026');
   expect(
     [...root.querySelectorAll('button')].some(
-      (button) => button.textContent?.trim() === 'Finalitza',
+      (button) => button.getAttribute('aria-label') === 'Finalitza la titularitat',
     ),
   ).toBe(false);
   await click('Afegeix un titular');
@@ -137,7 +139,7 @@ it('blocks historical registration with a final date before the initial date', a
 
 it('requires a changed value and a reason before submitting a correction with the original version', async () => {
   const { click, fill, root, post, fixture } = await setup([record]);
-  await click('Rectifica');
+  await click('Rectifica la titularitat');
   expect(root.querySelector('#ownership-to')).toBeNull();
   expect(root.querySelector<HTMLInputElement>('#ownership-from')?.value).toBe('2026-01-01');
   await fill('#ownership-from', '2026-01-02');
@@ -169,7 +171,9 @@ it('offers no mutations for superseded records and can cancel a correction witho
   expect(root.querySelector('tbody')?.textContent).toContain('Rectificada');
   expect(
     [...root.querySelectorAll('button')].some((button) =>
-      ['Rectifica', 'Finalitza'].includes(button.textContent?.trim() ?? ''),
+      ['Rectifica la titularitat', 'Finalitza la titularitat'].includes(
+        button.getAttribute('aria-label') ?? '',
+      ),
     ),
   ).toBe(false);
   await click('Afegeix un titular');

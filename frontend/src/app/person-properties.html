@@ -11,19 +11,7 @@
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
-  <header class="flex items-start justify-between gap-3">
-    <app-list-controls
-      class="ml-auto self-start"
-      [options]="sortOptions"
-      [sortBy]="table.sortBy()"
-      [descending]="table.descending()"
-      [density]="table.preferences.tableDensity()"
-      [disabled]="loading()"
-      (sortChange)="sortTable($event, false)"
-      (directionChange)="sortTable(table.sortBy(), $event)"
-      (densityChange)="table.preferences.setTableDensity($event)"
-    />
-  </header>
+
   <z-card>
     <z-card-content>
       <form
@@ -45,77 +33,79 @@
 
       @if (loading()) {
         <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>Carregant…</p>
-      } @else {
-        <div
-          class="w-full max-w-full overflow-x-auto rounded-lg border"
-          role="region"
-          tabindex="0"
-          aria-label="Taula de finques de la persona"
-          i18n-aria-label
-        >
-          <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
-            <caption class="sr-only" i18n>
-              Finques i períodes de titularitat de la persona
-            </caption>
-            <thead z-table-header>
-              <tr z-table-row>
-                <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
-                  <button
-                    z-button
-                    zType="ghost"
-                    zSize="sm"
-                    type="button"
-                    class="-ml-2"
-                    [zDisabled]="loading()"
-                    (click)="sortTable('name')"
-                  >
-                    <span i18n>Finca</span>
-                    <span aria-hidden="true">{{ table.indicator('name') }}</span>
-                  </button>
-                </th>
-                <th z-table-head [attr.aria-sort]="table.ariaSort('kind')">
-                  <button
-                    z-button
-                    zType="ghost"
-                    zSize="sm"
-                    type="button"
-                    class="-ml-2"
-                    [zDisabled]="loading()"
-                    (click)="sortTable('kind')"
-                  >
-                    <span i18n>Tipus</span>
-                    <span aria-hidden="true">{{ table.indicator('kind') }}</span>
-                  </button>
-                </th>
-                <th z-table-head [attr.aria-sort]="table.ariaSort('validFrom')">
-                  <button
-                    z-button
-                    zType="ghost"
-                    zSize="sm"
-                    type="button"
-                    class="-ml-2"
-                    [zDisabled]="loading()"
-                    (click)="sortTable('validFrom')"
-                  >
-                    <span i18n>Des de</span>
-                    <span aria-hidden="true">{{ table.indicator('validFrom') }}</span>
-                  </button>
-                </th>
-                <th z-table-head [attr.aria-sort]="table.ariaSort('validTo')">
-                  <button
-                    z-button
-                    zType="ghost"
-                    zSize="sm"
-                    type="button"
-                    class="-ml-2"
-                    [zDisabled]="loading()"
-                    (click)="sortTable('validTo')"
-                  >
-                    <span i18n>Fins a (inclòs)</span>
-                    <span aria-hidden="true">{{ table.indicator('validTo') }}</span>
-                  </button>
-                </th>
-                <th z-table-head [attr.aria-sort]="table.ariaSort('status')">
+      }
+      <div
+        class="w-full max-w-full overflow-x-auto rounded-lg border"
+        role="region"
+        [attr.aria-busy]="loading()"
+        tabindex="0"
+        aria-label="Taula de finques de la persona"
+        i18n-aria-label
+      >
+        <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+          <caption class="sr-only" i18n>
+            Finques i períodes de titularitat de la persona
+          </caption>
+          <thead z-table-header>
+            <tr z-table-row>
+              <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  class="-ml-2"
+                  [zDisabled]="loading()"
+                  (click)="sortTable('name')"
+                >
+                  <span i18n>Finca</span>
+                  <span aria-hidden="true">{{ table.indicator('name') }}</span>
+                </button>
+              </th>
+              <th z-table-head [attr.aria-sort]="table.ariaSort('kind')">
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  class="-ml-2"
+                  [zDisabled]="loading()"
+                  (click)="sortTable('kind')"
+                >
+                  <span i18n>Tipus</span>
+                  <span aria-hidden="true">{{ table.indicator('kind') }}</span>
+                </button>
+              </th>
+              <th z-table-head [attr.aria-sort]="table.ariaSort('validFrom')">
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  class="-ml-2"
+                  [zDisabled]="loading()"
+                  (click)="sortTable('validFrom')"
+                >
+                  <span i18n>Des de</span>
+                  <span aria-hidden="true">{{ table.indicator('validFrom') }}</span>
+                </button>
+              </th>
+              <th z-table-head [attr.aria-sort]="table.ariaSort('validTo')">
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  class="-ml-2"
+                  [zDisabled]="loading()"
+                  (click)="sortTable('validTo')"
+                >
+                  <span i18n>Fins a (inclòs)</span>
+                  <span aria-hidden="true">{{ table.indicator('validTo') }}</span>
+                </button>
+              </th>
+              <th z-table-head [attr.aria-sort]="table.ariaSort('status')">
+                <div class="flex items-center justify-between gap-2">
                   <button
                     z-button
                     zType="ghost"
@@ -128,43 +118,54 @@
                     <span i18n>Registre</span>
                     <span aria-hidden="true">{{ table.indicator('status') }}</span>
                   </button>
-                </th>
+                  <app-list-controls
+                    class="shrink-0"
+                    [options]="sortOptions"
+                    [sortBy]="table.sortBy()"
+                    [descending]="table.descending()"
+                    [density]="table.preferences.tableDensity()"
+                    [disabled]="loading()"
+                    (sortChange)="sortTable($event, false)"
+                    (directionChange)="sortTable(table.sortBy(), $event)"
+                    (densityChange)="table.preferences.setTableDensity($event)"
+                  />
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody z-table-body>
+            @for (row of rows(); track row.id) {
+              <tr z-table-row>
+                <td z-table-cell class="font-medium">{{ row.propertyName }}</td>
+                <td z-table-cell>
+                  {{ row.propertyKind === 'Residential' ? residentialLabel : commercialLabel }}
+                </td>
+                <td z-table-cell class="whitespace-nowrap">{{ row.validFrom | civilDate }}</td>
+                <td z-table-cell class="whitespace-nowrap">
+                  @if (row.validTo) {
+                    {{ row.validTo | civilDate }}
+                  } @else {
+                    <span class="text-muted-foreground" i18n>Sense data final</span>
+                  }
+                </td>
+                <td z-table-cell>
+                  @if (row.isSuperseded) {
+                    <z-badge zType="secondary" i18n>Rectificada</z-badge>
+                  } @else {
+                    <span class="text-sm text-muted-foreground" i18n>Sense rectificació</span>
+                  }
+                </td>
               </tr>
-            </thead>
-            <tbody z-table-body>
-              @for (row of rows(); track row.id) {
-                <tr z-table-row>
-                  <td z-table-cell class="font-medium">{{ row.propertyName }}</td>
-                  <td z-table-cell>
-                    {{ row.propertyKind === 'Residential' ? residentialLabel : commercialLabel }}
-                  </td>
-                  <td z-table-cell class="whitespace-nowrap">{{ row.validFrom | civilDate }}</td>
-                  <td z-table-cell class="whitespace-nowrap">
-                    @if (row.validTo) {
-                      {{ row.validTo | civilDate }}
-                    } @else {
-                      <span class="text-muted-foreground" i18n>Sense data final</span>
-                    }
-                  </td>
-                  <td z-table-cell>
-                    @if (row.isSuperseded) {
-                      <z-badge zType="secondary" i18n>Rectificada</z-badge>
-                    } @else {
-                      <span class="text-sm text-muted-foreground" i18n>Sense rectificació</span>
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr z-table-row>
-                  <td z-table-cell colspan="5" class="h-28 text-center text-muted-foreground" i18n>
-                    No s’han trobat titularitats amb aquesta cerca.
-                  </td>
-                </tr>
-              }
-            </tbody>
-          </table>
-        </div>
-      }
+            } @empty {
+              <tr z-table-row [hidden]="loading()">
+                <td z-table-cell colspan="5" class="h-28 text-center text-muted-foreground" i18n>
+                  No s’han trobat titularitats amb aquesta cerca.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
     </z-card-content>
     <z-card-footer class="border-t py-4"
       ><app-table-pager

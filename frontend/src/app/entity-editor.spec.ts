@@ -37,7 +37,7 @@ for (const { component, field, record, createLabel, path } of [
       );
     expect(root.querySelector(field)).toBeNull();
     expect(button(createLabel)).toBeDefined();
-    root.querySelector<HTMLButtonElement>('tbody button[aria-label]')!.click();
+    root.querySelector<HTMLButtonElement>('tbody button[aria-label^="Edita"]')!.click();
     await fixture.whenStable();
     expect(root.querySelector<HTMLInputElement>(field)?.value).toBe(record.name);
     expect(button(createLabel)).toBeUndefined();

@@ -19,7 +19,7 @@ async function setup() {
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
     [...root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((b) => b.textContent?.trim() === label)!
+      .find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label)!
       .click();
     await fixture.whenStable();
   };
@@ -31,7 +31,7 @@ it('opens a selected community explicitly without exposing local editing in the 
   fixture.componentInstance.opened.subscribe(opened);
   expect(root.querySelector('table')).not.toBeNull();
   expect(root.textContent).not.toContain('Edita la comunitat');
-  await click('Obre');
+  await click('Obre la comunitat');
   expect(opened).toHaveBeenCalledWith(row);
 });
 it('creates within global administration and returns to the catalog without entering a community', async () => {

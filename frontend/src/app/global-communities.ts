@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideArrowRight } from '@ng-icons/lucide';
 import { Component, inject, output, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CommunityForm } from './community-form';
@@ -7,8 +9,9 @@ import { UI_IMPORTS } from './shared/ui-imports';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { PageWindow, TableView } from './shared/table-view';
 @Component({
+  viewProviders: [provideIcons({ lucideArrowRight })],
   selector: 'app-global-communities',
-  imports: [ReactiveFormsModule, CommunityForm, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [NgIcon, ReactiveFormsModule, CommunityForm, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './global-communities.html',
 })
 export class GlobalCommunities {

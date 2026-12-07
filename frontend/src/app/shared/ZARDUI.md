@@ -74,8 +74,15 @@ peerDependencies. S'incorporen els estils oficials overlay-prebuilt.css per als
 overlays. A11yModule gestiona la captura i el retorn de focus dins del Popover.
 No s'ha actualitzat Angular ni s'han creat selectors ZardUI alternatius.
 
-ListControls és el botó de tres punts de l'extrem dret de cada capçalera.
+ListControls és el botó de tres punts verticals de l'extrem dret de l'última
+cel·la de la capçalera de cada taula.
 El Popover conté ordre i densitat, i admet accions secundàries opcionals.
 TablePager mostra la icona refresh al peu, amb nom accessible i un output
 per recarregar la llista o l'historial corresponent. No es duplica un paginador
 dins de cada fila o registre.
+
+Les accions de fila componen botons oficials ZardUI amb icones Lucide via
+NgIcon (18 px), aria-label i title. El disparador d'opcions i l'engranatge
+de configuració utilitzen 20 px. Els controls d'alta i els formularis
+conserven les etiquetes visibles. El shortcut de configuració de la shell
+respecta el permís local canInvite; no apareix al context global.

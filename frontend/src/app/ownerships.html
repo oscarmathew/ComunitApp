@@ -28,17 +28,6 @@
             Historial de rectificacions
           </button>
         </div>
-        <app-list-controls
-          class="ml-auto self-start"
-          [options]="sortOptions"
-          [sortBy]="table.sortBy()"
-          [descending]="table.descending()"
-          [density]="table.preferences.tableDensity()"
-          [disabled]="loading() || busy()"
-          (sortChange)="sortTable($event, false)"
-          (directionChange)="sortTable(table.sortBy(), $event)"
-          (densityChange)="table.preferences.setTableDensity($event)"
-        />
       </header>
       <z-card>
         <z-card-content>
@@ -46,127 +35,148 @@
             <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
               Carregant…
             </p>
-          } @else {
-            <div
-              class="w-full max-w-full overflow-x-auto rounded-lg border"
-              role="region"
-              tabindex="0"
-              aria-label="Taula de titularitats"
-              i18n-aria-label
-            >
-              <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
-                <caption class="sr-only" i18n>
-                  Períodes de titularitat de la finca
-                </caption>
-                <thead z-table-header>
-                  <tr z-table-row>
-                    <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
-                      <button
-                        z-button
-                        zType="ghost"
-                        zSize="sm"
-                        type="button"
-                        class="-ml-2"
-                        [zDisabled]="loading()"
-                        (click)="sortTable('name')"
-                      >
-                        <span i18n>Persona</span>
-                        <span aria-hidden="true">{{ table.indicator('name') }}</span>
-                      </button>
-                    </th>
-                    <th z-table-head [attr.aria-sort]="table.ariaSort('validFrom')">
-                      <button
-                        z-button
-                        zType="ghost"
-                        zSize="sm"
-                        type="button"
-                        class="-ml-2"
-                        [zDisabled]="loading()"
-                        (click)="sortTable('validFrom')"
-                      >
-                        <span i18n>Des de</span>
-                        <span aria-hidden="true">{{ table.indicator('validFrom') }}</span>
-                      </button>
-                    </th>
-                    <th z-table-head [attr.aria-sort]="table.ariaSort('validTo')">
-                      <button
-                        z-button
-                        zType="ghost"
-                        zSize="sm"
-                        type="button"
-                        class="-ml-2"
-                        [zDisabled]="loading()"
-                        (click)="sortTable('validTo')"
-                      >
-                        <span i18n>Fins a (inclòs)</span>
-                        <span aria-hidden="true">{{ table.indicator('validTo') }}</span>
-                      </button>
-                    </th>
-                    <th z-table-head class="text-right" i18n>Accions</th>
-                  </tr>
-                </thead>
-                <tbody z-table-body>
-                  @for (ownership of ownerships(); track ownership.id) {
-                    <tr z-table-row>
-                      <td z-table-cell class="font-medium">
-                        {{ ownership.personName }}
-                        @if (ownership.isSuperseded) {
-                          <z-badge zType="secondary" class="ml-2" i18n>Rectificada</z-badge>
-                        }
-                      </td>
-                      <td z-table-cell class="whitespace-nowrap">
-                        {{ ownership.validFrom | civilDate }}
-                      </td>
-                      <td z-table-cell class="whitespace-nowrap">
-                        @if (ownership.validTo) {
-                          {{ ownership.validTo | civilDate }}
-                        } @else {
-                          <span class="text-muted-foreground" i18n>Sense data final</span>
-                        }
-                      </td>
-                      <td z-table-cell class="text-right">
-                        @if (!ownership.isSuperseded) {
-                          <button
-                            z-button
-                            zType="ghost"
-                            zSize="sm"
-                            type="button"
-                            (click)="correct(ownership)"
-                            i18n
-                          >
-                            Rectifica
-                          </button>
-                        }
-                        @if (!ownership.validTo && !ownership.isSuperseded) {
-                          <button
-                            z-button
-                            zType="ghost"
-                            zSize="sm"
-                            type="button"
-                            (click)="end(ownership)"
-                            i18n
-                          >
-                            Finalitza
-                          </button>
-                        }
-                      </td>
-                    </tr>
-                  } @empty {
-                    <tr z-table-row>
-                      <td
-                        z-table-cell
-                        colspan="4"
-                        class="h-28 text-center text-muted-foreground"
-                        i18n
-                      >
-                        Encara no s’han registrat titularitats.
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </table>
-            </div>
           }
+          <div
+            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            role="region"
+            [attr.aria-busy]="loading()"
+            tabindex="0"
+            aria-label="Taula de titularitats"
+            i18n-aria-label
+          >
+            <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+              <caption class="sr-only" i18n>
+                Períodes de titularitat de la finca
+              </caption>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
+                      type="button"
+                      class="-ml-2"
+                      [zDisabled]="loading()"
+                      (click)="sortTable('name')"
+                    >
+                      <span i18n>Persona</span>
+                      <span aria-hidden="true">{{ table.indicator('name') }}</span>
+                    </button>
+                  </th>
+                  <th z-table-head [attr.aria-sort]="table.ariaSort('validFrom')">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
+                      type="button"
+                      class="-ml-2"
+                      [zDisabled]="loading()"
+                      (click)="sortTable('validFrom')"
+                    >
+                      <span i18n>Des de</span>
+                      <span aria-hidden="true">{{ table.indicator('validFrom') }}</span>
+                    </button>
+                  </th>
+                  <th z-table-head [attr.aria-sort]="table.ariaSort('validTo')">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
+                      type="button"
+                      class="-ml-2"
+                      [zDisabled]="loading()"
+                      (click)="sortTable('validTo')"
+                    >
+                      <span i18n>Fins a (inclòs)</span>
+                      <span aria-hidden="true">{{ table.indicator('validTo') }}</span>
+                    </button>
+                  </th>
+                  <th z-table-head class="text-right">
+                    <div class="flex items-center justify-end gap-2">
+                      <span i18n>Accions</span
+                      ><app-list-controls
+                        class="shrink-0"
+                        [options]="sortOptions"
+                        [sortBy]="table.sortBy()"
+                        [descending]="table.descending()"
+                        [density]="table.preferences.tableDensity()"
+                        [disabled]="loading() || busy()"
+                        (sortChange)="sortTable($event, false)"
+                        (directionChange)="sortTable(table.sortBy(), $event)"
+                        (densityChange)="table.preferences.setTableDensity($event)"
+                      />
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (ownership of ownerships(); track ownership.id) {
+                  <tr z-table-row>
+                    <td z-table-cell class="font-medium">
+                      {{ ownership.personName }}
+                      @if (ownership.isSuperseded) {
+                        <z-badge zType="secondary" class="ml-2" i18n>Rectificada</z-badge>
+                      }
+                    </td>
+                    <td z-table-cell class="whitespace-nowrap">
+                      {{ ownership.validFrom | civilDate }}
+                    </td>
+                    <td z-table-cell class="whitespace-nowrap">
+                      @if (ownership.validTo) {
+                        {{ ownership.validTo | civilDate }}
+                      } @else {
+                        <span class="text-muted-foreground" i18n>Sense data final</span>
+                      }
+                    </td>
+                    <td z-table-cell class="text-right">
+                      @if (!ownership.isSuperseded) {
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="correct(ownership)"
+                          aria-label="Rectifica la titularitat"
+                          i18n-aria-label
+                          title="Rectifica la titularitat"
+                          i18n-title
+                        >
+                          <ng-icon name="lucideFilePenLine" size="18" aria-hidden="true" />
+                        </button>
+                      }
+                      @if (!ownership.validTo && !ownership.isSuperseded) {
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="end(ownership)"
+                          aria-label="Finalitza la titularitat"
+                          i18n-aria-label
+                          title="Finalitza la titularitat"
+                          i18n-title
+                        >
+                          <ng-icon name="lucideCalendarX" size="18" aria-hidden="true" />
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr z-table-row [hidden]="loading()">
+                    <td
+                      z-table-cell
+                      colspan="4"
+                      class="h-28 text-center text-muted-foreground"
+                      i18n
+                    >
+                      Encara no s’han registrat titularitats.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </z-card-content>
         <z-card-footer class="border-t py-4"
           ><app-table-pager

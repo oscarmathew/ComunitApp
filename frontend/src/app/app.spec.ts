@@ -95,6 +95,9 @@ it('only exposes member sections when local administration is unavailable', asyn
   expect(nav.textContent).not.toContain('Comunitats');
   expect(fixture.nativeElement.querySelector('nav[aria-label="Administració global"]')).toBeNull();
   expect(fixture.nativeElement.querySelector('app-people')).toBeNull();
+  expect(
+    fixture.nativeElement.querySelector('button[aria-label="Configuració de la comunitat"]'),
+  ).toBeNull();
 });
 
 it('leaves the people section when switching to a community without administration access', async () => {
@@ -166,7 +169,11 @@ it('separates community viewing, editing and creation into exclusive modes', asy
       .click();
     await fixture.whenStable();
   };
-  await click('Configuració');
+  root
+    .querySelector<HTMLButtonElement>('button[aria-label="Configuració de la comunitat"]')!
+    .click();
+  await fixture.whenStable();
+  expect(root.querySelector('h1')?.textContent).toBe('Configuració');
   expect(root.querySelector('app-community-form')).toBeNull();
   await click('Edita la comunitat');
   expect(root.querySelectorAll('app-community-form')).toHaveLength(1);

@@ -3,7 +3,7 @@ import { Component, input, output, TemplateRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEllipsis, lucideRefreshCw } from '@ng-icons/lucide';
+import { lucideEllipsisVertical, lucideRefreshCw } from '@ng-icons/lucide';
 import { ZardPopoverDirective, ZardPopoverComponent, ZardPopoverTitleComponent } from './popover';
 import { ZardNativeSelectDirective } from './native-select';
 import { ZardButtonComponent } from './button';
@@ -25,7 +25,7 @@ import { SortOption } from './table-view';
     ZardPopoverComponent,
     ZardPopoverTitleComponent,
   ],
-  viewProviders: [provideIcons({ lucideEllipsis })],
+  viewProviders: [provideIcons({ lucideEllipsisVertical })],
   host: { class: 'inline-flex shrink-0' },
   template: `
     <button
@@ -41,7 +41,7 @@ import { SortOption } from './table-view';
       aria-label="Opcions de la taula"
       i18n-aria-label
     >
-      <ng-icon name="lucideEllipsis" class="size-5" aria-hidden="true" />
+      <ng-icon name="lucideEllipsisVertical" size="20" aria-hidden="true" />
     </button>
     <ng-template #settings>
       <z-popover

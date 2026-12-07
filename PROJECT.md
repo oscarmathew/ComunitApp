@@ -165,3 +165,14 @@ Popover i id.directive oficials de ZardUI v1.9.0, amb imports relatius i listene
 click natiu equivalent a click.stop, documentat a ZARDUI.md. CDK 21.2.14 amb
 compatibilitat Angular 21 comprovada; overlay CSS i gestió de focus accessibles.
 El peu de titularitats utilitza un únic paginador comú fora de les files.
+
+## Accés a configuració i accions amb icones · 7 de desembre de 2026
+
+A petició de l'usuari, l'engranatge al costat del títol de les seccions locals
+obre la configuració de la comunitat activa, amb els permisos locals existents.
+No es mostra al catàleg global ni a la mateixa configuració. Les accions de
+les files de totes les llistes passen a icones Lucide amb nom accessible i
+title. Les accions primàries d'alta conserven text. Els tres punts verticals
+es mouen de la barra superior a l'extrem dret de la capçalera de la taula;
+el refresh es manté al peu. La capçalera es conserva durant les recàrregues
+per mantenir menú i focus. Sense canvis de backend, permisos ni migracions.
