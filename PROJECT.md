@@ -33,19 +33,20 @@ Proposta de repartiment: normalitzar els coeficients dels participants elegibles
 
 ## Importació assistida d'extractes bancaris
 
-Requisit confirmat el 8 de desembre de 2026, pendent d'implementació a la fase
-2 (ADR 0016; lector CSV ja implementat, flux de revisió pendent). Importar l'extracte mensual, començant per CSV i amb adaptador
-XLSX previst, genera una previsualització i propostes. L'usuari revisa columnes,
-files i coincidències i confirma què crear, vincular, ignorar o deixar pendent.
-Mai no es creen despeses automàticament en carregar un fitxer.
+CSV i revisió persistent implementats (ADR 0016/0017). L'usuari confirma EUR,
+amb un màxim de dos decimals sense arrodoniment. Despeses agrupa registre manual,
+categories, comptes de referència i extractes. La càrrega crea un lot per revisar,
+mai despeses automàtiques. L'operador tria crear, vincular, ignorar o deixar pendent.
 
-Distingir moviments ja importats, despeses amb vincle confirmat i possibles
-coincidències amb despeses ja entrades manualment. Data/import iguals no proven
-un duplicat; poden existir càrrecs idèntics legítims. Confirmació idempotent i
-traçable per compte/comunitat, també amb extractes solapats o reimportats.
-El moviment bancari, la despesa i el seu pagament/conciliació són conceptes
-separats. Detectar o importar no marca automàticament una despesa com a pagada.
-Cal construir el registre de despeses i comptes abans d'habilitar aquest flux.
+Es distingeixen mateix fitxer ja importat, vincles confirmats i possibles
+coincidències amb despeses ja entrades. Data/import iguals no proven un duplicat;
+es preserven càrrecs legítims repetits i es requereix confirmació davant de
+coincidències. Reimportació i confirmació són idempotents, amb auditoria i
+transaccions. La despesa i el pagament/conciliació són conceptes separats:
+cap d'aquestes accions marca pagaments ni altera saldos.
+
+XLSX, perfils de columnes persistents, rectificacions i conciliació monetària
+continuen pendents. Els comptes actuals són etiquetes en EUR, sense IBAN ni saldo.
 
 ## SEPA
 Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presentació manual al banc → conciliació i devolucions. Inicialment no cal connexió bancària directa.

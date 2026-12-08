@@ -23,6 +23,164 @@ namespace ComunitApp.Infrastructure.Migrations
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("ComunitApp.Domain.Banking.BankAccount", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("CommunityId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("BankAccounts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BankAccounts_Currency", "\"Currency\" = 'EUR'");
+                        });
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Banking.StatementBatch", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("FileHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("MappingHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("CommunityId", "CreatedAt", "Id");
+
+                    b.HasIndex("CommunityId", "AccountId", "FileHash", "MappingHash")
+                        .IsUnique();
+
+                    b.ToTable("StatementBatches", (string)null);
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Banking.StatementImportRow", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("BatchId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("ErrorCodes")
+                        .IsRequired()
+                        .HasMaxLength(600)
+                        .HasColumnType("character varying(600)");
+
+                    b.Property<Guid?>("ExpenseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reference")
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("RowNumber")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("SignedAmount")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateOnly?>("ValueDate")
+                        .HasColumnType("date");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("CommunityId", "ExpenseId");
+
+                    b.HasIndex("CommunityId", "BatchId", "RowNumber")
+                        .IsUnique();
+
+                    b.HasIndex("CommunityId", "Date", "SignedAmount");
+
+                    b.ToTable("StatementRows", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StatementRows_Review", "(\"Status\" = 'Pending' AND \"ExpenseId\" IS NULL AND \"ReviewedByUserId\" IS NULL AND \"ReviewedAt\" IS NULL AND \"Version\"=1) OR (\"Status\" = 'Ignored' AND \"ExpenseId\" IS NULL AND \"ReviewedByUserId\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"Version\"=2) OR (\"Status\" IN ('Created','Linked') AND \"ExpenseId\" IS NOT NULL AND \"ReviewedByUserId\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"Version\"=2)");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Coefficients.CoefficientPolicyRevision", b =>
                 {
                     b.Property<Guid>("CommunityId")
@@ -236,6 +394,65 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.ToTable("Properties", null, t =>
                         {
                             t.HasCheckConstraint("CK_Properties_Kind", "\"Kind\" IN ('Residential', 'Commercial')");
+                        });
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Expenses.Expense", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(28, 2)
+                        .HasColumnType("numeric(28,2)");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("CommunityId", "CategoryId");
+
+                    b.HasIndex("CommunityId", "Date", "Id");
+
+                    b.HasIndex("CommunityId", "Amount", "Date", "Id");
+
+                    b.ToTable("Expenses", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Expenses_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_Expenses_Currency", "\"Currency\" = 'EUR'");
+
+                            t.HasCheckConstraint("CK_Expenses_Origin", "\"Origin\" IN ('Manual','Statement')");
                         });
                 });
 
@@ -707,6 +924,55 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Banking.BankAccount", b =>
+                {
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Banking.StatementBatch", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Banking.StatementImportRow", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ComunitApp.Domain.Banking.StatementBatch", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "BatchId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Expenses.Expense", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "ExpenseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Coefficients.CoefficientPolicyRevision", b =>
                 {
                     b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
@@ -778,6 +1044,27 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasOne("ComunitApp.Domain.Communities.Community", null)
                         .WithMany()
                         .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Expenses.Expense", b =>
+                {
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Expenses.ExpenseCategory", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "CategoryId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -51,31 +51,33 @@ import { SortOption } from './table-view';
       >
         <h3 z-popover-title class="mb-2" i18n>Opcions de la taula</h3>
         <div class="grid gap-3">
-          <label class="grid gap-1.5 text-xs font-medium text-muted-foreground"
-            ><span i18n>Ordena per</span>
-            <select
-              z-native-select
-              [value]="sortBy()"
-              [disabled]="disabled()"
-              (change)="sortChange.emit($any($event.target).value)"
-            >
-              @for (option of options(); track option.value) {
-                <option [value]="option.value">{{ option.label }}</option>
-              }
-            </select>
-          </label>
-          <label class="grid gap-1.5 text-xs font-medium text-muted-foreground"
-            ><span i18n>Ordre</span>
-            <select
-              z-native-select
-              [value]="descending() ? 'desc' : 'asc'"
-              [disabled]="disabled()"
-              (change)="directionChange.emit($any($event.target).value === 'desc')"
-            >
-              <option value="asc" i18n>Ascendent</option>
-              <option value="desc" i18n>Descendent</option>
-            </select>
-          </label>
+          @if (sorting()) {
+            <label class="grid gap-1.5 text-xs font-medium text-muted-foreground"
+              ><span i18n>Ordena per</span>
+              <select
+                z-native-select
+                [value]="sortBy()"
+                [disabled]="disabled()"
+                (change)="sortChange.emit($any($event.target).value)"
+              >
+                @for (option of options(); track option.value) {
+                  <option [value]="option.value">{{ option.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="grid gap-1.5 text-xs font-medium text-muted-foreground"
+              ><span i18n>Ordre</span>
+              <select
+                z-native-select
+                [value]="descending() ? 'desc' : 'asc'"
+                [disabled]="disabled()"
+                (change)="directionChange.emit($any($event.target).value === 'desc')"
+              >
+                <option value="asc" i18n>Ascendent</option>
+                <option value="desc" i18n>Descendent</option>
+              </select>
+            </label>
+          }
           <label class="grid gap-1.5 text-xs font-medium text-muted-foreground"
             ><span i18n>Densitat</span>
             <select
@@ -102,6 +104,7 @@ import { SortOption } from './table-view';
   `,
 })
 export class ListControls {
+  readonly sorting = input(true);
   readonly actions = input<TemplateRef<unknown>>();
   readonly options = input.required<SortOption[]>();
   readonly sortBy = input.required<string>();

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using System.Globalization;
 using System.Text;
 using ComunitApp.Application.Banking;
@@ -35,7 +36,7 @@ public sealed class CsvBankStatementParser : IBankStatementParser
         var headers = mapping.HasHeader ? records[0].Fields : [];
         var expectedColumns = records[0].Fields.Length;
         var mappedColumns = new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn,
-            mapping.DebitColumn, mapping.CreditColumn, mapping.ValueDateColumn, mapping.ReferenceColumn }
+            mapping.DebitColumn, mapping.CreditColumn, mapping.ValueDateColumn, mapping.ReferenceColumn, mapping.CurrencyColumn }
             .Where(column => column.HasValue).Select(column => column!.Value).ToArray();
         if (mappedColumns.Any(column => column >= expectedColumns)) throw new StatementParseException("statement.mapping.columnsMissing");
         var start = mapping.HasHeader ? 1 : 0;
@@ -79,9 +80,9 @@ public sealed class CsvBankStatementParser : IBankStatementParser
             var reference = Field(mapping.ReferenceColumn);
             if (reference.Length > 200) errors.Add("statement.reference.invalid");
             rows.Add(new(records[index].Number, date, valueDate, description, amount?.ToString("0.############################", CultureInfo.InvariantCulture),
-                reference.Length == 0 ? null : reference, errors.Distinct().ToArray()));
+                reference.Length == 0 ? null : reference, errors.Distinct().ToArray(), mapping.CurrencyColumn.HasValue ? Field(mapping.CurrencyColumn) : null));
         }
-        return new(headers, rows);
+        return new(headers, rows, Convert.ToHexString(SHA256.HashData(content.GetBuffer().AsSpan(0, (int)content.Length))));
     }
 
     private static DateOnly? ParseDate(string text, string format) =>
@@ -105,7 +106,7 @@ public sealed class CsvBankStatementParser : IBankStatementParser
     private static void ValidateMapping(StatementMapping mapping, int scale)
     {
         var columns = new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn, mapping.DebitColumn,
-            mapping.CreditColumn, mapping.ValueDateColumn, mapping.ReferenceColumn }.Where(column => column.HasValue).Select(column => column!.Value).ToArray();
+            mapping.CreditColumn, mapping.ValueDateColumn, mapping.ReferenceColumn, mapping.CurrencyColumn }.Where(column => column.HasValue).Select(column => column!.Value).ToArray();
         if (scale is < 0 or > 6 || mapping.Delimiter is not (';' or ',' or '\t') || mapping.DecimalSeparator is not ('.' or ',') ||
             !DateFormats.Contains(mapping.DateFormat) || columns.Any(column => column is < 0 or >= MaximumColumns) || columns.Distinct().Count() != columns.Length ||
             (mapping.AmountColumn.HasValue ? mapping.DebitColumn.HasValue || mapping.CreditColumn.HasValue : !mapping.DebitColumn.HasValue || !mapping.CreditColumn.HasValue))

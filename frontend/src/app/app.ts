@@ -1,7 +1,7 @@
 /// <reference types="@angular/localize" />
 import { CoefficientReview } from './coefficient-review';
 import { GlobalCommunities } from './global-communities';
-import { ExpenseCategories } from './expense-categories';
+import { ExpenseWorkspace } from './expense-workspace';
 import { CoefficientPolicy } from './coefficient-policy';
 import { People } from './people';
 import { Properties } from './properties';
@@ -53,7 +53,7 @@ import { AppNavigation, Section } from './app-navigation';
     People,
     CoefficientPolicy,
     CoefficientReview,
-    ExpenseCategories,
+    ExpenseWorkspace,
     GlobalCommunities,
   ],
   viewProviders: [
@@ -136,7 +136,7 @@ export class App {
         id: 'expenses',
         label: $localize`Despeses`,
         icon: 'lucideTags',
-        description: $localize`Defineix les categories de despesa de la comunitat.`,
+        description: $localize`Registra les despeses i revisa els extractes bancaris.`,
       });
     items.push({
       id: 'invitations',

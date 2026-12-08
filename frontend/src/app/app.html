@@ -294,7 +294,7 @@
             @if (selectedCommunity(); as selected) {
               @if (selected.canInvite) {
                 @defer (on immediate) {
-                  <app-expense-categories
+                  <app-expense-workspace
                     [communityId]="selected.id"
                     [timeZone]="selected.timeZoneId"
                   />

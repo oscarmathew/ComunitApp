@@ -1,0 +1,117 @@
+using ComunitApp.Application.Common;
+using ComunitApp.Application.Finance;
+using ComunitApp.Domain.Banking;
+using ComunitApp.Domain.Expenses;
+using ComunitApp.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+namespace ComunitApp.Infrastructure.Finance;
+public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<StatementBatch>(db), IStatementRepository
+{
+    private IQueryable<StatementBatch> Authorized(Guid community,Guid user)=>ReadOnlyQuery.Where(b=>b.CommunityId==community&&Context.CommunityMemberships.Any(m=>m.CommunityId==community&&m.UserId==user&&m.IsAdministrator));
+    private IQueryable<BatchDetails> Details(Guid community, Guid user, Guid? id = null, PageQuery? page = null)
+    {
+        var query = Authorized(community,user);
+        if(id.HasValue)query=query.Where(b=>b.Id==id.Value);
+        if(page is not null)query=query.OrderByDescending(b=>b.CreatedAt).ThenBy(b=>b.Id).Skip(page.Offset).Take(page.Limit);
+        return from b in query join a in Context.BankAccounts.AsNoTracking() on new{b.CommunityId,Id=b.AccountId} equals new{a.CommunityId,a.Id}
+            select new BatchDetails(b.Id,b.AccountId,a.Name,b.CreatedAt,Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id),
+                Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.Status=="Pending"),Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.ErrorCodes!=""));
+    }
+    public async Task<IReadOnlyList<BatchDetails>> ListAsync(Guid community,Guid user,PageQuery page,CancellationToken ct)=>await Details(community,user,page:page).ToListAsync(ct);
+    public Task<BatchDetails?> GetAsync(Guid community,Guid batch,Guid user,CancellationToken ct)=>Details(community,user,batch).SingleOrDefaultAsync(ct);
+    public async Task<FinancialWrite<UploadResult>> StoreAsync(StatementBatch batch,IReadOnlyList<StatementImportRow> rows,CancellationToken ct)
+    {
+        if(rows.Count is <1 or >10000||rows.Any(r=>r.CommunityId!=batch.CommunityId||r.BatchId!=batch.Id))throw new ArgumentException("Invalid statement rows.");
+        await using var tx=await Context.Database.BeginTransactionAsync(ct);await FinancialPersistence.LockAsync(Context,batch.CommunityId,ct);
+        if(!await Context.BankAccounts.AnyAsync(a=>a.CommunityId==batch.CommunityId&&a.Id==batch.AccountId&&Context.CommunityMemberships.Any(m=>m.CommunityId==batch.CommunityId&&m.UserId==batch.CreatedByUserId&&m.IsAdministrator),ct))return new(FinancialWriteStatus.NotFound);
+        var old=await Authorized(batch.CommunityId,batch.CreatedByUserId).SingleOrDefaultAsync(b=>b.AccountId==batch.AccountId&&b.FileHash==batch.FileHash&&b.MappingHash==batch.MappingHash,ct);
+        if(old is not null)return new(FinancialWriteStatus.Existing,new(old.Id,true));
+        var inserted=await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "StatementBatches" ("CommunityId","AccountId","Id","FileHash","MappingHash","CreatedByUserId","CreatedAt")
+            SELECT {batch.CommunityId},{batch.AccountId},{batch.Id},{batch.FileHash},{batch.MappingHash},{batch.CreatedByUserId},{batch.CreatedAt}
+            WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={batch.CommunityId} AND "UserId"={batch.CreatedByUserId} AND "IsAdministrator")
+            """,ct);
+        if(inserted==0)return new(FinancialWriteStatus.NotFound);
+        Context.StatementRows.AddRange(rows);await Context.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,new(batch.Id,false));
+    }
+    private IQueryable<StatementImportRow> AuthorizedRows(Guid community,Guid batch,Guid user)=>Context.StatementRows.AsNoTracking().Where(r=>r.CommunityId==community&&r.BatchId==batch&&Authorized(community,user).Any(b=>b.Id==batch));
+    public async Task<IReadOnlyList<RowReview>> RowsAsync(Guid community,Guid batch,Guid user,PageQuery page,CancellationToken ct)
+    {
+        var account=await Authorized(community,user).Where(b=>b.Id==batch).Select(b=>b.AccountId).SingleOrDefaultAsync(ct);
+        var rows=await AuthorizedRows(community,batch,user).OrderBy(r=>r.RowNumber).Skip(page.Offset).Take(page.Limit)
+            .Select(r=>new { Row=r, Similar=Context.StatementRows.Any(o=>o.CommunityId==community&&o.Id!=r.Id&&o.ErrorCodes==""&&o.Date==r.Date&&o.SignedAmount==r.SignedAmount&&o.Description==r.Description&&o.Reference==r.Reference&&
+                Context.StatementBatches.Any(b=>b.CommunityId==community&&b.Id==o.BatchId&&b.AccountId==account)) }).ToListAsync(ct);
+        var amounts=rows.Where(r=>r.Row.ErrorCodes.Length==0).Select(r=>EuroMoney.TryParse(r.Row.SignedAmount,out var value,true)&&value<0?-value:0).Where(v=>v>0).Distinct().ToArray();
+        var found=await FinancialPersistence.Expenses(Context,community,user).Where(e=>amounts.Contains(e.Amount)).Select(e=>e.Amount).Distinct().ToListAsync(ct);
+        return rows.Select(item=>{
+            var r=item.Row;var match=r.ErrorCodes.Length==0&&EuroMoney.TryParse(r.SignedAmount,out var signed,true)&&signed<0&&(found.Contains(-signed)||item.Similar);
+            return new RowReview(r.Id,r.RowNumber,r.Date,r.ValueDate,r.Description,r.SignedAmount,r.Reference,r.ErrorCodes.Length==0?[]:r.ErrorCodes.Split(';'),r.Status,r.ExpenseId,r.Version,r.ReviewNote,[],[],false,match);
+        }).ToArray();
+    }
+
+    public async Task<RowReview?> RowAsync(Guid community,Guid batch,Guid row,Guid user,CancellationToken ct)
+    {
+        var record=await AuthorizedRows(community,batch,user).SingleOrDefaultAsync(r=>r.Id==row,ct);return record is null?null:await ReviewDetailsAsync(record,user,ct);
+    }
+    private async Task<RowReview> ReviewDetailsAsync(StatementImportRow row,Guid user,CancellationToken ct)
+    {
+        var candidates=Array.Empty<ExpenseDetails>();var similar=Array.Empty<SimilarStatement>();var more=false;
+        if(row.ErrorCodes.Length==0&&EuroMoney.TryParse(row.SignedAmount,out var amount,true)&&amount<0)
+        {
+            var expenses=FinancialPersistence.Expenses(Context,row.CommunityId,user).Where(e=>e.Amount == -amount)
+                .OrderByDescending(e=>e.Date==row.Date).ThenByDescending(e=>e.Date).ThenBy(e=>e.Id).Take(11);
+            var found=await FinancialPersistence.DetailsAsync(Context,expenses,ct);candidates=found.Take(10).ToArray();more=found.Count>10;
+            var account=await Authorized(row.CommunityId,user).Where(b=>b.Id==row.BatchId).Select(b=>b.AccountId).SingleOrDefaultAsync(ct);
+            similar=await (from other in Context.StatementRows.AsNoTracking()
+                join b in Authorized(row.CommunityId,user) on new{other.CommunityId,Id=other.BatchId} equals new{b.CommunityId,b.Id}
+                where other.Id!=row.Id&&b.AccountId==account&&other.ErrorCodes==""&&other.Date==row.Date&&other.SignedAmount==row.SignedAmount&&other.Description==row.Description&&other.Reference==row.Reference
+                orderby b.CreatedAt,other.RowNumber
+                select new SimilarStatement(other.BatchId,other.Id,other.Status,other.ExpenseId)).Take(11).ToArrayAsync(ct);
+        }
+        return new(row.Id,row.RowNumber,row.Date,row.ValueDate,row.Description,row.SignedAmount,row.Reference,
+            row.ErrorCodes.Length==0?[]:row.ErrorCodes.Split(';'),row.Status,row.ExpenseId,row.Version,row.ReviewNote,candidates,similar.Take(10).ToArray(),more||similar.Length>10,candidates.Length>0||similar.Length>0);
+    }
+    public async Task<FinancialWrite<RowReview>> ReviewAsync(Guid community,Guid batch,Guid rowId,Guid user,ReviewInput input,DateTimeOffset at,CancellationToken ct)
+    {
+        if(input.Action is not ("Create" or "Link" or "Ignore")||input.Version<1||input.Note?.Trim().Length>1000)return new(FinancialWriteStatus.Conflict);
+        await using var tx=await Context.Database.BeginTransactionAsync(ct);await FinancialPersistence.LockAsync(Context,community,ct);
+        var row=await Context.StatementRows.AsNoTracking().SingleOrDefaultAsync(r=>r.CommunityId==community&&r.BatchId==batch&&r.Id==rowId&&Authorized(community,user).Any(b=>b.Id==batch),ct);
+        if(row is null)return new(FinancialWriteStatus.NotFound);
+        var note=string.IsNullOrWhiteSpace(input.Note)?null:input.Note.Trim();
+        if(row.Status!="Pending")
+        {
+            var expected=input.Action switch{"Create"=>"Created","Link"=>"Linked","Ignore"=>"Ignored",_=>""};
+            var same=row.Status==expected&&row.ReviewNote==note&&(input.Action!="Link"||row.ExpenseId==input.ExpenseId);
+            if(same&&input.Action=="Create")same=await Context.Expenses.AnyAsync(e=>e.CommunityId==community&&e.Id==row.ExpenseId&&e.CategoryId==input.CategoryId,ct);
+            return same?new(FinancialWriteStatus.Existing,await ReviewDetailsAsync(row,user,ct)):new(FinancialWriteStatus.Conflict);
+        }
+        var createdAt=await Authorized(community,user).Where(b=>b.Id==batch).Select(b=>b.CreatedAt).SingleAsync(ct);
+        if(row.Version!=input.Version||at<createdAt)return new(FinancialWriteStatus.Conflict);
+        Guid? expenseId=null;
+        if(input.Action!="Ignore")
+        {
+            if(!row.CanIncorporateExpense)return new(FinancialWriteStatus.Conflict);
+            if(input.Action=="Create")
+            {
+                var details=await ReviewDetailsAsync(row,user,ct);
+                if(!row.CanCreateExpense(details.PossibleMatch,input.AcknowledgePossibleDuplicate))return new(FinancialWriteStatus.Conflict);
+                var expense=row.CreateExpense(input.CategoryId!.Value,user,at);
+                if(await FinancialPersistence.InsertExpenseAsync(Context,expense,ct)==0)return new(FinancialWriteStatus.NotFound);
+                expenseId=expense.Id;
+            }
+            else {
+                if(!await FinancialPersistence.Expenses(Context,community,user).AnyAsync(e=>e.Id==input.ExpenseId,ct))return new(FinancialWriteStatus.NotFound);
+                expenseId=input.ExpenseId;
+            }
+        }
+        row.Review(input.Action switch{"Create"=>"Created","Link"=>"Linked",_=>"Ignored"},expenseId,user,at,note);
+        // Recheck authorisation in the write itself; the surrounding transaction also covers the expense insert.
+        var written=await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "StatementRows" SET "Status"={row.Status},"ExpenseId"={row.ExpenseId},"Version"={row.Version},"ReviewedByUserId"={user},"ReviewedAt"={at},"ReviewNote"={row.ReviewNote}
+            WHERE "CommunityId"={community} AND "Id"={row.Id} AND "Version"={input.Version} AND "Status"='Pending'
+            AND EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={community} AND "UserId"={user} AND "IsAdministrator")
+            """,ct);
+        if(written==0)return new(FinancialWriteStatus.Conflict);
+        await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,await ReviewDetailsAsync(row,user,ct));
+    }
+}

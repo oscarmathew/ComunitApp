@@ -108,6 +108,14 @@ export class ExpenseCategories {
   private async restoreView(route: NavigationState, community: string): Promise<void> {
     const request = ++this.routeRequest;
     if (route.section !== 'expenses' || route.community !== community) return;
+    if (
+      !['categories', 'category-create', 'category-edit', 'category-history'].includes(route.view)
+    )
+      return;
+    route = {
+      ...route,
+      view: route.view === 'categories' ? 'list' : route.view.substring('category-'.length),
+    };
     if (route.view === 'list') {
       if (this.mode() !== 'list') this.cancel();
       return;
@@ -117,7 +125,7 @@ export class ExpenseCategories {
       return;
     }
     if (!['edit', 'history'].includes(route.view) || !route.record) {
-      this.navigation?.detail('list', '', true);
+      this.navigation?.detail('categories', '', true);
       return;
     }
     if (route.view === 'edit' && this.mode() === 'edit' && this.editing?.id === route.record)
@@ -138,7 +146,7 @@ export class ExpenseCategories {
       if (route.view === 'edit') this.edit(row);
       else this.showHistory(row);
     } catch {
-      if (request === this.routeRequest) this.navigation?.detail('list', '', true);
+      if (request === this.routeRequest) this.navigation?.detail('categories', '', true);
     }
   }
 
@@ -199,7 +207,7 @@ export class ExpenseCategories {
     this.form.reset({ name: '', description: '', reason: '' });
     this.message.set('');
     this.mode.set('create');
-    this.navigation?.detail('create');
+    this.navigation?.detail('category-create');
   }
   protected edit(category: Category) {
     if (this.busy()) return;
@@ -209,10 +217,10 @@ export class ExpenseCategories {
     this.form.reset({ name: category.name, description: category.description ?? '', reason: '' });
     this.message.set('');
     this.mode.set('edit');
-    this.navigation?.detail('edit', category.id);
+    this.navigation?.detail('category-edit', category.id);
   }
   protected cancel() {
-    this.navigation?.up();
+    this.navigation?.up('categories');
     if (this.busy()) return;
     this.mode.set('list');
     this.editing = null;
@@ -255,7 +263,7 @@ export class ExpenseCategories {
       );
       if (community !== this.communityId()) return;
       this.mode.set('list');
-      this.navigation?.up();
+      this.navigation?.up('categories');
       this.editing = null;
       this.form.reset({ name: '', description: '', reason: '' });
       await this.load(community);
@@ -276,7 +284,7 @@ export class ExpenseCategories {
   protected showHistory(category: Category) {
     this.historyCategory.set(category);
     this.mode.set('history');
-    this.navigation?.detail('history', category.id);
+    this.navigation?.detail('category-history', category.id);
     this.historyPage.set(1);
     void this.loadHistory();
   }

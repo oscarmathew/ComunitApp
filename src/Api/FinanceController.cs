@@ -1,0 +1,48 @@
+using System.Text.Json;
+using ComunitApp.Application.Banking;
+using ComunitApp.Application.Common;
+using ComunitApp.Application.Finance;
+using Microsoft.AspNetCore.Antiforgery;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+namespace ComunitApp.Api;
+
+[Authorize]
+[Route("api/communities/{communityId:guid}")]
+public sealed class FinanceController(ExpenseService expenses, BankAccountService accounts, StatementImportService statements, IAntiforgery antiforgery) : BaseController(antiforgery)
+{
+    [HttpGet("expenses")]
+    public async Task<IResult> Expenses(Guid communityId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = true) => Respond(await expenses.ListAsync(communityId, new(page, pageSize, search, sortBy, descending), ct));
+    [HttpGet("expenses/{expenseId:guid}")]
+    public async Task<IResult> Expense(Guid communityId, Guid expenseId, CancellationToken ct) => Respond(await expenses.GetAsync(communityId, expenseId, ct));
+    [HttpPost("expenses")]
+    public Task<IResult> CreateExpense(Guid communityId, ExpenseInput input, CancellationToken ct) => ExecuteWriteAsync(() => expenses.CreateAsync(communityId, input, ct));
+    [HttpGet("bank-accounts")]
+    public async Task<IResult> Accounts(Guid communityId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false) => Respond(await accounts.ListAsync(communityId, new(page, pageSize, search, sortBy, descending), ct));
+    [HttpPost("bank-accounts")]
+    public Task<IResult> CreateAccount(Guid communityId, AccountInput input, CancellationToken ct) => ExecuteWriteAsync(() => accounts.CreateAsync(communityId, input, ct));
+    [HttpGet("statements")]
+    public async Task<IResult> Batches(Guid communityId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) => Respond(await statements.ListAsync(communityId, new(page, pageSize), ct));
+    [HttpGet("statements/{batchId:guid}")]
+    public async Task<IResult> Batch(Guid communityId, Guid batchId, CancellationToken ct) => Respond(await statements.GetAsync(communityId, batchId, ct));
+    [HttpGet("statements/{batchId:guid}/rows")]
+    public async Task<IResult> Rows(Guid communityId, Guid batchId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) => Respond(await statements.RowsAsync(communityId, batchId, new(page, pageSize), ct));
+    [HttpGet("statements/{batchId:guid}/rows/{rowId:guid}")]
+    public async Task<IResult> Row(Guid communityId, Guid batchId, Guid rowId, CancellationToken ct) => Respond(await statements.RowAsync(communityId, batchId, rowId, ct));
+    [HttpPost("statements/{batchId:guid}/rows/{rowId:guid}/review")]
+    public Task<IResult> Review(Guid communityId, Guid batchId, Guid rowId, ReviewInput input, CancellationToken ct) => ExecuteWriteAsync(() => statements.ReviewAsync(communityId, batchId, rowId, input, ct));
+    [HttpPost("bank-accounts/{accountId:guid}/statements")]
+    [RequestSizeLimit(2162688)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 2162688, ValueLengthLimit = 8192)]
+    public async Task<IResult> Upload(Guid communityId, Guid accountId, [FromForm] IFormFile file, [FromForm] string mapping, [FromForm] string currency, [FromForm] bool currencyConfirmed, CancellationToken ct)
+    {
+        if (!await IsCsrfValidAsync()) return TypedResults.Problem(statusCode: 400);
+        if (file.Length is < 1 or > 2097152 || !string.Equals(Path.GetExtension(file.FileName), ".csv", StringComparison.OrdinalIgnoreCase)) return Respond(Outcome<UploadResult>.Invalid("file", "statement.file.invalid"));
+        if (currency != "EUR" || !currencyConfirmed) return Respond(Outcome<UploadResult>.Invalid("currency", "currency.unsupported"));
+        StatementMapping? options;
+        try { options = JsonSerializer.Deserialize<StatementMapping>(mapping, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
+        catch (JsonException) { return Respond(Outcome<UploadResult>.Invalid("mapping", "statement.mapping.invalid")); }
+        if (options is null) return Respond(Outcome<UploadResult>.Invalid("mapping", "statement.mapping.invalid"));
+        await using var stream = file.OpenReadStream(); return Respond(await statements.UploadAsync(communityId, accountId, stream, options, ct));
+    }
+}

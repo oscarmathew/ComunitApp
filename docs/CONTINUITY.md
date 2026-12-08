@@ -552,3 +552,46 @@ correctes. La suite prèvia completa de backend va passar amb 79 proves
 unitàries i 51 API/PostgreSQL sobre una BD de proves verge; després s'ha
 verificat també el nou cas de traçabilitat amb registres buits. No hi ha canvis
 de frontend; la CI executa igualment el build i la suite habitual completa.
+
+## EUR/2 decimals i importació assistida operativa · 8 de desembre de 2026
+
+Confirmació explícita: només EUR, fins a 2 decimals, sense arrodonir. Resol la
+pregunta de moneda anterior. Registre manual de despeses immutable i comptes
+amb nom/currency/auditoria (sense IBAN ni saldo). Crear/consultar, sense UPDATE
+ni DELETE econòmics. Imports textuals a API/UI, decimal i numeric(28,2) al servidor.
+
+CSV amb preparació persistent, mapping explícit, comprovació EUR, errors per
+fila i recuperació del mateix lot en reimportar els mateixos bytes/mapping.
+Candidats per import i marques de files semblants, sense confirmar duplicats
+per similitud. Create/Link/Ignore expressos, Pending per defecte. Crear amb
+coincidències requereix reconeixement explícit; revalidació al servidor dins
+de transacció. Altes i decisions idempotents, amb actor/instant del servidor,
+versions, advisory lock i FK compostes. Rollback de migració protegit.
+Cap alta automàtica, pagament, saldo ni conciliació. Vegeu ADR 0017.
+
+Despeses ara mostra Registre/Categories/Comptes/Extractes; taules ZardUI,
+checkbox oficial, formularis separats, opcions al darrer th, refresh al peu,
+lookup paginat i navegació per URL. Es descarten fitxers i respostes antigues
+quan canvia el context. XLSX, perfils persistents, rectificacions i conciliació
+continuen pendents. La migració afegeix taules, preservant dades existents.
+
+La pregunta de moneda queda resolta amb «Eur 2 decimals de moment nomes eur».
+No tornar a demanar aquesta confirmació. Migració
+20261208090506_ExpenseLedgerAndStatementReview aplicada a la previsualització,
+amb còpia privada prèvia a /tmp/comunitapp-pre-finance-preview.dump. Cap compte,
+despesa o extracte s'ha sembrat a la comunitat pilot. Les dades de navegador
+són fictícies i només a la comunitat de proves 0cf15e62-0192-4893-874d-af6d384fc862.
+La prova e2e és /tmp/comunitapp-browser-test/finance-flow.cjs. El proxy Nginx local
+admet 3 MiB de request; l'API limita el fitxer a 2 MiB i el formulari a 2 MiB+64 KiB.
+Després de reiniciar l'API, esperar GET /health/ready = 200 abans d'obrir/login.
+
+Validació d'aquest increment: 89 proves Application i 56 API/arquitectura amb
+PostgreSQL real, més 63 proves Angular (208 en total). Flux de navegador
+verificat en escriptori i mòbil: alta manual, precisió, preparació sense altes,
+vinculació, confirmació amb coincidències, reimportació i navegació. Build
+correcte amb avís de bundle inicial: 511,02 kB davant pressupost de 500 kB;
+635 missatges i18n extrets. Cap augment del pressupost configurat.
+
+La migració addicional 20261208094415_IndexStatementSimilarity indexa
+CommunityId/Date/SignedAmount per a la cerca de files semblants. Aplicada a la
+previsualització; model EF sincronitzat amb les migracions.

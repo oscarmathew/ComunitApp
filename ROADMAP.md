@@ -25,11 +25,13 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 ## Fase 2 — Economia
 - [x] Catàleg de categories per comunitat amb historial i control de versions.
 - [ ] Regles de repartiment, pressupost, reserva, quotes i derrames.
-- [ ] Ingressos/despeses, rebuts, moviments i conciliació manual.
+- [x] Registre inicial immutable de despeses i comptes de referència en EUR, amb auditoria i altes idempotents.
+- [ ] Ingressos, rebuts, rectificacions, moviments consolidats i conciliació manual.
 - [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
-- [ ] Importació assistida d'extractes: CSV inicial i XLSX previst, correspondència de columnes, previsualització i errors per fila (ADR 0016).
-- [ ] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
-- [ ] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
+- [x] Importació CSV amb columnes explícites, revisió persistent i errors per fila (ADR 0016/0017).
+- [ ] Adaptador XLSX i perfils de columnes persistents.
+- [x] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
+- [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 
 - [ ] Tauler econòmic i exportacions; auditoria i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
@@ -416,12 +418,48 @@ No es canvia la fase activa ni es creen moviments o despeses de prova.
 Implementats port/DTOs de lectura i adaptador CSV a Infrastructure, amb DI i
 proves de formats, límits i decimals exactes. No s'afegeixen dependències,
 migracions, endpoints ni UI de càrrega. La lectura no té cap repositori ni
-capacitat d'escriure despeses o moviments. Convé triar l'abast de moneda abans
-d'activar el registre de despeses/comptes: pregunta enviada a l'usuari, encara
-pendent. No assumir EUR/2 decimals com a decisió econòmica confirmada.
+capacitat d'escriure despeses o moviments. En aquell increment la moneda estava pendent; queda resolta per la confirmació
+EUR/2 decimals registrada a l'apartat següent.
 
 Validació del lector: 17 casos de parser i 4 comprovacions d'arquitectura
 correctes. La suite prèvia completa de backend va passar amb 79 proves
 unitàries i 51 API/PostgreSQL sobre una BD de proves verge; després s'ha
 verificat també el nou cas de traçabilitat amb registres buits. No hi ha canvis
 de frontend; la CI executa igualment el build i la suite habitual completa.
+
+## EUR/2 decimals i importació assistida operativa · 8 de desembre de 2026
+
+Confirmació explícita: només EUR, fins a 2 decimals, sense arrodonir. Resol la
+pregunta de moneda anterior. Registre manual de despeses immutable i comptes
+amb nom/currency/auditoria (sense IBAN ni saldo). Crear/consultar, sense UPDATE
+ni DELETE econòmics. Imports textuals a API/UI, decimal i numeric(28,2) al servidor.
+
+CSV amb preparació persistent, mapping explícit, comprovació EUR, errors per
+fila i recuperació del mateix lot en reimportar els mateixos bytes/mapping.
+Candidats per import i marques de files semblants, sense confirmar duplicats
+per similitud. Create/Link/Ignore expressos, Pending per defecte. Crear amb
+coincidències requereix reconeixement explícit; revalidació al servidor dins
+de transacció. Altes i decisions idempotents, amb actor/instant del servidor,
+versions, advisory lock i FK compostes. Rollback de migració protegit.
+Cap alta automàtica, pagament, saldo ni conciliació. Vegeu ADR 0017.
+
+Despeses ara mostra Registre/Categories/Comptes/Extractes; taules ZardUI,
+checkbox oficial, formularis separats, opcions al darrer th, refresh al peu,
+lookup paginat i navegació per URL. Es descarten fitxers i respostes antigues
+quan canvia el context. XLSX, perfils persistents, rectificacions i conciliació
+continuen pendents. La migració afegeix taules, preservant dades existents.
+
+Aquest increment inicia les operacions econòmiques bàsiques de la fase 2.
+No dona per acabats els pendents d'identitat/correu/MFA ni habilita producció,
+rebuts, repartiments, remeses o conciliació.
+
+Validació d'aquest increment: 89 proves Application i 56 API/arquitectura amb
+PostgreSQL real, més 63 proves Angular (208 en total). Flux de navegador
+verificat en escriptori i mòbil: alta manual, precisió, preparació sense altes,
+vinculació, confirmació amb coincidències, reimportació i navegació. Build
+correcte amb avís de bundle inicial: 511,02 kB davant pressupost de 500 kB;
+635 missatges i18n extrets. Cap augment del pressupost configurat.
+
+La migració addicional 20261208094415_IndexStatementSimilarity indexa
+CommunityId/Date/SignedAmount per a la cerca de files semblants. Aplicada a la
+previsualització; model EF sincronitzat amb les migracions.

@@ -92,3 +92,16 @@ composició de Card oficials amb dades generals, coeficient en consulta i
 llista limitada de titularitats. La configuració de valors es concentra a
 Configuració de comunitat → Gestió de coeficients. Els botons de retorn i
 les seccions utilitzen Angular Router/Location segons ADR 0015.
+
+## Checkbox i espai de despeses
+
+Checkbox (component, variants i index) prové del mateix tag v1.9.0 i commit
+MIT fixats a l'inici; imports relatius a id.directive, merge-classes i noop.
+API d'Angular utilitzada compatible amb 21, NgIcons/lucide ja disponibles;
+no hi ha dependències noves. CVA oficial amb Reactive Forms, identificador
+associat al label, estat disabled i focus. Validat compilant i amb clic/toc.
+
+ExpenseWorkspace compon formularis i taules amb els components oficials;
+no hi ha checkbox natiu alternatiu. ListControls admet ocultar l'ordenació
+quan no és aplicable (files CSV en ordre d'origen), conservant la densitat.
+Categories continua essent el component existent, ara amb vistes category-*.

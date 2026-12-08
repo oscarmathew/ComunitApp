@@ -1,6 +1,6 @@
 # ADR 0016 · Importació assistida d'extractes bancaris
 
-Estat: requisit acceptat; lector CSV implementat, flux econòmic pendent a la fase 2.
+Estat: CSV i revisió persistent implementats; XLSX i conciliació pendents.
 8 de desembre de 2026.
 
 ## Requisit confirmat
@@ -16,16 +16,10 @@ No es tracta d'una connexió directa al banc ni requereix IA o serveis externs.
 
 ## Abast i dependències
 
-Actualment existeix el catàleg de categories (ADR 0014); encara no existeixen
-el registre d'Expense, els comptes ni els moviments bancaris. Per tant, aquest
-ADR defineix el flux i els criteris exigibles abans d'habilitar-lo. No presenta
-la importació ni la detecció contra despeses reals com a implementades.
-
-L'ordre d'implementació és: registre de despeses i comptes autoritzats;
-lectura i previsualització d'extractes; propostes/coincidències contra dades
-persistides; confirmació idempotent i auditoria. La conciliació i les regles
-sobre pagaments parcials o agrupats es defineixen abans d'habilitar-les.
-No s'assumeix que una fila bancària equivalgui a una única despesa.
+Estan implementats el registre inicial de despeses, els comptes de referència
+en EUR, la preparació d'extractes CSV i les decisions expresses persistents.
+L'ADR 0017 concreta les regles aprovades, transaccions, permisos i límits.
+La conciliació monetària, XLSX i les rectificacions continuen pendents.
 
 ## Formats i normalització
 
@@ -143,8 +137,8 @@ confirmar i recuperar l'estat del lot en mòbil/escriptori.
 
 IBankStatementParser i els DTOs viuen a Application; CsvBankStatementParser
 és un adaptador d'Infrastructure registrat a DI. No depèn d'EF, repositoris
-ni controladors. No hi ha encara endpoint d'importació, lot persistent,
-pantalla de càrrega ni confirmació de despeses. XLSX continua pendent.
+ni controladors. L'endpoint de preparació, els lots, la revisió i la UI estan implementats
+segons ADR 0017. XLSX continua pendent.
 
 La lectura admet CSV amb UTF/BOM, separadors coma/punt i coma/tabulador,
 cometes escapades, salts de línia dins de camps i capçalera opcional.
@@ -156,8 +150,8 @@ Retorna imports com a text decimal canònic, dates civils, número de registre
 CSV d'origen i errors per fila. Manté el zero i tots els càrrecs repetits;
 no crea coincidències confirmades ni elimina files per semblança. Rebutja
 notació exponencial, milers ambigus i precisió sobrant, sense arrodonir.
-La precisió és un paràmetre del lector, pendent de vincular a la política de
-moneda/compte. No s'ha definit implícitament una política econòmica del producte.
+La precisió continua essent un paràmetre del lector; el servei d'importació
+l'aplica amb escala 2 i validació EUR, segons la política aprovada (ADR 0017).
 
 Límits tècnics inicials: 2 MiB de fitxer, 10.000 registres de dades, 100 columnes
 i 4.000 caràcters per camp. Descripció normalitzada de fins a 1.000 i referència
@@ -165,6 +159,6 @@ de fins a 200, amb error de fila si se superen. Mapping invàlid, CSV malformat,
 codificació invàlida i límits de recursos retornen codis controlats. Es respecta
 CancellationToken. Cap dependència externa nova ni fitxer bancari real a Git.
 
-Abans d'acceptar imports al registre econòmic cal resoldre l'abast de moneda
-(EUR amb 2 decimals o diverses monedes), segons la confirmació requerida per
-AGENTS.md. Lector i proves es poden completar independentment d'aquesta tria.
+L'usuari confirma EUR amb un màxim de 2 decimals el 8 de desembre de 2026.
+El servei passa escala 2 al lector i torna a validar el rang amb EuroMoney;
+imports sobrants i altres monedes es rebutgen sense arrodonir. Vegeu ADR 0017.

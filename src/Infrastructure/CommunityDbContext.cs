@@ -1,3 +1,4 @@
+using ComunitApp.Domain.Banking;
 using ComunitApp.Domain.Expenses;
 using ComunitApp.Domain.People;
 using ComunitApp.Domain.Coefficients;
@@ -14,6 +15,10 @@ namespace ComunitApp.Infrastructure;
 public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> options)
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
+    public DbSet<ComunitApp.Domain.Expenses.Expense> Expenses => Set<ComunitApp.Domain.Expenses.Expense>();
+    public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<StatementBatch> StatementBatches => Set<StatementBatch>();
+    public DbSet<StatementImportRow> StatementRows => Set<StatementImportRow>();
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
     public DbSet<Community> Communities => Set<Community>();
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
@@ -61,6 +66,41 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     {
         base.OnModelCreating(builder);
         builder.HasPostgresExtension("btree_gist");
+        builder.Entity<BankAccount>(a =>
+        {
+            a.ToTable("BankAccounts", t => t.HasCheckConstraint("CK_BankAccounts_Currency", "\"Currency\" = 'EUR'"));
+            a.HasKey(e => new { e.CommunityId, e.Id }); a.Property(e => e.Name).HasMaxLength(100); a.Property(e => e.NormalizedName).HasMaxLength(100); a.Property(e => e.Currency).HasMaxLength(3);
+            a.HasIndex(e => new { e.CommunityId, e.NormalizedName }).IsUnique();
+            a.HasOne<Community>().WithMany().HasForeignKey(e => e.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            a.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<ComunitApp.Domain.Expenses.Expense>(e =>
+        {
+            e.ToTable("Expenses", t => { t.HasCheckConstraint("CK_Expenses_Amount", "\"Amount\" > 0"); t.HasCheckConstraint("CK_Expenses_Currency", "\"Currency\" = 'EUR'"); t.HasCheckConstraint("CK_Expenses_Origin", "\"Origin\" IN ('Manual','Statement')"); });
+            e.HasKey(x => new { x.CommunityId, x.Id }); e.Property(x => x.Description).HasMaxLength(1000); e.Property(x => x.Amount).HasPrecision(28, 2); e.Property(x => x.Currency).HasMaxLength(3); e.Property(x => x.Origin).HasMaxLength(20);
+            e.HasIndex(x => new { x.CommunityId, x.Date, x.Id }); e.HasIndex(x => new { x.CommunityId, x.Amount, x.Date, x.Id });
+            e.HasOne<ExpenseCategory>().WithMany().HasForeignKey(x => new { x.CommunityId, Id = x.CategoryId }).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Community>().WithMany().HasForeignKey(x => x.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<StatementBatch>(b =>
+        {
+            b.ToTable("StatementBatches"); b.HasKey(x => new { x.CommunityId, x.Id }); b.Property(x => x.FileHash).HasMaxLength(64); b.Property(x => x.MappingHash).HasMaxLength(64);
+            b.HasIndex(x => new { x.CommunityId, x.AccountId, x.FileHash, x.MappingHash }).IsUnique(); b.HasIndex(x => new { x.CommunityId, x.CreatedAt, x.Id });
+            b.HasOne<BankAccount>().WithMany().HasForeignKey(x => new { x.CommunityId, Id = x.AccountId }).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<StatementImportRow>(r =>
+        {
+            r.ToTable("StatementRows", t => t.HasCheckConstraint("CK_StatementRows_Review", "(\"Status\" = 'Pending' AND \"ExpenseId\" IS NULL AND \"ReviewedByUserId\" IS NULL AND \"ReviewedAt\" IS NULL AND \"Version\"=1) OR (\"Status\" = 'Ignored' AND \"ExpenseId\" IS NULL AND \"ReviewedByUserId\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"Version\"=2) OR (\"Status\" IN ('Created','Linked') AND \"ExpenseId\" IS NOT NULL AND \"ReviewedByUserId\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"Version\"=2)"));
+            r.Ignore(x => x.CanIncorporateExpense); r.HasKey(x => new { x.CommunityId, x.Id }); r.Property(x => x.Description).HasMaxLength(4000); r.Property(x => x.Reference).HasMaxLength(4000); r.Property(x => x.SignedAmount).HasMaxLength(32); r.Property(x => x.ErrorCodes).HasMaxLength(600); r.Property(x => x.Status).HasMaxLength(20); r.Property(x => x.ReviewNote).HasMaxLength(1000); r.Property(x => x.Version).IsConcurrencyToken();
+            r.HasIndex(x => new { x.CommunityId, x.BatchId, x.RowNumber }).IsUnique();
+            r.HasIndex(x => new { x.CommunityId, x.Date, x.SignedAmount });
+            r.HasOne<StatementBatch>().WithMany().HasForeignKey(x => new { x.CommunityId, Id = x.BatchId }).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne<ComunitApp.Domain.Expenses.Expense>().WithMany().HasForeignKey(x => new { x.CommunityId, Id = x.ExpenseId }).OnDelete(DeleteBehavior.Restrict);
+            r.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReviewedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         builder.Entity<Ownership>(ownership =>
         {
             ownership.HasKey(item => new { item.CommunityId, item.Id });

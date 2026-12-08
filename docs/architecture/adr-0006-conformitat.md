@@ -187,4 +187,15 @@ CSV d'Infrastructure només llegeix streams i no referencia repositoris ni EF.
 S'ha verificat la separació de capes, la precisió exacta abans de decimal.TryParse,
 la conservació de càrrecs idèntics, els límits i la cancel·lació amb proves de
 fitxers ficticis. Cap canvi de permisos, migracions o escriptures econòmiques.
-La política de moneda continua pendent de confirmació abans del registre.
+La política de moneda es va confirmar posteriorment: EUR/2 decimals (ADR 0017).
+
+## Registre EUR i confirmació d'extractes
+
+ADR 0017: EuroMoney i transicions a Domain, serveis BaseLogic amb ports,
+FluentValidation i identitat/temps injectats. Repositoris BaseRepository amb
+verificació SQL d'administració local, FK compostes i transaccions. CSV separat
+de persistència i sense efectes econòmics. API/BaseController només adapta HTTP.
+Imports exactes de text, moneda EUR i precisió verificats abans d'escriure.
+Es comproven reintents, doble confirmació, rollback després d'inserir la despesa,
+reimportació, aïllament, permisos/CSRF i migració protegida sobre PostgreSQL real.
+La UI exigeix decisió expressa, no arrodoneix i preserva context/navegació.

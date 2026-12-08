@@ -1,0 +1,883 @@
+<div class="space-y-5">
+  <nav class="flex flex-wrap gap-2" aria-label="Gestió de despeses" i18n-aria-label>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="go('list')"
+      [class.bg-accent]="view() === 'list' || view().startsWith('expense-')"
+      [attr.aria-current]="view() === 'list' || view().startsWith('expense-') ? 'page' : null"
+      i18n
+    >
+      Registre
+    </button>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="go('categories')"
+      [class.bg-accent]="categoriesView()"
+      [attr.aria-current]="categoriesView() ? 'page' : null"
+      i18n
+    >
+      Categories
+    </button>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="go('accounts')"
+      [class.bg-accent]="view() === 'accounts' || view() === 'account-create'"
+      [attr.aria-current]="view() === 'accounts' || view() === 'account-create' ? 'page' : null"
+      i18n
+    >
+      Comptes
+    </button>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="go('imports')"
+      [class.bg-accent]="view() === 'imports' || view().startsWith('import-')"
+      [attr.aria-current]="view() === 'imports' || view().startsWith('import-') ? 'page' : null"
+      i18n
+    >
+      Extractes
+    </button>
+  </nav>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @if (categoriesView()) {
+    @defer (on immediate) {
+      <app-expense-categories [communityId]="communityId()" [timeZone]="timeZone()" />
+    }
+  } @else if (view() === 'expense-create') {
+    <z-card class="max-w-2xl"
+      ><z-card-header
+        ><h2 class="text-xl font-semibold" i18n>Registra una despesa</h2>
+        <p class="text-sm text-muted-foreground" i18n>
+          Imports en EUR amb un màxim de 2 decimals. Registrar-la no la marca com a pagada.
+        </p></z-card-header
+      ><z-card-content>
+        <form [formGroup]="expenseForm" (ngSubmit)="saveExpense()" class="space-y-5">
+          <z-field
+            ><label z-field-label for="expense-date" i18n>Data de la despesa</label
+            ><input z-input type="date" id="expense-date" formControlName="date" required
+          /></z-field>
+          <z-field
+            ><label z-field-label for="expense-description" i18n>Concepte</label
+            ><textarea
+              z-textarea
+              id="expense-description"
+              formControlName="description"
+              maxlength="1000"
+              required
+            ></textarea>
+          </z-field>
+          <z-field
+            ><label z-field-label for="expense-amount" i18n>Import (EUR)</label
+            ><input
+              z-input
+              id="expense-amount"
+              type="text"
+              inputmode="decimal"
+              formControlName="amount"
+              required
+            />
+            <p z-field-description i18n>
+              Exemple: 125,30. No s’arrodoneixen decimals sobrants.
+            </p></z-field
+          >
+          <ng-container [ngTemplateOutlet]="lookupControls" />
+          <z-field
+            ><label z-field-label for="expense-category" i18n>Categoria</label
+            ><select z-native-select id="expense-category" formControlName="categoryId" required>
+              <option value="" i18n>Selecciona una categoria</option>
+              @for (o of lookupRows(); track o.id) {
+                <option [value]="o.id">{{ o.name }}</option>
+              }
+            </select></z-field
+          >
+          <div class="flex gap-2">
+            <button
+              z-button
+              type="submit"
+              [zDisabled]="busy() || expenseForm.invalid || lookupLoading()"
+              i18n
+            >
+              Registra la despesa</button
+            ><button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="back()"
+              i18n
+            >
+              Cancel·la
+            </button>
+          </div>
+        </form></z-card-content
+      ></z-card
+    >
+  } @else if (view() === 'account-create') {
+    <z-card class="max-w-2xl"
+      ><z-card-header
+        ><h2 class="text-xl font-semibold" i18n>Afegeix un compte</h2>
+        <p class="text-sm text-muted-foreground" i18n>
+          Identifica el compte dels extractes. La moneda és EUR; no cal introduir cap IBAN.
+        </p></z-card-header
+      ><z-card-content
+        ><form [formGroup]="accountForm" (ngSubmit)="saveAccount()" class="space-y-5">
+          <z-field
+            ><label z-field-label for="bank-account-name" i18n>Nom del compte</label
+            ><input z-input id="bank-account-name" formControlName="name" maxlength="100" required
+          /></z-field>
+          <div class="flex gap-2">
+            <button z-button type="submit" [zDisabled]="busy() || accountForm.invalid" i18n>
+              Desa el compte</button
+            ><button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="back('accounts')"
+              i18n
+            >
+              Cancel·la
+            </button>
+          </div>
+        </form></z-card-content
+      ></z-card
+    >
+  } @else if (view() === 'expense-view') {
+    @if (expense(); as e) {
+      <z-card class="max-w-3xl"
+        ><z-card-header
+          ><div class="flex flex-wrap justify-between gap-3">
+            <h2 class="break-words text-xl font-semibold">{{ e.description }}</h2>
+            <button z-button zType="outline" type="button" (click)="back()" i18n>
+              Torna al registre
+            </button>
+          </div></z-card-header
+        ><z-card-content class="space-y-4"
+          ><p class="break-all text-2xl font-semibold">{{ amount(e.amount) }} EUR</p>
+          <dl class="grid gap-3 sm:grid-cols-2">
+            <div>
+              <dt class="text-sm text-muted-foreground" i18n>Data</dt>
+              <dd>{{ e.date | civilDate }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-muted-foreground" i18n>Categoria</dt>
+              <dd>{{ e.categoryName }}</dd>
+            </div>
+            <div>
+              <dt class="text-sm text-muted-foreground" i18n>Origen</dt>
+              <dd>
+                @if (e.origin === 'Statement') {
+                  <span i18n>Extracte revisat</span>
+                } @else {
+                  <span i18n>Alta manual</span>
+                }
+              </dd>
+            </div>
+            <div>
+              <dt class="text-sm text-muted-foreground" i18n>Registrada</dt>
+              <dd>{{ instant(e.createdAt) }}</dd>
+            </div>
+          </dl>
+          <p class="text-sm text-muted-foreground" i18n>
+            Aquest registre no acredita un pagament ni una conciliació bancària.
+          </p></z-card-content
+        ></z-card
+      >
+    }
+  } @else if (view() === 'import-upload') {
+    <z-card class="max-w-3xl"
+      ><z-card-header
+        ><h2 class="text-xl font-semibold" i18n>Importa un extracte CSV</h2>
+        <p class="text-sm text-muted-foreground" i18n>
+          Es prepararà una revisió. No es crearà cap despesa en carregar el fitxer.
+        </p></z-card-header
+      ><z-card-content
+        ><form [formGroup]="mapping" (ngSubmit)="upload()" class="space-y-5">
+          <ng-container [ngTemplateOutlet]="lookupControls" />
+          <z-field
+            ><label z-field-label for="statement-account" i18n>Compte</label
+            ><select z-native-select id="statement-account" formControlName="accountId" required>
+              <option value="" i18n>Selecciona un compte</option>
+              @for (o of lookupRows(); track o.id) {
+                <option [value]="o.id">{{ o.name }}</option>
+              }
+            </select></z-field
+          >
+          <z-field
+            ><label z-field-label for="statement-file" i18n>Fitxer CSV</label
+            ><input
+              z-input
+              id="statement-file"
+              type="file"
+              accept=".csv,text/csv"
+              (change)="fileChanged($event)"
+            />
+            <p z-field-description i18n>
+              Màxim 2 MiB i 10.000 files. Pots exportar un CSV des d’Excel.
+            </p>
+            @if (selectedFile(); as file) {
+              <p class="break-all text-sm">{{ file.name }}</p>
+            }
+          </z-field>
+          <div class="grid gap-4 sm:grid-cols-3">
+            <z-field
+              ><label z-field-label for="csv-delimiter" i18n>Separador</label
+              ><select z-native-select id="csv-delimiter" formControlName="delimiter">
+                <option value=";" i18n>Punt i coma</option>
+                <option value="," i18n>Coma</option>
+                <option value="&#9;" i18n>Tabulador</option>
+              </select></z-field
+            ><z-field
+              ><label z-field-label for="csv-date-format" i18n>Format de data</label
+              ><select z-native-select id="csv-date-format" formControlName="dateFormat">
+                <option value="dd/MM/yyyy">DD/MM/AAAA</option>
+                <option value="yyyy-MM-dd">AAAA-MM-DD</option>
+                <option value="MM/dd/yyyy">MM/DD/AAAA</option>
+                <option value="dd-MM-yyyy">DD-MM-AAAA</option>
+              </select></z-field
+            ><z-field
+              ><label z-field-label for="csv-decimal" i18n>Separador decimal</label
+              ><select z-native-select id="csv-decimal" formControlName="decimal">
+                <option value="," i18n>Coma</option>
+                <option value="." i18n>Punt</option>
+              </select></z-field
+            >
+          </div>
+          <p class="text-sm text-muted-foreground" i18n>
+            Indica les columnes començant per 1. Deixa buides les opcionals que no existeixin.
+          </p>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <z-field
+              ><label z-field-label for="csv-date-col" i18n>Columna de data</label
+              ><input
+                z-input
+                id="csv-date-col"
+                type="number"
+                min="1"
+                max="100"
+                formControlName="date" /></z-field
+            ><z-field
+              ><label z-field-label for="csv-description-col" i18n>Columna de concepte</label
+              ><input
+                z-input
+                id="csv-description-col"
+                type="number"
+                min="1"
+                max="100"
+                formControlName="description"
+            /></z-field>
+          </div>
+          <z-field
+            ><label z-field-label for="csv-layout" i18n>Com apareixen els imports?</label
+            ><select z-native-select id="csv-layout" formControlName="layout">
+              <option value="signed" i18n>Una columna amb imports positius i negatius</option>
+              <option value="separate" i18n>Columnes separades de càrrec i abonament</option>
+            </select></z-field
+          >
+          @if (mapping.controls.layout.value === 'signed') {
+            <z-field
+              ><label z-field-label for="csv-amount-col" i18n>Columna d’import</label
+              ><input
+                z-input
+                id="csv-amount-col"
+                type="number"
+                min="1"
+                max="100"
+                formControlName="amount" /></z-field
+            ><z-checkbox formControlName="negative" zId="finance-negative"
+              ><span i18n>Les sortides tenen signe negatiu</span></z-checkbox
+            >
+          } @else {
+            <div class="grid gap-4 sm:grid-cols-2">
+              <z-field
+                ><label z-field-label for="csv-debit-col" i18n
+                  >Columna de càrrec (valor positiu)</label
+                ><input
+                  z-input
+                  id="csv-debit-col"
+                  type="number"
+                  min="1"
+                  max="100"
+                  formControlName="debit" /></z-field
+              ><z-field
+                ><label z-field-label for="csv-credit-col" i18n
+                  >Columna d’abonament (valor positiu)</label
+                ><input
+                  z-input
+                  id="csv-credit-col"
+                  type="number"
+                  min="1"
+                  max="100"
+                  formControlName="credit"
+              /></z-field>
+            </div>
+          }
+          <div class="grid gap-4 sm:grid-cols-3">
+            <z-field
+              ><label z-field-label for="csv-reference-col" i18n>Referència (opcional)</label
+              ><input
+                z-input
+                id="csv-reference-col"
+                type="number"
+                min="1"
+                max="100"
+                formControlName="reference" /></z-field
+            ><z-field
+              ><label z-field-label for="csv-value-date-col" i18n>Data valor (opcional)</label
+              ><input
+                z-input
+                id="csv-value-date-col"
+                type="number"
+                min="1"
+                max="100"
+                formControlName="valueDate" /></z-field
+            ><z-field
+              ><label z-field-label for="csv-currency-col" i18n>Moneda (opcional)</label
+              ><input
+                z-input
+                id="csv-currency-col"
+                type="number"
+                min="1"
+                max="100"
+                formControlName="currency"
+            /></z-field>
+          </div>
+          <z-checkbox formControlName="header" zId="finance-header"
+            ><span i18n>La primera fila és la capçalera</span></z-checkbox
+          ><z-checkbox formControlName="eur" zId="finance-eur"
+            ><span i18n>Confirmo que els imports estan expressats en EUR</span></z-checkbox
+          >
+          <div class="flex flex-wrap gap-2">
+            <button
+              z-button
+              type="submit"
+              [zDisabled]="busy() || mapping.invalid || !selectedFile() || lookupLoading()"
+              i18n
+            >
+              Prepara la revisió</button
+            ><button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="back('imports')"
+              i18n
+            >
+              Cancel·la
+            </button>
+          </div>
+        </form></z-card-content
+      ></z-card
+    >
+  } @else if (view() === 'import-review' && panel()) {
+    @if (row(); as item) {
+      <z-card class="max-w-3xl"
+        ><z-card-header
+          ><div class="flex flex-wrap justify-between gap-3">
+            <h2 class="text-xl font-semibold">
+              <span i18n>Revisa la fila</span> {{ item.rowNumber }}
+            </h2>
+            <button
+              z-button
+              zType="outline"
+              type="button"
+              (click)="back('import-review', record())"
+              i18n
+            >
+              Torna a l’extracte
+            </button>
+          </div>
+          <p class="break-words text-sm text-muted-foreground">
+            {{ item.description }}
+          </p></z-card-header
+        ><z-card-content class="space-y-5">
+          <div class="flex flex-wrap gap-3">
+            <span class="break-all text-xl font-semibold"
+              >{{
+                item.amount === null || item.errors.includes('statement.currency.invalid')
+                  ? '—'
+                  : amount(item.amount)
+              }}
+              EUR</span
+            ><span>{{ item.date | civilDate }}</span
+            ><z-badge zType="outline">{{ status(item.status) }}</z-badge>
+          </div>
+          @if (item.reference) {
+            <p class="break-all text-sm"><span i18n>Referència:</span> {{ item.reference }}</p>
+          }
+          @if (item.valueDate) {
+            <p class="text-sm"><span i18n>Data valor:</span> {{ item.valueDate | civilDate }}</p>
+          }
+          @if (item.errors.length) {
+            <ul class="list-inside list-disc text-sm text-destructive">
+              @for (code of item.errors; track code) {
+                <li>{{ error(code) }}</li>
+              }
+            </ul>
+          }
+          @if (item.status !== 'Pending') {
+            @if (item.expenseId) {
+              <p class="text-sm" i18n>
+                La despesa ja està registrada. Aquest vincle no marca cap pagament ni concilia
+                imports.
+              </p>
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                (click)="go('expense-view', item.expenseId)"
+                i18n
+              >
+                Visualitza la despesa
+              </button>
+            }
+            @if (item.note) {
+              <p class="break-words text-sm">{{ item.note }}</p>
+            }
+          } @else {
+            @if (item.possibleMatch) {
+              <z-alert
+                zDescription="Hi ha possibles coincidències. Compara import, data i concepte abans de crear una despesa nova."
+                i18n-zDescription
+              />
+            }
+            @if (item.candidates.length) {
+              <section class="space-y-2">
+                <h3 class="font-semibold" i18n>Despeses amb el mateix import</h3>
+                <ul class="divide-y rounded-lg border px-3">
+                  @for (c of item.candidates; track c.id) {
+                    <li class="flex justify-between gap-2 py-3">
+                      <div class="min-w-0">
+                        <p class="break-words text-sm font-medium">{{ c.description }}</p>
+                        <p class="text-xs text-muted-foreground">
+                          {{ c.date | civilDate }} · {{ amount(c.amount) }} EUR ·
+                          {{ c.categoryName }}
+                        </p>
+                      </div>
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="icon"
+                        type="button"
+                        aria-label="Visualitza la despesa candidata"
+                        i18n-aria-label
+                        title="Visualitza la despesa candidata"
+                        i18n-title
+                        (click)="go('expense-view', c.id)"
+                      >
+                        <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+            @if (item.similarRows.length) {
+              <p class="text-sm text-muted-foreground" i18n>
+                Hi ha files del mateix compte amb data, import, concepte i referència iguals. Poden
+                ser reimportacions o càrrecs legítims repetits.
+              </p>
+            }
+            @if (item.moreCandidates) {
+              <p class="text-sm text-muted-foreground" i18n>
+                Hi ha més coincidències. Utilitza la cerca per trobar la despesa correcta.
+              </p>
+            }
+            <form [formGroup]="reviewForm" (ngSubmit)="confirm()" class="space-y-4">
+              <z-field
+                ><label z-field-label for="statement-action" i18n
+                  >Què vols fer amb aquesta fila?</label
+                ><select
+                  z-native-select
+                  id="statement-action"
+                  formControlName="action"
+                  (change)="actionChanged()"
+                >
+                  <option value="" i18n>Deixa pendent de revisar</option>
+                  @if (canCreateRow()) {
+                    <option value="Create" i18n>Crea una despesa</option>
+                    <option value="Link" i18n>Vincula una despesa existent</option>
+                  }
+                  <option value="Ignore" i18n>Ignora aquesta fila</option>
+                </select></z-field
+              >
+              @if (
+                reviewForm.controls.action.value === 'Create' ||
+                reviewForm.controls.action.value === 'Link'
+              ) {
+                <ng-container [ngTemplateOutlet]="lookupControls" />
+                @if (reviewForm.controls.action.value === 'Create') {
+                  <z-field
+                    ><label z-field-label for="review-category" i18n
+                      >Categoria de la nova despesa</label
+                    ><select z-native-select id="review-category" formControlName="categoryId">
+                      <option value="" i18n>Selecciona una categoria</option>
+                      @for (o of lookupRows(); track o.id) {
+                        <option [value]="o.id">{{ o.name }}</option>
+                      }
+                    </select></z-field
+                  >
+                  @if (item.possibleMatch) {
+                    <z-checkbox formControlName="acknowledge" zId="finance-acknowledge"
+                      ><span i18n
+                        >He revisat les coincidències i confirmo que cal crear una despesa
+                        nova</span
+                      ></z-checkbox
+                    >
+                  }
+                } @else {
+                  <z-field
+                    ><label z-field-label for="review-expense" i18n>Despesa existent</label
+                    ><select z-native-select id="review-expense" formControlName="expenseId">
+                      <option value="" i18n>Selecciona una despesa</option>
+                      @for (o of lookupRows(); track o.id) {
+                        <option [value]="o.id">{{ o.name }}</option>
+                      }
+                    </select></z-field
+                  >
+                  <p class="text-sm text-muted-foreground" i18n>
+                    Vincular associa la fila amb la despesa. No en crea una altra ni marca cap
+                    pagament.
+                  </p>
+                }
+              }
+              <z-field
+                ><label z-field-label for="review-note" i18n>Nota de revisió (opcional)</label
+                ><textarea
+                  z-textarea
+                  id="review-note"
+                  formControlName="note"
+                  maxlength="1000"
+                ></textarea>
+              </z-field>
+              <div class="flex flex-wrap gap-2">
+                <button
+                  z-button
+                  type="submit"
+                  [zDisabled]="busy() || reviewInvalid() || lookupLoading()"
+                  i18n
+                >
+                  Confirma aquesta acció</button
+                ><button
+                  z-button
+                  zType="outline"
+                  type="button"
+                  [zDisabled]="busy()"
+                  (click)="back('import-review', record())"
+                  i18n
+                >
+                  Deixa pendent i torna
+                </button>
+              </div>
+            </form>
+          }
+        </z-card-content></z-card
+      >
+    }
+  } @else {
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      @if (view() === 'list') {
+        <button z-button type="button" (click)="go('expense-create')" i18n>
+          Registra una despesa
+        </button>
+      }
+      @if (view() === 'accounts') {
+        <button z-button type="button" (click)="go('account-create')" i18n>
+          Afegeix un compte
+        </button>
+      }
+      @if (view() === 'imports') {
+        <button z-button type="button" (click)="go('import-upload')" i18n>
+          Importa un extracte
+        </button>
+      }
+      @if (view() === 'import-review') {
+        <div>
+          <h2 class="font-semibold">{{ batch()?.accountName }}</h2>
+          <p class="text-sm text-muted-foreground" i18n>
+            Revisa les files abans d’incorporar cap despesa.
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button z-button zType="outline" type="button" (click)="go('import-upload')" i18n>
+            Revisa les columnes</button
+          ><button z-button zType="outline" type="button" (click)="back('imports')" i18n>
+            Torna als extractes
+          </button>
+        </div>
+      }
+    </header>
+    <z-card
+      ><z-card-content>
+        @if (view() === 'list' || view() === 'accounts') {
+          <form
+            [formGroup]="searchForm"
+            (ngSubmit)="applySearch()"
+            role="search"
+            class="mb-4 flex items-end gap-2"
+          >
+            <z-field class="min-w-0 flex-1"
+              ><label z-field-label for="finance-search" i18n>Cerca</label
+              ><input
+                z-input
+                id="finance-search"
+                type="search"
+                formControlName="search"
+                maxlength="100" /></z-field
+            ><button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>
+              Cerca
+            </button>
+          </form>
+        }
+        @if (loading()) {
+          <p role="status" class="py-4 text-sm text-muted-foreground" i18n>Carregant…</p>
+        }
+        <div
+          class="w-full max-w-full overflow-x-auto rounded-lg border"
+          role="region"
+          tabindex="0"
+          aria-label="Taula de despeses i extractes"
+          i18n-aria-label
+          [attr.aria-busy]="loading()"
+        >
+          <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+            <caption class="sr-only" i18n>
+              Registre de despeses, comptes o files d’extracte
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                @if (view() === 'list') {
+                  <th z-table-head i18n>Data</th>
+                  <th z-table-head i18n>Concepte</th>
+                  <th z-table-head i18n>Categoria</th>
+                  <th z-table-head class="text-right" i18n>Import (EUR)</th>
+                }
+                @if (view() === 'accounts') {
+                  <th z-table-head i18n>Nom</th>
+                  <th z-table-head i18n>Moneda</th>
+                }
+                @if (view() === 'imports') {
+                  <th z-table-head i18n>Data d’importació</th>
+                  <th z-table-head i18n>Compte</th>
+                  <th z-table-head i18n>Files</th>
+                  <th z-table-head i18n>Pendents</th>
+                }
+                @if (view() === 'import-review') {
+                  <th z-table-head i18n>Fila</th>
+                  <th z-table-head i18n>Data</th>
+                  <th z-table-head i18n>Concepte</th>
+                  <th z-table-head i18n>Import (EUR)</th>
+                  <th z-table-head i18n>Estat</th>
+                }
+                <th z-table-head>
+                  <div class="flex items-center justify-end gap-2">
+                    <span i18n>Opcions</span
+                    ><app-list-controls
+                      [options]="sortOptions()"
+                      [sorting]="view() === 'list' || view() === 'accounts'"
+                      [sortBy]="table.sortBy()"
+                      [descending]="table.descending()"
+                      [density]="table.preferences.tableDensity()"
+                      [disabled]="loading() || busy()"
+                      (sortChange)="sort($event, false)"
+                      (directionChange)="sort(table.sortBy(), $event)"
+                      (densityChange)="table.preferences.setTableDensity($event)"
+                    />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @if (view() === 'list') {
+                @for (e of expenses(); track e.id) {
+                  <tr z-table-row>
+                    <td z-table-cell class="whitespace-nowrap">{{ e.date | civilDate }}</td>
+                    <td z-table-cell class="max-w-sm whitespace-normal break-words font-medium">
+                      {{ e.description }}
+                    </td>
+                    <td z-table-cell>{{ e.categoryName }}</td>
+                    <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
+                      {{ amount(e.amount) }}
+                    </td>
+                    <td z-table-cell class="text-right">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="icon"
+                        type="button"
+                        aria-label="Visualitza la despesa"
+                        i18n-aria-label
+                        title="Visualitza la despesa"
+                        i18n-title
+                        (click)="go('expense-view', e.id)"
+                      >
+                        <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                }
+              }
+              @if (view() === 'accounts') {
+                @for (a of accounts(); track a.id) {
+                  <tr z-table-row>
+                    <td z-table-cell class="font-medium">{{ a.name }}</td>
+                    <td z-table-cell>{{ a.currency }}</td>
+                    <td z-table-cell></td>
+                  </tr>
+                }
+              }
+              @if (view() === 'imports') {
+                @for (b of batches(); track b.id) {
+                  <tr z-table-row>
+                    <td z-table-cell>{{ instant(b.createdAt) }}</td>
+                    <td z-table-cell>{{ b.accountName }}</td>
+                    <td z-table-cell>{{ b.rowCount }}</td>
+                    <td z-table-cell>{{ b.pendingCount }}</td>
+                    <td z-table-cell class="text-right">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="icon"
+                        type="button"
+                        aria-label="Revisa l’extracte"
+                        i18n-aria-label
+                        title="Revisa l’extracte"
+                        i18n-title
+                        (click)="go('import-review', b.id)"
+                      >
+                        <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                }
+              }
+              @if (view() === 'import-review') {
+                @for (r of rows(); track r.id) {
+                  <tr z-table-row>
+                    <td z-table-cell>{{ r.rowNumber }}</td>
+                    <td z-table-cell class="whitespace-nowrap">{{ r.date | civilDate }}</td>
+                    <td z-table-cell class="max-w-sm whitespace-normal break-words">
+                      {{ r.description }}
+                    </td>
+                    <td z-table-cell class="whitespace-nowrap tabular-nums">
+                      {{
+                        r.amount === null || r.errors.includes('statement.currency.invalid')
+                          ? '—'
+                          : amount(r.amount)
+                      }}
+                    </td>
+                    <td z-table-cell>
+                      <z-badge zType="outline">{{ status(r.status) }}</z-badge>
+                      @if (r.errors.length) {
+                        <span class="ml-2 text-xs text-destructive" i18n>Revisa els errors</span>
+                      } @else if (r.status === 'Pending' && r.possibleMatch) {
+                        <span class="ml-2 text-xs text-muted-foreground" i18n
+                          >Possible coincidència</span
+                        >
+                      }
+                    </td>
+                    <td z-table-cell class="text-right">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="icon"
+                        type="button"
+                        aria-label="Revisa la fila"
+                        i18n-aria-label
+                        title="Revisa la fila"
+                        i18n-title
+                        (click)="openRow(r)"
+                      >
+                        <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                      </button>
+                    </td>
+                  </tr>
+                }
+              }
+              @if (!loading() && !count()) {
+                <tr z-table-row>
+                  <td
+                    z-table-cell
+                    [attr.colspan]="view() === 'accounts' ? 3 : view() === 'import-review' ? 6 : 5"
+                    class="h-28 text-center text-muted-foreground"
+                    i18n
+                  >
+                    Encara no hi ha dades per mostrar.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div></z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="count()"
+          [hasNext]="table.hasNext()"
+          [disabled]="loading() || busy()"
+          (refresh)="reload()"
+          (pageChange)="pageTo($event)"
+          (sizeChange)="resize($event)" /></z-card-footer
+    ></z-card>
+  }
+  @if (loading() && (view() === 'expense-view' || (view() === 'import-review' && panel()))) {
+    <p role="status" class="py-5 text-sm text-muted-foreground" i18n>Carregant…</p>
+  }
+</div>
+<ng-template #lookupControls
+  ><div class="space-y-2 rounded-lg border p-3">
+    <div [formGroup]="lookupForm" class="flex flex-wrap items-end gap-2">
+      <z-field class="min-w-0 flex-1"
+        ><label z-field-label for="finance-lookup" i18n>Cerca a les opcions</label
+        ><input z-input id="finance-lookup" formControlName="search" maxlength="100" /></z-field
+      ><button
+        z-button
+        zType="outline"
+        zSize="sm"
+        type="button"
+        [zDisabled]="lookupLoading()"
+        (click)="lookup(lookupKind())"
+        i18n
+      >
+        Cerca
+      </button>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <button
+        z-button
+        zType="ghost"
+        zSize="sm"
+        type="button"
+        [zDisabled]="lookupLoading() || lookupPage() === 1"
+        (click)="lookup(lookupKind(), lookupPage() - 1)"
+        i18n
+      >
+        Anterior</button
+      ><span><span i18n>Pàgina</span> {{ lookupPage() }}</span
+      ><button
+        z-button
+        zType="ghost"
+        zSize="sm"
+        type="button"
+        [zDisabled]="lookupLoading() || !lookupNext()"
+        (click)="lookup(lookupKind(), lookupPage() + 1)"
+        i18n
+      >
+        Següent
+      </button>
+      @if (lookupLoading()) {
+        <span role="status" i18n>Carregant opcions…</span>
+      }
+    </div>
+  </div></ng-template
+>
