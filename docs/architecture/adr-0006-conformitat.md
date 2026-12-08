@@ -217,3 +217,13 @@ compte verificats abans de llegir; validació monetària EUR/2 i autorització
 final de persistència preservades. Lectura limitada/cancel·lable, sense cap
 resolució externa ni execució de fórmules. Selecció de full explícita; inspecció
 sense escriptures i reimportació idempotent diferenciada per format/full.
+
+## Consulta i CSV de despeses
+
+ADR 0020: servei BaseLogic i ports de lectura/CSV a Application, adaptadors
+BaseRepository i format de fitxer a Infrastructure; controlador BaseController.
+Sense escriptures ni modificacions de Domain. Revalidació de rol local i
+CommunityId, filtres comuns i instantània RepeatableRead per total/files.
+SUM numeric convertit a text al servidor i import textual a Angular/CSV.
+Exportació acotada sense truncament, contingut segur per a fulls de càlcul,
+no-store i descarte de descàrregues d'un context anterior.

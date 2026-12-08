@@ -5,11 +5,28 @@
       zType="outline"
       type="button"
       (click)="go('list')"
-      [class.bg-accent]="view() === 'list' || view().startsWith('expense-')"
-      [attr.aria-current]="view() === 'list' || view().startsWith('expense-') ? 'page' : null"
+      [class.bg-accent]="
+        view() === 'list' || (view().startsWith('expense-') && view() !== 'expense-report')
+      "
+      [attr.aria-current]="
+        view() === 'list' || (view().startsWith('expense-') && view() !== 'expense-report')
+          ? 'page'
+          : null
+      "
       i18n
     >
       Registre
+    </button>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="go('expense-report')"
+      [class.bg-accent]="view() === 'expense-report'"
+      [attr.aria-current]="view() === 'expense-report' ? 'page' : null"
+      i18n
+    >
+      Resum
     </button>
     <button
       z-button
@@ -48,7 +65,17 @@
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
-  @if (categoriesView()) {
+  @defer (when view() === 'expense-report') {
+    <div [class.hidden]="view() !== 'expense-report'">
+      <app-expense-report
+        [communityId]="communityId()"
+        [active]="view() === 'expense-report'"
+        (viewExpense)="go('expense-view', $event)"
+      />
+    </div>
+  }
+  @if (view() === 'expense-report') {
+  } @else if (categoriesView()) {
     @defer (on immediate) {
       <app-expense-categories [communityId]="communityId()" [timeZone]="timeZone()" />
     }

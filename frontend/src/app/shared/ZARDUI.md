@@ -120,3 +120,11 @@ oficials existents per al fitxer CSV/XLSX i la selecció de full. No s'incorpore
 controls o paquets nous. Tria obligatòria, estat de lectura accessible, errors
 per fila i confirmació EUR. Vistes renderitzades a 390/1440 px, sense
 desbordament de pàgina; la taula conserva el desplaçament horitzontal local.
+
+### Resum i exportació de despeses
+
+ExpenseReport reutilitza Field/Input/Button/Alert/Card/Table oficials i els
+controls compartits de llista/paginació. No s'afegeixen components ni paquets.
+Taula també en mòbil, menú al darrer th, refresh al peu i icones Eye/Download
+amb nom accessible. Formulari de filtres separat de les altes i errors de
+període accessibles. Vista amb defer, conservada en memòria durant el detall.

@@ -50,6 +50,13 @@ aplicació explícita i nova confirmació EUR per fitxer. Excel requereix triar 
 full i valida dates/imports sense arrodoniment; les fórmules queden marcades
 per revisar. Rectificacions i conciliació monetària continuen pendents. Els comptes actuals són etiquetes en EUR, sense IBAN ni saldo.
 
+## Consulta de despeses registrades
+
+Resum per període i concepte amb total exacte del conjunt filtrat, ordenació,
+paginació i exportació CSV de fins a 5.000 registres (ADR 0020). Administració
+local, sense canvis al registre. La consulta no incorpora regles de pagament,
+repartiment o conciliació. Dates inclusives i imports exactes en EUR.
+
 ## SEPA
 Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presentació manual al banc → conciliació i devolucions. Inicialment no cal connexió bancària directa.
 - Mandat: referència, creditor, deutor, IBAN, data de signatura, esquema, estat, document acreditatiu i historial.

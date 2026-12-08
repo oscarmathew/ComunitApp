@@ -34,7 +34,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
 - [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 
-- [ ] Tauler econòmic i exportacions; auditoria i rectificacions.
+- [x] Consulta de despeses per període/concepte, total exacte i exportació CSV acotada.
+- [ ] Tauler econòmic global, altres exportacions i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
 
 ## Fase 3 — Remeses
@@ -507,3 +508,24 @@ sense canvis pendents. 665 missatges i18n. Bundle inicial 511,19 kB amb avís
 sobre 500 kB, sense canviar pressupostos. Chromium amb llibre openpyxl fictici,
 tria de full, errors per fila, confirmació expressa, reimportació, diferents
 fulls, recàrrega i mòbil; cap despesa automàtica ni errors JavaScript.
+
+## Consulta i exportació de despeses · 8 de desembre de 2026
+
+ADR 0020 implementat: consulta de només lectura amb dates inclusives/cerca,
+total i recompte del conjunt complet, taula paginada/ordenada i CSV amb els
+mateixos filtres. Total SUM numeric materialitzat com a text, sense overflow
+.NET ni conversió a Number en Angular. Lectura coherent RepeatableRead.
+
+Ports específics, BaseLogic/BaseRepository/BaseController, administració local
+i filtres de tenant al servidor. Exportació màxima 5.000 registres, sense
+truncament silenciós; camps escapats i protecció de fórmules de full de càlcul.
+Pestanya Resum amb ZardUI, retorn de detall conservant filtres en memòria i
+neteja en canviar de comunitat. Sense migració, dependències ni canvis econòmics.
+
+Validació: 96 proves Application, 94 API/arquitectura/PostgreSQL i 74 Angular
+(264). Model EF sense canvis pendents. Build correcte amb advertiment de bundle
+inicial 512,00 kB davant 500 kB, sense modificar pressupostos; 694 missatges i18n.
+Chromium a 390/1440 px: dates límit, totals globals, paginació/ordre, menú de taula,
+retorn natiu conservant filtres, dates invàlides i recàrrega. CSV descarregat i
+llegit amb un parser independent: 13 files, suma exacta 78.22, dates inclusives,
+cometes/salts preservats i fórmula neutralitzada. Cap error JavaScript.

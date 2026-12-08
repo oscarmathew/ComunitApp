@@ -667,3 +667,42 @@ sense canvis pendents. 665 missatges i18n. Bundle inicial 511,19 kB amb avís
 sobre 500 kB, sense canviar pressupostos. Chromium amb llibre openpyxl fictici,
 tria de full, errors per fila, confirmació expressa, reimportació, diferents
 fulls, recàrrega i mòbil; cap despesa automàtica ni errors JavaScript.
+
+## Resum i CSV de despeses · 8 de desembre de 2026
+
+ADR 0020 implementat. GET /api/communities/{community}/expense-report i /export,
+només administració local. Dates inicial/final inclusives i opcionals, cerca de
+concepte, ordenació i pàgina. Totals i recompte de tot el filtre en instantània
+RepeatableRead; SUM numeric es materialitza com a text per evitar overflow.
+No es modifiquen despeses ni decisions bancàries. Cap migració ni dependència.
+
+ExpenseReportService/BaseLogic amb IExpenseReportReader i IExpenseCsvWriter;
+ExpenseReportReader/BaseRepository i ExpenseCsvWriter a Infrastructure.
+Controlador BaseController només adapta HTTP. Exportació CSV UTF-8 BOM, punt i
+coma, dades escapades, imports exactes de dos decimals, protecció de fórmules,
+GUID d'origen i auditoria UTC. Fins a 5.000 files; si n'hi ha més, error abans de
+generar contingut, mai truncament. No-store, attachment i nosniff.
+
+UI Resum dins de Despeses, component lazy amb defer conservat en memòria quan
+s'obre una despesa. En tornar, recarrega amb filtres/pàgina anteriors. Recàrrega
+completa manté la ruta i neteja filtres (no URL/history/localStorage amb text).
+Canvi de comunitat neteja estat i invalida lectures/descàrregues anteriors.
+Opcions a l'últim th, refresh al peu i icona de descàrrega. Preferències de
+mida/densitat compartides, taula en mòbil amb scroll local.
+
+API de previsualització reiniciada i healthy. Prova Chromium a la comunitat
+fictícia 0cf15e62-0192-4893-874d-af6d384fc862; seed de 14 despeses clarament
+fictícies (13 al període de prova i una fora). El Carrer del Teatre, 8 no s'ha
+modificat i continua sense despeses. Script /tmp/comunitapp-browser-test/report-flow.cjs,
+context a /tmp/comunitapp-report-context.json i CSV a /tmp/comunitapp-expense-report.csv.
+La segona execució del script reutilitza el mateix seed fictici; la primera
+aturada va ser un selector de prova de la mida de pàgina, ja corregit al script.
+Les accions posteriors al seed són exclusivament GET; cap POST/PUT/PATCH/DELETE.
+
+Validació: 96 proves Application, 94 API/arquitectura/PostgreSQL i 74 Angular
+(264). Model EF sense canvis pendents. Build correcte amb advertiment de bundle
+inicial 512,00 kB davant 500 kB, sense modificar pressupostos; 694 missatges i18n.
+Chromium a 390/1440 px: dates límit, totals globals, paginació/ordre, menú de taula,
+retorn natiu conservant filtres, dates invàlides i recàrrega. CSV descarregat i
+llegit amb un parser independent: 13 files, suma exacta 78.22, dates inclusives,
+cometes/salts preservats i fórmula neutralitzada. Cap error JavaScript.

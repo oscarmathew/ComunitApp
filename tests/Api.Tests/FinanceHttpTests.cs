@@ -33,6 +33,14 @@ public sealed class FinanceHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, root + "/expenses", input with { amount = "12.301" })).StatusCode);
         var expenseResponse = await Post(client, root + "/expenses", input); expenseResponse.EnsureSuccessStatusCode(); var expense = (await expenseResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         (await Post(client, root + "/expenses", input)).EnsureSuccessStatusCode(); Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
+        var reportPath = root + "/expense-report?from=2026-12-07&to=2026-12-07&search=Fictional&pageSize=1";
+        var report = await client.GetFromJsonAsync<JsonElement>(reportPath);
+        Assert.Equal("12.30", report.GetProperty("total").GetString()); Assert.Equal(1, report.GetProperty("count").GetInt64());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(root + "/expense-report?from=2026-12-08&to=2026-12-07")).StatusCode);
+        var exported = await client.GetAsync(root + "/expense-report/export?from=2026-12-07&to=2026-12-07&search=Fictional");
+        exported.EnsureSuccessStatusCode(); Assert.Equal("text/csv", exported.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("comunitapp-despeses.csv", exported.Content.Headers.ContentDisposition!.ToString());
+        Assert.True(exported.Headers.CacheControl!.NoStore); Assert.Contains("12,30", await exported.Content.ReadAsStringAsync());
         var accountResponse = await Post(client, root + "/bank-accounts", new { requestId = Guid.NewGuid(), name = "Compte fictici", currency = "EUR" }); accountResponse.EnsureSuccessStatusCode(); var account = (await accountResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         var profilesRoot = root + $"/bank-accounts/{account}/statement-profiles";
         var profileInput = new { requestId = Guid.NewGuid(), name = "Format mensual", mapping = new ComunitApp.Application.Banking.StatementMapping(';', "dd/MM/yyyy", ',', 0, 1, 2) };
@@ -57,7 +65,10 @@ public sealed class FinanceHttpTests
         Assert.Equal(HttpStatusCode.Conflict, (await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Create", categoryId = category, acknowledgePossibleDuplicate = false })).StatusCode);
         var linked = await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Link", expenseId = expense }); linked.EnsureSuccessStatusCode(); Assert.Equal("Linked", (await linked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
-        using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(profilesRoot)).StatusCode);
+        using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(reportPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/expense-report/export")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/expense-report")).StatusCode);
+ Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(profilesRoot)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(profilesRoot + "/" + profileInput.requestId)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, profilesRoot, profileInput)).StatusCode);
  Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/expenses")).StatusCode); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + $"/statements/{batch}/rows")).StatusCode); Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/statements/{batch}")).StatusCode);

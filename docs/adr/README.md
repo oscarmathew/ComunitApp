@@ -28,6 +28,8 @@ Estat vigent revisat el 8 de desembre de 2026.
 
 | [0019 · Importació Excel](0019-importacio-xlsx.md) | Lector OOXML acotat, full explícit i normalització compartida |
 
+| [0020 · Consulta i exportació de despeses](0020-consulta-exportacio-despeses.md) | Període, totals exactes i CSV acotat, només lectura |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

@@ -1,3 +1,4 @@
+import { ExpenseReport } from './expense-report';
 import { StatementImportProfiles } from './statement-import-profiles';
 import { StatementMapping } from './statement-mapping';
 import { ZardCheckboxComponent } from './shared/checkbox';
@@ -78,6 +79,7 @@ interface Choice {
   selector: 'app-expense-workspace',
   imports: [
     NgTemplateOutlet,
+    ExpenseReport,
     StatementImportProfiles,
     ZardCheckboxComponent,
     ReactiveFormsModule,
@@ -298,6 +300,7 @@ export class ExpenseWorkspace {
     }
     const allowed = [
       'list',
+      'expense-report',
       'expense-create',
       'expense-view',
       'accounts',
@@ -350,7 +353,7 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (!this.categoriesView()) void this.reload();
+    } else if (!this.categoriesView() && view !== 'expense-report') void this.reload();
   }
   protected async reload() {
     const request = ++this.request;

@@ -18,6 +18,10 @@ export class SessionService {
     return firstValueFrom(this.http.get<T>(path));
   }
 
+  download(path: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(path, { responseType: 'blob' }));
+  }
+
   communities(page = 1, search = ""): Promise<CommunitySummary[]> {
     return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities', { params: { page, pageSize: 50, search } }));
   }

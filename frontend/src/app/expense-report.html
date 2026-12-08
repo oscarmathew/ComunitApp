@@ -1,0 +1,221 @@
+<div class="space-y-4">
+  <header class="flex items-start justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold" i18n>Resum de despeses</h2>
+      <p class="text-sm text-muted-foreground" i18n>
+        Consulta els imports registrats per període i exporta els resultats.
+      </p>
+    </div>
+    <button
+      z-button
+      zType="outline"
+      zSize="icon"
+      type="button"
+      (click)="download()"
+      [zDisabled]="loading() || downloading() || !report() || filters.dirty"
+      aria-label="Descarrega el CSV"
+      i18n-aria-label
+      title="Descarrega el CSV"
+      i18n-title
+    >
+      <ng-icon name="lucideDownload" size="18" aria-hidden="true" />
+    </button>
+  </header>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  <z-card
+    ><z-card-content>
+      <form [formGroup]="filters" (ngSubmit)="apply()" role="search" class="mb-5 space-y-3">
+        <div class="grid gap-3 sm:grid-cols-2">
+          <z-field
+            ><label z-field-label for="report-from" i18n>Des de</label
+            ><input
+              z-input
+              id="report-from"
+              type="date"
+              formControlName="from"
+              [readOnly]="loading()"
+          /></z-field>
+          <z-field
+            ><label z-field-label for="report-to" i18n>Fins a</label
+            ><input z-input id="report-to" type="date" formControlName="to" [readOnly]="loading()"
+          /></z-field>
+        </div>
+        <z-field
+          ><label z-field-label for="report-search" i18n>Concepte</label
+          ><input
+            z-input
+            id="report-search"
+            type="search"
+            formControlName="search"
+            maxlength="100"
+            [readOnly]="loading()"
+        /></z-field>
+        @if (filters.hasError('period')) {
+          <p class="text-sm text-destructive" role="alert" i18n>
+            La data final ha de ser igual o posterior a la inicial.
+          </p>
+        }
+        <div class="flex flex-wrap gap-2">
+          <button
+            z-button
+            zType="outline"
+            type="submit"
+            [zDisabled]="loading() || filters.invalid"
+            i18n
+          >
+            Aplica els filtres
+          </button>
+          <button
+            z-button
+            zType="ghost"
+            type="button"
+            (click)="clear()"
+            [zDisabled]="loading()"
+            i18n
+          >
+            Neteja els filtres
+          </button>
+        </div>
+        <p class="text-xs text-muted-foreground" i18n>
+          Les dates inclouen el dia inicial i final. Sense dates es consulta tot el registre. El CSV
+          inclou tots els resultats filtrats, fins a 5.000 despeses.
+        </p>
+      </form>
+      @if (report(); as data) {
+        <div
+          class="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-t pt-4"
+          role="status"
+        >
+          <p class="text-sm">
+            <span i18n>Despeses trobades:</span> <strong class="ml-1">{{ data.count }}</strong>
+          </p>
+          <p class="min-w-0 break-all text-xl font-semibold tabular-nums">
+            {{ amount(data.total) }} EUR
+          </p>
+        </div>
+      }
+      @if (loading()) {
+        <p class="py-4 text-sm text-muted-foreground" role="status" i18n>Carregant…</p>
+      }
+      <div
+        class="w-full max-w-full overflow-x-auto rounded-lg border"
+        role="region"
+        tabindex="0"
+        aria-label="Taula del resum de despeses"
+        i18n-aria-label
+        [attr.aria-busy]="loading()"
+      >
+        <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+          <caption class="sr-only" i18n>
+            Despeses registrades del conjunt filtrat
+          </caption>
+          <thead z-table-header>
+            <tr z-table-row>
+              <th z-table-head [attr.aria-sort]="table.ariaSort('date')">
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  [zDisabled]="loading()"
+                  (click)="sort('date')"
+                >
+                  <span i18n>Data</span
+                  ><span aria-hidden="true">{{ table.indicator('date') }}</span>
+                </button>
+              </th>
+              <th z-table-head [attr.aria-sort]="table.ariaSort('description')">
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  [zDisabled]="loading()"
+                  (click)="sort('description')"
+                >
+                  <span i18n>Concepte</span
+                  ><span aria-hidden="true">{{ table.indicator('description') }}</span>
+                </button>
+              </th>
+              <th z-table-head i18n>Categoria</th>
+              <th z-table-head class="text-right" [attr.aria-sort]="table.ariaSort('amount')">
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  [zDisabled]="loading()"
+                  (click)="sort('amount')"
+                >
+                  <span i18n>Import (EUR)</span
+                  ><span aria-hidden="true">{{ table.indicator('amount') }}</span>
+                </button>
+              </th>
+              <th z-table-head>
+                <div class="flex items-center justify-end gap-2">
+                  <span i18n>Opcions</span
+                  ><app-list-controls
+                    [options]="sortOptions"
+                    [sortBy]="table.sortBy()"
+                    [descending]="table.descending()"
+                    [density]="table.preferences.tableDensity()"
+                    [disabled]="loading()"
+                    (sortChange)="sort($event, false)"
+                    (directionChange)="sort(table.sortBy(), $event)"
+                    (densityChange)="table.preferences.setTableDensity($event)"
+                  />
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <tbody z-table-body>
+            @for (row of report()?.rows?.items ?? []; track row.id) {
+              <tr z-table-row>
+                <td z-table-cell class="whitespace-nowrap">{{ row.date | civilDate }}</td>
+                <td z-table-cell class="max-w-sm whitespace-normal break-words font-medium">
+                  {{ row.description }}
+                </td>
+                <td z-table-cell>{{ row.categoryName }}</td>
+                <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
+                  {{ amount(row.amount) }}
+                </td>
+                <td z-table-cell class="text-right">
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="icon"
+                    type="button"
+                    (click)="viewExpense.emit(row.id)"
+                    aria-label="Visualitza la despesa"
+                    i18n-aria-label
+                    title="Visualitza la despesa"
+                    i18n-title
+                  >
+                    <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                  </button>
+                </td>
+              </tr>
+            } @empty {
+              <tr z-table-row [hidden]="loading()">
+                <td z-table-cell colspan="5" class="py-8 text-center text-muted-foreground" i18n>
+                  No s’han trobat despeses amb aquests filtres.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div> </z-card-content
+    ><z-card-footer class="border-t py-4"
+      ><app-table-pager
+        [page]="page()"
+        [pageSize]="table.preferences.tablePageSize()"
+        [count]="report()?.rows?.items?.length ?? 0"
+        [hasNext]="table.hasNext()"
+        [disabled]="loading()"
+        (refresh)="reload()"
+        (pageChange)="pageTo($event)"
+        (sizeChange)="resize($event)" /></z-card-footer
+  ></z-card>
+</div>
