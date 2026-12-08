@@ -44,11 +44,11 @@ valida permisos i PageQuery i delega el criteri al domini. El controlador
 adapta GET /api/communities/{communityId}/coefficient-review. No cal CSRF per GET.
 No es concedeix accés a membres o administradors globals sense rol local.
 
-Finques → Revisa coeficients mostra el resum i una taula ZardUI en totes les
+Configuració de la comunitat → Gestió de coeficients mostra el resum i una taula ZardUI en totes les
 amplades, amb cerca, filtre de pendents, ordenació remota, densitat i paginació
 amb lookahead. Les consultes són limitades; no es carreguen totes les files
 al navegador per sumar-les. El resum no es redueix en filtrar o paginar.
-Configura obre el formulari existent d'una finca en una vista separada; tornar
+Configura obre el formulari del valor seleccionat dins de la gestió comunitària; tornar
 a la revisió recarrega els totals. Un canvi de comunitat descarta respostes antigues.
 
 ## Verificació
@@ -58,3 +58,20 @@ model implícit, conjunt buit i pesos grans. PostgreSQL cobreix aïllament,
 revocació, paginació, filtres independents del resum, canvi de model i suma
 exacta de vuit pesos màxims. HTTP comprova membres/globals, comunitats alienes
 i columnes de sort no permeses. Angular cobreix files, filtres, errors i context.
+
+## Punt únic de configuració
+
+Decisió de l'usuari confirmada el 8 de desembre de 2026: els coeficients es
+configuren exclusivament des de la gestió de coeficients de la comunitat.
+La taula de Finques només té una acció Visualitza. La fitxa de finca mostra
+el coeficient en consulta, amb el model i sense cap formulari o acció per
+modificar-lo. L'edició de dades generals i la gestió de titularitats són accions
+separades dins de la fitxa. Els endpoints per finca continuen sent el contracte
+API del valor individual; això no crea un segon punt d'edició a la UI.
+
+El model continua a Configuració → Model de coeficients (ADR 0011). La gestió
+conjunta agrupa resum, valors i accés als formularis/historials corresponents.
+Les URLs antigues d'edició de coeficient sota Finques es normalitzen a consulta.
+La fitxa només consumeix dades existents: propietat, coeficient i titularitats
+amb paginació limitada i avís de continuació. Incidències i estat de pagaments
+s'incorporaran quan els seus mòduls estiguin implementats; no s'inventa cap estat.

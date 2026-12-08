@@ -168,3 +168,14 @@ la llista. Proves PostgreSQL i HTTP cobreixen ordre, lookahead i filtre de
 comunitats pròpies per a comptes no globals. La creació segueix protegida al
 servidor i no assigna administració local. 168 proves locals correctes.
 Les targetes són botons natius amb focus i activació de teclat/tàctil verificats.
+
+## Navegació per URL i consulta de finques (8 de desembre de 2026)
+
+ADR 0015: Angular Router/Location, estat de navegació sense dades de formulari,
+restauració amb lectures autoritzades, context i respostes antigues descartats.
+Les proves de Router cobreixen historial i entrades directes; shell cobreix
+URL de configuració sense administració local. La fitxa de finca no exposa
+formulari de coeficient ni fa lectures privilegiades sense administració.
+ADR 0013: únic punt UI de configuració a la gestió comunitària; la fitxa és
+consulta. 60 proves Angular correctes i fluxos de navegador en mòbil/escriptori.
+Contractes, aïllament i permisos del backend no modificats. No hi ha migracions.

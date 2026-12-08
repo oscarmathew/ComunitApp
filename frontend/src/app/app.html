@@ -13,7 +13,7 @@
         <a
           href="#main"
           class="flex items-center gap-3 font-semibold tracking-tight"
-          (click)="navigate('overview')"
+          (click)="$event.preventDefault(); navigate('overview')"
         >
           <span
             class="flex size-9 items-center justify-center rounded-lg bg-primary text-primary-foreground"
@@ -324,12 +324,24 @@
             }
           }
           @case ('settings') {
-            @if (communityMode() === 'coefficient-policy' && selectedCommunity()?.canInvite) {
+            @if (communityMode() === 'coefficient-review' && selectedCommunity()?.canInvite) {
+              @defer (on immediate) {
+                <app-coefficient-review
+                  [communityId]="selectedCommunity()!.id"
+                  [timeZone]="selectedCommunity()!.timeZoneId || 'UTC'"
+                  (back)="settingsView('view')"
+                />
+              } @placeholder {
+                <p role="status" i18n>Carregant revisió…</p>
+              }
+            } @else if (
+              communityMode() === 'coefficient-policy' && selectedCommunity()?.canInvite
+            ) {
               @defer (on immediate) {
                 <app-coefficient-policy
                   [communityId]="selectedCommunity()!.id"
                   [timeZone]="selectedCommunity()!.timeZoneId"
-                  (back)="communityMode.set('view')"
+                  (back)="settingsView('view')"
                 />
               } @placeholder {
                 <p role="status" i18n>Carregant configuració…</p>
@@ -341,7 +353,7 @@
                   z-button
                   zType="outline"
                   type="button"
-                  (click)="communityMode.set('view')"
+                  (click)="settingsView('view')"
                   i18n
                 >
                   Torna a configuració
@@ -353,7 +365,7 @@
                   [community]="selectedCommunity()"
                   (saved)="communitySaved($event)"
                   (refreshRequested)="restore()"
-                  (cancelled)="communityMode.set('view')"
+                  (cancelled)="settingsView('view')"
                 />
               </div>
             } @else {
@@ -370,13 +382,22 @@
                 >
                 <z-card-footer class="flex flex-wrap gap-2">
                   @if (selectedCommunity()?.canInvite) {
-                    <button z-button type="button" (click)="communityMode.set('edit')" i18n>
+                    <button z-button type="button" (click)="settingsView('edit')" i18n>
                       Edita la comunitat</button
                     ><button
                       z-button
                       zType="outline"
                       type="button"
-                      (click)="communityMode.set('coefficient-policy')"
+                      (click)="settingsView('coefficient-review')"
+                      i18n
+                    >
+                      Gestió de coeficients
+                    </button>
+                    <button
+                      z-button
+                      zType="outline"
+                      type="button"
+                      (click)="settingsView('coefficient-policy')"
                       i18n
                     >
                       Model de coeficients

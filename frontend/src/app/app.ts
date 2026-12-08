@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { CoefficientReview } from './coefficient-review';
 import { GlobalCommunities } from './global-communities';
 import { ExpenseCategories } from './expense-categories';
 import { CoefficientPolicy } from './coefficient-policy';
@@ -15,6 +16,7 @@ import {
   effect,
   inject,
   signal,
+  untracked,
 } from '@angular/core';
 import { ReactiveFormsModule, FormControl, FormGroup, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -36,11 +38,11 @@ import {
 import { UI_IMPORTS } from './shared/ui-imports';
 import { UiPreferencesStore } from './ui-preferences.store';
 
-type Section =
-  'overview' | 'properties' | 'people' | 'settings' | 'invitations' | 'expenses' | 'communities';
+import { AppNavigation, Section } from './app-navigation';
 
 @Component({
   selector: 'app-root',
+  providers: [AppNavigation],
   imports: [
     ReactiveFormsModule,
     NgIcon,
@@ -50,6 +52,7 @@ type Section =
     Properties,
     People,
     CoefficientPolicy,
+    CoefficientReview,
     ExpenseCategories,
     GlobalCommunities,
   ],
@@ -74,6 +77,7 @@ type Section =
 })
 export class App {
   private readonly session = inject(SessionService);
+  private readonly history = inject(AppNavigation);
   protected readonly canCreateCommunity = signal(false);
   protected readonly communityPage = signal(1);
   protected readonly communities = signal<CommunitySummary[]>([]);
@@ -89,7 +93,7 @@ export class App {
   });
   private readonly preferences = inject(UiPreferencesStore);
   protected readonly selectedCommunity = computed<CommunitySummary | undefined>(() => {
-    const savedId = this.preferences.lastCommunityId();
+    const savedId = this.history.state().community || this.preferences.lastCommunityId();
     return this.communities().find(({ id }) => id === savedId) ?? this.communities()[0];
   });
   protected readonly community = new FormControl(this.selectedCommunity()?.id ?? '', {
@@ -98,7 +102,9 @@ export class App {
   protected readonly communityName = computed(() => this.selectedCommunity()?.name);
   protected readonly menuOpen = signal(false);
   protected readonly activeSection = signal<Section>('overview');
-  protected readonly communityMode = signal<'view' | 'edit' | 'coefficient-policy'>('view');
+  protected readonly communityMode = signal<
+    'view' | 'edit' | 'coefficient-policy' | 'coefficient-review'
+  >('view');
   protected readonly noCommunityLabel = $localize`Sense comunitat assignada`;
   protected readonly administratorLabel = $localize`Administració`;
   protected readonly memberLabel = $localize`Consulta`;
@@ -170,8 +176,10 @@ export class App {
   protected openCommunity(community: CommunitySummary): void {
     if (!this.communities().some((item) => item.id === community.id))
       this.communities.update((items) => [...items, community]);
-    this.community.setValue(community.id);
-    this.navigate('overview');
+    this.preferences.setLastCommunity(community.id);
+    this.community.setValue(community.id, { emitEvent: false });
+    this.history.section('overview', community.id);
+    this.menuOpen.set(false);
   }
 
   protected navigate(section: Section): void {
@@ -179,6 +187,15 @@ export class App {
     this.communityMode.set('view');
     this.activeSection.set(section);
     this.menuOpen.set(false);
+    this.history.section(section, this.selectedCommunity()?.id ?? '');
+  }
+
+  protected settingsView(
+    view: 'view' | 'edit' | 'coefficient-policy' | 'coefficient-review',
+  ): void {
+    this.communityMode.set(view);
+    if (view === 'view') this.history.up();
+    else this.history.detail(view);
   }
 
   constructor() {
@@ -191,7 +208,38 @@ export class App {
       if (this.communities().some((community) => community.id === id)) {
         this.communityMode.set('view');
         this.preferences.setLastCommunity(id);
+        this.history.section('overview', id);
       }
+    });
+    effect(() => {
+      const route = this.history.state();
+      const signedIn = this.signedIn();
+      const communities = this.communities();
+      const allowedSections = this.navigation();
+      untracked(() => {
+        if (!signedIn) return;
+        if (route.community && communities.some((item) => item.id === route.community))
+          this.preferences.setLastCommunity(route.community);
+        const selected = this.selectedCommunity();
+        if (
+          (route.community && selected?.id !== route.community) ||
+          !allowedSections.some((item) => item.id === route.section)
+        ) {
+          this.history.section('overview', selected?.id ?? '', true);
+          this.activeSection.set('overview');
+          return;
+        }
+        this.activeSection.set(route.section);
+        this.communityMode.set(
+          route.section === 'settings' &&
+            (route.view === 'edit' ||
+              route.view === 'coefficient-policy' ||
+              route.view === 'coefficient-review')
+            ? route.view
+            : 'view',
+        );
+        this.menuOpen.set(false);
+      });
     });
     effect(() => {
       const id = this.selectedCommunity()?.id ?? '';
@@ -206,13 +254,14 @@ export class App {
         this.session.communities(this.communityPage()),
         this.session.capabilities(),
       ]);
-      const savedId = this.preferences.lastCommunityId();
+      const savedId = this.history.state().community || this.preferences.lastCommunityId();
       if (savedId && !communities.some((item) => item.id === savedId)) {
         try {
           const selected = await this.session.get<CommunitySummary>('/api/communities/' + savedId);
           if (selected?.id) communities.push(selected);
         } catch (error) {
-          if (!(error instanceof HttpErrorResponse && error.status === 404)) throw error;
+          if (!(error instanceof HttpErrorResponse && [400, 403, 404].includes(error.status)))
+            throw error;
         }
       }
       this.communities.set(communities);
@@ -240,6 +289,7 @@ export class App {
     this.preferences.setLastCommunity(id);
     await this.restore();
     this.communityMode.set('view');
+    this.history.up();
   }
 
   protected async login(): Promise<void> {
@@ -248,7 +298,6 @@ export class App {
     this.error.set('');
     try {
       await this.session.changeSession('login', this.loginForm.getRawValue());
-      this.activeSection.set('overview');
       this.loginForm.controls.password.reset();
       await this.restore();
     } catch {
@@ -268,6 +317,7 @@ export class App {
       this.communities.set([]);
       this.signedIn.set(false);
       this.menuOpen.set(false);
+      this.history.reset();
     } catch {
       this.error.set($localize`No s'ha pogut tancar la sessió. Torna-ho a provar.`);
     } finally {

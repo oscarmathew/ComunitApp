@@ -338,7 +338,7 @@ Build de producció i 43 proves Angular correctes.
 
 ## Revisió conjunta dels coeficients · 7 de desembre de 2026
 
-Finques → Revisa coeficients mostra model/revisió, total de tota la comunitat
+Configuració de comunitat → Gestió de coeficients mostra model/revisió, total de tota la comunitat
 i finques pendents. Taula ZardUI en totes les amplades amb cerca, filtre de
 pendents, ordenació, densitat i paginació. Configura obre la finca en vista
 separada i tornar actualitza la revisió. No es generen repartiments.
@@ -423,8 +423,7 @@ A petició de l'usuari, s'elimina el bloc redundant «Relació de finques» i
 s'estén el patró a les llistes de gestió: acció principal a la capçalera,
 opcions al menú de tres punts de l'extrem dret i refresh amb icona al peu.
 Cerca visible; ordre/densitat dins del Popover oficial ZardUI. Paginació i
-preferències es conserven. Revisa coeficients queda disponible al menú de
-Finques. Les titularitats i la consulta de finques per persona també són
+preferències es conserven. La gestió de coeficients queda disponible a Configuració de comunitat. Les titularitats i la consulta de finques per persona també són
 taules en totes les amplades. No es modifiquen permisos ni regles de negoci.
 
 Popover i id.directive oficials de ZardUI v1.9.0, amb imports relatius i listener
@@ -460,3 +459,52 @@ capçalera de les set llistes, sorting remot, densitat persistent, refresh,
 focus/Escape i toc exterior. Revisió visual en mòbil i escriptori, sense
 desbordament de pàgina. Les proves de shell verifiquen que els membres sense
 administració local no disposen de l'engranatge.
+
+## Historial del navegador i fitxa de finca · 8 de desembre de 2026
+
+Correcció del botó enrere natiu amb Angular Router (ADR 0015): secció,
+comunitat, detall i panell a la URL. Enrere/endavant i recàrrega recuperen
+les vistes; Torna/Cancel·la reutilitzen l'entrada pare i disposen de fallback
+per a entrades directes. Les dades es rellegeixen al servidor i les URLs no
+concedeixen permisos ni contenen dades de formulari. Cap navegació desa canvis.
+
+Criteri explícit de l'usuari: configuració de coeficients únicament a
+Configuració de la comunitat → Gestió de coeficients (ADR 0013 actualitzat).
+La fila de Finques només té Visualitza. La fitxa mostra dades generals,
+coeficient de només lectura (model inclòs) i titularitats. Accions separades
+per dades generals i gestió de titularitats. Incidències i pagaments resten
+pendents dels seus mòduls; no es mostren estats ficticis ni s'implementen ara.
+Permisos i endpoints del backend preservats; sense migracions.
+
+### Operativa de la previsualització d'aquest entorn
+
+Des del 8 de desembre, web/API/PostgreSQL són contenidors amb restart
+unless-stopped, al socket rootless unix:///run/codex-docker/docker.sock.
+Noms: comunitapp-preview-web, comunitapp-preview-api, comunitapp-postgres-1.
+La BD de prova preservada és comunitapp_browser_b7459a87a7; no reinicialitzar-la
+ni tornar a sembrar dades. Les proves visuals usen comunitats fictícies i no
+modifiquen les dades de la comunitat pilot.
+
+La web Nginx serveix el build de frontend al port 3000 i fa proxy HTTPS a
+l'API. El muntatge readonly apunta al directori frontend estable perquè
+reconstruir dist no deixi una versió antiga del directori muntada. Configuració
+local: /tmp/comunitapp-preview-nginx-main.conf. API al port local 5301; certificats
+locals a /tmp/comunitapp-test.crt i .key. És una configuració de preview,
+no desplegament de producció. GET /health/ready al port 3000 comprova API i BD.
+
+Arrencada si cal:
+
+```sh
+docker -H unix:///run/codex-docker/docker.sock start comunitapp-postgres-1 comunitapp-preview-api comunitapp-preview-web
+```
+ No cal el procés Node temporal antic. Després de
+cada build, recarregar el navegador per utilitzar la nova versió dels assets.
+
+Validació: 60 proves Angular (18 fitxers), build de producció correcte i
+extracció i18n (482 missatges). Bundle inicial de 506,58 kB amb advertiment
+sobre el llindar orientatiu de 500 kB; no s'han ampliat els pressupostos.
+Chromium comprova enrere/endavant natius, recàrrega i entrada directa,
+retorns sense bucles, canvi/restauració de comunitat, titularitats, formularis,
+persones, despeses, alta global i gestió central de coeficients. Validació
+visual en mòbil/escriptori i assert de cap POST/PUT/PATCH/DELETE durant aquests
+recorreguts (excepte el login). No s'han alterat dades de negoci.

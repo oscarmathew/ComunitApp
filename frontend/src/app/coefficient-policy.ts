@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { AppNavigation } from './app-navigation';
 import {
   Component,
   computed,
@@ -42,6 +43,7 @@ export class CoefficientPolicy {
   readonly timeZone = input('UTC');
   readonly back = output<void>();
   private readonly session = inject(SessionService);
+  private readonly navigation = inject(AppNavigation, { optional: true });
   private readonly locale = inject(LOCALE_ID);
   protected readonly clock = computed(() => communityClock(this.locale, this.timeZone()));
   protected readonly state = signal<PolicyState | null>(null);
@@ -77,7 +79,26 @@ export class CoefficientPolicy {
   }
   private path(community = this.communityId()) {
     return `/api/communities/${community}/coefficient-policy`;
+    effect(() => {
+      const route = this.navigation?.state();
+      const community = this.communityId();
+      const state = this.state();
+      untracked(() => {
+        if (
+          !route ||
+          route.section !== 'settings' ||
+          route.community !== community ||
+          route.view !== 'coefficient-policy' ||
+          !state
+        )
+          return;
+        if (route.panel === 'edit' && this.mode() !== 'edit') this.edit();
+        else if (route.panel === 'history' && this.mode() !== 'history') this.showHistory();
+        else if (!route.panel && this.mode() !== 'view') this.cancel();
+      });
+    });
   }
+
   protected formatInstant(value: string) {
     return this.clock().formatter.format(new Date(value));
   }
@@ -116,18 +137,28 @@ export class CoefficientPolicy {
     this.form.reset({ model: state.model, reason: '' });
     this.message.set('');
     this.mode.set('edit');
+    this.navigation?.panel('edit');
   }
+
+  private closePanel(): void {
+    const route = this.navigation?.state();
+    if (route) this.navigation?.up(route.view, route.record);
+  }
+
   protected cancel() {
+    this.closePanel();
     this.mode.set('view');
     this.message.set('');
     this.form.reset({ model: this.state()?.model ?? 'Percentage', reason: '' });
   }
   protected reload() {
+    this.closePanel();
     this.mode.set('view');
     void this.load();
   }
   protected showHistory() {
     this.mode.set('history');
+    this.navigation?.panel('history');
     this.page.set(1);
     this.message.set('');
     void this.loadHistory();
@@ -171,6 +202,7 @@ export class CoefficientPolicy {
       );
       if (community !== this.communityId()) return;
       this.mode.set('view');
+      this.closePanel();
       if (await this.load(community))
         this.message.set($localize`Configuració desada. El canvi queda registrat a l’historial.`);
     } catch (error) {

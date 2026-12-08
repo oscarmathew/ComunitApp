@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { DestroyRef } from '@angular/core';
+import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideCalendarX, lucideFilePenLine } from '@ng-icons/lucide';
 import { communityClock } from './shared/community-clock';
@@ -71,6 +73,8 @@ export class Ownerships {
   readonly timeZone = input('UTC');
   readonly back = output<void>();
   private readonly session = inject(SessionService);
+  private readonly navigation = inject(AppNavigation, { optional: true });
+  private panelRequest = 0;
   private readonly locale = inject(LOCALE_ID);
   private readonly auditClock = computed(() => communityClock(this.locale, this.timeZone()));
   protected readonly auditTimeZone = computed(() => this.auditClock().zone);
@@ -108,6 +112,9 @@ export class Ownerships {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      ++this.panelRequest;
+    });
     effect(() => {
       const community = this.communityId();
       const property = this.propertyId();
@@ -120,6 +127,70 @@ export class Ownerships {
         void this.load(community, property);
       });
     });
+    effect(() => {
+      const route = this.navigation?.state();
+      const community = this.communityId();
+      const property = this.propertyId();
+      untracked(() => {
+        if (route) void this.restorePanel(route, community, property);
+      });
+    });
+  }
+
+  private async restorePanel(
+    route: NavigationState,
+    community: string,
+    property: string,
+  ): Promise<void> {
+    const request = ++this.panelRequest;
+    if (
+      route.section !== 'properties' ||
+      route.community !== community ||
+      route.view !== 'ownerships' ||
+      route.record !== property
+    )
+      return;
+    if (!route.panel) {
+      if (this.mode() !== 'list') this.returnToList();
+      return;
+    }
+    if (route.panel === 'create') {
+      if (this.mode() !== 'create') this.create();
+      return;
+    }
+    if (route.panel === 'history') {
+      if (this.mode() !== 'history') this.history();
+      return;
+    }
+    const [mode, id] = route.panel.split(':');
+    if (!id || !['end', 'correct'].includes(mode)) {
+      this.closePanel();
+      return;
+    }
+    if (this.mode() === mode && (this.ending()?.id === id || this.correcting()?.id === id)) return;
+    try {
+      const row =
+        this.ownerships().find((item) => item.id === id) ??
+        (await this.session.get<OwnershipDetails>(this.path() + '/' + encodeURIComponent(id)));
+      if (
+        request !== this.panelRequest ||
+        community !== this.communityId() ||
+        property !== this.propertyId()
+      )
+        return;
+      if (row.isSuperseded || (mode === 'end' && row.validTo)) {
+        this.closePanel();
+        return;
+      }
+      if (mode === 'end') this.end(row);
+      else this.correct(row);
+    } catch {
+      if (request === this.panelRequest) this.closePanel();
+    }
+  }
+  protected closePanel(): void {
+    this.cancel();
+    this.navigation?.up('ownerships', this.propertyId());
   }
 
   private path(community = this.communityId(), property = this.propertyId()): string {
@@ -182,6 +253,7 @@ export class Ownerships {
     this.cancel();
     this.message.set('');
     this.mode.set('create');
+    this.navigation?.panel('create');
     this.peopleSearch = '';
     this.personSearch.reset();
     this.peoplePage.set(1);
@@ -228,6 +300,7 @@ export class Ownerships {
     this.message.set('');
     this.ending.set(ownership);
     this.mode.set('end');
+    this.navigation?.panel('end:' + ownership.id);
   }
 
   protected cancel(): void {
@@ -267,6 +340,7 @@ export class Ownerships {
     this.cancel();
     this.correcting.set(ownership);
     this.mode.set('correct');
+    this.navigation?.panel('correct:' + ownership.id);
     this.createForm.setValue({
       personId: ownership.personId,
       validFrom: ownership.validFrom,
@@ -285,6 +359,7 @@ export class Ownerships {
   protected history(): void {
     this.cancel();
     this.mode.set('history');
+    this.navigation?.panel('history');
     this.historyPage.set(1);
     void this.loadHistory();
   }
@@ -319,6 +394,7 @@ export class Ownerships {
   }
 
   protected returnToList(): void {
+    this.navigation?.up('ownerships', this.propertyId());
     this.cancel();
     void this.load();
   }
@@ -349,6 +425,7 @@ export class Ownerships {
       else await this.session.post(this.path(), body);
       if (community !== this.communityId() || property !== this.propertyId()) return;
       this.cancel();
+      this.navigation?.up('ownerships', this.propertyId());
       this.page.set(1);
       await this.load();
       this.message.set(
@@ -392,6 +469,7 @@ export class Ownerships {
       );
       if (community !== this.communityId() || property !== this.propertyId()) return;
       this.cancel();
+      this.navigation?.up('ownerships', this.propertyId());
       await this.load();
       this.message.set($localize`Finalització registrada. Es conserva l’històric.`);
     } catch (error) {

@@ -23,7 +23,20 @@ for (const { component, field, record, createLabel, path } of [
     const post = vi.fn().mockResolvedValue(null);
     TestBed.configureTestingModule({
       imports: [component],
-      providers: [{ provide: SessionService, useValue: { get: async () => [record], post } }],
+      providers: [
+        {
+          provide: SessionService,
+          useValue: {
+            get: async (url: string) =>
+              url.includes('/ownerships?')
+                ? { items: [], hasNext: false }
+                : url.endsWith('/coefficient')
+                  ? { value: null, model: 'Percentage', policyVersion: 0 }
+                  : [record],
+            post,
+          },
+        },
+      ],
     });
     await TestBed.compileComponents();
     const fixture = TestBed.createComponent<People | Properties>(component);
@@ -37,7 +50,13 @@ for (const { component, field, record, createLabel, path } of [
       );
     expect(root.querySelector(field)).toBeNull();
     expect(button(createLabel)).toBeDefined();
-    root.querySelector<HTMLButtonElement>('tbody button[aria-label^="Edita"]')!.click();
+    if (path === 'properties') {
+      root
+        .querySelector<HTMLButtonElement>('tbody button[aria-label="Visualitza la finca"]')!
+        .click();
+      await fixture.whenStable();
+      button('Edita les dades de la finca')!.click();
+    } else root.querySelector<HTMLButtonElement>('tbody button[aria-label^="Edita"]')!.click();
     await fixture.whenStable();
     expect(root.querySelector<HTMLInputElement>(field)?.value).toBe(record.name);
     expect(button(createLabel)).toBeUndefined();

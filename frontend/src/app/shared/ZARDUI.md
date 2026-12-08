@@ -86,3 +86,9 @@ NgIcon (18 px), aria-label i title. El disparador d'opcions i l'engranatge
 de configuració utilitzen 20 px. Els controls d'alta i els formularis
 conserven les etiquetes visibles. El shortcut de configuració de la shell
 respecta el permís local canInvite; no apareix al context global.
+
+La fila de Finques només mostra la icona Eye (Visualitza). La fitxa és una
+composició de Card oficials amb dades generals, coeficient en consulta i
+llista limitada de titularitats. La configuració de valors es concentra a
+Configuració de comunitat → Gestió de coeficients. Els botons de retorn i
+les seccions utilitzen Angular Router/Location segons ADR 0015.

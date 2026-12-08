@@ -1,7 +1,8 @@
 /// <reference types="@angular/localize" />
+import { AppNavigation } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideArrowRight } from '@ng-icons/lucide';
-import { Component, inject, output, signal } from '@angular/core';
+import { Component, effect, inject, output, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CommunityForm } from './community-form';
 import { CommunitySummary, SessionService } from './session.service';
@@ -18,6 +19,7 @@ export class GlobalCommunities {
   readonly opened = output<CommunitySummary>();
   readonly changed = output<void>();
   private readonly session = inject(SessionService);
+  private readonly navigation = inject(AppNavigation, { optional: true });
   private request = 0;
   private appliedSearch = '';
   protected readonly table = new TableView();
@@ -31,6 +33,14 @@ export class GlobalCommunities {
   protected readonly sortOptions = [{ value: 'name', label: $localize`Nom` }];
   constructor() {
     void this.load();
+    effect(() => {
+      const route = this.navigation?.state();
+      untracked(() => {
+        if (!route || route.section !== 'communities') return;
+        if (route.view === 'create' && !this.creating()) this.create();
+        else if (route.view !== 'create' && this.creating()) this.cancel();
+      });
+    });
   }
   private async load() {
     const request = ++this.request;
@@ -80,12 +90,15 @@ export class GlobalCommunities {
     this.loading.set(false);
     this.message.set('');
     this.creating.set(true);
+    this.navigation?.detail('create');
   }
   protected cancel() {
+    this.navigation?.up();
     this.creating.set(false);
     void this.load();
   }
   protected saved() {
+    this.navigation?.up();
     this.creating.set(false);
     this.changed.emit();
     this.page.set(1);

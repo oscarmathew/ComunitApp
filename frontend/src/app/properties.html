@@ -1,31 +1,11 @@
-@if (canEdit() && reviewOpen()) {
-  @defer (on immediate) {
-    <app-coefficient-review
-      [communityId]="communityId()"
-      [timeZone]="timeZone()"
-      (back)="reviewOpen.set(false)"
-    />
-  } @placeholder {
-    <p role="status" i18n>Carregant revisió…</p>
-  } @error {
-    <z-alert zDescription="No s’ha pogut carregar la revisió." i18n-zDescription /><button
-      z-button
-      zType="outline"
-      type="button"
-      (click)="reviewOpen.set(false)"
-      i18n
-    >
-      Torna a finques
-    </button>
-  }
-} @else if (canEdit() ? ownershipProperty() : null; as property) {
+@if (canEdit() ? ownershipProperty() : null; as property) {
   @defer (on immediate) {
     <app-ownerships
       [communityId]="communityId()"
       [propertyId]="property.id"
       [propertyName]="property.name"
       [timeZone]="timeZone()"
-      (back)="ownershipProperty.set(null)"
+      (back)="backToList()"
     />
   } @placeholder {
     <p role="status" class="text-sm text-muted-foreground" i18n>Carregant titularitats…</p>
@@ -35,28 +15,26 @@
       zType="outline"
       type="button"
       class="mt-3"
-      (click)="ownershipProperty.set(null)"
+      (click)="backToList()"
       i18n
     >
-      Torna a finques
+      Torna a la fitxa
     </button>
   }
-} @else if (canEdit() ? coefficientProperty() : null; as property) {
+} @else if (detailProperty(); as property) {
   @defer (on immediate) {
-    <app-property-coefficient
+    <app-property-details
       [communityId]="communityId()"
       [propertyId]="property.id"
       [propertyName]="property.name"
-      [timeZone]="timeZone()"
-      (back)="coefficientProperty.set(null)"
+      [kind]="property.kind"
+      [canEdit]="canEdit()"
+      (back)="backToList()"
+      (edit)="edit(property)"
+      (ownerships)="showOwnerships(property)"
     />
   } @placeholder {
-    <p role="status" i18n>Carregant coeficient…</p>
-  } @error {
-    <z-alert zDescription="No s’ha pogut carregar el coeficient." i18n-zDescription />
-    <button z-button zType="outline" type="button" (click)="coefficientProperty.set(null)" i18n>
-      Torna a finques
-    </button>
+    <p role="status" i18n>Carregant detalls…</p>
   }
 } @else {
   <div class="space-y-4">
@@ -71,22 +49,6 @@
         </button>
       }
     </header>
-    <ng-template #propertyActions>
-      @if (canEdit() && !editorOpen()) {
-        <button
-          z-button
-          zType="ghost"
-          zSize="sm"
-          class="w-full justify-start"
-          type="button"
-          [zDisabled]="busy()"
-          (click)="showReview()"
-          i18n
-        >
-          Revisa coeficients
-        </button>
-      }
-    </ng-template>
     <div class="grid items-start gap-6" [class.xl:grid-cols-2]="editorOpen()">
       <z-card class="min-w-0">
         <z-card-content>
@@ -162,7 +124,6 @@
                       <span i18n>Accions</span
                       ><app-list-controls
                         class="shrink-0"
-                        [actions]="propertyActions"
                         [options]="sortOptions"
                         [sortBy]="table.sortBy()"
                         [descending]="table.descending()"
@@ -190,38 +151,13 @@
                           zType="ghost"
                           zSize="icon"
                           type="button"
-                          (click)="showOwnerships(property)"
-                          aria-label="Titularitats"
+                          (click)="showDetails(property)"
+                          aria-label="Visualitza la finca"
                           i18n-aria-label
-                          title="Titularitats"
+                          title="Visualitza la finca"
                           i18n-title
                         >
-                          <ng-icon name="lucideUsers" size="18" aria-hidden="true" /></button
-                        ><button
-                          z-button
-                          zType="ghost"
-                          zSize="icon"
-                          type="button"
-                          (click)="showCoefficient(property)"
-                          [zDisabled]="busy()"
-                          aria-label="Coeficient"
-                          i18n-aria-label
-                          title="Coeficient"
-                          i18n-title
-                        >
-                          <ng-icon name="lucidePercent" size="18" aria-hidden="true" />
-                        </button>
-                        <button
-                          z-button
-                          zType="ghost"
-                          zSize="icon"
-                          type="button"
-                          (click)="edit(property)"
-                          [attr.aria-label]="editLabel + ': ' + property.name"
-                          title="Edita la finca"
-                          i18n-title
-                        >
-                          <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
+                          <ng-icon name="lucideEye" size="18" aria-hidden="true" />
                         </button>
                       </td>
                     } @else {
@@ -309,7 +245,7 @@
                     zType="outline"
                     type="button"
                     [zDisabled]="busy()"
-                    (click)="reset()"
+                    (click)="backToList()"
                     i18n
                   >
                     Cancel·la

@@ -126,7 +126,7 @@ desplaçament horitzontal local quan calgui; no tenen una vista alternativa de t
 
 ## Revisió conjunta dels coeficients · 7 de desembre de 2026
 
-Finques → Revisa coeficients mostra model/revisió, total de tota la comunitat
+Configuració de comunitat → Gestió de coeficients mostra model/revisió, total de tota la comunitat
 i finques pendents. Taula ZardUI en totes les amplades amb cerca, filtre de
 pendents, ordenació, densitat i paginació. Configura obre la finca en vista
 separada i tornar actualitza la revisió. No es generen repartiments.
@@ -157,8 +157,7 @@ A petició de l'usuari, s'elimina el bloc redundant «Relació de finques» i
 s'estén el patró a les llistes de gestió: acció principal a la capçalera,
 opcions al menú de tres punts de l'extrem dret i refresh amb icona al peu.
 Cerca visible; ordre/densitat dins del Popover oficial ZardUI. Paginació i
-preferències es conserven. Revisa coeficients queda disponible al menú de
-Finques. Les titularitats i la consulta de finques per persona també són
+preferències es conserven. La gestió de coeficients queda disponible a Configuració de comunitat. Les titularitats i la consulta de finques per persona també són
 taules en totes les amplades. No es modifiquen permisos ni regles de negoci.
 
 Popover i id.directive oficials de ZardUI v1.9.0, amb imports relatius i listener
@@ -176,3 +175,19 @@ title. Les accions primàries d'alta conserven text. Els tres punts verticals
 es mouen de la barra superior a l'extrem dret de la capçalera de la taula;
 el refresh es manté al peu. La capçalera es conserva durant les recàrregues
 per mantenir menú i focus. Sense canvis de backend, permisos ni migracions.
+
+## Historial del navegador i fitxa de finca · 8 de desembre de 2026
+
+Correcció del botó enrere natiu amb Angular Router (ADR 0015): secció,
+comunitat, detall i panell a la URL. Enrere/endavant i recàrrega recuperen
+les vistes; Torna/Cancel·la reutilitzen l'entrada pare i disposen de fallback
+per a entrades directes. Les dades es rellegeixen al servidor i les URLs no
+concedeixen permisos ni contenen dades de formulari. Cap navegació desa canvis.
+
+Criteri explícit de l'usuari: configuració de coeficients únicament a
+Configuració de la comunitat → Gestió de coeficients (ADR 0013 actualitzat).
+La fila de Finques només té Visualitza. La fitxa mostra dades generals,
+coeficient de només lectura (model inclòs) i titularitats. Accions separades
+per dades generals i gestió de titularitats. Incidències i pagaments resten
+pendents dels seus mòduls; no es mostren estats ficticis ni s'implementen ara.
+Permisos i endpoints del backend preservats; sense migracions.

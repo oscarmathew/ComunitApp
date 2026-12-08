@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { DestroyRef } from '@angular/core';
+import { AppNavigation } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideSlidersHorizontal } from '@ng-icons/lucide';
 import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
@@ -34,6 +36,8 @@ export class CoefficientReview {
   readonly timeZone = input('UTC');
   readonly back = output<void>();
   private readonly session = inject(SessionService);
+  private readonly navigation = inject(AppNavigation, { optional: true });
+  private selectionRequest = 0;
   private request = 0;
   private appliedSearch = '';
   private pendingOnly = false;
@@ -55,6 +59,9 @@ export class CoefficientReview {
   protected readonly residential = $localize`Habitatge`;
   protected readonly commercial = $localize`Local`;
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      ++this.selectionRequest;
+    });
     effect(() => {
       const community = this.communityId();
       untracked(() => {
@@ -68,7 +75,39 @@ export class CoefficientReview {
         void this.load(community);
       });
     });
+    effect(() => {
+      const route = this.navigation?.state();
+      const community = this.communityId();
+      untracked(() => {
+        const request = ++this.selectionRequest;
+        if (
+          !route ||
+          route.section !== 'settings' ||
+          route.community !== community ||
+          route.view !== 'coefficient-review'
+        )
+          return;
+        if (!route.record) {
+          if (this.selected()) this.closeEditor();
+          return;
+        }
+        if (this.selected()?.id === route.record) return;
+        void this.session
+          .get<ReviewRow>(
+            `/api/communities/${community}/properties/${encodeURIComponent(route.record)}`,
+          )
+          .then((row) => {
+            if (request === this.selectionRequest && community === this.communityId())
+              this.selected.set(row);
+          })
+          .catch(() => {
+            if (request === this.selectionRequest)
+              this.navigation?.detail('coefficient-review', '', true);
+          });
+      });
+    });
   }
+
   protected display(value: string) {
     return value.replace('.', ',');
   }
@@ -135,8 +174,10 @@ export class CoefficientReview {
   }
   protected edit(row: ReviewRow) {
     this.selected.set(row);
+    this.navigation?.detail('coefficient-review', row.id);
   }
   protected closeEditor() {
+    this.navigation?.up('coefficient-review');
     this.selected.set(null);
     void this.load();
   }

@@ -4,7 +4,7 @@
       [communityId]="communityId()"
       [personId]="person.id"
       [personName]="person.name"
-      (back)="selectedPerson.set(null)"
+      (back)="backToList()"
     />
   } @placeholder {
     <p role="status" i18n>Carregant finques…</p>
@@ -12,14 +12,7 @@
     <z-alert
       zDescription="No s’han pogut carregar les finques de la persona."
       i18n-zDescription
-    /><button
-      z-button
-      zType="outline"
-      type="button"
-      class="mt-3"
-      (click)="selectedPerson.set(null)"
-      i18n
-    >
+    /><button z-button zType="outline" type="button" class="mt-3" (click)="backToList()" i18n>
       Torna a persones
     </button>
   }
@@ -247,7 +240,7 @@
                     zType="outline"
                     type="button"
                     [zDisabled]="busy()"
-                    (click)="reset()"
+                    (click)="backToList()"
                     i18n
                   >
                     Cancel·la

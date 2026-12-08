@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { DestroyRef } from '@angular/core';
+import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideHistory, lucidePencil } from '@ng-icons/lucide';
 import { NgTemplateOutlet } from '@angular/common';
@@ -40,6 +42,8 @@ export class ExpenseCategories {
   readonly communityId = input.required<string>();
   readonly timeZone = input('UTC');
   private readonly session = inject(SessionService);
+  private readonly navigation = inject(AppNavigation, { optional: true });
+  private routeRequest = 0;
   private readonly locale = inject(LOCALE_ID);
   private request = 0;
   protected appliedSearch = '';
@@ -75,6 +79,9 @@ export class ExpenseCategories {
     }),
   });
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      ++this.routeRequest;
+    });
     effect(() => {
       const community = this.communityId();
       untracked(() => {
@@ -89,7 +96,52 @@ export class ExpenseCategories {
         void this.load(community);
       });
     });
+    effect(() => {
+      const route = this.navigation?.state();
+      const community = this.communityId();
+      untracked(() => {
+        if (route) void this.restoreView(route, community);
+      });
+    });
   }
+
+  private async restoreView(route: NavigationState, community: string): Promise<void> {
+    const request = ++this.routeRequest;
+    if (route.section !== 'expenses' || route.community !== community) return;
+    if (route.view === 'list') {
+      if (this.mode() !== 'list') this.cancel();
+      return;
+    }
+    if (route.view === 'create') {
+      if (this.mode() !== 'create') this.create();
+      return;
+    }
+    if (!['edit', 'history'].includes(route.view) || !route.record) {
+      this.navigation?.detail('list', '', true);
+      return;
+    }
+    if (route.view === 'edit' && this.mode() === 'edit' && this.editing?.id === route.record)
+      return;
+    if (
+      route.view === 'history' &&
+      this.mode() === 'history' &&
+      this.historyCategory()?.id === route.record
+    )
+      return;
+    try {
+      const row =
+        this.categories().find((item) => item.id === route.record) ??
+        (await this.session.get<Category>(
+          this.path(community) + '/' + encodeURIComponent(route.record),
+        ));
+      if (request !== this.routeRequest || community !== this.communityId()) return;
+      if (route.view === 'edit') this.edit(row);
+      else this.showHistory(row);
+    } catch {
+      if (request === this.routeRequest) this.navigation?.detail('list', '', true);
+    }
+  }
+
   private path(community = this.communityId()) {
     return `/api/communities/${community}/expense-categories`;
   }
@@ -147,6 +199,7 @@ export class ExpenseCategories {
     this.form.reset({ name: '', description: '', reason: '' });
     this.message.set('');
     this.mode.set('create');
+    this.navigation?.detail('create');
   }
   protected edit(category: Category) {
     if (this.busy()) return;
@@ -156,8 +209,10 @@ export class ExpenseCategories {
     this.form.reset({ name: category.name, description: category.description ?? '', reason: '' });
     this.message.set('');
     this.mode.set('edit');
+    this.navigation?.detail('edit', category.id);
   }
   protected cancel() {
+    this.navigation?.up();
     if (this.busy()) return;
     this.mode.set('list');
     this.editing = null;
@@ -200,6 +255,7 @@ export class ExpenseCategories {
       );
       if (community !== this.communityId()) return;
       this.mode.set('list');
+      this.navigation?.up();
       this.editing = null;
       this.form.reset({ name: '', description: '', reason: '' });
       await this.load(community);
@@ -220,6 +276,7 @@ export class ExpenseCategories {
   protected showHistory(category: Category) {
     this.historyCategory.set(category);
     this.mode.set('history');
+    this.navigation?.detail('history', category.id);
     this.historyPage.set(1);
     void this.loadHistory();
   }

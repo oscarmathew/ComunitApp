@@ -1,6 +1,15 @@
+import { provideLocationMocks } from '@angular/common/testing';
+import { Router, provideRouter } from '@angular/router';
+import { routes } from './app.routes';
 import { SessionService } from './session.service';
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+
+beforeEach(() =>
+  TestBed.configureTestingModule({ providers: [provideRouter(routes), provideLocationMocks()] }),
+);
+
+afterEach(() => localStorage.removeItem('comunitapp.ui.last-community'));
 
 describe('Community shell', () => {
   beforeEach(() => {
@@ -88,6 +97,9 @@ it('only exposes member sections when local administration is unavailable', asyn
   const fixture = TestBed.createComponent(App);
   await fixture.whenStable();
   const nav: HTMLElement = fixture.nativeElement.querySelector('nav');
+  await TestBed.inject(Router).navigateByUrl('/?section=settings&community=member-community');
+  await fixture.whenStable();
+  expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Inici');
   expect(nav.textContent).toContain('Finques');
   expect(nav.textContent).toContain('Invitacions');
   expect(nav.textContent).not.toContain('Persones');

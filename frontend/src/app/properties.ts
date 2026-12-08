@@ -1,12 +1,13 @@
 /// <reference types="@angular/localize" />
+import { DestroyRef } from '@angular/core';
+import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucidePencil, lucidePercent, lucideUsers } from '@ng-icons/lucide';
+import { lucideEye } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
-import { CoefficientReview } from './coefficient-review';
-import { PropertyCoefficient } from './property-coefficient';
+import { PropertyDetail } from './property-details';
 import { Ownerships } from './ownerships';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { TableView, PageWindow } from './shared/table-view';
@@ -20,14 +21,13 @@ interface PropertyDetails {
 }
 
 @Component({
-  viewProviders: [provideIcons({ lucidePencil, lucidePercent, lucideUsers })],
+  viewProviders: [provideIcons({ lucideEye })],
   selector: 'app-properties',
   imports: [
     NgIcon,
     ReactiveFormsModule,
     Ownerships,
-    PropertyCoefficient,
-    CoefficientReview,
+    PropertyDetail,
     ...LIST_IMPORTS,
     ...UI_IMPORTS,
   ],
@@ -43,13 +43,14 @@ export class Properties {
   readonly timeZone = input('UTC');
   readonly canEdit = input(false);
   private readonly session = inject(SessionService);
+  private readonly history = inject(AppNavigation, { optional: true });
+  private routeRequest = 0;
   protected readonly properties = signal<PropertyDetails[]>([]);
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly page = signal(1);
-  protected readonly reviewOpen = signal(false);
-  protected readonly coefficientProperty = signal<PropertyDetails | null>(null);
+  protected readonly detailProperty = signal<PropertyDetails | null>(null);
   protected readonly ownershipProperty = signal<PropertyDetails | null>(null);
   protected readonly editorOpen = signal(false);
   private requestVersion = 0;
@@ -71,6 +72,9 @@ export class Properties {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      ++this.routeRequest;
+    });
     effect(() => {
       const id = this.communityId();
       untracked(() => {
@@ -81,6 +85,69 @@ export class Properties {
         void this.load(id);
       });
     });
+    effect(() => {
+      const route = this.history?.state();
+      const community = this.communityId();
+      const canEdit = this.canEdit();
+      untracked(() => {
+        if (route) void this.restoreView(route, community, canEdit);
+      });
+    });
+  }
+
+  private async restoreView(
+    route: NavigationState,
+    community: string,
+    canEdit: boolean,
+  ): Promise<void> {
+    const request = ++this.routeRequest;
+    if (route.section !== 'properties' || route.community !== community) return;
+    if (!canEdit || route.view === 'list') {
+      this.reset();
+      return;
+    }
+    if (route.view === 'create') {
+      if (!this.editorOpen() || this.editingId()) this.create();
+      return;
+    }
+    if (route.view === 'review') {
+      this.history?.section('settings', community, true);
+      return;
+    }
+    if (route.view === 'coefficient') {
+      this.history?.detail('details', route.record, true);
+      return;
+    }
+    if (!['edit', 'details', 'ownerships'].includes(route.view) || !route.record) {
+      this.history?.detail('list', '', true);
+      return;
+    }
+    if (route.view === 'edit' && this.editingId() === route.record) return;
+    if (route.view === 'details' && this.detailProperty()?.id === route.record) return;
+    if (route.view === 'ownerships' && this.ownershipProperty()?.id === route.record) return;
+    try {
+      const row =
+        this.properties().find((item) => item.id === route.record) ??
+        (await this.session.get<PropertyDetails>(
+          `/api/communities/${community}/properties/${encodeURIComponent(route.record)}`,
+        ));
+      if (request !== this.routeRequest || community !== this.communityId()) return;
+      if (route.view === 'edit') this.edit(row);
+      else if (route.view === 'details') this.showDetails(row);
+      else this.showOwnerships(row);
+    } catch {
+      if (request !== this.routeRequest || community !== this.communityId()) return;
+      this.reset();
+      this.message.set($localize`No s'ha pogut carregar el registre.`);
+      this.history?.detail('list', '', true);
+    }
+  }
+  protected backToList(): void {
+    this.reset();
+    const route = this.history?.state();
+    if (route?.record && ['edit', 'ownerships'].includes(route.view))
+      this.history?.up('details', route.record);
+    else this.history?.up();
   }
 
   private async load(communityId: string, page = 1): Promise<void> {
@@ -160,22 +227,18 @@ export class Properties {
     void this.load(this.communityId(), this.page());
   }
 
-  protected showReview(): void {
+  protected showDetails(property: PropertyDetails): void {
     if (!this.canEdit() || this.busy()) return;
     this.reset();
-    this.reviewOpen.set(true);
-  }
-
-  protected showCoefficient(property: PropertyDetails): void {
-    if (!this.canEdit() || this.busy()) return;
-    this.reset();
-    this.coefficientProperty.set(property);
+    this.detailProperty.set(property);
+    this.history?.detail('details', property.id);
   }
 
   protected showOwnerships(property: PropertyDetails): void {
     if (!this.canEdit() || this.busy()) return;
     this.reset();
     this.ownershipProperty.set(property);
+    this.history?.detail('ownerships', property.id);
   }
 
   protected create(): void {
@@ -183,11 +246,14 @@ export class Properties {
     this.reset();
     this.message.set('');
     this.editorOpen.set(true);
+    this.history?.detail('create');
   }
 
   protected edit(property: PropertyDetails): void {
+    this.reset();
     this.editorOpen.set(true);
     this.editingId.set(property.id);
+    this.history?.detail('edit', property.id);
     this.editingVersion = property.version;
     this.form.setValue({ name: property.name, kind: property.kind });
     this.message.set('');
@@ -195,8 +261,7 @@ export class Properties {
 
   protected reset(): void {
     this.ownershipProperty.set(null);
-    this.coefficientProperty.set(null);
-    this.reviewOpen.set(false);
+    this.detailProperty.set(null);
     this.editorOpen.set(false);
     this.editingId.set(null);
     this.form.reset({ name: '', kind: 'Residential' });
@@ -215,6 +280,8 @@ export class Properties {
         id ? 'PUT' : 'POST',
       );
       this.reset();
+      if (id) this.history?.up('details', id);
+      else this.history?.up();
       await this.load(communityId, this.page());
       this.message.set($localize`Finca desada.`);
     } catch (error) {

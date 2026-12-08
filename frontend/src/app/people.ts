@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { DestroyRef } from '@angular/core';
+import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideHouse, lucidePencil } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
@@ -32,6 +34,8 @@ export class People {
   readonly communityId = input.required<string>();
   readonly canEdit = input(false);
   private readonly session = inject(SessionService);
+  private readonly history = inject(AppNavigation, { optional: true });
+  private routeRequest = 0;
   protected readonly people = signal<PersonDetails[]>([]);
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
@@ -60,6 +64,9 @@ export class People {
   });
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      ++this.routeRequest;
+    });
     effect(() => {
       const id = this.communityId();
       untracked(() => {
@@ -70,6 +77,58 @@ export class People {
         void this.load(id);
       });
     });
+    effect(() => {
+      const route = this.history?.state();
+      const community = this.communityId();
+      const canEdit = this.canEdit();
+      untracked(() => {
+        if (route) void this.restoreView(route, community, canEdit);
+      });
+    });
+  }
+
+  private async restoreView(
+    route: NavigationState,
+    community: string,
+    canEdit: boolean,
+  ): Promise<void> {
+    const request = ++this.routeRequest;
+    if (route.section !== 'people' || route.community !== community) return;
+    if (!canEdit || route.view === 'list') {
+      this.reset();
+      return;
+    }
+    if (route.view === 'create') {
+      if (!this.editorOpen() || this.editingId()) this.create();
+      return;
+    }
+
+    if (!['edit', 'properties'].includes(route.view) || !route.record) {
+      this.history?.detail('list', '', true);
+      return;
+    }
+    if (route.view === 'edit' && this.editingId() === route.record) return;
+    if (route.view === 'properties' && this.selectedPerson()?.id === route.record) return;
+
+    try {
+      const row =
+        this.people().find((item) => item.id === route.record) ??
+        (await this.session.get<PersonDetails>(
+          `/api/communities/${community}/people/${encodeURIComponent(route.record)}`,
+        ));
+      if (request !== this.routeRequest || community !== this.communityId()) return;
+      if (route.view === 'edit') this.edit(row);
+      else if (route.view === 'properties') this.showProperties(row);
+    } catch {
+      if (request !== this.routeRequest || community !== this.communityId()) return;
+      this.reset();
+      this.message.set($localize`No s'ha pogut carregar el registre.`);
+      this.history?.detail('list', '', true);
+    }
+  }
+  protected backToList(): void {
+    this.reset();
+    this.history?.up();
   }
 
   private async load(communityId: string, page = 1): Promise<void> {
@@ -153,6 +212,7 @@ export class People {
     if (!this.canEdit() || this.busy()) return;
     this.reset();
     this.selectedPerson.set(person);
+    this.history?.detail('properties', person.id);
   }
 
   protected create(): void {
@@ -160,11 +220,13 @@ export class People {
     this.reset();
     this.message.set('');
     this.editorOpen.set(true);
+    this.history?.detail('create');
   }
 
   protected edit(person: PersonDetails): void {
     this.editorOpen.set(true);
     this.editingId.set(person.id);
+    this.history?.detail('edit', person.id);
     this.editingVersion = person.version;
     this.form.setValue({ name: person.name, email: person.email ?? '' });
     this.message.set('');
@@ -190,6 +252,7 @@ export class People {
         id ? 'PUT' : 'POST',
       );
       this.reset();
+      this.history?.up();
       await this.load(communityId, this.page());
       this.message.set($localize`Persona desada.`);
     } catch (error) {

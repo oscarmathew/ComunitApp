@@ -1,6 +1,6 @@
 # Decisions d'arquitectura de ComunitAPP
 
-Estat vigent revisat el 5 de desembre de 2026.
+Estat vigent revisat el 8 de desembre de 2026.
 
 | ADR | Abast |
 |---|---|
@@ -14,14 +14,11 @@ Estat vigent revisat el 5 de desembre de 2026.
 | [0008 · Interfície ZardUI](0008-interficie-zardui.md) | Components oficials, tema, accessibilitat i validació visual |
 | [0009 · Titularitats amb històric](0009-titularitats-historic.md) | Relació molts a molts, períodes, traçabilitat i permisos |
 | [0010 · Rectificació de titularitats](0010-rectificacio-titularitats.md) | Substitució, auditoria immutable, transacció i concurrència |
-
 | [0011 · Model de coeficients](0011-model-coeficients.md) | Model configurable, revisions, permisos i concurrència |
-
 | [0012 · Valors de coeficient](0012-valors-coeficients.md) | Precisió decimal, revisions per finca i canvis de model |
-
 | [0013 · Revisió de coeficients](0013-revisio-coeficients.md) | Totals exactes, instantània consistent i consulta per finca |
-
 | [0014 · Categories de despesa](0014-categories-despesa.md) | Catàleg comunitari, auditoria, noms únics i transaccions |
+| [0015 · Navegació per URL](0015-navegacio-per-url.md) | Historial real, restauració de vistes i context autoritzat |
 
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.

@@ -50,6 +50,7 @@ que un canvi de model intercalat accepti una escriptura amb model obsolet.
 El client envia les versions de valor i model; un conflicte retorna 409 i
 manté el formulari perquè l'usuari pugui revisar i recarregar.
 
-La UI ZardUI separa consulta, configuració i historial, i usa la zona de comunitat
+La UI ZardUI centralitza la configuració a la gestió comunitària (ADR 0013),
+separa consulta, configuració i historial, i usa la zona de comunitat
 amb fallback UTC. No genera obligacions econòmiques. Futures consolidacions
 conservaran snapshots de model, revisió, valors, titularitat i regles aplicades.
