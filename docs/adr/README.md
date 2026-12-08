@@ -20,6 +20,8 @@ Estat vigent revisat el 8 de desembre de 2026.
 | [0014 · Categories de despesa](0014-categories-despesa.md) | Catàleg comunitari, auditoria, noms únics i transaccions |
 | [0015 · Navegació per URL](0015-navegacio-per-url.md) | Historial real, restauració de vistes i context autoritzat |
 
+| [0016 · Importació bancària assistida](0016-importacio-extractes-bancaris.md) | Requisit pendent: propostes, coincidències i confirmació idempotent |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

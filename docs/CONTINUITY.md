@@ -508,3 +508,19 @@ retorns sense bucles, canvi/restauració de comunitat, titularitats, formularis,
 persones, despeses, alta global i gestió central de coeficients. Validació
 visual en mòbil/escriptori i assert de cap POST/PUT/PATCH/DELETE durant aquests
 recorreguts (excepte el login). No s'han alterat dades de negoci.
+
+## Importació d'extractes: requisit pendent (8 de desembre de 2026)
+
+L'usuari demana importar extractes mensuals per proposar despeses i detectar
+les ja entrades, sense incorporar-les automàticament. PROJECT, fase 2 de
+ROADMAP i ADR 0016 defineixen el flux. Primera iteració proposada CSV, XLSX
+després amb el mateix port normalitzat. Confirmar columnes, revisar files,
+mostrar candidates amb motiu i permetre crear/vincular/ignorar/deixar pendent.
+Distingir ja importat, despesa vinculada i possible coincidència; evitar
+assumir que data/import iguals impliquen duplicat. No marcar pagaments ni
+conciliar en importar. Idempotència, auditoria i aïllament per compte/comunitat.
+
+És documentació de requisits; el codi encara només gestiona categories, no
+Expense ni comptes/moviments. Cal el registre de despeses i comptes abans
+d'habilitar la comparació real i la confirmació. No hi ha parser, dependències,
+migracions, fitxers bancaris reals ni dades econòmiques afegides en aquest canvi.

@@ -31,6 +31,22 @@ Construir una capa econòmica específica, no un ERP de comptabilitat empresaria
 
 Proposta de repartiment: normalitzar els coeficients dels participants elegibles quan la regla ho estableixi, arrodonir a cèntims i assignar el residu de manera determinista. Confirmar política amb la comunitat abans de producció. Tests de totals, exempcions, canvis de titularitat i rectificacions.
 
+## Importació assistida d'extractes bancaris
+
+Requisit confirmat el 8 de desembre de 2026, pendent d'implementació a la fase
+2 (ADR 0016). Importar l'extracte mensual, començant per CSV i amb adaptador
+XLSX previst, genera una previsualització i propostes. L'usuari revisa columnes,
+files i coincidències i confirma què crear, vincular, ignorar o deixar pendent.
+Mai no es creen despeses automàticament en carregar un fitxer.
+
+Distingir moviments ja importats, despeses amb vincle confirmat i possibles
+coincidències amb despeses ja entrades manualment. Data/import iguals no proven
+un duplicat; poden existir càrrecs idèntics legítims. Confirmació idempotent i
+traçable per compte/comunitat, també amb extractes solapats o reimportats.
+El moviment bancari, la despesa i el seu pagament/conciliació són conceptes
+separats. Detectar o importar no marca automàticament una despesa com a pagada.
+Cal construir el registre de despeses i comptes abans d'habilitar aquest flux.
+
 ## SEPA
 Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presentació manual al banc → conciliació i devolucions. Inicialment no cal connexió bancària directa.
 - Mandat: referència, creditor, deutor, IBAN, data de signatura, esquema, estat, document acreditatiu i historial.

@@ -26,6 +26,10 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Catàleg de categories per comunitat amb historial i control de versions.
 - [ ] Regles de repartiment, pressupost, reserva, quotes i derrames.
 - [ ] Ingressos/despeses, rebuts, moviments i conciliació manual.
+- [ ] Importació assistida d'extractes: CSV inicial i XLSX previst, correspondència de columnes, previsualització i errors per fila (ADR 0016).
+- [ ] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
+- [ ] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
+
 - [ ] Tauler econòmic i exportacions; auditoria i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
 
@@ -394,3 +398,14 @@ retorns sense bucles, canvi/restauració de comunitat, titularitats, formularis,
 persones, despeses, alta global i gestió central de coeficients. Validació
 visual en mòbil/escriptori i assert de cap POST/PUT/PATCH/DELETE durant aquests
 recorreguts (excepte el login). No s'han alterat dades de negoci.
+
+## Requisit d'importació bancària assistida · 8 de desembre de 2026
+
+Incorporat el requisit de l'usuari al producte, la fase 2 i l'ADR 0016.
+CSV és la primera iteració proposada; XLSX tindrà el mateix contracte normalitzat.
+La importació només proposa i detecta coincidències: no crea despeses ni marca
+pagaments sense acció explícita. Es distingeixen reimportacions, vincles
+confirmats i candidats manuals per evitar dobles altes sense perdre càrrecs
+legítims iguals. L'abast actual de codi continua sent categories (ADR 0014);
+Expense/comptes/moviments i aquest flux encara no estan implementats.
+No es canvia la fase activa ni es creen moviments o despeses de prova.
