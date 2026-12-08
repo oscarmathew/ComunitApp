@@ -240,5 +240,6 @@ obligatori i altres a criteri de la comunitat. Assignacions a persones amb o
 sense compte, historial de titulars i renovacions sense sobreescriure el passat.
 Cap càrrec concedeix automàticament permisos tècnics de l’app. Quan existeixin
 els documents/actes, cada nomenament podrà apuntar a l’acta emmagatzemada que
-l’aprova; aquesta integració queda explícitament pendent. Resta concretar el
-flux d’esborrany/confirmació i les multiplicitats abans d’implementar-lo.
+l’aprova; aquesta integració queda explícitament pendent. Criteri confirmat:
+titular únic per càrrec, acumulació per persona i esborrany fins confirmar president. Panell implementat amb versions completes
+immutables i renovacions, sense modificar permisos de l’app. Vegeu ADR 0022.

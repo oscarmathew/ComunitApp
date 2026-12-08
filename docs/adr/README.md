@@ -19,18 +19,13 @@ Estat vigent revisat el 8 de desembre de 2026.
 | [0013 · Revisió de coeficients](0013-revisio-coeficients.md) | Totals exactes, instantània consistent i consulta per finca |
 | [0014 · Categories de despesa](0014-categories-despesa.md) | Catàleg comunitari, auditoria, noms únics i transaccions |
 | [0015 · Navegació per URL](0015-navegacio-per-url.md) | Historial real, restauració de vistes i context autoritzat |
-
 | [0016 · Importació bancària assistida](0016-importacio-extractes-bancaris.md) | CSV, propostes i revisió persistent; XLSX pendent |
-
 | [0017 · Registre EUR i revisió](0017-registre-despeses-eur.md) | Imports exactes, permisos, idempotència i confirmació atòmica |
-
 | [0018 · Perfils CSV per compte](0018-perfils-importacio-csv.md) | Configuració immutable reutilitzable, sense altes automàtiques |
-
 | [0019 · Importació Excel](0019-importacio-xlsx.md) | Lector OOXML acotat, full explícit i normalització compartida |
-
 | [0020 · Consulta i exportació de despeses](0020-consulta-exportacio-despeses.md) | Període, totals exactes i CSV acotat, només lectura |
-
 | [0021 · Usuaris vinculats a persones](0021-usuaris-vinculats-persones.md) | Accés local opcional de persona, invitacions i baixa auditades |
+| [0022 · Càrrecs de junta](0022-carrecs-junta-i-historial.md) | President obligatori, esborranys, fotografies immutables i renovacions |
 
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.

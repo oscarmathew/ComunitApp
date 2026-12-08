@@ -142,3 +142,11 @@ els components oficials card, table, button, field, input, textarea, native-sele
 i alert. Taula amb cerca/paginació/densitat, menú al darrer th i refresh al peu;
 editor separat amb motiu i versió. Icones Lucide accessibles. Integració al
 catàleg global, sense crear un menú de rols dins d’una comunitat.
+
+
+Càrrecs de junta: CommunityBoard reutilitza card, table, button, field, input,
+textarea, alert i badge oficials. Vistes separades d’alta/nom de càrrec,
+selecció paginada de persona, preparació, vigent i historial. Taules a totes
+les amplades, menú al darrer th, refresh al peu, densitat i paginació. Icones
+Lucide amb nom accessible. Dates civils amb CivilDatePipe, audit UTC amb zona
+comunitària. No s’introdueixen dependències ni components alternatius.

@@ -1,0 +1,480 @@
+<div class="space-y-4">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-xl font-semibold" i18n>Càrrecs de junta</h2>
+    <button z-button zType="outline" type="button" (click)="back.emit()" i18n>
+      Torna a configuració
+    </button>
+  </header>
+  <p class="text-sm text-muted-foreground" i18n>
+    Els càrrecs s’assignen a persones, tinguin usuari o no. No concedeixen permisos d’administració
+    de l’app.
+  </p>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @if (loading()) {
+    <p role="status" i18n>Carregant…</p>
+  }
+  @if (mode().startsWith('edit-role')) {
+    <z-card class="max-w-2xl"
+      ><z-card-header
+        ><h3 class="font-semibold">
+          @if (renaming()) {
+            <span i18n>Edita el nom del càrrec</span>
+          } @else {
+            <span i18n>Afegeix un càrrec</span>
+          }
+        </h3></z-card-header
+      ><z-card-content
+        ><form [formGroup]="roleForm" (ngSubmit)="addRole()" class="space-y-4">
+          <z-field
+            ><label z-field-label for="board-role-name" i18n>Nom del càrrec</label
+            ><input z-input id="board-role-name" formControlName="name" maxlength="100"
+          /></z-field>
+          <div class="flex gap-2">
+            <button z-button type="submit" [zDisabled]="roleForm.invalid">
+              @if (renaming()) {
+                <span i18n>Desa el nom</span>
+              } @else {
+                <span i18n>Afegeix el càrrec</span>
+              }</button
+            ><button z-button zType="outline" type="button" (click)="go('edit')" i18n>
+              Cancel·la
+            </button>
+          </div>
+        </form></z-card-content
+      ></z-card
+    >
+  } @else if (selecting()) {
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-semibold">{{ selectedRole()?.name }}</h3>
+      <button z-button zType="outline" type="button" (click)="go('edit')" i18n>
+        Torna a preparar la junta
+      </button>
+    </div>
+    <p class="text-sm text-muted-foreground" i18n>
+      Selecciona una persona de la comunitat. Una persona pot tenir diversos càrrecs.
+    </p>
+    <z-card
+      ><z-card-content>
+        <form
+          [formGroup]="searchForm"
+          (ngSubmit)="searchPeople()"
+          role="search"
+          class="mb-4 flex items-end gap-2"
+        >
+          <z-field class="min-w-0 flex-1"
+            ><label z-field-label for="board-person-search" i18n>Cerca una persona</label
+            ><input
+              z-input
+              id="board-person-search"
+              formControlName="search"
+              type="search"
+              maxlength="100" /></z-field
+          ><button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>
+            Cerca
+          </button>
+        </form>
+        <div
+          class="w-full max-w-full overflow-x-auto rounded-lg border"
+          role="region"
+          tabindex="0"
+          aria-label="Persones per assignar un càrrec"
+          i18n-aria-label
+        >
+          <table z-table [zSize]="table.preferences.tableDensity()">
+            <caption class="sr-only" i18n>
+              Selecció de titular del càrrec
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Persona</th>
+                <th z-table-head>
+                  <div class="flex items-center justify-end gap-2">
+                    <span i18n>Accions</span
+                    ><app-list-controls
+                      [options]="options"
+                      [sorting]="false"
+                      sortBy="name"
+                      [descending]="false"
+                      [density]="table.preferences.tableDensity()"
+                      (densityChange)="table.preferences.setTableDensity($event)"
+                    />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (person of people(); track person.id) {
+                <tr z-table-row>
+                  <td z-table-cell>{{ person.name }}</td>
+                  <td z-table-cell class="text-right">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="icon"
+                      type="button"
+                      (click)="choose(person)"
+                      aria-label="Assigna aquesta persona"
+                      i18n-aria-label
+                      title="Assigna aquesta persona"
+                      i18n-title
+                    >
+                      <ng-icon name="lucideCheck" size="18" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row [hidden]="loading()">
+                  <td z-table-cell colspan="2" class="py-8 text-center text-muted-foreground" i18n>
+                    No s’han trobat persones. Les fitxes es creen a Persones.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <button z-button zType="outline" type="button" class="mt-4" (click)="choose(null)" i18n>
+          Deixa el càrrec vacant a l’esborrany
+        </button> </z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="people().length"
+          [hasNext]="hasNextPeople()"
+          [disabled]="loading()"
+          (refresh)="searchPeople()"
+          (pageChange)="pageTo($event)"
+          (sizeChange)="resize($event)" /></z-card-footer
+    ></z-card>
+  } @else if (mode() === 'history') {
+    <div class="flex justify-between gap-2">
+      <h3 class="font-semibold" i18n>Historial de juntes i esborranys</h3>
+      <button z-button zType="outline" type="button" (click)="go('')" i18n>
+        Torna a la junta vigent
+      </button>
+    </div>
+    <z-card
+      ><z-card-content
+        ><div
+          class="w-full max-w-full overflow-x-auto rounded-lg border"
+          role="region"
+          tabindex="0"
+          aria-label="Historial de càrrecs"
+          i18n-aria-label
+        >
+          <table z-table class="min-w-[45rem]" [zSize]="table.preferences.tableDensity()">
+            <caption class="sr-only" i18n>
+              Historial immutable de configuracions de junta
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Versió</th>
+                <th z-table-head i18n>Tipus</th>
+                <th z-table-head i18n>Data d’inici</th>
+                <th z-table-head i18n>Registrada</th>
+                <th z-table-head i18n>Motiu</th>
+                <th z-table-head>
+                  <div class="flex items-center justify-end gap-2">
+                    <span i18n>Accions</span
+                    ><app-list-controls
+                      [options]="options"
+                      [sorting]="false"
+                      sortBy="name"
+                      [descending]="true"
+                      [density]="table.preferences.tableDensity()"
+                      (densityChange)="table.preferences.setTableDensity($event)"
+                    />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (item of history(); track item.id) {
+                <tr z-table-row>
+                  <td z-table-cell>{{ item.version }}</td>
+                  <td z-table-cell>
+                    @if (item.confirmed) {
+                      <span i18n>Confirmada</span>
+                    } @else {
+                      <span i18n>Esborrany</span>
+                    }
+                  </td>
+                  <td z-table-cell>{{ item.effectiveOn | civilDate }}</td>
+                  <td z-table-cell class="whitespace-nowrap">{{ instant(item.at) }}</td>
+                  <td z-table-cell class="whitespace-normal">{{ item.reason }}</td>
+                  <td z-table-cell class="text-right">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="icon"
+                      type="button"
+                      (click)="go('revision:' + item.id)"
+                      aria-label="Visualitza aquesta junta"
+                      i18n-aria-label
+                      title="Visualitza aquesta junta"
+                      i18n-title
+                    >
+                      <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row [hidden]="loading()">
+                  <td z-table-cell colspan="6" class="py-8 text-center text-muted-foreground" i18n>
+                    Encara no hi ha nomenaments ni esborranys.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div></z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="history().length"
+          [hasNext]="table.hasNext()"
+          [disabled]="loading()"
+          (refresh)="reload()"
+          (pageChange)="pageTo($event)"
+          (sizeChange)="resize($event)" /></z-card-footer
+    ></z-card>
+  } @else {
+    @if (editing()) {
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h3 class="font-semibold" i18n>Prepara la junta</h3>
+        <button z-button zType="outline" type="button" (click)="go('')" i18n>Cancel·la</button>
+      </div>
+      <z-alert
+        zDescription="Desar un esborrany no substitueix la junta vigent. Confirmar registra la nova junta completa i conserva l’anterior a l’historial."
+        i18n-zDescription
+      />
+      <button
+        z-button
+        zType="outline"
+        type="button"
+        [zDisabled]="busy() || loading() || roles().length >= 100"
+        (click)="go('edit-role')"
+        i18n
+      >
+        Afegeix un càrrec
+      </button>
+    } @else if (mode().startsWith('revision:')) {
+      <div class="flex justify-between gap-2">
+        <h3 class="font-semibold" i18n>Detall històric</h3>
+        <button z-button zType="outline" type="button" (click)="go('history')" i18n>
+          Torna a l’historial
+        </button>
+      </div>
+      @if (detail(); as revision) {
+        <p class="text-sm">
+          <span i18n>Versió:</span> {{ revision.version }} ·
+          @if (revision.confirmed) {
+            <span i18n>Confirmada</span>
+          } @else {
+            <span i18n>Esborrany</span>
+          }
+          · {{ revision.effectiveOn | civilDate }}
+        </p>
+        <p class="text-sm text-muted-foreground">{{ revision.reason }}</p>
+      }
+    } @else {
+      <div class="flex flex-wrap gap-2">
+        <button
+          z-button
+          type="button"
+          (click)="go('edit')"
+          [zDisabled]="loading() || !state()"
+          i18n
+        >
+          Prepara la junta</button
+        ><button z-button zType="outline" type="button" (click)="go('history')" i18n>
+          Historial de càrrecs
+        </button>
+      </div>
+      @if (state()?.draft) {
+        <z-alert
+          zDescription="Hi ha un esborrany desat. Pots continuar-lo a Prepara la junta; encara no modifica els càrrecs vigents."
+          i18n-zDescription
+        />
+      }
+      @if (state()?.current; as current) {
+        <p class="text-sm">
+          <span i18n>Junta vigent des de:</span> {{ current.effectiveOn | civilDate }}
+        </p>
+      } @else {
+        <p class="text-sm text-muted-foreground" i18n>
+          Encara no s’ha confirmat cap junta. Cal assignar un president per confirmar-la.
+        </p>
+      }
+    }
+    <z-card
+      ><z-card-content
+        ><div
+          class="w-full max-w-full overflow-x-auto rounded-lg border"
+          role="region"
+          tabindex="0"
+          aria-label="Càrrecs de la junta"
+          i18n-aria-label
+        >
+          <table z-table class="min-w-[30rem]" [zSize]="table.preferences.tableDensity()">
+            <caption class="sr-only" i18n>
+              Càrrecs i persones titulars
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Càrrec</th>
+                <th z-table-head i18n>Persona titular</th>
+                <th z-table-head>
+                  <div class="flex items-center justify-end gap-2">
+                    @if (editing()) {
+                      <span i18n>Accions</span>
+                    }
+                    <app-list-controls
+                      [options]="options"
+                      [sorting]="false"
+                      sortBy="name"
+                      [descending]="false"
+                      [density]="table.preferences.tableDensity()"
+                      (densityChange)="table.preferences.setTableDensity($event)"
+                    />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (seat of visibleSeats(); track seat.roleId) {
+                <tr z-table-row>
+                  <td z-table-cell class="font-medium">
+                    {{ seat.name }}
+                    @if (seat.isPresident) {
+                      <z-badge zType="outline" class="ml-1" i18n>Obligatori</z-badge>
+                    }
+                  </td>
+                  <td z-table-cell>
+                    @if (seat.personId) {
+                      {{ seat.personName }}
+                    } @else {
+                      <span class="text-muted-foreground" i18n>Vacant</span>
+                    }
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap text-right">
+                    @if (editing()) {
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="icon"
+                        type="button"
+                        [zDisabled]="busy()"
+                        (click)="go('edit-person:' + seat.roleId)"
+                        aria-label="Assigna titular"
+                        i18n-aria-label
+                        title="Assigna titular"
+                        i18n-title
+                      >
+                        <ng-icon name="lucideUserPlus" size="18" aria-hidden="true" />
+                      </button>
+                      @if (!seat.isPresident) {
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          [zDisabled]="busy()"
+                          (click)="rename(seat)"
+                          aria-label="Edita el nom del càrrec"
+                          i18n-aria-label
+                          title="Edita el nom del càrrec"
+                          i18n-title
+                        >
+                          <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
+                        </button>
+
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          [zDisabled]="busy()"
+                          (click)="remove(seat)"
+                          aria-label="Retira el càrrec de l’esborrany"
+                          i18n-aria-label
+                          title="Retira el càrrec de l’esborrany"
+                          i18n-title
+                        >
+                          <ng-icon name="lucideTrash2" size="18" aria-hidden="true" />
+                        </button>
+                      }
+                    }
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row>
+                  <td z-table-cell colspan="3" class="py-8 text-center text-muted-foreground" i18n>
+                    No hi ha càrrecs confirmats per mostrar.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div></z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="visibleSeats().length"
+          [hasNext]="hasNextSeats()"
+          [disabled]="loading() || busy()"
+          (refresh)="reload()"
+          (pageChange)="pageTo($event)"
+          (sizeChange)="resize($event)" /></z-card-footer
+    ></z-card>
+    @if (editing()) {
+      <form [formGroup]="form" (ngSubmit)="save(true)" class="max-w-2xl space-y-4">
+        <z-field
+          ><label z-field-label for="board-effective-on" i18n>Data d’inici de la junta</label
+          ><input z-input id="board-effective-on" type="date" formControlName="effectiveOn" />
+          <p z-field-description i18n>
+            Per confirmar, la data no pot ser futura ni anterior a la de la junta vigent. Una
+            renovació el mateix dia també queda registrada.
+          </p></z-field
+        >
+        <z-field
+          ><label z-field-label for="board-reason" i18n>Motiu del registre</label
+          ><textarea
+            z-textarea
+            id="board-reason"
+            formControlName="reason"
+            maxlength="1000"
+          ></textarea>
+        </z-field>
+        @if (!presidentAssigned()) {
+          <p class="text-sm text-muted-foreground" i18n>
+            Assigna un president per confirmar. Mentrestant pots desar un esborrany.
+          </p>
+        }
+        <div class="flex flex-wrap gap-2">
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy() || loading() || form.invalid"
+            (click)="save(false)"
+            i18n
+          >
+            Desa l’esborrany</button
+          ><button
+            z-button
+            type="submit"
+            [zDisabled]="busy() || loading() || form.invalid || !presidentAssigned()"
+            i18n
+          >
+            Confirma la junta
+          </button>
+        </div>
+      </form>
+    }
+  }
+</div>

@@ -324,7 +324,19 @@
             }
           }
           @case ('settings') {
-            @if (communityMode() === 'coefficient-review' && selectedCommunity()?.canInvite) {
+            @if (communityMode() === 'board' && selectedCommunity()?.canInvite) {
+              @defer (on immediate) {
+                <app-community-board
+                  [communityId]="selectedCommunity()!.id"
+                  [timeZone]="selectedCommunity()!.timeZoneId"
+                  (back)="settingsView('view')"
+                />
+              } @placeholder {
+                <p role="status" i18n>Carregant càrrecs…</p>
+              }
+            } @else if (
+              communityMode() === 'coefficient-review' && selectedCommunity()?.canInvite
+            ) {
               @defer (on immediate) {
                 <app-coefficient-review
                   [communityId]="selectedCommunity()!.id"
@@ -392,6 +404,15 @@
                       i18n
                     >
                       Gestió de coeficients
+                    </button>
+                    <button
+                      z-button
+                      zType="outline"
+                      type="button"
+                      (click)="settingsView('board')"
+                      i18n
+                    >
+                      Càrrecs de junta
                     </button>
                     <button
                       z-button

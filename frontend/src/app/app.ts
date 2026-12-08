@@ -3,6 +3,7 @@ import { CommunityUsers } from './community-users';
 import { CoefficientReview } from './coefficient-review';
 import { GlobalCommunities } from './global-communities';
 import { ExpenseWorkspace } from './expense-workspace';
+import { CommunityBoard } from './community-board';
 import { CoefficientPolicy } from './coefficient-policy';
 import { People } from './people';
 import { Properties } from './properties';
@@ -54,6 +55,7 @@ import { AppNavigation, Section } from './app-navigation';
     Properties,
     People,
     CoefficientPolicy,
+    CommunityBoard,
     CoefficientReview,
     ExpenseWorkspace,
     GlobalCommunities,
@@ -105,7 +107,7 @@ export class App {
   protected readonly menuOpen = signal(false);
   protected readonly activeSection = signal<Section>('overview');
   protected readonly communityMode = signal<
-    'view' | 'edit' | 'coefficient-policy' | 'coefficient-review'
+    'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board'
   >('view');
   protected readonly noCommunityLabel = $localize`Sense comunitat assignada`;
   protected readonly administratorLabel = $localize`Administració`;
@@ -200,7 +202,7 @@ export class App {
   }
 
   protected settingsView(
-    view: 'view' | 'edit' | 'coefficient-policy' | 'coefficient-review',
+    view: 'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board',
   ): void {
     this.communityMode.set(view);
     if (view === 'view') this.history.up();
@@ -243,7 +245,8 @@ export class App {
           route.section === 'settings' &&
             (route.view === 'edit' ||
               route.view === 'coefficient-policy' ||
-              route.view === 'coefficient-review')
+              route.view === 'coefficient-review' ||
+              route.view === 'board')
             ? route.view
             : 'view',
         );

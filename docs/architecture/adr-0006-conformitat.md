@@ -245,3 +245,10 @@ rol global verificat a Application i a BD, controlador derivat de BaseController
 repositori BaseRepository. Bloqueig/versió/motiu/auditoria transaccionals sense
 atorgar accés local implícit al global. Els administradors locals no poden
 modificar rols ni desactivar administradors.
+
+
+ADR 0022: mòdul Governance amb BoardService/IBoardRepository, BoardRepository
+(BaseRepository) i BoardController (BaseController). Regles a Domain,
+validació/DTOs/ports a Application, metadades/càrrecs atòmics i aïllament compost.
+Versions, lock per comunitat, guard SQL d’actor actiu i historial immutable amb
+triggers diferits per president. No concedeix cap rol tècnic pel càrrec de junta.

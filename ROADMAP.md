@@ -553,11 +553,15 @@ continuen pendents. No s'ha avançat en altres mòduls funcionals. ADR 0021.
 - [x] Persona prèvia, accés actiu per nomenar, versió/motiu/auditoria i protecció del darrer administrador.
 - [ ] Onboarding íntegre per UI d’una comunitat nova sense persones ni comptes locals.
 
-## Càrrecs de junta · requisit confirmat, implementació pendent
+## Càrrecs de junta · implementat el 8 de desembre de 2026
 
-- [ ] Panell a Configuració de comunitat, separat dels rols tècnics d’accés.
-- [ ] President obligatori i càrrecs addicionals definibles per comunitat (secretari, vicepresident, etc.).
-- [ ] Nomenaments vinculats a persones, tinguin usuari o no.
-- [ ] Historial de titulars, nomenaments i renovacions, preservant els anteriors.
-- [ ] Concretar gestió d’esborrany/confirmació de junta, titular únic per càrrec i acumulació de càrrecs per persona (pregunta enviada, pendent de resposta).
+- [x] Panell a Configuració de comunitat, separat dels rols tècnics d’accés.
+- [x] President obligatori i càrrecs addicionals definibles per comunitat (secretari, vicepresident, etc.).
+- [x] Nomenaments vinculats a persones, tinguin usuari o no.
+- [x] Historial de titulars, nomenaments i renovacions, preservant els anteriors.
+- [x] Criteri confirmat i implementat: esborrany/confirmació de junta, titular únic per càrrec i acumulació per persona.
 - [ ] Quan existeixi el mòdul de documents/actes: vincular cada nomenament a l’acta emmagatzemada que l’aprova. No substituir l’acta per text lliure ni crear enllaços a documents inexistents.
+
+Fotografies immutables de junta completa, dates civils, motiu/actor/UTC, versions,
+bloqueig per comunitat i transacció. Confirmar exigeix president; un esborrany
+posterior no altera la junta vigent. Sense altes de compte ni canvis de rols. ADR 0022.

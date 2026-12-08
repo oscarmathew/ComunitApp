@@ -29,6 +29,7 @@ public static class DependencyInjection
             options.User.RequireUniqueEmail = true;
         }).AddEntityFrameworkStores<CommunityDbContext>().AddDefaultTokenProviders();
         services.AddScoped<ICommunityUserRepository, CommunityUserRepository>();
+        services.AddScoped<ComunitApp.Application.Governance.IBoardRepository, BoardRepository>();
         services.AddScoped<ICommunityAdministratorRepository, CommunityAdministratorRepository>();
         services.AddScoped<IAdministratorStore, AdministratorStore>();
         services.AddHttpContextAccessor();

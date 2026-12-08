@@ -1,4 +1,5 @@
 using ComunitApp.Domain.Banking;
+using ComunitApp.Domain.Governance;
 using ComunitApp.Domain.Expenses;
 using ComunitApp.Domain.People;
 using ComunitApp.Domain.Coefficients;
@@ -26,6 +27,9 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
 
     public DbSet<CommunityInvitation> CommunityInvitations => Set<CommunityInvitation>();
+
+    public DbSet<BoardRevision> BoardRevisions => Set<BoardRevision>();
+    public DbSet<BoardSeat> BoardSeats => Set<BoardSeat>();
 
     public DbSet<Person> People => Set<Person>();
 
@@ -257,6 +261,33 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             community.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
             community.HasIndex(item => new { item.Name, item.Id });
             community.Property(item => item.TimeZoneId).HasMaxLength(100);
+        });
+
+        builder.Entity<BoardRevision>(revision =>
+        {
+            revision.HasKey(x => new { x.CommunityId, x.Id });
+            revision.HasIndex(x => new { x.CommunityId, x.Version }).IsUnique();
+            revision.Property(x => x.Reason).HasMaxLength(1000);
+            revision.HasOne<Community>().WithMany().HasForeignKey(x => x.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            revision.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+            revision.HasMany(x => x.Seats).WithOne().HasForeignKey(x => new { x.CommunityId, x.RevisionId }).OnDelete(DeleteBehavior.Restrict);
+            revision.Navigation(x => x.Seats).UsePropertyAccessMode(PropertyAccessMode.Field);
+            revision.ToTable("BoardRevisions", table => {
+                table.HasCheckConstraint("CK_BoardRevisions_Version", "\"Version\" > 0");
+                table.HasCheckConstraint("CK_BoardRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+            });
+        });
+        builder.Entity<BoardSeat>(seat =>
+        {
+            seat.HasKey(x => new { x.CommunityId, x.RevisionId, x.RoleId });
+            seat.Property(x => x.Name).HasMaxLength(100); seat.Property(x => x.NormalizedName).HasMaxLength(100);
+            seat.HasIndex(x => new { x.CommunityId, x.RevisionId, x.NormalizedName }).IsUnique();
+            seat.HasIndex(x => new { x.CommunityId, x.RevisionId, x.IsPresident }).IsUnique().HasFilter("\"IsPresident\"");
+            seat.HasOne<Person>().WithMany().HasForeignKey(x => new { x.CommunityId, Id = x.PersonId }).OnDelete(DeleteBehavior.Restrict);
+            seat.ToTable("BoardSeats", table => {
+                table.HasCheckConstraint("CK_BoardSeats_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
+                table.HasCheckConstraint("CK_BoardSeats_President", "\"IsPresident\" = (\"RoleId\" = 'b0a00000-0000-4000-8000-000000000001'::uuid)");
+            });
         });
 
         builder.Entity<CommunityAccessAudit>(audit =>

@@ -804,3 +804,72 @@ real + 81 Angular = 280 proves passades. Inclou retirada global concurrent
 (protecció d’un administrador actiu), rollback si falla l’auditoria, versions,
 aïllament i revocació del rol global de l’actor. Build correcte i 795 missatges
 i18n; advertiment de bundle inicial 508,18 kB davant de 500 kB, pressupost intacte.
+
+## 8-12-2026 · Càrrecs de junta implementats (ADR 0022)
+
+L’usuari confirma el criteri enviat: administradors locals gestionen càrrecs
+sobre persones existents amb o sense usuari; persona pot acumular càrrecs;
+un titular per càrrec; esborrany fins confirmar exactament un president.
+Substitueix la nota pendent del bloc anterior. L’enllaç amb actes emmagatzemades
+continua explícitament pendent del mòdul documents.
+
+Nou mòdul Governance: Domain BoardRevision + BoardSeat immutables; Application
+BoardService/IBoardRepository/DTOs/FluentValidation; Infrastructure BoardRepository
+(BaseRepository); API BoardController (BaseController, CSRF, no-store). No hi ha
+noves dependències. Els càrrecs no creen usuaris ni concedeixen rols tècnics.
+Un global sense administració local no pot gestionar juntes. Gestió d’admins
+comunitaris continua reservada als globals (ADR 0021), independent dels càrrecs.
+
+Fotografies completes versionades amb càrrec/nom/persona, data civil d’inici,
+actor/UTC/motiu. President incorporat estable, no eliminable ni reanomenable.
+Altres càrrecs add/rename/remove en esborrany; noms únics, màxim 100. Confirmar
+exigeix president assignat; altres càrrecs poden quedar vacants. Cada confirmació
+és una renovació, fins i tot si repeteix persones. Darrer confirmat és el vigent;
+un esborrany posterior no el substitueix. Historial conserva totes les versions,
+també esborranys. Noms de càrrec històrics; nom de persona resolt des de fitxa.
+
+Dates DateOnly: esborrany pot planificar futur; confirmació no futura segons zona
+comunitat ni anterior a la confirmació vigent. Mateix dia permès (ordre versió/UTC).
+Sense durades de mandat ni efectes jurídics inventats. Per afegir històric antic,
+registrar confirmacions en ordre cronològic; no s’editen versions anteriors.
+
+Transacció compartida metadades/càrrecs, guard SQL d’administrador actiu, versions
+i lock comunitari compartit amb gestió d’accessos. FK comunitat/versió/persona,
+unique i president únic amb trigger diferit que exigeix fotografia completa i
+president assignat si confirmat. Triggers d’immutabilitat UPDATE/DELETE. Down
+bloquejat si hi ha historial. Migration 20261208224141_CommunityBoardHistory.
+Model EF verificat sense canvis pendents. No es creen càrrecs assignats ni
+persones per migració o GET.
+
+UI lazy Configuració → Càrrecs de junta, ZardUI oficial: vigent, editor de junta,
+alta/nom de càrrec, selector de persona amb cerca/paginació, historial paginat i
+detall històric de només lectura. Subpanells a URL amb IDs; formulari en memòria,
+cap autosave. Recarregar recupera l’esborrany desat. Densitat/opcions últim th,
+refresh peu, icones accessibles i taules amb scroll local en mòbil. Canvi de
+comunitat neteja dades immediatament i invalida lectures/operacions anteriors.
+
+Previsualització migrada amb API aturada i pg_dump privat a
+/tmp/comunitapp-before-board-preview.dump. Reiniciada i operativa. Cap dada
+existent, persona, usuari, titularitat ni finances canviades per migració.
+Chromium: quatre versions fictícies a 0cf15e62-0192-4893-874d-af6d384fc862 (esborrany,
+primera junta, esborrany renovació i confirmació renovació). President inicial
+és persona fictícia sense compte, també secretari; successor és una altra persona
+fictícia existent. Reanomenar Secretari→Secretaria conserva nom antic a historial.
+Cap compte creat ni rol tècnic canviat. Carrer del Teatre 8 sense junta assignada.
+
+Recorregut verificat: entrada des de settings, president no eliminable i vacant
+només esborrany, persona offline amb dos càrrecs, confirmació, esborrany no altera
+vigent, reload reprèn esborrany, successor, historial/detall readonly, native back
+i reload, taules/menú en 1440/390 px. Cap error JS ni overflow de pàgina. Script
+/tmp/comunitapp-browser-test/board-flow.cjs (requereix board buit; no repetir
+sobre aquestes dades), resultats /tmp/comunitapp-board-browser-result.json i
+captures /tmp/comunitapp-board-{desktop,mobile,history-mobile}.png. Dades fictícies
+fora Git; no correus ni producció. Per repetir proves, crear comunitat fictícia
+dedicada o fer script read-only sobre les versions conservades.
+
+Validació final: 102 Application + 103 API/arquitectura/PostgreSQL real + 85 Angular
+= 290 proves passades. Inclou permisos/CSRF, global sense pertinença local denegat,
+persona sense compte, titular compartit entre càrrecs, president obligatori,
+versions concurrents, rollback atòmic, FK tenant i immutabilitat/Down protegits.
+Model EF sense canvis pendents. Build correcte i 873 missatges i18n. Advertiment
+existent de bundle inicial: 509,39 kB davant de 500 kB, pressupost no modificat.

@@ -269,3 +269,21 @@ entre cada pertinença i una persona existent de la mateixa comunitat, i informa
 nova. Si falta algun vincle vàlid, la migració s’atura. No crea persones ni dedueix
 vincles per correu. Les invitacions antigues sense persona queden inhabilitades.
 La reversió està protegida per conservar vincles i auditoria. Vegeu [ADR 0021](docs/adr/0021-usuaris-vinculats-persones.md).
+
+
+### Càrrecs de junta
+
+Configuració de comunitat → Càrrecs de junta, només administradors locals actius.
+President obligatori per confirmar; càrrecs addicionals definibles i assignació
+sobre persones existents, amb o sense usuari. Una persona pot tenir diversos
+càrrecs. Prepara/desa esborrany sense canviar la junta vigent; confirma la junta
+completa per registrar una renovació. Historial de només lectura i motiu obligatori.
+La integració amb actes emmagatzemades queda pendent del mòdul de documents.
+
+API local: `GET/POST /api/communities/{communityId}/board`,
+`GET .../board/history?page=1&pageSize=50` i `GET .../board/history/{revisionId}`.
+POST amb CSRF, version, confirm, effectiveOn (YYYY-MM-DD), reason i seats
+(roleId, name, personId nullable). El càrrec president té identificador incorporat
+`b0a00000-0000-4000-8000-000000000001`. Conflictes de versió retornen 409.
+Migració CommunityBoardHistory, sense seeds; historial protegit contra modificació,
+esborrat i rollback destructiu. Vegeu [ADR 0022](docs/adr/0022-carrecs-junta-i-historial.md).

@@ -710,6 +710,95 @@ namespace ComunitApp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Governance.BoardRevision", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("Confirmed")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateOnly>("EffectiveOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("CommunityId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("BoardRevisions", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BoardRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("CK_BoardRevisions_Version", "\"Version\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Governance.BoardSeat", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("IsPresident")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid?>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CommunityId", "RevisionId", "RoleId");
+
+                    b.HasIndex("CommunityId", "PersonId");
+
+                    b.HasIndex("CommunityId", "RevisionId", "IsPresident")
+                        .IsUnique()
+                        .HasFilter("\"IsPresident\"");
+
+                    b.HasIndex("CommunityId", "RevisionId", "NormalizedName")
+                        .IsUnique();
+
+                    b.ToTable("BoardSeats", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_BoardSeats_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
+
+                            t.HasCheckConstraint("CK_BoardSeats_President", "\"IsPresident\" = (\"RoleId\" = 'b0a00000-0000-4000-8000-000000000001'::uuid)");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Ownerships.Ownership", b =>
                 {
                     b.Property<Guid>("CommunityId")
@@ -1293,6 +1382,35 @@ namespace ComunitApp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Governance.BoardRevision", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Governance.BoardSeat", b =>
+                {
+                    b.HasOne("ComunitApp.Domain.People.Person", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PersonId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ComunitApp.Domain.Governance.BoardRevision", null)
+                        .WithMany("Seats")
+                        .HasForeignKey("CommunityId", "RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Ownerships.Ownership", b =>
                 {
                     b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
@@ -1400,6 +1518,11 @@ namespace ComunitApp.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Governance.BoardRevision", b =>
+                {
+                    b.Navigation("Seats");
                 });
 #pragma warning restore 612, 618
         }
