@@ -34,7 +34,7 @@ Proposta de repartiment: normalitzar els coeficients dels participants elegibles
 ## Importació assistida d'extractes bancaris
 
 Requisit confirmat el 8 de desembre de 2026, pendent d'implementació a la fase
-2 (ADR 0016). Importar l'extracte mensual, començant per CSV i amb adaptador
+2 (ADR 0016; lector CSV ja implementat, flux de revisió pendent). Importar l'extracte mensual, començant per CSV i amb adaptador
 XLSX previst, genera una previsualització i propostes. L'usuari revisa columnes,
 files i coincidències i confirma què crear, vincular, ignorar o deixar pendent.
 Mai no es creen despeses automàticament en carregar un fitxer.

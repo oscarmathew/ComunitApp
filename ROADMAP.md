@@ -26,6 +26,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Catàleg de categories per comunitat amb historial i control de versions.
 - [ ] Regles de repartiment, pressupost, reserva, quotes i derrames.
 - [ ] Ingressos/despeses, rebuts, moviments i conciliació manual.
+- [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
 - [ ] Importació assistida d'extractes: CSV inicial i XLSX previst, correspondència de columnes, previsualització i errors per fila (ADR 0016).
 - [ ] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
 - [ ] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
@@ -409,3 +410,18 @@ confirmats i candidats manuals per evitar dobles altes sense perdre càrrecs
 legítims iguals. L'abast actual de codi continua sent categories (ADR 0014);
 Expense/comptes/moviments i aquest flux encara no estan implementats.
 No es canvia la fase activa ni es creen moviments o despeses de prova.
+
+## Implementació inicial del lector CSV · 8 de desembre de 2026
+
+Implementats port/DTOs de lectura i adaptador CSV a Infrastructure, amb DI i
+proves de formats, límits i decimals exactes. No s'afegeixen dependències,
+migracions, endpoints ni UI de càrrega. La lectura no té cap repositori ni
+capacitat d'escriure despeses o moviments. Convé triar l'abast de moneda abans
+d'activar el registre de despeses/comptes: pregunta enviada a l'usuari, encara
+pendent. No assumir EUR/2 decimals com a decisió econòmica confirmada.
+
+Validació del lector: 17 casos de parser i 4 comprovacions d'arquitectura
+correctes. La suite prèvia completa de backend va passar amb 79 proves
+unitàries i 51 API/PostgreSQL sobre una BD de proves verge; després s'ha
+verificat també el nou cas de traçabilitat amb registres buits. No hi ha canvis
+de frontend; la CI executa igualment el build i la suite habitual completa.

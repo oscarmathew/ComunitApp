@@ -524,3 +524,31 @@ conciliar en importar. Idempotència, auditoria i aïllament per compte/comunita
 Expense ni comptes/moviments. Cal el registre de despeses i comptes abans
 d'habilitar la comparació real i la confirmació. No hi ha parser, dependències,
 migracions, fitxers bancaris reals ni dades econòmiques afegides en aquest canvi.
+
+## Lector CSV implementat; política de moneda pendent
+
+Després de «Segueix implem», s'ha completat la part independent de la moneda:
+Application/Banking/StatementParsing.cs i Infrastructure/Banking/CsvBankStatementParser.cs,
+registrat amb DI. Retorna preview amb codis d'error; no té accés a persistència.
+Mapping explícit, imports signats o càrrec/abonament, dates civils, UTF/BOM,
+cometes/multilínia, capçalera opcional, zero i càrrecs repetits. No arrodoneix.
+Límits 2 MiB/10.000 registres/100 columnes/4.000 caràcters per camp i cancel·lació.
+
+Pregunta pendent a l'usuari via request_user_input_async: començar només amb
+EUR/2 decimals sense arrodonir, o monedes/precisió configurables? AGENTS.md
+obliga a confirmar les decisions que afecten diners. No s'ha rebut resposta
+ni s'ha aplicat una política per defecte al registre econòmic. Expense, comptes,
+lots persistents, API/UI d'importació, coincidències i confirmació continuen
+pendents. El lector accepta un paràmetre tècnic d'escala; això no és una tria
+monetària del producte. Continuar amb el registre quan es resolgui la pregunta.
+
+Per proves PostgreSQL de sessió utilitzar una BD dedicada verge en cada execució:
+la BD antiga de proves acumulava comunitats i la prova global que llegeix una
+primera pàgina fallava per l'acumulació de dades. La suite va passar amb una BD
+nova temporal, eliminada en acabar. La BD de preview/pilot no s'ha modificat.
+
+Validació del lector: 17 casos de parser i 4 comprovacions d'arquitectura
+correctes. La suite prèvia completa de backend va passar amb 79 proves
+unitàries i 51 API/PostgreSQL sobre una BD de proves verge; després s'ha
+verificat també el nou cas de traçabilitat amb registres buits. No hi ha canvis
+de frontend; la CI executa igualment el build i la suite habitual completa.

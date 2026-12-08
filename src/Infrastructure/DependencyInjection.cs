@@ -14,6 +14,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string? connectionString)
     {
+        services.AddSingleton<ComunitApp.Application.Banking.IBankStatementParser, ComunitApp.Infrastructure.Banking.CsvBankStatementParser>();
         services.AddDbContext<CommunityDbContext>(options => options.UseNpgsql(connectionString));
         services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
         {

@@ -179,3 +179,12 @@ formulari de coeficient ni fa lectures privilegiades sense administració.
 ADR 0013: únic punt UI de configuració a la gestió comunitària; la fitxa és
 consulta. 60 proves Angular correctes i fluxos de navegador en mòbil/escriptori.
 Contractes, aïllament i permisos del backend no modificats. No hi ha migracions.
+
+## Lector CSV sense efectes econòmics
+
+IBankStatementParser és un port d'Application amb DTOs explícits. L'adaptador
+CSV d'Infrastructure només llegeix streams i no referencia repositoris ni EF.
+S'ha verificat la separació de capes, la precisió exacta abans de decimal.TryParse,
+la conservació de càrrecs idèntics, els límits i la cancel·lació amb proves de
+fitxers ficticis. Cap canvi de permisos, migracions o escriptures econòmiques.
+La política de moneda continua pendent de confirmació abans del registre.

@@ -1,6 +1,6 @@
 # ADR 0016 · Importació assistida d'extractes bancaris
 
-Estat: requisit de producte acceptat; implementació pendent a la fase 2.
+Estat: requisit acceptat; lector CSV implementat, flux econòmic pendent a la fase 2.
 8 de desembre de 2026.
 
 ## Requisit confirmat
@@ -101,7 +101,7 @@ La coincidència entre lots diferents també es revisa abans de confirmar.
 
 ## Arquitectura i protecció de dades
 
-- Infrastructure implementarà adaptadors de lectura per CSV/XLSX darrere
+- Infrastructure implementa el lector CSV i preveu l’adaptador XLSX darrere
   d'un port explícit d'Application. Un parser no escriu despeses ni fa conciliació.
 - Domain defineix invariants, imports exactes i estats. Application orquestra
   previsualització, candidates i confirmació amb ports de lectura/escriptura,
@@ -138,3 +138,33 @@ versions, reintents concurrents, idempotència, claus compostes i rollback si fa
 l'auditoria. HTTP: autorització, CSRF, límits i fitxers invàlids. UI: previsualitzar,
 corregir correspondències, veure la despesa candidata, ignorar/deixar pendent,
 confirmar i recuperar l'estat del lot en mòbil/escriptori.
+
+## Primer increment tècnic implementat
+
+IBankStatementParser i els DTOs viuen a Application; CsvBankStatementParser
+és un adaptador d'Infrastructure registrat a DI. No depèn d'EF, repositoris
+ni controladors. No hi ha encara endpoint d'importació, lot persistent,
+pantalla de càrrega ni confirmació de despeses. XLSX continua pendent.
+
+La lectura admet CSV amb UTF/BOM, separadors coma/punt i coma/tabulador,
+cometes escapades, salts de línia dins de camps i capçalera opcional.
+Correspondència de columnes i format de dates/decimals explícits. Es pot
+mapar un import signat o columnes de càrrec/abonament independents; el signe
+de les sortides és configurable. Data valor i referència són opcionals.
+
+Retorna imports com a text decimal canònic, dates civils, número de registre
+CSV d'origen i errors per fila. Manté el zero i tots els càrrecs repetits;
+no crea coincidències confirmades ni elimina files per semblança. Rebutja
+notació exponencial, milers ambigus i precisió sobrant, sense arrodonir.
+La precisió és un paràmetre del lector, pendent de vincular a la política de
+moneda/compte. No s'ha definit implícitament una política econòmica del producte.
+
+Límits tècnics inicials: 2 MiB de fitxer, 10.000 registres de dades, 100 columnes
+i 4.000 caràcters per camp. Descripció normalitzada de fins a 1.000 i referència
+de fins a 200, amb error de fila si se superen. Mapping invàlid, CSV malformat,
+codificació invàlida i límits de recursos retornen codis controlats. Es respecta
+CancellationToken. Cap dependència externa nova ni fitxer bancari real a Git.
+
+Abans d'acceptar imports al registre econòmic cal resoldre l'abast de moneda
+(EUR amb 2 decimals o diverses monedes), segons la confirmació requerida per
+AGENTS.md. Lector i proves es poden completar independentment d'aquesta tria.
