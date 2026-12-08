@@ -33,7 +33,7 @@ Proposta de repartiment: normalitzar els coeficients dels participants elegibles
 
 ## Importació assistida d'extractes bancaris
 
-CSV i revisió persistent implementats (ADR 0016/0017). L'usuari confirma EUR,
+CSV, Excel (.xlsx) i revisió persistent implementats (ADR 0016/0017/0019). L'usuari confirma EUR,
 amb un màxim de dos decimals sense arrodoniment. Despeses agrupa registre manual,
 categories, comptes de referència i extractes. La càrrega crea un lot per revisar,
 mai despeses automàtiques. L'operador tria crear, vincular, ignorar o deixar pendent.
@@ -46,8 +46,9 @@ transaccions. La despesa i el pagament/conciliació són conceptes separats:
 cap d'aquestes accions marca pagaments ni altera saldos.
 
 Perfils de columnes reutilitzables per compte implementats (ADR 0018), amb
-aplicació explícita i nova confirmació EUR per fitxer. XLSX, rectificacions i
-conciliació monetària continuen pendents. Els comptes actuals són etiquetes en EUR, sense IBAN ni saldo.
+aplicació explícita i nova confirmació EUR per fitxer. Excel requereix triar el
+full i valida dates/imports sense arrodoniment; les fórmules queden marcades
+per revisar. Rectificacions i conciliació monetària continuen pendents. Els comptes actuals són etiquetes en EUR, sense IBAN ni saldo.
 
 ## SEPA
 Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presentació manual al banc → conciliació i devolucions. Inicialment no cal connexió bancària directa.

@@ -76,11 +76,18 @@ async function setup() {
     return { items: [], hasNext: false };
   });
   const post = vi.fn(async (url: string, _body: object) =>
-    url.endsWith('/review')
-      ? { ...row, status: 'Created', expenseId: 'row-a', version: 2 }
-      : url.includes('/bank-accounts/account-a/statements')
-        ? { batchId: 'batch-a', existing: false }
-        : expense,
+    url.endsWith('/statement-workbook')
+      ? {
+          sheets: [
+            { id: '1', name: 'Gener' },
+            { id: '2', name: 'Febrer' },
+          ],
+        }
+      : url.endsWith('/review')
+        ? { ...row, status: 'Created', expenseId: 'row-a', version: 2 }
+        : url.includes('/bank-accounts/account-a/statements')
+          ? { batchId: 'batch-a', existing: false }
+          : expense,
   );
   TestBed.configureTestingModule({
     imports: [ExpenseWorkspace],
@@ -220,4 +227,73 @@ it('applying a saved profile fills all columns, requires EUR confirmation again 
       outflowsAreNegative: false,
     }),
   );
+});
+
+it('inspects workbook sheets without importing and submits only the explicitly selected sheet after EUR reconfirmation', async () => {
+  const { fixture, root, post, fill, click } = await setup();
+  await click('Extractes');
+  await click('Importa un extracte');
+  await fill('#statement-account', 'account-a');
+  const input = root.querySelector<HTMLInputElement>('#statement-file')!;
+  Object.defineProperty(input, 'files', {
+    value: [new File(['fake workbook bytes'], 'fictional.xlsx')],
+  });
+  input.dispatchEvent(new Event('change'));
+  await fixture.whenStable();
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(post.mock.calls[0][0]).toBe(
+    '/api/communities/community-a/bank-accounts/account-a/statement-workbook',
+  );
+  expect(root.querySelector('#csv-delimiter')).toBeNull();
+  expect(root.querySelector<HTMLSelectElement>('#statement-worksheet')!.value).toBe('');
+  root.querySelector<HTMLInputElement>('#finance-eur')!.click();
+  await fixture.whenStable();
+  await fill('#statement-worksheet', '2');
+  expect(root.querySelector<HTMLInputElement>('#finance-eur')!.checked).toBe(false);
+  expect(
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Prepara la revisió',
+    )!.disabled,
+  ).toBe(true);
+  root.querySelector<HTMLInputElement>('#finance-eur')!.click();
+  await fixture.whenStable();
+  await click('Prepara la revisió');
+  expect(post).toHaveBeenCalledTimes(2);
+  const body = post.mock.calls[1][1] as FormData;
+  expect(body.get('sheetId')).toBe('2');
+  expect(post.mock.calls.every((call) => !call[0].endsWith('/expenses'))).toBe(true);
+});
+it('discards workbook metadata after replacing the file or changing community', async () => {
+  const { fixture, root, post, fill, click } = await setup();
+  await click('Extractes');
+  await click('Importa un extracte');
+  await fill('#statement-account', 'account-a');
+  let resolve!: (value: { sheets: { id: string; name: string }[] }) => void;
+  post.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  );
+  const input = root.querySelector<HTMLInputElement>('#statement-file')!;
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [new File(['fake workbook'], 'old.xlsx')],
+  });
+  input.dispatchEvent(new Event('change'));
+  await fixture.whenStable();
+  Object.defineProperty(input, 'files', {
+    configurable: true,
+    value: [new File(['csv'], 'new.csv')],
+  });
+  input.dispatchEvent(new Event('change'));
+  await fixture.whenStable();
+  resolve({ sheets: [{ id: '1', name: 'Private old sheet' }] });
+  await fixture.whenStable();
+  expect(root.querySelector('#statement-worksheet')).toBeNull();
+  expect(root.textContent).not.toContain('Private old sheet');
+  fixture.componentRef.setInput('communityId', 'community-b');
+  await fixture.whenStable();
+  expect(root.textContent).not.toContain('new.csv');
+  expect(post).toHaveBeenCalledTimes(1);
 });

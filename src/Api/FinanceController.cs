@@ -34,15 +34,31 @@ public sealed class FinanceController(ExpenseService expenses, BankAccountServic
     [HttpPost("bank-accounts/{accountId:guid}/statements")]
     [RequestSizeLimit(2162688)]
     [RequestFormLimits(MultipartBodyLengthLimit = 2162688, ValueLengthLimit = 8192)]
-    public async Task<IResult> Upload(Guid communityId, Guid accountId, [FromForm] IFormFile file, [FromForm] string mapping, [FromForm] string currency, [FromForm] bool currencyConfirmed, CancellationToken ct)
+    public async Task<IResult> Upload(Guid communityId, Guid accountId, [FromForm] IFormFile file, [FromForm] string mapping, [FromForm] string currency, [FromForm] bool currencyConfirmed, CancellationToken ct, [FromForm] string? sheetId = null)
     {
         if (!await IsCsrfValidAsync()) return TypedResults.Problem(statusCode: 400);
-        if (file.Length is < 1 or > 2097152 || !string.Equals(Path.GetExtension(file.FileName), ".csv", StringComparison.OrdinalIgnoreCase)) return Respond(Outcome<UploadResult>.Invalid("file", "statement.file.invalid"));
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (file.Length is < 1 or > 2097152 || extension is not (".csv" or ".xlsx")) return Respond(Outcome<UploadResult>.Invalid("file", "statement.file.invalid"));
         if (currency != "EUR" || !currencyConfirmed) return Respond(Outcome<UploadResult>.Invalid("currency", "currency.unsupported"));
         StatementMapping? options;
         try { options = JsonSerializer.Deserialize<StatementMapping>(mapping, new JsonSerializerOptions(JsonSerializerDefaults.Web)); }
         catch (JsonException) { return Respond(Outcome<UploadResult>.Invalid("mapping", "statement.mapping.invalid")); }
         if (options is null) return Respond(Outcome<UploadResult>.Invalid("mapping", "statement.mapping.invalid"));
-        await using var stream = file.OpenReadStream(); return Respond(await statements.UploadAsync(communityId, accountId, stream, options, ct));
+        await using var stream = file.OpenReadStream();
+        return extension == ".xlsx"
+            ? Respond(await statements.UploadWorkbookAsync(communityId, accountId, stream, sheetId ?? "", options, ct))
+            : Respond(await statements.UploadAsync(communityId, accountId, stream, options, ct));
+    }
+
+    [HttpPost("bank-accounts/{accountId:guid}/statement-workbook")]
+    [RequestSizeLimit(2162688)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 2162688, ValueLengthLimit = 8192)]
+    public async Task<IResult> InspectWorkbook(Guid communityId, Guid accountId, [FromForm] IFormFile file, CancellationToken ct)
+    {
+        if (!await IsCsrfValidAsync()) return TypedResults.Problem(statusCode: 400);
+        if (file.Length is < 1 or > 2097152 || !string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            return Respond(Outcome<StatementWorkbook>.Invalid("file", "statement.file.invalid"));
+        await using var stream = file.OpenReadStream();
+        return Respond(await statements.InspectWorkbookAsync(communityId, accountId, stream, ct));
     }
 }

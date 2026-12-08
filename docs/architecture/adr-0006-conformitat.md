@@ -208,3 +208,12 @@ EF BaseRepository amb JSONB intern, FK composta al compte i índexs de consulta.
 Transacció/idempotència amb autorització final a SQL, identitat i temps injectats.
 Controlador BaseController sense dependència d'Infrastructure. Component Angular
 específic per perfils, amb controls ZardUI i descart de respostes d'un altre context.
+
+## Lector Excel
+
+ADR 0019: port/DTOs a Application, lector OOXML i normalitzador compartit amb CSV
+a Infrastructure. El controlador adapta HTTP, sense XML/ZIP/EF. Identitat i
+compte verificats abans de llegir; validació monetària EUR/2 i autorització
+final de persistència preservades. Lectura limitada/cancel·lable, sense cap
+resolució externa ni execució de fórmules. Selecció de full explícita; inspecció
+sense escriptures i reimportació idempotent diferenciada per format/full.

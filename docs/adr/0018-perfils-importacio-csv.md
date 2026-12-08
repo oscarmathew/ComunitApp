@@ -72,6 +72,7 @@ HTTP real amb CSRF i denegació a membres; tests Angular de recuperació,
 precàrrega completa, reintents, confirmació EUR i respostes antigues.
 Revisió visual i recorregut de navegador en escriptori i mòbil amb dades fictícies.
 
-XLSX, gestió de revisions/arxiu de perfils, rectificacions i conciliació resten
-pendents. Un perfil és configuració reutilitzable; no certifica que un extracte
+XLSX està implementat segons ADR 0019 i reutilitza les columnes dels perfils,
+sense desar el full ni utilitzar el separador CSV. Gestió de revisions/arxiu
+de perfils, rectificacions i conciliació resten pendents. Un perfil és configuració reutilitzable; no certifica que un extracte
 sigui correcte ni substitueix la revisió manual.

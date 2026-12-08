@@ -14,6 +14,7 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, string? connectionString)
     {
+        services.AddSingleton<ComunitApp.Application.Banking.IWorkbookStatementParser, ComunitApp.Infrastructure.Banking.XlsxBankStatementParser>();
         services.AddSingleton<ComunitApp.Application.Banking.IBankStatementParser, ComunitApp.Infrastructure.Banking.CsvBankStatementParser>();
         services.AddScoped<ComunitApp.Application.Finance.IBankAccountRepository, ComunitApp.Infrastructure.Finance.BankAccountRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IExpenseRepository, ComunitApp.Infrastructure.Finance.ExpenseRepository>();

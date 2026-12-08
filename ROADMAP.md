@@ -30,7 +30,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
 - [x] Importació CSV amb columnes explícites, revisió persistent i errors per fila (ADR 0016/0017).
 - [x] Perfils CSV de columnes persistents per compte, amb cerca i aplicació explícita.
-- [ ] Adaptador XLSX.
+- [x] Adaptador XLSX amb selecció expressa de full, normalització comuna, imports exactes i límits de lectura.
 - [x] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
 - [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 
@@ -486,3 +486,24 @@ recuperació després de recarregar, aplicació completa, nova confirmació EUR,
 paginació, duplicat de nom, canvi de compte i càrrega amb perfil. Vistes
 390/1440 px sense desbordament i sense errors JavaScript. Les proves de navegador
 no creen despeses; el lot de prova queda Pending a la comunitat fictícia.
+
+## Importació Excel · 8 de desembre de 2026
+
+ADR 0019 implementat: port de workbook i lector OOXML acotat amb ZipArchive i
+XmlReader de .NET, sense dependències noves. Normalitzador compartit amb CSV.
+Tria expressa de full, dates 1900/1904 i imports exactes; fórmules/cel·les amb
+errors queden invàlides, sense usar valors calculats en memòria cau. Límits de
+ZIP/XML/files/cel·les i cap resolució externa. XLS/XLSM no admesos.
+
+Inspeccionar no escriu dades. Preparar crea propostes; reimportar el mateix
+compte/fitxer/full/mapping recupera el lot. Confirmació de despesa separada,
+mateixos permisos i transaccions. Perfils existents reutilitzables per columnes;
+full i confirmació EUR es trien per cada fitxer. Sense migració de BD.
+
+Validació: 95 proves Application, 89 API/arquitectura/PostgreSQL i 70 Angular
+(254). Suite completa prèvia de backend i comprovació addicional del nou cas de
+fulls de gràfics; normalitzador CSV sense regressions. Build correcte i model EF
+sense canvis pendents. 665 missatges i18n. Bundle inicial 511,19 kB amb avís
+sobre 500 kB, sense canviar pressupostos. Chromium amb llibre openpyxl fictici,
+tria de full, errors per fila, confirmació expressa, reimportació, diferents
+fulls, recàrrega i mòbil; cap despesa automàtica ni errors JavaScript.

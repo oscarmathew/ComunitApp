@@ -24,7 +24,8 @@ public sealed class BankAccountService(IBankAccountRepository repository, ICommu
         var invalid = Validation.Check<AccountDetails, AccountInput>(new AccountInputValidator(), input);
         if (invalid is not null) return invalid;
         var result = await repository.CreateAsync(new BankAccount(community, input.RequestId, input.Name, CurrentUserId.Value, time.GetUtcNow()), ct);
-        return result.Status switch {
+        return result.Status switch
+        {
             FinancialWriteStatus.Written or FinancialWriteStatus.Existing => Outcome<AccountDetails>.Success(result.Value!),
             FinancialWriteStatus.DuplicateName => Outcome<AccountDetails>.Invalid("name", "bankAccount.name.duplicate"),
             FinancialWriteStatus.Conflict => Outcome<AccountDetails>.Fail(Failure.Conflict),
@@ -53,7 +54,8 @@ public sealed class ExpenseService(IExpenseRepository repository, ICommunityAcce
         var invalid = Validation.Check<ExpenseDetails, ExpenseInput>(new ExpenseInputValidator(), input);
         if (invalid is not null) return invalid;
         var result = await repository.CreateAsync(new Expense(community, input.RequestId, input.CategoryId, input.Date, input.Description, input.Amount, CurrentUserId.Value, time.GetUtcNow(), "Manual"), ct);
-        return result.Status switch {
+        return result.Status switch
+        {
             FinancialWriteStatus.Written or FinancialWriteStatus.Existing => Outcome<ExpenseDetails>.Success(result.Value!),
             FinancialWriteStatus.Conflict => Outcome<ExpenseDetails>.Fail(Failure.Conflict),
             _ => Outcome<ExpenseDetails>.Fail(Failure.NotFound),
@@ -61,7 +63,7 @@ public sealed class ExpenseService(IExpenseRepository repository, ICommunityAcce
     }
 }
 public sealed class StatementImportService(IStatementRepository repository, IBankAccountRepository accounts, IBankStatementParser parser,
-    ICommunityAccessPolicy access, ICurrentAccount current, TimeProvider time) : BaseLogic(current)
+    ICommunityAccessPolicy access, ICurrentAccount current, TimeProvider time, IWorkbookStatementParser workbookParser) : BaseLogic(current)
 {
     public async Task<Outcome<PageWindow<BatchDetails>>> ListAsync(Guid community, PageQuery page, CancellationToken ct)
     {
@@ -82,9 +84,29 @@ public sealed class StatementImportService(IStatementRepository repository, IBan
         StatementPreview parsed;
         try { parsed = await parser.ParseAsync(file, mapping, 2, ct); }
         catch (StatementParseException error) { return Outcome<UploadResult>.Invalid("file", error.Code); }
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("csv-v1|EUR|2|" + JsonSerializer.Serialize(mapping))));
-        var batch = new StatementBatch(community, account, Guid.NewGuid(), parsed.ContentHash, hash, CurrentUserId.Value, time.GetUtcNow());
-        var rows = parsed.Rows.Select(row => {
+        return await StorePreparedAsync(community, account, parsed, mapping, "csv-v1|EUR|2|", ct);
+    }
+    public async Task<Outcome<StatementWorkbook>> InspectWorkbookAsync(Guid community, Guid account, Stream file, CancellationToken ct)
+    {
+        if (!CurrentUserId.HasValue || await accounts.GetAsync(community, account, CurrentUserId.Value, ct) is null) return Outcome<StatementWorkbook>.Fail(Failure.NotFound);
+        try { return Outcome<StatementWorkbook>.Success(await workbookParser.InspectAsync(file, ct)); }
+        catch (StatementParseException error) { return Outcome<StatementWorkbook>.Invalid("file", error.Code); }
+    }
+    public async Task<Outcome<UploadResult>> UploadWorkbookAsync(Guid community, Guid account, Stream file, string sheetId, StatementMapping mapping, CancellationToken ct)
+    {
+        if (!CurrentUserId.HasValue || await accounts.GetAsync(community, account, CurrentUserId.Value, ct) is null) return Outcome<UploadResult>.Fail(Failure.NotFound);
+        StatementPreview parsed;
+        try { parsed = await workbookParser.ParseAsync(file, sheetId, mapping, 2, ct); }
+        catch (StatementParseException error) { return Outcome<UploadResult>.Invalid("file", error.Code); }
+        return await StorePreparedAsync(community, account, parsed, mapping with { Delimiter = ';' }, "xlsx-v1|EUR|2|" + JsonSerializer.Serialize(sheetId) + "|", ct);
+    }
+    private async Task<Outcome<UploadResult>> StorePreparedAsync(Guid community, Guid account, StatementPreview parsed,
+        StatementMapping mapping, string prefix, CancellationToken ct)
+    {
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(prefix + JsonSerializer.Serialize(mapping))));
+        var batch = new StatementBatch(community, account, Guid.NewGuid(), parsed.ContentHash, hash, CurrentUserId!.Value, time.GetUtcNow());
+        var rows = parsed.Rows.Select(row =>
+        {
             var errors = row.Errors.ToList();
             if (row.Amount is not null && !EuroMoney.TryParse(row.Amount, out _, true)) errors.Add("statement.amount.invalid");
             if (mapping.CurrencyColumn.HasValue && !string.Equals(row.Currency, "EUR", StringComparison.OrdinalIgnoreCase)) errors.Add("statement.currency.invalid");
@@ -113,7 +135,8 @@ public sealed class StatementImportService(IStatementRepository repository, IBan
         var invalid = Validation.Check<RowReview, ReviewInput>(new ReviewInputValidator(), input);
         if (invalid is not null) return invalid;
         var result = await repository.ReviewAsync(community, batch, row, CurrentUserId.Value, input, time.GetUtcNow(), ct);
-        return result.Status switch {
+        return result.Status switch
+        {
             FinancialWriteStatus.Written or FinancialWriteStatus.Existing => Outcome<RowReview>.Success(result.Value!),
             FinancialWriteStatus.Conflict => Outcome<RowReview>.Fail(Failure.Conflict),
             _ => Outcome<RowReview>.Fail(Failure.NotFound),

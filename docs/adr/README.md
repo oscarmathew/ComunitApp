@@ -26,6 +26,8 @@ Estat vigent revisat el 8 de desembre de 2026.
 
 | [0018 · Perfils CSV per compte](0018-perfils-importacio-csv.md) | Configuració immutable reutilitzable, sense altes automàtiques |
 
+| [0019 · Importació Excel](0019-importacio-xlsx.md) | Lector OOXML acotat, full explícit i normalització compartida |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

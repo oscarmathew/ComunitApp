@@ -628,3 +628,42 @@ recuperació després de recarregar, aplicació completa, nova confirmació EUR,
 paginació, duplicat de nom, canvi de compte i càrrega amb perfil. Vistes
 390/1440 px sense desbordament i sense errors JavaScript. Les proves de navegador
 no creen despeses; el lot de prova queda Pending a la comunitat fictícia.
+
+## Importació XLSX · 8 de desembre de 2026
+
+ADR 0019 implementat. IWorkbookStatementParser a Application, lector OOXML acotat
+a Infrastructure i normalitzador compartit amb CSV. Cap dependència afegida i
+cap migració de BD. .xlsx només, no .xls/.xlsm. Full de càlcul visible triat
+explícitament, dates 1900/1904 i imports expandits exactament, sense float/double.
+Fórmules en columnes seleccionades i cel·les invàlides bloquegen la fila; els
+resultats de fórmules en memòria cau no s'utilitzen. Dates amb fracció horària
+invàlides, serial 60/1900 invàlid. Vegeu ADR per tots els límits ZIP/XML/cel·les.
+
+POST /bank-accounts/{account}/statement-workbook retorna fulls amb autorització
+local/CSRF i sense escriptures. La càrrega existent admet .xlsx i sheetId.
+Hash original de bytes; mapping amb prefix xlsx-v1/EUR/2/full, separador CSV
+canonitzat. Els lots CSV anteriors mantenen el seu hash i contracte. Mateix
+fitxer/full/mapping recupera el lot i les decisions; altres fulls són lots
+separats. Confirmar una despesa continua essent una operació expressa.
+
+UI de Despeses → Extractes → Importa, accepta CSV i Excel, mostra la tria de
+full en detectar .xlsx. Sense selecció automàtica. Canviar de full, fitxer o
+compte desmarca EUR; canvis de context descarten metadades/respostes antigues.
+Els perfils existents reutilitzen columnes, sense desar la tria del full.
+
+Previsualització API reiniciada i /health/ready verificat. Cap alteració al
+Carrer del Teatre, 8. Proves de navegador a la comunitat fictícia
+0cf15e62-0192-4893-874d-af6d384fc862. Script /tmp/comunitapp-browser-test/xlsx-flow.cjs,
+llibre fictici generat amb openpyxl a /tmp/comunitapp-fictional-statement.xlsx
+(sense dependència de producte; biblioteca ja disponible a l'entorn).
+Captures /tmp/comunitapp-xlsx-{upload,review}-{desktop,mobile}.png i context
+fictici /tmp/comunitapp-xlsx-context.json. Importar només prepara files; la prova
+crea una única despesa fictícia mitjançant confirmació expressa de la UI.
+
+Validació: 95 proves Application, 89 API/arquitectura/PostgreSQL i 70 Angular
+(254). Suite completa prèvia de backend i comprovació addicional del nou cas de
+fulls de gràfics; normalitzador CSV sense regressions. Build correcte i model EF
+sense canvis pendents. 665 missatges i18n. Bundle inicial 511,19 kB amb avís
+sobre 500 kB, sense canviar pressupostos. Chromium amb llibre openpyxl fictici,
+tria de full, errors per fila, confirmació expressa, reimportació, diferents
+fulls, recàrrega i mòbil; cap despesa automàtica ni errors JavaScript.

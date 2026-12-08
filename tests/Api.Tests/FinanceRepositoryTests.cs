@@ -33,7 +33,7 @@ public sealed class FinanceRepositoryTests
     private static StatementImportService Service(CommunityDbContext db, Setup s)
     {
         var access = new Access(s.Community); var current = new Current(s.User);
-        return new(new StatementRepository(db), new BankAccountRepository(db), new CsvBankStatementParser(), access, current, new Clock());
+        return new(new StatementRepository(db), new BankAccountRepository(db), new CsvBankStatementParser(), access, current, new Clock(), new XlsxBankStatementParser());
     }
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);

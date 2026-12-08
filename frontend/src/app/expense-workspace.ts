@@ -176,6 +176,17 @@ export class ExpenseWorkspace {
     note: new FormControl('', { nonNullable: true, validators: Validators.maxLength(1000) }),
   });
   protected readonly selectedFile = signal<File | null>(null);
+  protected readonly isWorkbook = computed(
+    () => this.selectedFile()?.name.toLowerCase().endsWith('.xlsx') ?? false,
+  );
+  protected readonly workbookSheets = signal<{ id: string; name: string }[]>([]);
+  protected readonly workbookLoading = signal(false);
+  protected readonly workbookMessage = signal('');
+  protected readonly worksheet = new FormControl('', {
+    nonNullable: true,
+    validators: Validators.required,
+  });
+  private workbookRequest = 0;
   protected readonly categoriesView = computed(
     () => this.view() === 'categories' || this.view().startsWith('category-'),
   );
@@ -214,6 +225,7 @@ export class ExpenseWorkspace {
     inject(DestroyRef).onDestroy(() => {
       this.request++;
       this.lookupRequest++;
+      this.workbookRequest++;
     });
     effect(() => {
       const community = this.communityId();
@@ -229,6 +241,7 @@ export class ExpenseWorkspace {
           this.request++;
           this.lookupRequest++;
           this.selectedFile.set(null);
+          this.clearWorkbook();
           this.mapping.reset({
             accountId: '',
             delimiter: ';',
@@ -311,6 +324,7 @@ export class ExpenseWorkspace {
     this.request++;
     this.lookupRequest++;
     this.view.set(view);
+    if (view !== 'import-upload') this.clearWorkbook();
     this.record.set(record);
     this.panel.set(panel);
     this.message.set('');
@@ -531,9 +545,68 @@ export class ExpenseWorkspace {
   protected fileChanged(event: Event) {
     this.selectedFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
     this.mapping.controls.eur.setValue(false);
+    this.clearWorkbook();
+    if (this.isWorkbook() && this.mapping.controls.accountId.value) void this.inspectWorkbook();
   }
   protected accountChanged() {
     this.mapping.controls.eur.setValue(false);
+    this.clearWorkbook();
+    if (this.isWorkbook() && this.mapping.controls.accountId.value) void this.inspectWorkbook();
+  }
+  private clearWorkbook() {
+    this.workbookRequest++;
+    this.workbookSheets.set([]);
+    this.worksheet.reset();
+    this.workbookLoading.set(false);
+    this.workbookMessage.set('');
+  }
+  protected sheetChanged() {
+    this.mapping.controls.eur.setValue(false);
+  }
+  protected async inspectWorkbook() {
+    const file = this.selectedFile(),
+      account = this.mapping.controls.accountId.value;
+    if (!file || !this.isWorkbook() || !account || this.view() !== 'import-upload') return;
+    this.clearWorkbook();
+    this.mapping.controls.eur.setValue(false);
+    if (file.size > 2 * 1024 * 1024) {
+      this.workbookMessage.set($localize`El fitxer supera el límit de 2 MiB.`);
+      return;
+    }
+    const request = ++this.workbookRequest,
+      key = this.key();
+    this.workbookLoading.set(true);
+    const current = () =>
+      request === this.workbookRequest &&
+      key === this.key() &&
+      file === this.selectedFile() &&
+      account === this.mapping.controls.accountId.value;
+    try {
+      const data = new FormData();
+      data.append('file', file);
+      const book = await this.session.post<{ sheets: { id: string; name: string }[] }>(
+        this.base() + '/bank-accounts/' + account + '/statement-workbook',
+        data,
+      );
+      if (current()) this.workbookSheets.set(book.sheets);
+    } catch (error) {
+      if (current())
+        this.workbookMessage.set(
+          apiErrorMessage(
+            error,
+            $localize`No s’han pogut llegir els fulls. Utilitza un fitxer .xlsx sense xifrat, macros ni enllaços externs, de fins a 2 MiB.`,
+          ),
+        );
+    } finally {
+      if (current()) this.workbookLoading.set(false);
+    }
+  }
+  protected workbookReady() {
+    return (
+      !this.isWorkbook() ||
+      (!this.workbookLoading() &&
+        this.workbookSheets().some((sheet) => sheet.id === this.worksheet.value))
+    );
   }
   protected statementMapping(): StatementMapping {
     const m = this.mapping.getRawValue();
@@ -576,7 +649,7 @@ export class ExpenseWorkspace {
   }
   protected async upload() {
     const file = this.selectedFile();
-    if (!file || this.busy() || this.mapping.invalid) return;
+    if (!file || this.busy() || this.mapping.invalid || !this.workbookReady()) return;
     const key = this.key();
     this.busy.set(true);
     this.message.set('');
@@ -587,6 +660,7 @@ export class ExpenseWorkspace {
       data.append('currency', 'EUR');
       data.append('currencyConfirmed', 'true');
       data.append('mapping', JSON.stringify(this.statementMapping()));
+      if (this.isWorkbook()) data.append('sheetId', this.worksheet.value);
       const result = await this.session.post<{ batchId: string; existing: boolean }>(
         this.base() + '/bank-accounts/' + m.accountId + '/statements',
         data,
@@ -600,7 +674,7 @@ export class ExpenseWorkspace {
         this.message.set(
           apiErrorMessage(
             e,
-            $localize`No s'ha pogut llegir el CSV. Revisa el format, les columnes i el límit de 2 MiB.`,
+            $localize`No s'ha pogut llegir l’extracte. Revisa el format, les columnes, el full seleccionat i el límit de 2 MiB.`,
           ),
         );
     } finally {
@@ -672,6 +746,8 @@ export class ExpenseWorkspace {
   protected error(code: string) {
     return (
       {
+        'statement.cell.formula': $localize`La fila conté una fórmula en una columna seleccionada; cal un valor sense fórmula`,
+        'statement.cell.invalid': $localize`Una cel·la seleccionada conté un error o un tipus no admès`,
         'statement.date.invalid': $localize`Data no vàlida`,
         'statement.valueDate.invalid': $localize`Data valor no vàlida`,
         'statement.amount.invalid': $localize`Import no vàlid: EUR amb un màxim de 2 decimals`,

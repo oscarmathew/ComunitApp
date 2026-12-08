@@ -196,7 +196,7 @@
   } @else if (view() === 'import-upload') {
     <z-card class="max-w-3xl"
       ><z-card-header
-        ><h2 class="text-xl font-semibold" i18n>Importa un extracte CSV</h2>
+        ><h2 class="text-xl font-semibold" i18n>Importa un extracte</h2>
         <p class="text-sm text-muted-foreground" i18n>
           Es prepararà una revisió. No es crearà cap despesa en carregar el fitxer.
         </p></z-card-header
@@ -227,30 +227,77 @@
             />
           }
           <z-field
-            ><label z-field-label for="statement-file" i18n>Fitxer CSV</label
+            ><label z-field-label for="statement-file" i18n>Fitxer CSV o Excel</label
             ><input
               z-input
               id="statement-file"
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               (change)="fileChanged($event)"
             />
             <p z-field-description i18n>
-              Màxim 2 MiB i 10.000 files. Pots exportar un CSV des d’Excel.
+              Màxim 2 MiB i 10.000 files. Formats admesos: CSV i Excel (.xlsx).
             </p>
             @if (selectedFile(); as file) {
               <p class="break-all text-sm">{{ file.name }}</p>
             }
           </z-field>
-          <div class="grid gap-4 sm:grid-cols-3">
+          @if (isWorkbook()) {
+            <section
+              class="space-y-3 rounded-lg border p-4"
+              aria-label="Full d’Excel"
+              i18n-aria-label
+            >
+              @if (workbookMessage()) {
+                <z-alert zRole="status" [zDescription]="workbookMessage()" />
+              }
+              @if (workbookLoading()) {
+                <p class="text-sm" role="status" i18n>Llegint els fulls d’Excel…</p>
+              }
+              <z-field
+                ><label z-field-label for="statement-worksheet" i18n>Full d’Excel</label>
+                <select
+                  z-native-select
+                  id="statement-worksheet"
+                  [formControl]="worksheet"
+                  (change)="sheetChanged()"
+                  [attr.disabled]="workbookLoading() ? '' : null"
+                >
+                  <option value="" i18n>Selecciona el full que vols importar</option>
+                  @for (sheet of workbookSheets(); track sheet.id) {
+                    <option [value]="sheet.id">{{ sheet.name }}</option>
+                  }
+                </select>
+              </z-field>
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                (click)="inspectWorkbook()"
+                [zDisabled]="busy() || workbookLoading() || !mapping.controls.accountId.value"
+                i18n
+              >
+                Torna a llegir els fulls
+              </button>
+              <p class="text-sm text-muted-foreground" i18n>
+                Les dates i els imports numèrics d’Excel es llegeixen directament. El format de data
+                i el separador decimal s’apliquen a les cel·les de text. Les fórmules es marcaran
+                per revisar.
+              </p>
+            </section>
+          }
+          <div [class]="isWorkbook() ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4 sm:grid-cols-3'">
+            @if (!isWorkbook()) {
+              <z-field
+                ><label z-field-label for="csv-delimiter" i18n>Separador</label
+                ><select z-native-select id="csv-delimiter" formControlName="delimiter">
+                  <option value=";" i18n>Punt i coma</option>
+                  <option value="," i18n>Coma</option>
+                  <option value="&#9;" i18n>Tabulador</option>
+                </select></z-field
+              >
+            }
             <z-field
-              ><label z-field-label for="csv-delimiter" i18n>Separador</label
-              ><select z-native-select id="csv-delimiter" formControlName="delimiter">
-                <option value=";" i18n>Punt i coma</option>
-                <option value="," i18n>Coma</option>
-                <option value="&#9;" i18n>Tabulador</option>
-              </select></z-field
-            ><z-field
               ><label z-field-label for="csv-date-format" i18n>Format de data</label
               ><select z-native-select id="csv-date-format" formControlName="dateFormat">
                 <option value="dd/MM/yyyy">DD/MM/AAAA</option>
@@ -374,7 +421,9 @@
             <button
               z-button
               type="submit"
-              [zDisabled]="busy() || mapping.invalid || !selectedFile() || lookupLoading()"
+              [zDisabled]="
+                busy() || mapping.invalid || !selectedFile() || lookupLoading() || !workbookReady()
+              "
               i18n
             >
               Prepara la revisió</button

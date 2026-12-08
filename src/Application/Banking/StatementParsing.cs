@@ -31,3 +31,11 @@ public interface IBankStatementParser
 {
     Task<StatementPreview> ParseAsync(Stream stream, StatementMapping mapping, int amountScale, CancellationToken cancellationToken);
 }
+
+public sealed record WorkbookSheet(string Id, string Name);
+public sealed record StatementWorkbook(IReadOnlyList<WorkbookSheet> Sheets);
+public interface IWorkbookStatementParser
+{
+    Task<StatementWorkbook> InspectAsync(Stream stream, CancellationToken cancellationToken);
+    Task<StatementPreview> ParseAsync(Stream stream, string sheetId, StatementMapping mapping, int amountScale, CancellationToken cancellationToken);
+}

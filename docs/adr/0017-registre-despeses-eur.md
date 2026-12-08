@@ -106,7 +106,7 @@ la URL. Canviar de comunitat descarta fitxers i respostes pendents. Recarregar
 un lot recupera el que està desat, no repeteix cap confirmació.
 
 Els perfils de mapping persistents estan implementats segons ADR 0018.
-XLSX, rectificacions de despeses/decisions,
+XLSX està implementat segons ADR 0019. Rectificacions de despeses/decisions,
 pagaments i conciliació continuen pendents. Abans de producció cal completar
 retenció de files no confirmades i la resta de requisits RGPD/operació de la
 fase de desplegament. Les files són privades; no hi ha fitxers reals als tests,

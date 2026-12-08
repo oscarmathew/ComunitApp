@@ -1,6 +1,6 @@
 # ADR 0016 · Importació assistida d'extractes bancaris
 
-Estat: CSV i revisió persistent implementats; XLSX i conciliació pendents.
+Estat: CSV, XLSX i revisió persistent implementats; conciliació pendent.
 8 de desembre de 2026.
 
 ## Requisit confirmat
@@ -20,13 +20,13 @@ Estan implementats el registre inicial de despeses, els comptes de referència
 en EUR, la preparació d'extractes CSV i les decisions expresses persistents.
 L'ADR 0017 concreta les regles aprovades, transaccions, permisos i límits.
 Els perfils de columnes per compte estan implementats segons ADR 0018.
-La conciliació monetària, XLSX i les rectificacions continuen pendents.
+XLSX està implementat segons ADR 0019. La conciliació monetària i les
+rectificacions continuen pendents.
 
 ## Formats i normalització
 
-Primera iteració proposada: CSV, habitual en exportacions bancàries i generable
-des d'Excel. L'adaptador XLSX queda previst després, amb la mateixa sortida
-normalitzada, sense canviar els casos d'ús. No es promet suport a XLS antic,
+CSV i XLSX implementats amb la mateixa sortida normalitzada i revisió
+expressa. XLSX requereix triar el full (ADR 0019). No es promet suport a XLS antic,
 macros ni qualsevol plantilla bancària sense validar-la.
 
 L'usuari selecciona comunitat/compte/període i revisa la correspondència de
@@ -96,13 +96,13 @@ La coincidència entre lots diferents també es revisa abans de confirmar.
 
 ## Arquitectura i protecció de dades
 
-- Infrastructure implementa el lector CSV i preveu l’adaptador XLSX darrere
-  d'un port explícit d'Application. Un parser no escriu despeses ni fa conciliació.
+- Infrastructure implementa els lectors CSV i XLSX darrere de ports explícits
+  d'Application. Un parser no escriu despeses ni fa conciliació.
 - Domain defineix invariants, imports exactes i estats. Application orquestra
   previsualització, candidates i confirmació amb ports de lectura/escriptura,
   identitat, TimeProvider i transaccions. Api adapta fitxers/DTO/ProblemDetails.
-- No introduir ara biblioteques de fulls de càlcul ni abstraccions buides. En
-  implementar XLSX cal verificar compatibilitat, llicència i límits de lectura.
+- El lector XLSX utilitza les APIs ZIP/XML de .NET 10, sense paquets nous.
+  Abast, compatibilitat i límits verificats segons ADR 0019.
 - Els permisos segueixen l'administració local ja aprovada; cap accés implícit
   per a administració global o altres comunitats. Autoritzar càrrega, lectures,
   descàrregues, confirmació i futurs processos en segon pla. CSRF en escriptures.
@@ -139,7 +139,7 @@ confirmar i recuperar l'estat del lot en mòbil/escriptori.
 IBankStatementParser i els DTOs viuen a Application; CsvBankStatementParser
 és un adaptador d'Infrastructure registrat a DI. No depèn d'EF, repositoris
 ni controladors. L'endpoint de preparació, els lots, la revisió i la UI estan implementats
-segons ADR 0017. XLSX continua pendent.
+segons ADR 0017. El lector XLSX comparteix el normalitzador (ADR 0019).
 
 La lectura admet CSV amb UTF/BOM, separadors coma/punt i coma/tabulador,
 cometes escapades, salts de línia dins de camps i capçalera opcional.

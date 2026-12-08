@@ -112,3 +112,11 @@ StatementImportProfiles compon Field/Input/NativeSelect/Button oficials ja
 integrats, sense nous components ni dependències. Selector amb cerca i pàgines,
 accions explícites i missatge role=status. El host és block per respectar
 l'espaiat del formulari pare. Revisió visual en 390 i 1440 px, sense desbordament.
+
+### Importació Excel
+
+La vista d'importació reutilitza Input, Field, NativeSelect, Alert i Button
+oficials existents per al fitxer CSV/XLSX i la selecció de full. No s'incorporen
+controls o paquets nous. Tria obligatòria, estat de lectura accessible, errors
+per fila i confirmació EUR. Vistes renderitzades a 390/1440 px, sense
+desbordament de pàgina; la taula conserva el desplaçament horitzontal local.
