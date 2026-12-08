@@ -42,7 +42,7 @@ public sealed class PersonRepository(CommunityDbContext db) : BaseRepository<Per
             INSERT INTO "People" ("CommunityId", "Id", "Name", "Email", "Version")
             SELECT {person.CommunityId}, {person.Id}, {person.Name}, {person.Email}, {person.Version}
             WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {person.CommunityId}
-                AND "UserId" = {userId} AND "IsAdministrator")
+                AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
             """, cancellationToken) != 0;
 
     public async Task<WriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,

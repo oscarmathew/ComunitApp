@@ -115,6 +115,19 @@ La confirmació d'assistència es gestionarà com a operació del mòdul de junt
 Els criteris jurídics de convocatòries, representació i votació continuen
 subjectes a la validació prevista al projecte.
 
+## Usuaris de comunitat · criteri confirmat el 8 de desembre
+
+Persona pot existir sense usuari. No existeix usuari de comunitat sense una
+persona ja creada a la mateixa comunitat. Un vincle per persona i per compte
+dins de cada comunitat; un compte pot tenir vincles a diverses comunitats.
+El correu de contacte no crea ni vincula automàticament cap compte.
+
+Cada comunitat gestiona els seus accessos des d'Usuaris: invitació vinculada a
+persona, consulta, revocació i activació/desactivació amb historial. La baixa
+preserva persona, titularitats i altres comunitats. Administradors de plataforma
+separats i sense permisos locals implícits. Canvis de rol per UI pendents de
+confirmació; no s'amplien en aquest increment. Vegeu ADR 0021.
+
 ## Incidències i professionals · abast confirmat
 
 L'usuari confirma una secció de gestió d'incidències de tipus tiquet.

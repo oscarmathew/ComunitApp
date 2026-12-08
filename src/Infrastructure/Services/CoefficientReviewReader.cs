@@ -27,7 +27,7 @@ public sealed class CoefficientReviewReader(CommunityDbContext db) : BaseReposit
                 ORDER BY c."Version" DESC LIMIT 1
             ) v ON true
             WHERE p."CommunityId" = {communityId}
-                AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {communityId} AND "UserId" = {userId} AND "IsAdministrator")
+                AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {communityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
             """).SingleAsync(cancellationToken);
         var query = Context.Properties.AsNoTracking().Where(property => property.CommunityId == communityId &&
             Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator))

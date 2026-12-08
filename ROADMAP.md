@@ -17,7 +17,8 @@ Verificació local amb .NET SDK 10.0.404, Node.js 24, Angular 21.2.27, Tailwind 
 
 Primer increment d'API: model de comptes, comunitats i pertinences, migració inicial, sessions amb cookies i antifalsificació, i llista de comunitats de l'usuari autenticat. El backend també inclou administradors globals amb visibilitat del catàleg, administradors locals i alta només per invitació. Angular incorpora inici i tancament de sessió i consulta les comunitats de l'API. Queden pendents el lliurament i la recuperació per correu, i la validació operativa del lliurament de credencials inicials. Hi ha formularis per crear i acceptar invitacions, una ordre local per assignar administració a comptes confirmats i una alta transaccional del primer administrador global en una base de dades sense usuaris.
 
-- [ ] Identity, sessions segures, pertinença i permisos per comunitat.
+- [ ] Identity, recuperació per correu i MFA pendents de completar.
+- [x] Gestió local d’usuaris des de la UI amb persona obligatòria, invitacions, revocació i activació/desactivació auditades.
 - [ ] CRUD comunitats, finques, persones, titularitats, coeficients i càrrecs.
 - [ ] Configuració pilot amb vuit finques i dades personals fictícies.
 - [ ] Tests d'aïllament entre dues comunitats, incloses escriptures i accessos directes per ID.
@@ -529,3 +530,17 @@ Chromium a 390/1440 px: dates límit, totals globals, paginació/ordre, menú de
 retorn natiu conservant filtres, dates invàlides i recàrrega. CSV descarregat i
 llegit amb un parser independent: 13 files, suma exacta 78.22, dates inclusives,
 cometes/salts preservats i fórmula neutralitzada. Cap error JavaScript.
+
+## Usuaris amb persona obligatòria · 8 de desembre de 2026
+
+Criteri explícit de l'usuari: persona sense usuari permesa, accés comunitari
+sense persona prohibit. Secció Usuaris amb taules i modes separats de gestió,
+invitacions sempre vinculades a una persona i baixa local conservant dades.
+Correu de contacte independent del d'accés, sense vinculacions inferides.
+
+FK composta, unicitat, IsEnabled/versions, verificació SQL d'accés actiu i
+historial transaccional. Protecció del propi accés i d'administrador actiu.
+Administració de plataforma independent. Dos passos de migració amb mapatge
+explícit dels accessos antics i revocació de codis antics sense persona.
+Lliurament automàtic, recuperació, MFA, canvis de rol per UI i portal propi
+continuen pendents. No s'ha avançat en altres mòduls funcionals. ADR 0021.

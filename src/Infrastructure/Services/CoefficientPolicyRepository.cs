@@ -40,7 +40,7 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
         await Context.Database.ExecuteSqlInterpolatedAsync($"""
             SELECT 1 FROM "Communities" WHERE "Id" = {revision.CommunityId}
-            AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+            AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
             FOR UPDATE
             """, cancellationToken);
         try
@@ -48,7 +48,7 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
             var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "CoefficientPolicyRevisions" ("CommunityId", "Id", "Version", "Model", "Reason", "ChangedByUserId", "EffectiveFrom")
                 SELECT {revision.CommunityId}, {revision.Id}, {revision.Version}, {revision.Model.ToString()}, {revision.Reason}, {userId}, {revision.EffectiveFrom}
-                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
                 AND COALESCE((SELECT MAX("Version") FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId}), 0) = {expectedVersion}
                 AND NOT EXISTS (SELECT 1 FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "EffectiveFrom" > {revision.EffectiveFrom})
                 """, cancellationToken);

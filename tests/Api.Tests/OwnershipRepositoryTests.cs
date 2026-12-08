@@ -213,11 +213,25 @@ public sealed class OwnershipRepositoryTests
     public async Task CorrectionMigrationPreservesPreviouslyRegisteredOwnerships()
     {
         await using var fixture = await ContractDatabase.CreateAsync("20261205133408_OwnershipHistory");
-        var ids = await SeedAsync(fixture);
+        var ids = new SeedIds(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         var original = new Ownership(ids.Community, Guid.NewGuid(), ids.Property, ids.Person, Start, ids.Admin, Now);
-        await using var db = fixture.Context(); var repository = new OwnershipRepository(db);
-        Assert.Equal(WriteStatus.Updated, await repository.AddAsAdministratorAsync(original, ids.Admin, default));
-        await db.Database.MigrateAsync();
+        await using var db = fixture.Context();
+        db.Users.AddRange(new ApplicationUser { Id = ids.Admin }, new ApplicationUser { Id = ids.Member });
+        db.Communities.Add(new Community(ids.Community, "Legacy", "UTC"));
+        db.People.AddRange(new Person(ids.Community, ids.Person, "Legacy admin person", null), new Person(ids.Community, ids.OtherPerson, "Legacy member person", null));
+        db.Properties.Add(new Property(ids.Community, ids.Property, "Legacy property", PropertyKind.Residential));
+        await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "CommunityMemberships" ("CommunityId","UserId","IsAdministrator") VALUES ({ids.Community},{ids.Admin},true),({ids.Community},{ids.Member},false);
+            INSERT INTO "Ownerships" ("CommunityId","Id","PropertyId","PersonId","ValidFrom","CreatedByUserId","CreatedAt","Version")
+            VALUES ({ids.Community},{original.Id},{ids.Property},{ids.Person},{Start},{ids.Admin},{Now},1);
+            """);
+        await db.GetService<IMigrator>().MigrateAsync("20261208214042_PrepareCommunityPersonLinks");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "CommunityMemberships" SET "PersonId"={ids.Person} WHERE "CommunityId"={ids.Community} AND "UserId"={ids.Admin};
+            UPDATE "CommunityMemberships" SET "PersonId"={ids.OtherPerson} WHERE "CommunityId"={ids.Community} AND "UserId"={ids.Member};
+            """);
+        await db.Database.MigrateAsync(); var repository = new OwnershipRepository(db);
         var preserved = await repository.GetAsAdministratorAsync(ids.Community, ids.Property, original.Id, ids.Admin, default);
         Assert.False(preserved!.IsSuperseded); Assert.Equal(1, preserved.Version);
         Assert.Equal(Start, preserved.ValidFrom); Assert.Null(preserved.ValidTo); Assert.Equal(ids.Person, preserved.PersonId);
@@ -235,7 +249,7 @@ public sealed class OwnershipRepositoryTests
         await using var db = fixture.Context();
         db.Users.AddRange(new ApplicationUser { Id = ids.Admin }, new ApplicationUser { Id = ids.Member });
         db.Communities.AddRange(new Community(ids.Community, "A", "Europe/Madrid"), new Community(ids.OtherCommunity, "B", "Europe/Madrid"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(ids.Community, ids.Admin, true), new CommunityMembership(ids.Community, ids.Member, false));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, ids.Community, ids.Admin, true), MembershipFixtures.Create(db, ids.Community, ids.Member, false));
         db.Properties.AddRange(new Property(ids.Community, ids.Property, "Flat", PropertyKind.Residential),
             new Property(ids.Community, ids.OtherProperty, "Shop", PropertyKind.Commercial));
         db.People.AddRange(new Person(ids.Community, ids.Person, "Person A", null), new Person(ids.Community, ids.OtherPerson, "Person B", null),

@@ -62,7 +62,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
                     {ownership.ValidFrom}, {ownership.ValidTo}, {ownership.Version}, {userId}, {ownership.CreatedAt},
                     {ownership.EndedByUserId}, {ownership.EndedAt}
                 WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {ownership.CommunityId}
-                    AND "UserId" = {userId} AND "IsAdministrator")
+                    AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
                 AND EXISTS (SELECT 1 FROM "Properties" WHERE "CommunityId" = {ownership.CommunityId} AND "Id" = {ownership.PropertyId})
                 AND EXISTS (SELECT 1 FROM "People" WHERE "CommunityId" = {ownership.CommunityId} AND "Id" = {ownership.PersonId})
                 """, cancellationToken);
@@ -117,7 +117,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
                 {audit.OriginalVersion}, {audit.Reason}, {audit.CorrectedByUserId}, {audit.CorrectedAt},
                 {audit.OriginalPersonName}, {audit.ReplacementPersonName}, {audit.ReplacementValidTo}
             WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {audit.CommunityId}
-                AND "UserId" = {userId} AND "IsAdministrator")
+                AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
             """, cancellationToken);
         if (inserted == 0) return WriteStatus.NotFound;
         await transaction.CommitAsync(cancellationToken);

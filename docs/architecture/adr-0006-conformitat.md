@@ -227,3 +227,14 @@ CommunityId, filtres comuns i instantània RepeatableRead per total/files.
 SUM numeric convertit a text al servidor i import textual a Angular/CSV.
 Exportació acotada sense truncament, contingut segur per a fulls de càlcul,
 no-store i descarte de descàrregues d'un context anterior.
+
+## Usuaris comunitaris vinculats
+
+ADR 0021: PersonId obligatori a CommunityMembership, FK tenant/persona i índex
+únic; Identity global independent. Serveis/ports/validació a Application,
+repositori BaseRepository i controladors BaseController. Estat actiu filtrat
+a EF i condició explícita a autoritzacions de SQL directe. Els endpoints de
+gestió inclouen desactivats amb comprovació explícita de l'actor actiu.
+Transacció i bloqueig per comunitat, versions i auditoria immutable; cap
+reassignació d'identitats. Migració guardada sense inferir persones i Down
+protegit. UI oficial ZardUI, rutes sense secrets i descart de respostes antigues.

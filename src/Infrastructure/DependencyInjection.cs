@@ -28,6 +28,7 @@ public static class DependencyInjection
             options.SignIn.RequireConfirmedEmail = true;
             options.User.RequireUniqueEmail = true;
         }).AddEntityFrameworkStores<CommunityDbContext>().AddDefaultTokenProviders();
+        services.AddScoped<ICommunityUserRepository, CommunityUserRepository>();
         services.AddScoped<IAdministratorStore, AdministratorStore>();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentAccount, CurrentAccount>();

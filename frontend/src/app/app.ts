@@ -1,3 +1,4 @@
+import { CommunityUsers } from './community-users';
 /// <reference types="@angular/localize" />
 import { CoefficientReview } from './coefficient-review';
 import { GlobalCommunities } from './global-communities';
@@ -48,6 +49,7 @@ import { AppNavigation, Section } from './app-navigation';
     NgIcon,
     ...UI_IMPORTS,
     Invitations,
+    CommunityUsers,
     CommunityForm,
     Properties,
     People,
@@ -138,11 +140,18 @@ export class App {
         icon: 'lucideTags',
         description: $localize`Registra les despeses i revisa els extractes bancaris.`,
       });
+    if (this.selectedCommunity()?.canInvite)
+      items.push({
+        id: 'users',
+        label: $localize`Usuaris`,
+        icon: 'lucideUserPlus',
+        description: $localize`Gestiona l’accés digital de les persones de la comunitat.`,
+      });
     items.push({
       id: 'invitations',
-      label: $localize`Invitacions`,
+      label: $localize`Accepta una invitació`,
       icon: 'lucideUserPlus',
-      description: $localize`Gestiona les invitacions d’accés a la comunitat.`,
+      description: $localize`Incorpora una comunitat al teu compte amb una invitació privada.`,
     });
     if (this.selectedCommunity()?.canInvite)
       items.push({

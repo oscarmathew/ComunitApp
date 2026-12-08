@@ -13,7 +13,7 @@ public sealed class TableQueryTests
     public async Task SortingPrecedesPagingAndLookaheadDoesNotInventAnotherPage()
     {
         await using var fixture=await ContractDatabase.CreateAsync();await using var db=fixture.Context();
-        var community=Guid.NewGuid();var user=Guid.NewGuid();db.Users.Add(new ApplicationUser{Id=user});db.Communities.Add(new Community(community,"A","UTC"));db.CommunityMemberships.Add(new CommunityMembership(community,user,true));
+        var community=Guid.NewGuid();var user=Guid.NewGuid();db.Users.Add(new ApplicationUser{Id=user});db.Communities.Add(new Community(community,"A","UTC"));db.CommunityMemberships.Add(MembershipFixtures.Create(db, community,user,true));
         var person=new Person(community,Guid.NewGuid(),"Owner",null);db.People.Add(person);
         for(var i=0;i<12;i++) { var property=new Property(community,Guid.NewGuid(),$"Home {i:00}",i%2==0?PropertyKind.Residential:PropertyKind.Commercial);db.Properties.Add(property);db.Ownerships.Add(new Ownership(community,Guid.NewGuid(),property.Id,person.Id,new DateOnly(2020,1,1).AddDays(i),user,DateTimeOffset.UtcNow)); }
         db.People.Add(new Person(community,Guid.NewGuid(),"Zulu","z@example.test"));await db.SaveChangesAsync();

@@ -24,7 +24,7 @@ public sealed class FinanceHttpTests
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             foreach (var pair in new[] { (admin, "admin@example.test"), (member, "member@example.test") }) Assert.True((await users.CreateAsync(new ApplicationUser { Id = pair.Item1, UserName = pair.Item2, Email = pair.Item2, EmailConfirmed = true }, password)).Succeeded);
-            var db = scope.ServiceProvider.GetRequiredService<CommunityDbContext>(); db.Communities.AddRange(new Community(community, "A", "UTC"), new Community(other, "B", "UTC")); db.CommunityMemberships.AddRange(new CommunityMembership(community, admin, true), new CommunityMembership(community, member)); db.ExpenseCategories.Add(new ExpenseCategory(community, category, "Aigua", null)); await db.SaveChangesAsync();
+            var db = scope.ServiceProvider.GetRequiredService<CommunityDbContext>(); db.Communities.AddRange(new Community(community, "A", "UTC"), new Community(other, "B", "UTC")); db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community, admin, true), MembershipFixtures.Create(db, community, member)); db.ExpenseCategories.Add(new ExpenseCategory(community, category, "Aigua", null)); await db.SaveChangesAsync();
         }
         using var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(client, "admin@example.test", password);
         var root = $"/api/communities/{community}"; var input = new { requestId = Guid.NewGuid(), categoryId = category, date = "2026-12-07", description = "Fictional manual expense", amount = "12.30", currency = "EUR" };

@@ -706,3 +706,53 @@ Chromium a 390/1440 px: dates límit, totals globals, paginació/ordre, menú de
 retorn natiu conservant filtres, dates invàlides i recàrrega. CSV descarregat i
 llegit amb un parser independent: 13 files, suma exacta 78.22, dates inclusives,
 cometes/salts preservats i fórmula neutralitzada. Cap error JavaScript.
+
+## 8-12-2026 · Accés comunitari vinculat a persona (ADR 0021)
+
+Regla confirmada: Person pot existir sense compte; CommunityMembership requereix
+PersonId de la mateixa comunitat. Comptes globals separats. Persona no es crea
+ni s’enllaça per coincidència de correu. Un compte pot participar en comunitats
+diferents amb fitxa local; un compte/persona únic dins de cada comunitat.
+
+Nou port ICommunityUserRepository + CommunityUserService i controlador; nova
+secció Usuaris per administradors locals. Llista totes les persones, invitació
+sobre persona existent, revocació, activar/desactivar amb motiu/versió i historial
+amb autor. Acceptació separada. No s’envien correus. Canvis de rol locals per UI
+pendents de resposta a la pregunta enviada; API rebutja Administrator fins que
+es confirmi. El CLI existent d’assignació local incorpora auditoria. No ampliar
+permisos globals ni habilitar rols des del client sense resoldre aquesta decisió.
+
+IsEnabled local, filtre EF i guard explícit en SQL; desactivar té efecte amb
+cookies existents, conserva persona/titularitats i no afecta altres comunitats.
+Bloqueig transaccional per comunitat compartit entre invitacions i canvis;
+auditoria immutable atòmica, versions, protecció de propi accés i darrer admin.
+FK composta, índex únic i PersonId no nul a BD. Històric d’invitacions sense
+persona nullable però inhabilitat, mai un accés comunitari sense persona.
+
+Migració en dues etapes: PrepareCommunityPersonLinks, mapa explícit revisat,
+RequireCommunityPersonAndAccessAudit. La final s’atura davant de vincles absents
+o incorrectes; cap seed automàtic de persones. Down protegit per conservar
+històric. Previsualització: API aturada, pg_dump privat a
+/tmp/comunitapp-pre-users-preview.dump, sis pertinences fictícies @example.test
+vinculades explícitament a sis fitxes noves «Accés fictici · …». Mapa privat a
+/tmp/comunitapp-membership-person-map.json. Cap persona anterior, finca,
+titularitat ni dada financera modificada. Les dues migracions aplicades, model
+EF sense canvis pendents i API reiniciada. No traslladar aquest seed a dades reals.
+
+Validació automatitzada: 98 Application + 98 API/arquitectura/PostgreSQL real +
+78 Angular = 274 proves passades. Build correcte, 761 missatges i18n. Advertiment
+existent de bundle inicial: 507,78 kB davant de 500 kB; pressupost no modificat.
+
+Chromium verificat a 1440 i 390 px: persona sense compte, invitació vinculada amb
+correu d’accés diferent del de contacte, acceptació i inici de sessió, denegació
+de gestió a membres, desactivació immediata amb cookie prèvia, reactivació amb
+mateix compte/persona, revocació, historial amb autor, propi accés de només
+lectura, menú/densitat, recàrrega i codi privat netejat en navegar. Cap error JS
+ni desbordament horitzontal de pàgina; taula amb scroll local en mòbil. Les dues
+primeres execucions de l’script es van aturar per expectatives del navegador
+(back tornava a editor) i selector ambigu d’historial, no per errors de producte;
+continuació completada sense crear més fitxes. Quatre persones de prova en la
+comunitat fictícia, un compte nou acceptat. Scripts a
+/tmp/comunitapp-browser-test/users-flow.cjs i users-finish.cjs; captures
+/tmp/comunitapp-users-{desktop,mobile,history}.png. Dades i secrets de prova fora
+Git. Cap correu enviat ni desplegament a producció.

@@ -26,7 +26,7 @@ public sealed class StatementProfileRepositoryTests
         var account = Guid.NewGuid(); var second = Guid.NewGuid(); var foreign = Guid.NewGuid();
         db.Users.AddRange(new ApplicationUser { Id = admin }, new ApplicationUser { Id = member });
         db.Communities.AddRange(new Community(community, "A", "UTC"), new Community(other, "B", "UTC"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(community, admin, true), new CommunityMembership(other, admin, true), new CommunityMembership(community, member));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community, admin, true), MembershipFixtures.Create(db, other, admin, true), MembershipFixtures.Create(db, community, member));
         db.BankAccounts.AddRange(new BankAccount(community, account, "A", admin, Now), new BankAccount(community, second, "B", admin, Now), new BankAccount(other, foreign, "C", admin, Now));
         await db.SaveChangesAsync();
         var repository = new StatementProfileRepository(db);

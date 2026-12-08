@@ -363,6 +363,76 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.ToTable("Communities");
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Communities.CommunityAccessAudit", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool?>("Enabled")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool?>("IsAdministrator")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("CommunityId", "PersonId", "At", "Id");
+
+                    b.HasIndex("CommunityId", "TargetKind", "TargetId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("CommunityAccessAudits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CommunityAccessAudits_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("CK_CommunityAccessAudits_Source", "\"Source\" IN ('Administrator','Invitation','LocalOperator','Migration') AND (\"Source\" NOT IN ('Administrator','Invitation') OR \"ActorUserId\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_CommunityAccessAudits_Target", "\"TargetKind\" IN ('Membership','Invitation')");
+
+                            t.HasCheckConstraint("CK_CommunityAccessAudits_Version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Communities.CommunityInvitation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -386,19 +456,31 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.Property<Guid>("IssuedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("TokenHash")
                         .IsRequired()
                         .HasMaxLength(64)
                         .HasColumnType("character varying(64)");
 
-                    b.HasKey("Id");
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
 
-                    b.HasIndex("CommunityId");
+                    b.HasKey("Id");
 
                     b.HasIndex("IssuedByUserId");
 
                     b.HasIndex("TokenHash")
                         .IsUnique();
+
+                    b.HasIndex("CommunityId", "PersonId", "ExpiresAt");
 
                     b.ToTable("CommunityInvitations");
                 });
@@ -414,11 +496,31 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.Property<bool>("IsAdministrator")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasDefaultValue(1L);
+
                     b.HasKey("CommunityId", "UserId");
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("CommunityMemberships");
+                    b.HasIndex("CommunityId", "PersonId")
+                        .IsUnique();
+
+                    b.ToTable("CommunityMemberships", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CommunityMemberships_Version", "\"Version\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("ComunitApp.Domain.Communities.Property", b =>
@@ -1082,6 +1184,20 @@ namespace ComunitApp.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Communities.CommunityAccessAudit", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ComunitApp.Domain.People.Person", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Communities.CommunityInvitation", b =>
                 {
                     b.HasOne("ComunitApp.Domain.Communities.Community", null)
@@ -1095,6 +1211,11 @@ namespace ComunitApp.Infrastructure.Migrations
                         .HasForeignKey("IssuedByUserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.People.Person", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PersonId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("ComunitApp.Domain.Communities.CommunityMembership", b =>
@@ -1109,6 +1230,12 @@ namespace ComunitApp.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.People.Person", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PersonId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

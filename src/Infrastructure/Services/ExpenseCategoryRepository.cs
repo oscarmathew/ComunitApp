@@ -38,7 +38,7 @@ public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepos
             var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "ExpenseCategories" ("CommunityId", "Id", "Name", "NormalizedName", "Description", "Version")
                 SELECT {category.CommunityId}, {category.Id}, {category.Name}, {category.NormalizedName}, {category.Description}, 1
-                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {category.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {category.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
                 """, cancellationToken);
             if (inserted == 0) return ExpenseCategoryWriteStatus.NotFound;
             await InsertRevisionAsync(revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated;
@@ -56,7 +56,7 @@ public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepos
             var updated = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE "ExpenseCategories" SET "Name" = {revision.Name}, "NormalizedName" = {nameKey}, "Description" = {revision.Description}, "Version" = {revision.Version}
                 WHERE "CommunityId" = {revision.CommunityId} AND "Id" = {revision.CategoryId} AND "Version" = {expectedVersion}
-                AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+                AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
                 AND NOT EXISTS (SELECT 1 FROM "ExpenseCategoryRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "CategoryId" = {revision.CategoryId} AND "ChangedAt" > {revision.ChangedAt})
                 """, cancellationToken);
             if (updated > 0) { await InsertRevisionAsync(revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated; }

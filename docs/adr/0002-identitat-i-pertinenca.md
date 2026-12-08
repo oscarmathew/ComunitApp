@@ -20,7 +20,10 @@ gestionen segons l'ADR 0006.
 ## Pertinences i matriu de permisos
 
 CommunityMembership té clau composta CommunityId/UserId i claus foranes
-a comunitat i compte. Un compte pot pertànyer a diverses comunitats.
+a comunitat, compte i persona de la mateixa comunitat. PersonId és obligatori;
+una persona pot no tenir compte, però tot accés comunitari té persona (ADR 0021).
+Un compte pot pertànyer a diverses comunitats amb un vincle local a cadascuna.
+L'estat IsEnabled es comprova també amb sessions obertes.
 La identitat i les pertinences es comproven al servidor.
 
 | Operació | Administrador global | Administrador local | Membre |
@@ -50,7 +53,8 @@ dels permisos informàtics quan s'incorporin al producte.
 - El token és aleatori criptogràficament, d'un sol ús i amb 72 hores de vigència.
 - La base de dades desa el resum SHA-256 del token.
 - La resposta que lliura el token utilitza Cache-Control no-store.
-- Una invitació crea una pertinença de membre.
+- Una invitació requereix una persona preexistent i crea una pertinença de membre
+  vinculada exactament a aquella persona. No es vincula per coincidència de correu.
 - Un compte existent ha d'acceptar amb la sessió del correu convidat.
 - Un compte nou tria contrasenya i es crea dins de la transacció d'acceptació.
 - L'acceptació comprova caducitat, estat i administració vigent de l'emissor.
@@ -101,3 +105,11 @@ Aquesta separació de navegació no canvia la matriu d'autorització. L'API
 continua filtrant el catàleg segons el compte i protegint les altes globals
 i les edicions locals. La resposta de llista existent es conserva; window=true
 incorpora paginació amb lookahead i ordenació per nom sense ampliar l'accés.
+
+## Gestió local d'usuaris · revisió del 8 de desembre
+
+L'ADR 0021 afegeix la secció Usuaris: consulta local, invitació des d'una persona,
+revocació i activació/desactivació amb motiu/versió/auditoria. Les persones sense
+accés digital es mantenen íntegres. L'administració de plataforma és independent.
+Els canvis de rol per UI continuen sense habilitar mentre no es confirmi aquesta
+ampliació dels permisos; l'ordre local existent es conserva i ara queda auditada.

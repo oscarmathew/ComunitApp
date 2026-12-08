@@ -43,8 +43,8 @@ public sealed class DomainAndValidationTests
     {
         Assert.Throws<DomainRuleException>(() => new Community(Guid.Empty, "Name", "Europe/Madrid"));
         Assert.Throws<DomainRuleException>(() => new Property(Guid.Empty, Guid.NewGuid(), "Name", PropertyKind.Residential));
-        Assert.Throws<DomainRuleException>(() => new CommunityMembership(Guid.NewGuid(), Guid.Empty));
-        Assert.Throws<DomainRuleException>(() => new CommunityInvitation(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+        Assert.Throws<DomainRuleException>(() => new CommunityMembership(Guid.NewGuid(), Guid.Empty, Guid.NewGuid()));
+        Assert.Throws<DomainRuleException>(() => new CommunityInvitation(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
             "invalid", new string('A', 64), DateTimeOffset.UtcNow));
     }
 

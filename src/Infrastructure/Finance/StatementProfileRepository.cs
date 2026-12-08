@@ -54,7 +54,7 @@ public sealed class StatementProfileRepository(CommunityDbContext db)
                 INSERT INTO "StatementImportProfiles" ("CommunityId", "AccountId", "Id", "Name", "NormalizedName", "Layout", "FormatVersion", "Currency", "CreatedByUserId", "CreatedAt")
                 SELECT {profile.CommunityId}, {profile.AccountId}, {profile.Id}, {profile.Name}, {profile.NormalizedName}, CAST({json} AS jsonb), {profile.FormatVersion}, {profile.Currency}, {profile.CreatedByUserId}, {profile.CreatedAt}
                 WHERE EXISTS(SELECT 1 FROM "BankAccounts" a WHERE a."CommunityId"={profile.CommunityId} AND a."Id"={profile.AccountId})
-                AND EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={profile.CommunityId} AND "UserId"={profile.CreatedByUserId} AND "IsAdministrator")
+                AND EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={profile.CommunityId} AND "UserId"={profile.CreatedByUserId} AND "IsEnabled" AND "IsAdministrator")
                 """, ct);
             if (inserted == 0) return new(FinancialWriteStatus.NotFound);
             await tx.CommitAsync(ct);

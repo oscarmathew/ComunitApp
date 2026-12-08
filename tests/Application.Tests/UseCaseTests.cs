@@ -19,6 +19,8 @@ public sealed class UseCaseTests
     private readonly IInvitationTokens tokens = Substitute.For<IInvitationTokens>();
     private readonly IApplicationTransaction transaction = Substitute.For<IApplicationTransaction>();
     private readonly Guid communityId = Guid.NewGuid();
+    private readonly Guid personId = Guid.NewGuid();
+    private readonly ICommunityUserRepository communityUsers = Substitute.For<ICommunityUserRepository>();
     private readonly Guid userId = Guid.NewGuid();
     private readonly DateTimeOffset now = new(2026, 12, 5, 12, 0, 0, TimeSpan.Zero);
 
@@ -26,10 +28,11 @@ public sealed class UseCaseTests
     {
         current.UserId.Returns(userId);
         current.GetAsync(default).Returns(new Account(userId, false));
-        invitations.BeginAsync(default).Returns(transaction);
+        invitations.BeginAsync(communityId, default).Returns(transaction);
+        communityUsers.GetAsync(communityId, personId, userId, default).Returns(new CommunityUserDetails(personId, "Person", "person@example.test", null, null, false, false, 0, null, null, null, null, false));
         tokens.Hash(Arg.Any<string>()).Returns(new string('B', 64));
         tokens.Create().Returns(new string('A', 64));
-        invitations.AddAsAdministratorAsync(Arg.Any<CommunityInvitation>(), default).Returns(true);
+        invitations.AddAsAdministratorAsync(Arg.Any<CommunityInvitation>(), Arg.Any<DateTimeOffset>(), default).Returns(true);
     }
 
     [Fact]
@@ -103,28 +106,28 @@ public sealed class UseCaseTests
     }
 
     private InvitationService InvitationService() =>
-        new(invitations, accounts, new CommunityAccessPolicy(communities, current), current, tokens, new FixedClock(now));
+        new(invitations, accounts, new CommunityAccessPolicy(communities, current), current, tokens, new FixedClock(now), communityUsers);
 
-    private CommunityInvitation Invitation() => new(Guid.NewGuid(), communityId, userId,
+    private CommunityInvitation Invitation() => new(Guid.NewGuid(), communityId, userId, personId,
         "person@example.test", new string('B', 64), now.AddDays(1));
 
     [Fact]
     public async Task InvitationUsesInjectedClockAndOnlyStoresHash()
     {
         communities.IsAdministratorAsync(communityId, userId, default).Returns(true);
-        var result = await InvitationService().IssueAsync(communityId, " person@example.test ", default);
+        var result = await InvitationService().IssueAsync(communityId, personId, " person@example.test ", default);
         Assert.Equal(now.AddDays(3), result.Value!.ExpiresAt);
         await invitations.Received().AddAsAdministratorAsync(Arg.Is<CommunityInvitation>(item =>
             item.TokenHash == new string('B', 64) && item.Email == "person@example.test" &&
-            item.ExpiresAt == now.AddDays(3)), default);
+            item.ExpiresAt == now.AddDays(3)), now, default);
     }
 
     [Fact]
     public async Task InvitationRequiresLocalAdministrator()
     {
-        var result = await InvitationService().IssueAsync(communityId, "person@example.test", default);
+        var result = await InvitationService().IssueAsync(communityId, personId, "person@example.test", default);
         Assert.Equal(Failure.Forbidden, result.Error);
-        await invitations.DidNotReceive().AddAsAdministratorAsync(Arg.Any<CommunityInvitation>(), default);
+        await invitations.DidNotReceive().AddAsAdministratorAsync(Arg.Any<CommunityInvitation>(), Arg.Any<DateTimeOffset>(), default);
     }
 
     [Fact]
@@ -133,7 +136,7 @@ public sealed class UseCaseTests
         var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
         Assert.Equal(Failure.NotFound, result.Error);
         await invitations.Received().FindEligibleAsync(new string('B', 64), now, default);
-        await invitations.DidNotReceive().BeginAsync(default);
+        await invitations.DidNotReceive().BeginAsync(communityId, default);
     }
 
     [Theory]
@@ -141,7 +144,7 @@ public sealed class UseCaseTests
     [InlineData(0)]
     public async Task ExpirationBoundaryIsRejectedBeforeAccountLookup(int seconds)
     {
-        var invitation = new CommunityInvitation(Guid.NewGuid(), communityId, userId, "person@example.test", new string('B', 64), now.AddSeconds(seconds));
+        var invitation = new CommunityInvitation(Guid.NewGuid(), communityId, userId, personId, "person@example.test", new string('B', 64), now.AddSeconds(seconds));
         invitations.FindEligibleAsync(new string('B', 64), now, default).Returns(invitation);
         var result = await InvitationService().AcceptAsync(new string('A', 64), "password", default);
         Assert.Equal(Failure.NotFound, result.Error);
@@ -164,7 +167,7 @@ public sealed class UseCaseTests
         accounts.FindByEmailAsync("person@example.test", default).Returns(Guid.NewGuid());
         var result = await InvitationService().AcceptAsync(new string('A', 64), null, default);
         Assert.Equal(Failure.Forbidden, result.Error);
-        await invitations.DidNotReceive().BeginAsync(default);
+        await invitations.DidNotReceive().BeginAsync(communityId, default);
     }
 
     [Fact]
@@ -201,7 +204,7 @@ public sealed class UseCaseTests
         Assert.Null(result.Error);
         Received.InOrder(() =>
         {
-            invitations.EnsureMembershipAsync(communityId, userId, default);
+            invitations.EnsureMembershipAsync(Arg.Is<CommunityInvitation>(i => i.PersonId == personId), userId, now, default);
             transaction.CommitAsync(default);
         });
     }

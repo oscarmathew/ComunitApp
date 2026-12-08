@@ -29,7 +29,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var inserted=await Context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "StatementBatches" ("CommunityId","AccountId","Id","FileHash","MappingHash","CreatedByUserId","CreatedAt")
             SELECT {batch.CommunityId},{batch.AccountId},{batch.Id},{batch.FileHash},{batch.MappingHash},{batch.CreatedByUserId},{batch.CreatedAt}
-            WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={batch.CommunityId} AND "UserId"={batch.CreatedByUserId} AND "IsAdministrator")
+            WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={batch.CommunityId} AND "UserId"={batch.CreatedByUserId} AND "IsEnabled" AND "IsAdministrator")
             """,ct);
         if(inserted==0)return new(FinancialWriteStatus.NotFound);
         Context.StatementRows.AddRange(rows);await Context.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,new(batch.Id,false));
@@ -109,7 +109,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var written=await Context.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "StatementRows" SET "Status"={row.Status},"ExpenseId"={row.ExpenseId},"Version"={row.Version},"ReviewedByUserId"={user},"ReviewedAt"={at},"ReviewNote"={row.ReviewNote}
             WHERE "CommunityId"={community} AND "Id"={row.Id} AND "Version"={input.Version} AND "Status"='Pending'
-            AND EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={community} AND "UserId"={user} AND "IsAdministrator")
+            AND EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={community} AND "UserId"={user} AND "IsEnabled" AND "IsAdministrator")
             """,ct);
         if(written==0)return new(FinancialWriteStatus.Conflict);
         await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,await ReviewDetailsAsync(row,user,ct));

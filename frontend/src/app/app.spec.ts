@@ -101,7 +101,8 @@ it('only exposes member sections when local administration is unavailable', asyn
   await fixture.whenStable();
   expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Inici');
   expect(nav.textContent).toContain('Finques');
-  expect(nav.textContent).toContain('Invitacions');
+  expect(nav.textContent).toContain('Accepta una invitació');
+  expect(nav.textContent).not.toContain('Usuaris');
   expect(nav.textContent).not.toContain('Persones');
   expect(nav.textContent).not.toContain('Despeses');
   expect(nav.textContent).not.toContain('Comunitats');

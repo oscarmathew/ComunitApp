@@ -41,7 +41,7 @@ public sealed class PropertyCoefficientRepository(CommunityDbContext db)
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
         await Context.Database.ExecuteSqlInterpolatedAsync($"""
             SELECT 1 FROM "Communities" WHERE "Id" = {revision.CommunityId}
-            AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+            AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
             FOR UPDATE
             """, cancellationToken);
         try
@@ -49,7 +49,7 @@ public sealed class PropertyCoefficientRepository(CommunityDbContext db)
             var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "PropertyCoefficientRevisions" ("CommunityId", "PropertyId", "Id", "PolicyRevisionId", "Version", "Value", "Reason", "ChangedByUserId", "EffectiveFrom")
                 SELECT {revision.CommunityId}, {revision.PropertyId}, {revision.Id}, {revision.PolicyRevisionId}, {revision.Version}, {revision.Value}, {revision.Reason}, {userId}, {revision.EffectiveFrom}
-                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
                 AND EXISTS (SELECT 1 FROM "Properties" WHERE "CommunityId" = {revision.CommunityId} AND "Id" = {revision.PropertyId})
                 AND {revision.PolicyRevisionId} = (SELECT "Id" FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId} ORDER BY "Version" DESC LIMIT 1)
                 AND EXISTS (SELECT 1 FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "Id" = {revision.PolicyRevisionId}

@@ -56,9 +56,14 @@ public sealed class AdministratorStore(CommunityDbContext db, UserManager<Applic
 
     public async Task AssignLocalAsync(Guid userId, Guid communityId, CancellationToken cancellationToken)
     {
+        await CommunityUserRepository.LockAsync(db, communityId, cancellationToken);
         var membership = await db.CommunityMemberships.SingleAsync(
             item => item.CommunityId == communityId && item.UserId == userId, cancellationToken);
+        if (membership.IsAdministrator) return;
         membership.AssignAdministrator();
+        db.CommunityAccessAudits.Add(new ComunitApp.Domain.Communities.CommunityAccessAudit(communityId, membership.PersonId,
+            userId, "Membership", membership.Version + 1, "LocalRoleAssigned", null, "LocalOperator", DateTimeOffset.UtcNow,
+            "Assignació local d'administració", membership.IsEnabled, true));
         await db.SaveChangesAsync(cancellationToken);
     }
 

@@ -1,0 +1,113 @@
+import { TestBed } from '@angular/core/testing';
+import { CommunityUsers } from './community-users';
+import { SessionService } from './session.service';
+const person = {
+  personId: 'person-a',
+  personName: 'Persona fictícia',
+  contactEmail: 'contact@example.test',
+  userId: null,
+  loginEmail: null,
+  isEnabled: false,
+  isAdministrator: false,
+  version: 0,
+  invitationId: null,
+  invitationExpiresAt: null,
+  invitationVersion: null,
+  invitedEmail: null,
+  isSelf: false,
+};
+async function setup(linked = false) {
+  const data = linked
+    ? { ...person, userId: 'user-a', loginEmail: 'login@example.test', isEnabled: true, version: 3 }
+    : person;
+  const get = vi.fn(async (url: string) =>
+    url.includes('?') ? { items: [data], hasNext: false } : data,
+  );
+  const post = vi.fn(async (_url: string, _body: object, _method?: string) => ({
+    token: 'A'.repeat(64),
+    expiresAt: '2026-12-11T12:00:00Z',
+  }));
+  TestBed.configureTestingModule({
+    imports: [CommunityUsers],
+    providers: [{ provide: SessionService, useValue: { get, post } }],
+  });
+  const fixture = TestBed.createComponent(CommunityUsers);
+  fixture.componentRef.setInput('communityId', 'community-a');
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const click = async (label: string) => {
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label)!
+      .click();
+    await fixture.whenStable();
+  };
+  const fill = async (id: string, value: string) => {
+    const e = root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(id)!;
+    e.value = value;
+    e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input'));
+    await fixture.whenStable();
+  };
+  return { fixture, root, get, post, click, fill };
+}
+it('leaves a person without a user until explicitly issuing a person-bound invitation', async () => {
+  const { root, post, click, fill } = await setup();
+  expect(root.textContent).toContain('Sense usuari');
+  expect(post).not.toHaveBeenCalled();
+  await click('Gestiona l’accés');
+  await click('Convida la persona');
+  await fill('#user-invite-email', 'access@example.test');
+  await click('Crea la invitació');
+  expect(post).toHaveBeenCalledExactlyOnceWith('/api/communities/community-a/invitations', {
+    personId: 'person-a',
+    email: 'access@example.test',
+  });
+  expect(root.querySelector<HTMLTextAreaElement>('#user-invitation-token')!.value).toBe(
+    'A'.repeat(64),
+  );
+  expect(root.querySelector('#user-access-status')).toBeNull();
+});
+it('changes only the linked account access with a version and required reason, preserving the person binding', async () => {
+  const { root, post, click, fill } = await setup(true);
+  await click('Gestiona l’accés');
+  expect(root.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+  await fill('#user-access-status', 'disabled');
+  await fill('#user-access-reason', 'Baixa de prova');
+  await click('Desa el canvi d’accés');
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    '/api/communities/community-a/users/person-a',
+    { version: 3, enabled: false, reason: 'Baixa de prova' },
+    'PUT',
+  );
+});
+it('clears private invitation codes when switching community', async () => {
+  const { fixture, root, click } = await setup();
+  await click('Gestiona l’accés');
+  await click('Convida la persona');
+  await click('Crea la invitació');
+  expect(root.querySelector('#user-invitation-token')).not.toBeNull();
+  fixture.componentRef.setInput('communityId', 'community-b');
+  await fixture.whenStable();
+  expect(root.querySelector('#user-invitation-token')).toBeNull();
+});
+
+it('discards an old private token even after navigating away and returning to the same person', async () => {
+  const { fixture, root, post, click } = await setup();
+  await click('Gestiona l’accés');
+  await click('Convida la persona');
+  let resolve!: (value: { token: string; expiresAt: string }) => void;
+  post.mockImplementationOnce(
+    () =>
+      new Promise((r) => {
+        resolve = r;
+      }),
+  );
+  await click('Crea la invitació');
+  await click('Torna a usuaris');
+  await click('Gestiona l’accés');
+  await click('Convida la persona');
+  resolve({ token: 'private-old-token', expiresAt: '2026-12-11T12:00:00Z' });
+  await Promise.resolve();
+  await Promise.resolve();
+  await fixture.whenStable();
+  expect(root.querySelector('#user-invitation-token')).toBeNull();
+});

@@ -24,7 +24,7 @@ public sealed class BankAccountRepository(CommunityDbContext db) : BaseRepositor
             var inserted=await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "BankAccounts" ("CommunityId","Id","Name","NormalizedName","Currency","CreatedByUserId","CreatedAt")
                 SELECT {account.CommunityId},{account.Id},{account.Name},{account.NormalizedName},{account.Currency},{account.CreatedByUserId},{account.CreatedAt}
-                WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={account.CommunityId} AND "UserId"={account.CreatedByUserId} AND "IsAdministrator")
+                WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={account.CommunityId} AND "UserId"={account.CreatedByUserId} AND "IsEnabled" AND "IsAdministrator")
                 """,ct);
             if(inserted==0)return new(FinancialWriteStatus.NotFound);
             await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,new(account.Id,account.Name,account.Currency));

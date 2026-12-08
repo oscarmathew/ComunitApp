@@ -30,8 +30,8 @@ public sealed class RepositoryContractTests
         db.Users.AddRange(new ApplicationUser { Id = userId }, new ApplicationUser { Id = memberId });
         db.Communities.AddRange(new Community(communityId, "A", "Europe/Madrid"),
             new Community(otherId, "B", "Europe/Madrid"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(communityId, userId, true),
-            new CommunityMembership(communityId, memberId));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, communityId, userId, true),
+            MembershipFixtures.Create(db, communityId, memberId));
         await db.SaveChangesAsync();
         var repository = new PersonRepository(db);
         var person = new Person(communityId, Guid.NewGuid(), "Fictitious owner", null);
@@ -41,7 +41,7 @@ public sealed class RepositoryContractTests
         Assert.Empty(await repository.ListAsAdministratorAsync(communityId, memberId, new(), default));
         Assert.Null(await repository.GetAsAdministratorAsync(otherId, person.Id, userId, default));
         Assert.Null(await repository.GetAsAdministratorAsync(communityId, person.Id, memberId, default));
-        Assert.Single(await repository.ListAsAdministratorAsync(communityId, userId, new(), default));
+        Assert.Equal(3, (await repository.ListAsAdministratorAsync(communityId, userId, new(), default)).Count);
         Assert.Equal(WriteStatus.Updated, await repository.UpdateAsAdministratorAsync(
             communityId, person.Id, userId, new("Changed", "person@example.test", 1), default));
         Assert.Equal(WriteStatus.Conflict, await repository.UpdateAsAdministratorAsync(
@@ -85,7 +85,7 @@ public sealed class RepositoryContractTests
             seed.Users.Add(new ApplicationUser { Id = userId, UserName = "contract", NormalizedUserName = "CONTRACT" });
             seed.Communities.AddRange(new Community(communityId, "A", "Europe/Madrid"),
                 new Community(otherId, "B", "Europe/Madrid"));
-            seed.CommunityMemberships.Add(new CommunityMembership(communityId, userId, true));
+            seed.CommunityMemberships.Add(MembershipFixtures.Create(seed, communityId, userId, true));
             await seed.SaveChangesAsync();
         }
         var propertyId = Guid.NewGuid();
@@ -176,28 +176,30 @@ public sealed class RepositoryContractTests
         await using var fixture = await ContractDatabase.CreateAsync();
         var userId = Guid.NewGuid();
         var communityId = Guid.NewGuid();
+        var invitePerson = Guid.NewGuid();
         var hash = new string('A', 64);
         var now = DateTimeOffset.UtcNow;
         await using (var seed = fixture.Context())
         {
             seed.Users.Add(new ApplicationUser { Id = userId });
             seed.Communities.Add(new Community(communityId, "Example", "Europe/Madrid"));
-            seed.CommunityMemberships.Add(new CommunityMembership(communityId, userId, true));
+            seed.CommunityMemberships.Add(MembershipFixtures.Create(seed, communityId, userId, true));
+            seed.People.Add(new Person(communityId, invitePerson, "Invited fixture", null));
             seed.CommunityInvitations.Add(new CommunityInvitation(Guid.NewGuid(), communityId,
-                userId, "person@example.test", hash, now.AddDays(1)));
+                userId, invitePerson, "person@example.test", hash, now.AddDays(1)));
             await seed.SaveChangesAsync();
         }
         await using (var rolledBack = fixture.Context())
         {
             var repository = new InvitationRepository(rolledBack);
-            await using var transaction = await repository.BeginAsync(default);
+            await using var transaction = await repository.BeginAsync(communityId, default);
             Assert.True(await repository.ConsumeEligibleAsync(hash, now, default));
         }
         async Task<bool> ConsumeAsync()
         {
             await using var db = fixture.Context();
             var repository = new InvitationRepository(db);
-            await using var transaction = await repository.BeginAsync(default);
+            await using var transaction = await repository.BeginAsync(communityId, default);
             var consumed = await repository.ConsumeEligibleAsync(hash, now, default);
             if (consumed) await transaction.CommitAsync(default);
             return consumed;

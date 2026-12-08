@@ -22,7 +22,7 @@ public sealed class CoefficientPolicyRepositoryTests
         await using var db = fixture.Context();
         db.Users.AddRange(new ApplicationUser { Id = user, UserName = "admin" }, new ApplicationUser { Id = member });
         db.Communities.AddRange(new Community(community, "A", "Europe/Madrid"), new Community(other, "B", "Europe/Madrid"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(community, user, true), new CommunityMembership(other, user, true), new CommunityMembership(community, member, false));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community, user, true), MembershipFixtures.Create(db, other, user, true), MembershipFixtures.Create(db, community, member, false));
         await db.SaveChangesAsync(); var repository = new CoefficientPolicyRepository(db);
         var initial = await repository.GetAsAdministratorAsync(community, user, default);
         Assert.Equal("Percentage", initial!.Model); Assert.Equal(0, initial.Version); Assert.Null(initial.EffectiveFrom);

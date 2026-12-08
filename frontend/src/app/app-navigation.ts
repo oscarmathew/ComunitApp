@@ -4,7 +4,14 @@ import { NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 export type Section =
-  'overview' | 'properties' | 'people' | 'settings' | 'invitations' | 'expenses' | 'communities';
+  | 'overview'
+  | 'properties'
+  | 'people'
+  | 'settings'
+  | 'invitations'
+  | 'expenses'
+  | 'communities'
+  | 'users';
 export interface NavigationState {
   section: Section;
   community: string;
@@ -18,6 +25,7 @@ const sections: Section[] = [
   'people',
   'settings',
   'invitations',
+  'users',
   'expenses',
   'communities',
 ];

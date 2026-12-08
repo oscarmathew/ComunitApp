@@ -14,7 +14,7 @@ public sealed class InvitationController(InvitationService service, IAntiforgery
     public Task<IResult> IssueAsync(Guid communityId, IssueRequest input, CancellationToken cancellationToken)
     {
         Response.Headers.CacheControl = "no-store";
-        return ExecuteWriteAsync(() => service.IssueAsync(communityId, input.Email, cancellationToken));
+        return ExecuteWriteAsync(() => service.IssueAsync(communityId, input.PersonId, input.Email, cancellationToken));
     }
 
     [HttpPost("api/invitations/accept")]
@@ -23,6 +23,6 @@ public sealed class InvitationController(InvitationService service, IAntiforgery
         ExecuteWriteAsync(() => service.AcceptAsync(input.Token, input.Password, cancellationToken),
             _ => TypedResults.NoContent());
 
-    public sealed record IssueRequest(string? Email);
+    public sealed record IssueRequest(Guid PersonId, string? Email);
     public sealed record AcceptRequest(string? Token, string? Password);
 }

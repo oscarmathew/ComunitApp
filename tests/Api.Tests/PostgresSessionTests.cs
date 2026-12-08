@@ -25,6 +25,7 @@ public sealed class PostgresSessionTests
             .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:Postgres", connectionString));
 
         var communities = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var invitationPeople = new[] { Guid.NewGuid(), Guid.NewGuid() };
         var propertyIds = new Guid[communities.Length];
         var personIds = new Guid[communities.Length];
         var emails = communities.Select(id => $"{id:N}@example.test").ToArray();
@@ -55,7 +56,8 @@ public sealed class PostgresSessionTests
                 var created = await users.CreateAsync(user, password);
                 Assert.True(created.Succeeded);
                 database.Communities.Add(new Community(communities[index], $"Example {index}", "Europe/Madrid"));
-                database.CommunityMemberships.Add(new CommunityMembership(communities[index], user.Id, true));
+                database.CommunityMemberships.Add(MembershipFixtures.Create(database, communities[index], user.Id, true));
+                database.People.Add(new ComunitApp.Domain.People.Person(communities[index], invitationPeople[index], "Invited fixture", null));
             }
 
             await database.SaveChangesAsync();
@@ -298,13 +300,13 @@ public sealed class PostgresSessionTests
 
 
             using var crossCommunity = await SendWithCsrfAsync(client,
-                $"/api/communities/{communities[1 - index]}/invitations", new { email = invitedEmail });
+                $"/api/communities/{communities[1 - index]}/invitations", new { personId = invitationPeople[index], email = invitedEmail });
             Assert.Equal(HttpStatusCode.Forbidden, crossCommunity.StatusCode);
 
             if (index == 0)
             {
                 using var invitation = await SendWithCsrfAsync(client,
-                    $"/api/communities/{communities[index]}/invitations", new { email = invitedEmail });
+                    $"/api/communities/{communities[index]}/invitations", new { personId = invitationPeople[index], email = invitedEmail });
                 Assert.Equal(HttpStatusCode.OK, invitation.StatusCode);
                 var issued = await invitation.Content.ReadFromJsonAsync<JsonElement>();
                 var token = issued.GetProperty("token").GetString();
@@ -390,7 +392,7 @@ public sealed class PostgresSessionTests
         Assert.Equal(HttpStatusCode.BadRequest, invalidCommunity.StatusCode);
 
         using var globalInvitation = await SendWithCsrfAsync(globalClient,
-            $"/api/communities/{communities[0]}/invitations", new { email = invitedEmail });
+            $"/api/communities/{communities[0]}/invitations", new { personId = invitationPeople[0], email = invitedEmail });
         Assert.Equal(HttpStatusCode.Forbidden, globalInvitation.StatusCode);
     }
 

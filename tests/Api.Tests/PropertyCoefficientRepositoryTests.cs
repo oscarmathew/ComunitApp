@@ -22,7 +22,7 @@ public sealed class PropertyCoefficientRepositoryTests
         var foreignPolicy=new CoefficientPolicyRevision(other,Guid.NewGuid(),1,CoefficientModel.Percentage,"Other",user,now);
         db.Users.AddRange(new ApplicationUser{Id=user,UserName="admin"},new ApplicationUser{Id=member});
         db.Communities.AddRange(new Community(community,"A","UTC"),new Community(other,"B","UTC"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(community,user,true),new CommunityMembership(other,user,true),new CommunityMembership(community,member));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community,user,true),MembershipFixtures.Create(db, other,user,true),MembershipFixtures.Create(db, community,member));
         db.Properties.AddRange(new Property(community,property,"Home",PropertyKind.Residential),new Property(other,foreign,"Local",PropertyKind.Commercial));
         db.CoefficientPolicyRevisions.AddRange(policy,foreignPolicy);await db.SaveChangesAsync();var repository=new PropertyCoefficientRepository(db);
         Assert.Null(await repository.GetAsAdministratorAsync(community,property,member,default));Assert.Null(await repository.GetAsAdministratorAsync(community,foreign,user,default));

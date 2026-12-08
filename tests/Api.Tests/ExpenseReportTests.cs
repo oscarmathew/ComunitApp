@@ -18,7 +18,7 @@ public sealed class ExpenseReportTests
         var community = Guid.NewGuid(); var other = Guid.NewGuid(); var user = Guid.NewGuid(); var member = Guid.NewGuid(); var category = Guid.NewGuid(); var foreign = Guid.NewGuid(); var now = DateTimeOffset.UtcNow;
         db.Users.AddRange(new ApplicationUser { Id = user }, new ApplicationUser { Id = member });
         db.Communities.AddRange(new Community(community, "A", "UTC"), new Community(other, "B", "UTC"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(community, user, true), new CommunityMembership(other, user, true), new CommunityMembership(community, member));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community, user, true), MembershipFixtures.Create(db, other, user, true), MembershipFixtures.Create(db, community, member));
         db.ExpenseCategories.AddRange(new ExpenseCategory(community, category, "Aigua", null), new ExpenseCategory(other, foreign, "B", null));
         db.Expenses.AddRange(new Expense(community, Guid.NewGuid(), category, new(2026, 12, 1), "Servei primer", "12.30", user, now, "Manual"),
             new Expense(community, Guid.NewGuid(), category, new(2026, 12, 31), "Servei últim", "0.01", user, now, "Manual"),

@@ -41,7 +41,7 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
             SELECT {property.CommunityId}, {property.Id}, {property.Name}, {kind}, {property.Version}
             WHERE EXISTS (
                 SELECT 1 FROM "CommunityMemberships"
-                WHERE "CommunityId" = {property.CommunityId} AND "UserId" = {userId} AND "IsAdministrator")
+                WHERE "CommunityId" = {property.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
             """, cancellationToken) != 0;
     }
 

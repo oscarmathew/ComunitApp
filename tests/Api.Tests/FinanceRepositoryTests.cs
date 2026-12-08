@@ -26,7 +26,7 @@ public sealed class FinanceRepositoryTests
     {
         var s = new Setup(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         db.Users.AddRange(new ApplicationUser { Id = s.User, UserName = "admin" }, new ApplicationUser { Id = s.Member, UserName = "member" }); db.Communities.AddRange(new Community(s.Community, "A", "UTC"), new Community(s.Other, "B", "UTC"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(s.Community, s.User, true), new CommunityMembership(s.Other, s.User, true), new CommunityMembership(s.Community, s.Member));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, s.Community, s.User, true), MembershipFixtures.Create(db, s.Other, s.User, true), MembershipFixtures.Create(db, s.Community, s.Member));
         db.ExpenseCategories.AddRange(new ExpenseCategory(s.Community, s.Category, "Aigua", null), new ExpenseCategory(s.Other, s.ForeignCategory, "Other", null)); await db.SaveChangesAsync();
         Assert.Equal(FinancialWriteStatus.Written, (await new BankAccountRepository(db).CreateAsync(new(s.Community, s.Account, "Compte de proves", s.User, Now), default)).Status); return s;
     }

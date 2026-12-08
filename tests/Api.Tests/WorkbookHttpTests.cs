@@ -31,7 +31,7 @@ public sealed class WorkbookHttpTests
                 Assert.True((await users.CreateAsync(new ApplicationUser { Id = id, UserName = email, Email = email, EmailConfirmed = true }, password)).Succeeded);
             var db = scope.ServiceProvider.GetRequiredService<CommunityDbContext>();
             db.Communities.AddRange(new Community(community, "A", "UTC"), new Community(other, "B", "UTC"));
-            db.CommunityMemberships.AddRange(new CommunityMembership(community, admin, true), new CommunityMembership(community, member));
+            db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community, admin, true), MembershipFixtures.Create(db, community, member));
             db.BankAccounts.Add(new BankAccount(community, account, "Fictici", admin, DateTimeOffset.UtcNow));
             db.ExpenseCategories.Add(new ExpenseCategory(community, category, "Aigua", null)); await db.SaveChangesAsync();
         }

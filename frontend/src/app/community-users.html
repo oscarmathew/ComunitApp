@@ -1,0 +1,369 @@
+<div class="space-y-4">
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @if (view() === 'list') {
+    <p class="text-sm text-muted-foreground" i18n>
+      Les persones es creen a Persones. Donar-los accés digital és opcional.
+    </p>
+    <z-card
+      ><z-card-content>
+        <form
+          [formGroup]="searchForm"
+          (ngSubmit)="filter()"
+          role="search"
+          class="mb-4 flex items-end gap-2"
+        >
+          <z-field class="min-w-0 flex-1"
+            ><label z-field-label for="user-search" i18n>Cerca per persona o correu d’accés</label
+            ><input z-input id="user-search" type="search" formControlName="search" maxlength="100"
+          /></z-field>
+          <button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>Cerca</button>
+        </form>
+        @if (loading()) {
+          <p role="status" class="py-4 text-sm" i18n>Carregant…</p>
+        }
+        <div
+          class="w-full max-w-full overflow-x-auto rounded-lg border"
+          role="region"
+          tabindex="0"
+          aria-label="Usuaris de la comunitat"
+          i18n-aria-label
+          [attr.aria-busy]="loading()"
+        >
+          <table z-table class="min-w-[42rem]" [zSize]="table.preferences.tableDensity()">
+            <caption class="sr-only" i18n>
+              Persones i accés digital de la comunitat
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Persona</th>
+                <th z-table-head i18n>Correu d’accés</th>
+                <th z-table-head i18n>Rol comunitari</th>
+                <th z-table-head i18n>Estat</th>
+                <th z-table-head>
+                  <div class="flex items-center justify-end gap-2">
+                    <span i18n>Accions</span
+                    ><app-list-controls
+                      [options]="options"
+                      sortBy="name"
+                      [descending]="table.descending()"
+                      [density]="table.preferences.tableDensity()"
+                      [disabled]="loading()"
+                      (directionChange)="sort($event)"
+                      (sortChange)="sort(false)"
+                      (densityChange)="table.preferences.setTableDensity($event)"
+                    />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (person of rows(); track person.personId) {
+                <tr z-table-row>
+                  <td z-table-cell class="whitespace-normal font-medium">
+                    {{ person.personName }}
+                  </td>
+                  <td z-table-cell>{{ person.loginEmail || person.invitedEmail || '—' }}</td>
+                  <td z-table-cell>
+                    @if (person.userId) {
+                      @if (person.isAdministrator) {
+                        <span i18n>Administrador</span>
+                      } @else {
+                        <span i18n>Membre</span>
+                      }
+                    } @else {
+                      —
+                    }
+                  </td>
+                  <td z-table-cell>
+                    <z-badge zType="outline">{{ status(person) }}</z-badge>
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap text-right">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="icon"
+                      type="button"
+                      (click)="go('edit', person.personId)"
+                      aria-label="Gestiona l’accés"
+                      i18n-aria-label
+                      title="Gestiona l’accés"
+                      i18n-title
+                    >
+                      <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                    </button>
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="icon"
+                      type="button"
+                      (click)="go('history', person.personId)"
+                      aria-label="Historial d’accés"
+                      i18n-aria-label
+                      title="Historial d’accés"
+                      i18n-title
+                    >
+                      <ng-icon name="lucideHistory" size="18" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row [hidden]="loading()">
+                  <td z-table-cell colspan="5" class="py-8 text-center text-muted-foreground" i18n>
+                    No s’han trobat persones. Crea primer la persona a la secció Persones.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div> </z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="rows().length"
+          [hasNext]="table.hasNext()"
+          [disabled]="loading()"
+          (refresh)="reload()"
+          (pageChange)="pageTo($event)"
+          (sizeChange)="resize($event)" /></z-card-footer
+    ></z-card>
+  } @else {
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-xl font-semibold">{{ selected()?.personName }}</h2>
+      <button z-button zType="outline" type="button" (click)="back()" i18n>Torna a usuaris</button>
+    </div>
+    @if (loading()) {
+      <p role="status" i18n>Carregant…</p>
+    }
+    @if (selected(); as person) {
+      @if (view() === 'invite') {
+        @if (!person.userId) {
+          <z-card class="max-w-2xl"
+            ><z-card-header
+              ><h3 class="font-semibold" i18n>Convida aquesta persona</h3>
+              <p class="text-sm text-muted-foreground" i18n>
+                La invitació donarà accés només a aquesta comunitat i quedarà vinculada a aquesta
+                persona.
+              </p></z-card-header
+            ><z-card-content class="space-y-4">
+              @if (!token()) {
+                @if (person.invitationId) {
+                  <z-alert
+                    zDescription="Crear una nova invitació invalida el codi anterior."
+                    i18n-zDescription
+                  />
+                }
+                <form [formGroup]="invite" (ngSubmit)="issue()" class="space-y-4">
+                  <z-field
+                    ><label z-field-label for="user-invite-email" i18n>Correu d’accés</label
+                    ><input
+                      z-input
+                      id="user-invite-email"
+                      type="email"
+                      formControlName="email"
+                      autocomplete="off"
+                      maxlength="256"
+                    />
+                    <p z-field-description i18n>
+                      Pot ser diferent del correu de contacte de la fitxa. Un compte existent haurà
+                      d’acceptar amb la seva sessió.
+                    </p></z-field
+                  ><button z-button type="submit" [zDisabled]="busy() || invite.invalid" i18n>
+                    Crea la invitació
+                  </button>
+                </form>
+              } @else {
+                <z-alert
+                  zRole="status"
+                  zDescription="Comparteix el codi de manera privada amb el correu convidat. Encara no s’envien correus automàtics."
+                  i18n-zDescription
+                />
+                <z-field
+                  ><label z-field-label for="user-invitation-token" i18n>Codi d’invitació</label
+                  ><textarea
+                    z-textarea
+                    id="user-invitation-token"
+                    readonly
+                    class="min-h-24 break-all font-mono text-xs"
+                    [value]="token()"
+                  ></textarea>
+                </z-field>
+                <p class="text-sm"><span i18n>Caduca:</span> {{ instant(tokenExpiry()) }}</p>
+              }
+            </z-card-content></z-card
+          >
+        }
+      } @else if (view() === 'history') {
+        <z-card
+          ><z-card-content
+            ><div
+              class="w-full max-w-full overflow-x-auto rounded-lg border"
+              role="region"
+              tabindex="0"
+              aria-label="Historial d’accés"
+              i18n-aria-label
+            >
+              <table z-table class="min-w-[38rem]" [zSize]="table.preferences.tableDensity()">
+                <caption class="sr-only" i18n>
+                  Historial de canvis d’accés
+                </caption>
+                <thead z-table-header>
+                  <tr z-table-row>
+                    <th z-table-head i18n>Data</th>
+                    <th z-table-head i18n>Acció</th>
+                    <th z-table-head i18n>Autor</th>
+                    <th z-table-head i18n>Motiu</th>
+                    <th z-table-head>
+                      <div class="flex justify-end">
+                        <app-list-controls
+                          [options]="options"
+                          [sorting]="false"
+                          sortBy="name"
+                          [descending]="true"
+                          [density]="table.preferences.tableDensity()"
+                          [disabled]="loading()"
+                          (densityChange)="table.preferences.setTableDensity($event)"
+                        />
+                      </div>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody z-table-body>
+                  @for (item of audit(); track $index) {
+                    <tr z-table-row>
+                      <td z-table-cell class="whitespace-nowrap">{{ instant(item.at) }}</td>
+                      <td z-table-cell>{{ action(item.action) }}</td>
+                      <td z-table-cell>{{ actor(item) }}</td>
+                      <td z-table-cell colspan="2" class="whitespace-normal break-words">
+                        {{ item.reason }}
+                      </td>
+                    </tr>
+                  } @empty {
+                    <tr z-table-row>
+                      <td
+                        z-table-cell
+                        colspan="5"
+                        class="py-8 text-center text-muted-foreground"
+                        i18n
+                      >
+                        Encara no hi ha canvis d’accés.
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div></z-card-content
+          ><z-card-footer class="border-t py-4"
+            ><app-table-pager
+              [page]="page()"
+              [pageSize]="table.preferences.tablePageSize()"
+              [count]="audit().length"
+              [hasNext]="table.hasNext()"
+              [disabled]="loading()"
+              (refresh)="reload()"
+              (pageChange)="pageTo($event)"
+              (sizeChange)="resize($event)" /></z-card-footer
+        ></z-card>
+      } @else {
+        <z-card class="max-w-2xl"
+          ><z-card-header
+            ><div class="flex flex-wrap gap-2">
+              <z-badge zType="outline">{{ status(person) }}</z-badge>
+              @if (person.isSelf) {
+                <z-badge i18n>El teu accés</z-badge>
+              }
+            </div></z-card-header
+          ><z-card-content class="space-y-4">
+            @if (person.userId) {
+              <dl class="space-y-3">
+                <div>
+                  <dt class="text-sm text-muted-foreground" i18n>Correu d’accés</dt>
+                  <dd class="break-all">{{ person.loginEmail }}</dd>
+                </div>
+                <div>
+                  <dt class="text-sm text-muted-foreground" i18n>Rol comunitari</dt>
+                  <dd>
+                    @if (person.isAdministrator) {
+                      <span i18n>Administrador</span>
+                    } @else {
+                      <span i18n>Membre</span>
+                    }
+                  </dd>
+                </div>
+              </dl>
+              @if (person.isSelf) {
+                <p class="text-sm text-muted-foreground" i18n>
+                  Un altre administrador ha de gestionar els canvis del teu accés.
+                </p>
+              } @else {
+                <form [formGroup]="change" (ngSubmit)="save()" class="space-y-4">
+                  <z-field
+                    ><label z-field-label for="user-access-status" i18n>Accés a la comunitat</label
+                    ><select z-native-select id="user-access-status" formControlName="status">
+                      <option value="active" i18n>Actiu</option>
+                      <option value="disabled" i18n>Desactivat</option>
+                    </select></z-field
+                  ><z-field
+                    ><label z-field-label for="user-access-reason" i18n>Motiu del canvi</label
+                    ><textarea
+                      z-textarea
+                      id="user-access-reason"
+                      formControlName="reason"
+                      maxlength="1000"
+                    ></textarea>
+                  </z-field>
+                  <p class="text-sm text-muted-foreground" i18n>
+                    Desactivar conserva la persona, les titularitats i l’historial. L’accés a altres
+                    comunitats es manté.
+                  </p>
+                  <button z-button type="submit" [zDisabled]="busy() || change.invalid" i18n>
+                    Desa el canvi d’accés
+                  </button>
+                </form>
+              }
+            } @else {
+              <p class="text-sm text-muted-foreground" i18n>
+                Aquesta persona encara no té usuari. La seva fitxa i les seves titularitats es poden
+                gestionar sense donar-li accés digital.
+              </p>
+              <button z-button type="button" (click)="go('invite', person.personId)" i18n>
+                Convida la persona
+              </button>
+              @if (person.invitationId) {
+                <dl class="text-sm">
+                  <dt class="text-muted-foreground" i18n>Correu convidat</dt>
+                  <dd>{{ person.invitedEmail }}</dd>
+                  @if (person.invitationExpiresAt) {
+                    <dt class="mt-2 text-muted-foreground" i18n>Caducitat</dt>
+                    <dd>{{ instant(person.invitationExpiresAt) }}</dd>
+                  }
+                </dl>
+                <form [formGroup]="change" (ngSubmit)="revoke()" class="space-y-4 border-t pt-4">
+                  <z-field
+                    ><label z-field-label for="user-revoke-reason" i18n>Motiu de revocació</label
+                    ><textarea
+                      z-textarea
+                      id="user-revoke-reason"
+                      formControlName="reason"
+                      maxlength="1000"
+                    ></textarea></z-field
+                  ><button
+                    z-button
+                    zType="outline"
+                    type="submit"
+                    [zDisabled]="busy() || change.controls.reason.invalid"
+                    i18n
+                  >
+                    Revoca la invitació
+                  </button>
+                </form>
+              }
+            }
+          </z-card-content></z-card
+        >
+      }
+    }
+  }
+</div>

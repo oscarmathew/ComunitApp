@@ -13,7 +13,7 @@ public sealed class CoefficientReviewReaderTests
     {
         await using var fixture=await ContractDatabase.CreateAsync();await using var db=fixture.Context();var user=Guid.NewGuid();var member=Guid.NewGuid();var community=Guid.NewGuid();var other=Guid.NewGuid();var now=DateTimeOffset.UtcNow;
         db.Users.AddRange(new ApplicationUser{Id=user},new ApplicationUser{Id=member});db.Communities.AddRange(new Community(community,"A","UTC"),new Community(other,"B","UTC"));
-        db.CommunityMemberships.AddRange(new CommunityMembership(community,user,true),new CommunityMembership(other,user,true),new CommunityMembership(community,member));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community,user,true),MembershipFixtures.Create(db, other,user,true),MembershipFixtures.Create(db, community,member));
         var properties=Enumerable.Range(1,8).Select(i=>new Property(community,Guid.NewGuid(),$"Finca {i:00}",PropertyKind.Residential)).ToArray();db.Properties.AddRange(properties);await db.SaveChangesAsync();var reader=new CoefficientReviewReader(db);
         var initial=await reader.ReadAsAdministratorAsync(community,user,new(),false,default);Assert.Equal(0,initial!.PolicyVersion);Assert.Equal(8,initial.PendingCount);Assert.Equal("0",initial.Total);
         Assert.Null(await reader.ReadAsAdministratorAsync(community,member,new(),false,default));Assert.Null(await reader.ReadAsAdministratorAsync(Guid.NewGuid(),user,new(),false,default));

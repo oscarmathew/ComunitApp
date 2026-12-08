@@ -407,12 +407,20 @@
               </z-card>
             }
           }
+          @case ('users') {
+            @if (selectedCommunity(); as selected) {
+              @if (selected.canInvite) {
+                @defer (on immediate) {
+                  <app-community-users
+                    [communityId]="selected.id"
+                    [timeZone]="selected.timeZoneId"
+                  />
+                }
+              }
+            }
+          }
           @case ('invitations') {
-            <app-invitations
-              [signedIn]="true"
-              [communityId]="selectedCommunity()?.canInvite ? selectedCommunity()?.id : undefined"
-              (accepted)="restore()"
-            />
+            <app-invitations [signedIn]="true" (accepted)="restore()" />
           }
         }
       </main>

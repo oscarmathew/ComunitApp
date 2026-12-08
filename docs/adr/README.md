@@ -30,6 +30,8 @@ Estat vigent revisat el 8 de desembre de 2026.
 
 | [0020 · Consulta i exportació de despeses](0020-consulta-exportacio-despeses.md) | Període, totals exactes i CSV acotat, només lectura |
 
+| [0021 · Usuaris vinculats a persones](0021-usuaris-vinculats-persones.md) | Accés local opcional de persona, invitacions i baixa auditades |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

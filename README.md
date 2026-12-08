@@ -73,7 +73,11 @@ de proves dedicada. Hi aplica les migracions i hi crea comptes i comunitats fict
 ### Invitacions
 
 Un administrador de la comunitat pot crear una invitació amb
-`POST /api/communities/{communityId}/invitations` i el cos `{ "email": "persona@example.test" }`.
+`POST /api/communities/{communityId}/invitations` i el cos
+`{ "personId": "<id-persona-existent>", "email": "persona@example.test" }`.
+La persona ha d’existir en aquella comunitat i no tenir cap compte vinculat.
+Una persona pot existir sense usuari; tot accés comunitari exigeix persona.
+El correu d’accés pot diferir del de contacte i no s’utilitza per deduir vincles.
 La resposta conté un token d'un sol ús que caduca al cap de 72 hores i que
 s'ha de lliurar de manera privada a l'adreça convidada. L'API encara no està
 connectada a un servei de correu.
@@ -81,7 +85,11 @@ connectada a un servei de correu.
 La persona convidada envia el token a `POST /api/invitations/accept`. Si ja té compte,
 primer ha d'iniciar sessió amb l'adreça convidada. Si és un compte nou, envia també
 `password`. Les dues operacions requereixen el header `X-CSRF-TOKEN`.
-Els formularis d'invitacions i l'aprovisionament local estan disponibles. El servei de correu és pendent.
+La UI ofereix **Usuaris** als administradors locals: llista totes les persones,
+invitació vinculada, revocació, activació/desactivació amb motiu i historial.
+Desactivar afecta només aquella comunitat i conserva persona i titularitats.
+Els canvis de rol per UI continuen pendents de confirmació; no es modifiquen rols globals.
+L’acceptació és a **Accepta una invitació**. El servei de correu és pendent.
 
 El client de desenvolupament arrenca amb HTTPS a https://localhost:4200 i redirigeix
 les peticions `/api` al backend HTTPS local del port 5001. Cal acceptar el certificat
@@ -249,3 +257,14 @@ Taula ZardUI amb cerca, ordre, densitat i paginació també en mòbil.
 Aplica la migració `ExpenseCategories` abans d'actualitzar l'API; el rollback
 es bloqueja després de registrar categories per preservar-ne l'historial.
 El catàleg no genera despeses ni repartiments. Vegeu [ADR 0014](docs/adr/0014-categories-despesa.md).
+
+### Migració dels accessos existents
+
+Abans d’aplicar `20261208214503_RequireCommunityPersonAndAccessAudit`, atura les
+escriptures i fes una còpia de seguretat. Aplica primer
+`20261208214042_PrepareCommunityPersonLinks`, prepara i revisa un mapa explícit
+entre cada pertinença i una persona existent de la mateixa comunitat, i informa
+`CommunityMemberships.PersonId`. Després aplica la migració final i inicia l’API
+nova. Si falta algun vincle vàlid, la migració s’atura. No crea persones ni dedueix
+vincles per correu. Les invitacions antigues sense persona queden inhabilitades.
+La reversió està protegida per conservar vincles i auditoria. Vegeu [ADR 0021](docs/adr/0021-usuaris-vinculats-persones.md).

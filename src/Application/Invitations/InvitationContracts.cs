@@ -12,11 +12,11 @@ public interface IInvitationAccounts
 }
 public interface IInvitationRepository
 {
-    Task<bool> AddAsAdministratorAsync(CommunityInvitation invitation, CancellationToken cancellationToken);
+    Task<bool> AddAsAdministratorAsync(CommunityInvitation invitation, DateTimeOffset issuedAt, CancellationToken cancellationToken);
     Task<CommunityInvitation?> FindEligibleAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
-    Task<IApplicationTransaction> BeginAsync(CancellationToken cancellationToken);
+    Task<IApplicationTransaction> BeginAsync(Guid communityId, CancellationToken cancellationToken);
     Task<bool> ConsumeEligibleAsync(string tokenHash, DateTimeOffset now, CancellationToken cancellationToken);
-    Task EnsureMembershipAsync(Guid communityId, Guid userId, CancellationToken cancellationToken);
+    Task EnsureMembershipAsync(CommunityInvitation invitation, Guid userId, DateTimeOffset at, CancellationToken cancellationToken);
 }
 public sealed class PersistenceConflictException(Exception inner) : Exception("Concurrent persistence conflict.", inner);
 public interface IInvitationTokens

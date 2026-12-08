@@ -22,6 +22,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<StatementImportRow> StatementRows => Set<StatementImportRow>();
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
     public DbSet<Community> Communities => Set<Community>();
+    public DbSet<CommunityAccessAudit> CommunityAccessAudits => Set<CommunityAccessAudit>();
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
 
     public DbSet<CommunityInvitation> CommunityInvitations => Set<CommunityInvitation>();
@@ -44,7 +45,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     private void AdvanceVersions()
     {
         foreach (var entry in ChangeTracker.Entries().Where(entry => entry.State == EntityState.Modified &&
-            (entry.Entity is Community || entry.Entity is Property || entry.Entity is Person || entry.Entity is Ownership || entry.Entity is ExpenseCategory)))
+            (entry.Entity is CommunityMembership || entry.Entity is Community || entry.Entity is Property || entry.Entity is Person || entry.Entity is Ownership || entry.Entity is ExpenseCategory)))
         {
             var version = entry.Property("Version");
             version.CurrentValue = checked((long)version.OriginalValue! + 1);
@@ -258,15 +259,41 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             community.Property(item => item.TimeZoneId).HasMaxLength(100);
         });
 
+        builder.Entity<CommunityAccessAudit>(audit =>
+        {
+            audit.HasKey(item => new { item.CommunityId, item.Id });
+            audit.Property(item => item.TargetKind).HasMaxLength(20); audit.Property(item => item.Action).HasMaxLength(30);
+            audit.Property(item => item.Source).HasMaxLength(20); audit.Property(item => item.Reason).HasMaxLength(1000);
+            audit.HasOne<Person>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PersonId }).OnDelete(DeleteBehavior.Restrict);
+            audit.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+            audit.HasIndex(item => new { item.CommunityId, item.TargetKind, item.TargetId, item.Version }).IsUnique();
+            audit.HasIndex(item => new { item.CommunityId, item.PersonId, item.At, item.Id });
+            audit.ToTable("CommunityAccessAudits", table =>
+            {
+                table.HasCheckConstraint("CK_CommunityAccessAudits_Version", "\"Version\" > 0");
+                table.HasCheckConstraint("CK_CommunityAccessAudits_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+                table.HasCheckConstraint("CK_CommunityAccessAudits_Source", "\"Source\" IN ('Administrator','Invitation','LocalOperator','Migration') AND (\"Source\" NOT IN ('Administrator','Invitation') OR \"ActorUserId\" IS NOT NULL)");
+                table.HasCheckConstraint("CK_CommunityAccessAudits_Target", "\"TargetKind\" IN ('Membership','Invitation')");
+            });
+        });
         builder.Entity<CommunityMembership>(membership =>
         {
             membership.HasKey(item => new { item.CommunityId, item.UserId });
+            membership.HasQueryFilter(item => item.IsEnabled);
+            membership.Property(item => item.Version).IsConcurrencyToken().HasDefaultValue(1L);
+            membership.Property(item => item.IsEnabled).HasDefaultValue(true);
+            membership.HasIndex(item => new { item.CommunityId, item.PersonId }).IsUnique();
+            membership.HasOne<Person>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PersonId }).OnDelete(DeleteBehavior.Restrict);
+            membership.ToTable("CommunityMemberships", table => table.HasCheckConstraint("CK_CommunityMemberships_Version", "\"Version\" > 0"));
             membership.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId);
             membership.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId);
         });
 
         builder.Entity<CommunityInvitation>(invitation =>
         {
+            invitation.Property(item => item.Version).IsConcurrencyToken().HasDefaultValue(1L);
+            invitation.HasOne<Person>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PersonId }).OnDelete(DeleteBehavior.Restrict);
+            invitation.HasIndex(item => new { item.CommunityId, item.PersonId, item.ExpiresAt });
             invitation.Property(item => item.Email).HasMaxLength(256);
             invitation.Property(item => item.TokenHash).HasMaxLength(64);
             invitation.HasIndex(item => item.TokenHash).IsUnique();

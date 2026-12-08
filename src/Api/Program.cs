@@ -43,6 +43,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Postgres"));
 builder.Services.AddSharedDataProtection(builder.Configuration);
 builder.Services.AddScoped<ComunitApp.Application.Identity.AdministratorService>();
+builder.Services.AddScoped<ComunitApp.Application.Identity.CommunityUserService>();
 builder.Services.AddScoped<ComunitApp.Application.Communities.CommunityService>();
 builder.Services.AddScoped<ComunitApp.Application.Communities.ICommunityAccessPolicy,
     ComunitApp.Application.Communities.CommunityAccessPolicy>();

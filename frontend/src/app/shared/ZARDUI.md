@@ -128,3 +128,11 @@ controls compartits de llista/paginació. No s'afegeixen components ni paquets.
 Taula també en mòbil, menú al darrer th, refresh al peu i icones Eye/Download
 amb nom accessible. Formulari de filtres separat de les altes i errors de
 període accessibles. Vista amb defer, conservada en memòria durant el detall.
+
+### Usuaris i invitacions vinculades
+
+CommunityUsers compon Table/Card/Field/Input/Textarea/NativeSelect/Button/Badge
+amb ListControls/Pagination oficials existents. Modes llista/detall/invitació/
+historial excloents. Accions Eye/History amb nom accessible, opcions al darrer
+th i refresh al peu. L'acceptació de codi és una vista separada; no hi ha alta
+per correu sense persona. Cap component o dependència nous.
