@@ -19,6 +19,7 @@ No es tracta d'una connexió directa al banc ni requereix IA o serveis externs.
 Estan implementats el registre inicial de despeses, els comptes de referència
 en EUR, la preparació d'extractes CSV i les decisions expresses persistents.
 L'ADR 0017 concreta les regles aprovades, transaccions, permisos i límits.
+Els perfils de columnes per compte estan implementats segons ADR 0018.
 La conciliació monetària, XLSX i les rectificacions continuen pendents.
 
 ## Formats i normalització

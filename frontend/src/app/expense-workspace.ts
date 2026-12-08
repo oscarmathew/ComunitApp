@@ -1,3 +1,5 @@
+import { StatementImportProfiles } from './statement-import-profiles';
+import { StatementMapping } from './statement-mapping';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { NgTemplateOutlet } from '@angular/common';
 /// <reference types="@angular/localize" />
@@ -76,6 +78,7 @@ interface Choice {
   selector: 'app-expense-workspace',
   imports: [
     NgTemplateOutlet,
+    StatementImportProfiles,
     ZardCheckboxComponent,
     ReactiveFormsModule,
     NgIcon,
@@ -429,8 +432,10 @@ export class ExpenseWorkspace {
     if (kind === 'categories') {
       if (this.view() === 'expense-create') this.expenseForm.controls.categoryId.reset();
       else this.reviewForm.controls.categoryId.reset();
-    } else if (kind === 'accounts') this.mapping.controls.accountId.reset();
-    else this.reviewForm.controls.expenseId.reset();
+    } else if (kind === 'accounts') {
+      this.mapping.controls.accountId.reset();
+      this.accountChanged();
+    } else this.reviewForm.controls.expenseId.reset();
     const request = ++this.lookupRequest;
     const key = this.key();
     this.lookupLoading.set(true);
@@ -527,6 +532,48 @@ export class ExpenseWorkspace {
     this.selectedFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
     this.mapping.controls.eur.setValue(false);
   }
+  protected accountChanged() {
+    this.mapping.controls.eur.setValue(false);
+  }
+  protected statementMapping(): StatementMapping {
+    const m = this.mapping.getRawValue();
+    const column = (n: number | null) => (n === null ? null : n - 1);
+    return {
+      delimiter: m.delimiter,
+      dateFormat: m.dateFormat,
+      decimalSeparator: m.decimal,
+      dateColumn: m.date - 1,
+      descriptionColumn: m.description - 1,
+      amountColumn: m.layout === 'signed' ? m.amount - 1 : null,
+      debitColumn: m.layout === 'separate' ? m.debit - 1 : null,
+      creditColumn: m.layout === 'separate' ? m.credit - 1 : null,
+      referenceColumn: column(m.reference),
+      valueDateColumn: column(m.valueDate),
+      currencyColumn: column(m.currency),
+      outflowsAreNegative: m.negative,
+      hasHeader: m.header,
+    };
+  }
+  protected applyProfile(m: StatementMapping) {
+    const column = (n: number | null) => (n === null ? null : n + 1);
+    this.mapping.patchValue({
+      delimiter: m.delimiter,
+      dateFormat: m.dateFormat,
+      decimal: m.decimalSeparator,
+      date: m.dateColumn + 1,
+      description: m.descriptionColumn + 1,
+      layout: m.amountColumn === null ? 'separate' : 'signed',
+      amount: (m.amountColumn ?? 2) + 1,
+      debit: (m.debitColumn ?? 2) + 1,
+      credit: (m.creditColumn ?? 3) + 1,
+      reference: column(m.referenceColumn),
+      valueDate: column(m.valueDateColumn),
+      currency: column(m.currencyColumn),
+      negative: m.outflowsAreNegative,
+      header: m.hasHeader,
+      eur: false,
+    });
+  }
   protected async upload() {
     const file = this.selectedFile();
     if (!file || this.busy() || this.mapping.invalid) return;
@@ -535,29 +582,11 @@ export class ExpenseWorkspace {
     this.message.set('');
     try {
       const m = this.mapping.getRawValue();
-      const column = (n: number | null) => (n === null ? null : n - 1);
       const data = new FormData();
       data.append('file', file);
       data.append('currency', 'EUR');
       data.append('currencyConfirmed', 'true');
-      data.append(
-        'mapping',
-        JSON.stringify({
-          delimiter: m.delimiter,
-          dateFormat: m.dateFormat,
-          decimalSeparator: m.decimal,
-          dateColumn: m.date - 1,
-          descriptionColumn: m.description - 1,
-          amountColumn: m.layout === 'signed' ? m.amount - 1 : null,
-          debitColumn: m.layout === 'separate' ? m.debit - 1 : null,
-          creditColumn: m.layout === 'separate' ? m.credit - 1 : null,
-          referenceColumn: column(m.reference),
-          valueDateColumn: column(m.valueDate),
-          currencyColumn: column(m.currency),
-          outflowsAreNegative: m.negative,
-          hasHeader: m.header,
-        }),
-      );
+      data.append('mapping', JSON.stringify(this.statementMapping()));
       const result = await this.session.post<{ batchId: string; existing: boolean }>(
         this.base() + '/bank-accounts/' + m.accountId + '/statements',
         data,

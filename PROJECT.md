@@ -45,8 +45,9 @@ coincidències. Reimportació i confirmació són idempotents, amb auditoria i
 transaccions. La despesa i el pagament/conciliació són conceptes separats:
 cap d'aquestes accions marca pagaments ni altera saldos.
 
-XLSX, perfils de columnes persistents, rectificacions i conciliació monetària
-continuen pendents. Els comptes actuals són etiquetes en EUR, sense IBAN ni saldo.
+Perfils de columnes reutilitzables per compte implementats (ADR 0018), amb
+aplicació explícita i nova confirmació EUR per fitxer. XLSX, rectificacions i
+conciliació monetària continuen pendents. Els comptes actuals són etiquetes en EUR, sense IBAN ni saldo.
 
 ## SEPA
 Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presentació manual al banc → conciliació i devolucions. Inicialment no cal connexió bancària directa.

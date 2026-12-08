@@ -104,6 +104,64 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.ToTable("StatementBatches", (string)null);
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Banking.StatementImportProfile", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character varying(3)");
+
+                    b.Property<int>("FormatVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Layout")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NormalizedName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("CommunityId", "AccountId", "NormalizedName")
+                        .IsUnique();
+
+                    b.HasIndex("CommunityId", "AccountId", "Name", "Id");
+
+                    b.ToTable("StatementImportProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_StatementImportProfiles_Format", "\"FormatVersion\" = 1 AND \"Currency\" = 'EUR'");
+
+                            t.HasCheckConstraint("CK_StatementImportProfiles_Layout", "jsonb_typeof(\"Layout\") = 'object' AND octet_length(\"Layout\"::text) <= 4096");
+
+                            t.HasCheckConstraint("CK_StatementImportProfiles_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Banking.StatementImportRow", b =>
                 {
                     b.Property<Guid>("CommunityId")
@@ -940,6 +998,21 @@ namespace ComunitApp.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("ComunitApp.Domain.Banking.StatementBatch", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "AccountId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Banking.StatementImportProfile", b =>
                 {
                     b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()

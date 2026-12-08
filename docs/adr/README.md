@@ -24,6 +24,8 @@ Estat vigent revisat el 8 de desembre de 2026.
 
 | [0017 · Registre EUR i revisió](0017-registre-despeses-eur.md) | Imports exactes, permisos, idempotència i confirmació atòmica |
 
+| [0018 · Perfils CSV per compte](0018-perfils-importacio-csv.md) | Configuració immutable reutilitzable, sense altes automàtiques |
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

@@ -16,6 +16,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<ComunitApp.Domain.Expenses.Expense> Expenses => Set<ComunitApp.Domain.Expenses.Expense>();
+    public DbSet<StatementImportProfile> StatementImportProfiles => Set<StatementImportProfile>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<StatementBatch> StatementBatches => Set<StatementBatch>();
     public DbSet<StatementImportRow> StatementRows => Set<StatementImportRow>();
@@ -66,6 +67,26 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     {
         base.OnModelCreating(builder);
         builder.HasPostgresExtension("btree_gist");
+        builder.Entity<StatementImportProfile>(p =>
+        {
+            p.HasKey(x => new { x.CommunityId, x.Id });
+            p.Property(x => x.Name).HasMaxLength(100);
+            p.Property(x => x.NormalizedName).HasMaxLength(100);
+            p.Property(x => x.Currency).HasMaxLength(3);
+            p.Property(x => x.Layout).HasColumnType("jsonb").HasConversion(
+                value => ComunitApp.Infrastructure.Finance.StatementProfilePersistence.Serialize(value),
+                value => ComunitApp.Infrastructure.Finance.StatementProfilePersistence.Deserialize(value));
+            p.HasIndex(x => new { x.CommunityId, x.AccountId, x.NormalizedName }).IsUnique();
+            p.HasIndex(x => new { x.CommunityId, x.AccountId, x.Name, x.Id });
+            p.HasOne<BankAccount>().WithMany().HasForeignKey(x => new { x.CommunityId, Id = x.AccountId }).OnDelete(DeleteBehavior.Restrict);
+            p.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            p.ToTable("StatementImportProfiles", table =>
+            {
+                table.HasCheckConstraint("CK_StatementImportProfiles_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
+                table.HasCheckConstraint("CK_StatementImportProfiles_Format", "\"FormatVersion\" = 1 AND \"Currency\" = 'EUR'");
+                table.HasCheckConstraint("CK_StatementImportProfiles_Layout", "jsonb_typeof(\"Layout\") = 'object' AND octet_length(\"Layout\"::text) <= 4096");
+            });
+        });
         builder.Entity<BankAccount>(a =>
         {
             a.ToTable("BankAccounts", t => t.HasCheckConstraint("CK_BankAccounts_Currency", "\"Currency\" = 'EUR'"));

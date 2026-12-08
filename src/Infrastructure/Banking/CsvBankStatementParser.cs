@@ -9,9 +9,8 @@ public sealed class CsvBankStatementParser : IBankStatementParser
 {
     public const int MaximumBytes = 2 * 1024 * 1024;
     public const int MaximumRows = 10_000;
-    public const int MaximumColumns = 100;
+    public const int MaximumColumns = ComunitApp.Domain.Banking.CsvStatementLayout.MaximumColumns;
     public const int MaximumFieldLength = 4000;
-    private static readonly string[] DateFormats = ["yyyy-MM-dd", "dd/MM/yyyy", "MM/dd/yyyy", "dd-MM-yyyy"];
 
     public async Task<StatementPreview> ParseAsync(Stream stream, StatementMapping mapping, int amountScale, CancellationToken cancellationToken)
     {
@@ -105,11 +104,7 @@ public sealed class CsvBankStatementParser : IBankStatementParser
 
     private static void ValidateMapping(StatementMapping mapping, int scale)
     {
-        var columns = new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn, mapping.DebitColumn,
-            mapping.CreditColumn, mapping.ValueDateColumn, mapping.ReferenceColumn, mapping.CurrencyColumn }.Where(column => column.HasValue).Select(column => column!.Value).ToArray();
-        if (scale is < 0 or > 6 || mapping.Delimiter is not (';' or ',' or '\t') || mapping.DecimalSeparator is not ('.' or ',') ||
-            !DateFormats.Contains(mapping.DateFormat) || columns.Any(column => column is < 0 or >= MaximumColumns) || columns.Distinct().Count() != columns.Length ||
-            (mapping.AmountColumn.HasValue ? mapping.DebitColumn.HasValue || mapping.CreditColumn.HasValue : !mapping.DebitColumn.HasValue || !mapping.CreditColumn.HasValue))
+        if (scale is < 0 or > 6 || !mapping.IsValid())
             throw new StatementParseException("statement.mapping.invalid");
     }
 

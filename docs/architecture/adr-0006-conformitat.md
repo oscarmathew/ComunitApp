@@ -199,3 +199,12 @@ Imports exactes de text, moneda EUR i precisió verificats abans d'escriure.
 Es comproven reintents, doble confirmació, rollback després d'inserir la despesa,
 reimportació, aïllament, permisos/CSRF i migració protegida sobre PostgreSQL real.
 La UI exigeix decisió expressa, no arrodoneix i preserva context/navegació.
+
+## Perfils d'importació CSV
+
+ADR 0018: CsvStatementLayout immutable a Domain, invariants compartides pel
+parser i els perfils; DTOs/validació/port i BaseLogic a Application. Adaptador
+EF BaseRepository amb JSONB intern, FK composta al compte i índexs de consulta.
+Transacció/idempotència amb autorització final a SQL, identitat i temps injectats.
+Controlador BaseController sense dependència d'Infrastructure. Component Angular
+específic per perfils, amb controls ZardUI i descart de respostes d'un altre context.

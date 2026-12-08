@@ -1,0 +1,113 @@
+<section
+  class="space-y-4 rounded-lg border bg-muted/30 p-4"
+  aria-labelledby="statement-profiles-title"
+>
+  <div>
+    <h3 id="statement-profiles-title" class="font-semibold" i18n>Perfils de columnes</h3>
+    <p class="text-sm text-muted-foreground" i18n>
+      Reutilitza el format d’aquest compte o desa les columnes actuals amb un nom nou. Desar un
+      perfil no importa cap fitxer.
+    </p>
+  </div>
+  @if (message()) {
+    <p class="text-sm" role="status">{{ message() }}</p>
+  }
+  <div class="flex flex-wrap items-end gap-2">
+    <z-field class="min-w-0 flex-1"
+      ><label z-field-label for="profile-search" i18n>Cerca perfils</label>
+      <input
+        z-input
+        id="profile-search"
+        [formControl]="search"
+        [readOnly]="busy()"
+        (keydown.enter)="$event.preventDefault(); !busy() && load()"
+      />
+    </z-field>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="load()"
+      [zDisabled]="busy() || loading()"
+      i18n
+    >
+      Cerca perfils
+    </button>
+  </div>
+  <z-field
+    ><label z-field-label for="statement-profile" i18n>Perfil del compte</label>
+    <select
+      z-native-select
+      id="statement-profile"
+      [formControl]="selected"
+      [attr.aria-busy]="loading()"
+      [attr.disabled]="busy() || loading() ? '' : null"
+    >
+      <option value="" i18n>Selecciona un perfil</option>
+      @for (profile of profiles(); track profile.id) {
+        <option [value]="profile.id">{{ profile.name }}</option>
+      }
+    </select>
+  </z-field>
+  <div class="flex flex-wrap items-center gap-2">
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="apply()"
+      [zDisabled]="busy() || loading() || !selected.value"
+      i18n
+    >
+      Aplica el perfil
+    </button>
+    <button
+      z-button
+      zType="ghost"
+      type="button"
+      (click)="load(page() - 1)"
+      [zDisabled]="busy() || loading() || page() <= 1"
+      i18n
+    >
+      Perfils anteriors
+    </button>
+    <span class="text-sm text-muted-foreground"><span i18n>Pàgina</span> {{ page() }}</span>
+    <button
+      z-button
+      zType="ghost"
+      type="button"
+      (click)="load(page() + 1)"
+      [zDisabled]="busy() || loading() || !hasNext()"
+      i18n
+    >
+      Perfils següents
+    </button>
+  </div>
+  @if (!loading() && !profiles().length) {
+    <p class="text-sm text-muted-foreground" i18n>
+      No hi ha perfils en aquesta cerca. Pots configurar les columnes manualment.
+    </p>
+  }
+  <div class="flex flex-wrap items-end gap-2 border-t pt-4">
+    <z-field class="min-w-0 flex-1"
+      ><label z-field-label for="statement-profile-name" i18n>Nom del nou perfil</label>
+      <input
+        z-input
+        id="statement-profile-name"
+        [formControl]="name"
+        maxlength="100"
+        [readOnly]="busy()"
+        (keydown.enter)="$event.preventDefault(); save()"
+      />
+    </z-field>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="save()"
+      [zDisabled]="busy() || loading() || !canSave()"
+      i18n
+    >
+      Desa el perfil
+    </button>
+  </div>
+</section>

@@ -205,13 +205,27 @@
           <ng-container [ngTemplateOutlet]="lookupControls" />
           <z-field
             ><label z-field-label for="statement-account" i18n>Compte</label
-            ><select z-native-select id="statement-account" formControlName="accountId" required>
+            ><select
+              z-native-select
+              id="statement-account"
+              formControlName="accountId"
+              required
+              (change)="accountChanged()"
+            >
               <option value="" i18n>Selecciona un compte</option>
               @for (o of lookupRows(); track o.id) {
                 <option [value]="o.id">{{ o.name }}</option>
               }
             </select></z-field
           >
+          @if (mapping.controls.accountId.value) {
+            <app-statement-import-profiles
+              [communityId]="communityId()"
+              [accountId]="mapping.controls.accountId.value"
+              [mapping]="statementMapping()"
+              (applied)="applyProfile($event)"
+            />
+          }
           <z-field
             ><label z-field-label for="statement-file" i18n>Fitxer CSV</label
             ><input

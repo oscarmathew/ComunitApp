@@ -105,3 +105,10 @@ ExpenseWorkspace compon formularis i taules amb els components oficials;
 no hi ha checkbox natiu alternatiu. ListControls admet ocultar l'ordenació
 quan no és aplicable (files CSV en ordre d'origen), conservant la densitat.
 Categories continua essent el component existent, ara amb vistes category-*.
+
+### Perfils d'importació CSV
+
+StatementImportProfiles compon Field/Input/NativeSelect/Button oficials ja
+integrats, sense nous components ni dependències. Selector amb cerca i pàgines,
+accions explícites i missatge role=status. El host és block per respectar
+l'espaiat del formulari pare. Revisió visual en 390 i 1440 px, sense desbordament.

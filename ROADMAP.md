@@ -29,7 +29,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Ingressos, rebuts, rectificacions, moviments consolidats i conciliació manual.
 - [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
 - [x] Importació CSV amb columnes explícites, revisió persistent i errors per fila (ADR 0016/0017).
-- [ ] Adaptador XLSX i perfils de columnes persistents.
+- [x] Perfils CSV de columnes persistents per compte, amb cerca i aplicació explícita.
+- [ ] Adaptador XLSX.
 - [x] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
 - [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 
@@ -463,3 +464,25 @@ correcte amb avís de bundle inicial: 511,02 kB davant pressupost de 500 kB;
 La migració addicional 20261208094415_IndexStatementSimilarity indexa
 CommunityId/Date/SignedAmount per a la cerca de files semblants. Aplicada a la
 previsualització; model EF sincronitzat amb les migracions.
+
+## Perfils CSV per compte · 8 de desembre de 2026
+
+Configuració reutilitzable immutable amb nom únic per comunitat/compte, creador
+i instant. Layout de Domain compartit amb el parser, port i servei Application,
+repositori autoritzat i migració additiva. Consulta/cerca paginada i alta
+idempotent. No es guarden fitxers ni dades de files en els perfils.
+
+La importació ofereix aplicar el format i desar les columnes actuals amb un nom
+nou. Aplicar mai importa un fitxer i obliga a confirmar EUR novament. Canvis
+manuals durant una càrrega i respostes d'un context anterior no se sobreescriuen.
+Registre/decisions financeres i empremta de reimportació preservats. ADR 0018.
+XLSX, edició/arxiu de perfils, rectificacions i conciliació continuen pendents.
+
+Validació de l'increment: 94 proves Application, 57 API/arquitectura amb
+PostgreSQL real i 68 Angular (219). Build correcte, model EF sincronitzat i
+655 missatges i18n. Bundle inicial 511,19 kB amb advertiment sobre 500 kB;
+no s'han modificat pressupostos. Recorregut Chromium de desat sense fitxer,
+recuperació després de recarregar, aplicació completa, nova confirmació EUR,
+paginació, duplicat de nom, canvi de compte i càrrega amb perfil. Vistes
+390/1440 px sense desbordament i sense errors JavaScript. Les proves de navegador
+no creen despeses; el lot de prova queda Pending a la comunitat fictícia.

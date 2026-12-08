@@ -41,6 +41,30 @@ const row = {
 };
 async function setup() {
   const get = vi.fn(async (url: string) => {
+    if (url.includes('/statement-profiles?'))
+      return { items: [{ id: 'profile-a', name: 'Format mensual' }], hasNext: false };
+    if (url.endsWith('/statement-profiles/profile-a'))
+      return {
+        id: 'profile-a',
+        name: 'Format mensual',
+        currency: 'EUR',
+        formatVersion: 1,
+        mapping: {
+          delimiter: '\t',
+          dateFormat: 'yyyy-MM-dd',
+          decimalSeparator: '.',
+          dateColumn: 1,
+          descriptionColumn: 0,
+          amountColumn: null,
+          debitColumn: 2,
+          creditColumn: 3,
+          referenceColumn: 4,
+          valueDateColumn: 5,
+          currencyColumn: 6,
+          outflowsAreNegative: false,
+          hasHeader: false,
+        },
+      };
     if (url.includes('/expense-categories?'))
       return { items: [{ id: 'category-a', name: 'Aigua' }], hasNext: false };
     if (url.includes('/bank-accounts?'))
@@ -157,4 +181,43 @@ it('clears selected bank files and lookup choices on a community change', async 
   await fixture.whenStable();
   expect(root.textContent).not.toContain('private-file.csv');
   expect(post).not.toHaveBeenCalled();
+});
+
+it('applying a saved profile fills all columns, requires EUR confirmation again and leaves the file unsubmitted', async () => {
+  const { fixture, root, post, fill, click } = await setup();
+  await click('Extractes');
+  await click('Importa un extracte');
+  await fill('#statement-account', 'account-a');
+  const file = root.querySelector<HTMLInputElement>('#statement-file')!;
+  Object.defineProperty(file, 'files', { value: [new File(['test'], 'fictional.csv')] });
+  file.dispatchEvent(new Event('change'));
+  root.querySelector<HTMLInputElement>('#finance-eur')!.click();
+  await fixture.whenStable();
+  await fill('#statement-profile', 'profile-a');
+  await click('Aplica el perfil');
+  expect(post).not.toHaveBeenCalled();
+  expect(root.querySelector<HTMLInputElement>('#finance-eur')!.checked).toBe(false);
+  expect(root.querySelector<HTMLSelectElement>('#csv-layout')!.value).toBe('separate');
+  expect(root.querySelector<HTMLInputElement>('#csv-date-col')!.value).toBe('2');
+  expect(root.querySelector<HTMLInputElement>('#csv-currency-col')!.value).toBe('7');
+  expect(root.querySelector<HTMLInputElement>('#finance-header')!.checked).toBe(false);
+  root.querySelector<HTMLInputElement>('#finance-eur')!.click();
+  await fixture.whenStable();
+  await click('Prepara la revisió');
+  const body = post.mock.calls[0][1] as FormData;
+  expect(JSON.parse(body.get('mapping') as string)).toEqual(
+    expect.objectContaining({
+      delimiter: '\t',
+      dateFormat: 'yyyy-MM-dd',
+      dateColumn: 1,
+      amountColumn: null,
+      debitColumn: 2,
+      creditColumn: 3,
+      referenceColumn: 4,
+      valueDateColumn: 5,
+      currencyColumn: 6,
+      hasHeader: false,
+      outflowsAreNegative: false,
+    }),
+  );
 });

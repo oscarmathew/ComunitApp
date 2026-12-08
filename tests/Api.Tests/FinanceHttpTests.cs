@@ -34,6 +34,22 @@ public sealed class FinanceHttpTests
         var expenseResponse = await Post(client, root + "/expenses", input); expenseResponse.EnsureSuccessStatusCode(); var expense = (await expenseResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         (await Post(client, root + "/expenses", input)).EnsureSuccessStatusCode(); Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         var accountResponse = await Post(client, root + "/bank-accounts", new { requestId = Guid.NewGuid(), name = "Compte fictici", currency = "EUR" }); accountResponse.EnsureSuccessStatusCode(); var account = (await accountResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
+        var profilesRoot = root + $"/bank-accounts/{account}/statement-profiles";
+        var profileInput = new { requestId = Guid.NewGuid(), name = "Format mensual", mapping = new ComunitApp.Application.Banking.StatementMapping(';', "dd/MM/yyyy", ',', 0, 1, 2) };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(profilesRoot, profileInput)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, profilesRoot, profileInput with { mapping = profileInput.mapping with { CurrencyColumn = 2 } })).StatusCode);
+        var savedProfile = await Post(client, profilesRoot, profileInput); savedProfile.EnsureSuccessStatusCode();
+        var saved = await savedProfile.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(profileInput.requestId, saved.GetProperty("id").GetGuid());
+        Assert.Equal("EUR", saved.GetProperty("currency").GetString());
+        Assert.Equal(1, saved.GetProperty("formatVersion").GetInt32());
+        (await Post(client, profilesRoot, profileInput)).EnsureSuccessStatusCode();
+        Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(profilesRoot + "?pageSize=1")).GetProperty("items").GetArrayLength());
+        Assert.Equal(HttpStatusCode.Conflict, (await Post(client, profilesRoot, profileInput with { name = "Changed request" })).StatusCode);
+        var profile = await client.GetFromJsonAsync<JsonElement>(profilesRoot + "/" + profileInput.requestId);
+        Assert.Equal(2, profile.GetProperty("mapping").GetProperty("amountColumn").GetInt32());
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/bank-accounts/{account}/statement-profiles/{profileInput.requestId}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(client, root + $"/bank-accounts/{Guid.NewGuid()}/statement-profiles", profileInput)).StatusCode);
         async Task<JsonElement> Upload() { using var content = new MultipartFormDataContent(); content.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("Date;Concept;Amount\n08/12/2026;Aigua;-12,30\n")), "file", "fictional.csv"); content.Add(new StringContent("EUR"), "currency"); content.Add(new StringContent("true"), "currencyConfirmed"); content.Add(new StringContent("{\"delimiter\":\";\",\"dateFormat\":\"dd/MM/yyyy\",\"decimalSeparator\":\",\",\"dateColumn\":0,\"descriptionColumn\":1,\"amountColumn\":2}"), "mapping"); using var request = new HttpRequestMessage(HttpMethod.Post, root + $"/bank-accounts/{account}/statements") { Content = content }; await Csrf(client, request); var response = await client.SendAsync(request); response.EnsureSuccessStatusCode(); return await response.Content.ReadFromJsonAsync<JsonElement>(); }
         var upload = await Upload(); var batch = upload.GetProperty("batchId").GetGuid(); var again = await Upload(); Assert.True(again.GetProperty("existing").GetBoolean()); Assert.Equal(batch, again.GetProperty("batchId").GetGuid());
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
@@ -41,7 +57,10 @@ public sealed class FinanceHttpTests
         Assert.Equal(HttpStatusCode.Conflict, (await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Create", categoryId = category, acknowledgePossibleDuplicate = false })).StatusCode);
         var linked = await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Link", expenseId = expense }); linked.EnsureSuccessStatusCode(); Assert.Equal("Linked", (await linked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
-        using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/expenses")).StatusCode); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + $"/statements/{batch}/rows")).StatusCode); Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/statements/{batch}")).StatusCode);
+        using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(profilesRoot)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(profilesRoot + "/" + profileInput.requestId)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, profilesRoot, profileInput)).StatusCode);
+ Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/expenses")).StatusCode); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + $"/statements/{batch}/rows")).StatusCode); Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/statements/{batch}")).StatusCode);
     }
     private static async Task Csrf(HttpClient client, HttpRequestMessage request) { var data = await client.GetFromJsonAsync<JsonElement>("/api/session/csrf"); request.Headers.Add("X-CSRF-TOKEN", data.GetProperty("token").GetString()); }
     private static async Task<HttpResponseMessage> Post(HttpClient client, string path, object body) { using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) }; await Csrf(client, request); return await client.SendAsync(request); }

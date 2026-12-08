@@ -595,3 +595,36 @@ correcte amb avís de bundle inicial: 511,02 kB davant pressupost de 500 kB;
 La migració addicional 20261208094415_IndexStatementSimilarity indexa
 CommunityId/Date/SignedAmount per a la cerca de files semblants. Aplicada a la
 previsualització; model EF sincronitzat amb les migracions.
+
+## Perfils CSV per compte · 8 de desembre de 2026
+
+ADR 0018 implementat. StatementImportProfile immutable i CsvStatementLayout de
+Domain amb les invariants de mapping compartides pel parser. Port/repositori,
+servei i controlador propis. Perfils per compte/comunitat, nom únic, creador i
+instant UTC; format CSV versió 1/EUR. JSONB intern d'Infrastructure, FK composta,
+índexs i INSERT autoritzat dins de transacció. Clau de reintent; no hi ha edició
+ni eliminació de perfils: desar un canvi amb nom nou. No canviar l'empremta dels
+lots ja importats ni interpretar el perfil com a confirmació d'EUR o de despeses.
+
+UI específica StatementImportProfiles dins de Despeses → Extractes → Importa:
+selector paginat/cerca, aplicació expressa, configuració manual editable i alta
+sense fitxer. Aplicar i canviar de compte desmarquen EUR. Respostes d'un altre
+context/després de destruir el component descartades; no sobreescriu canvis
+manuals fets durant una càrrega. Perfils no contenen fitxers, files ni IBAN.
+
+Migració 20261208105459_StatementImportProfiles aplicada a la previsualització,
+amb còpia privada prèvia /tmp/comunitapp-pre-profiles-preview.dump (mai publicar).
+Model EF sense canvis pendents. Dades de prova només a la comunitat fictícia
+0cf15e62-0192-4893-874d-af6d384fc862. Cap modificació al Carrer del Teatre, 8.
+Script de navegador /tmp/comunitapp-browser-test/profile-flow.cjs; captures
+/tmp/comunitapp-profiles-desktop.png i /tmp/comunitapp-profiles-mobile.png.
+XLSX, revisió/arxiu de perfils, rectificacions i conciliació resten pendents.
+
+Validació de l'increment: 94 proves Application, 57 API/arquitectura amb
+PostgreSQL real i 68 Angular (219). Build correcte, model EF sincronitzat i
+655 missatges i18n. Bundle inicial 511,19 kB amb advertiment sobre 500 kB;
+no s'han modificat pressupostos. Recorregut Chromium de desat sense fitxer,
+recuperació després de recarregar, aplicació completa, nova confirmació EUR,
+paginació, duplicat de nom, canvi de compte i càrrega amb perfil. Vistes
+390/1440 px sense desbordament i sense errors JavaScript. Les proves de navegador
+no creen despeses; el lot de prova queda Pending a la comunitat fictícia.
