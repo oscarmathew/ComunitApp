@@ -25,7 +25,7 @@ public sealed class CommunityUserRepositoryTests
         var community = Guid.NewGuid(); var other = Guid.NewGuid(); var admin = Guid.NewGuid(); var target = Guid.NewGuid(); var member = Guid.NewGuid(); var category = Guid.NewGuid();
         db.Users.AddRange(new ApplicationUser { Id = admin }, new ApplicationUser { Id = target }, new ApplicationUser { Id = member });
         db.Communities.AddRange(new Community(community, "A", "UTC"), new Community(other, "B", "UTC"));
-        var a = MembershipFixtures.Create(db, community, admin, true); var b = MembershipFixtures.Create(db, community, target, true); var m = MembershipFixtures.Create(db, community, member); var foreign = MembershipFixtures.Create(db, other, target, true);
+        var a = MembershipFixtures.Create(db, community, admin, true); var b = MembershipFixtures.Create(db, community, target); var m = MembershipFixtures.Create(db, community, member); var foreign = MembershipFixtures.Create(db, other, target, true);
         db.CommunityMemberships.AddRange(a, b, m, foreign);
         var offline = new Person(community, Guid.NewGuid(), "Offline person without account", null); db.People.Add(offline);
         db.ExpenseCategories.Add(new ExpenseCategory(community, category, "Test", null)); await db.SaveChangesAsync(); var repository = new CommunityUserRepository(db);
@@ -48,7 +48,7 @@ public sealed class CommunityUserRepositoryTests
         await using (var verify = fixture.Context()) Assert.False((await verify.CommunityMemberships.IgnoreQueryFilters().SingleAsync(x => x.UserId == target && x.CommunityId == community)).IsEnabled);
         await db.Database.ExecuteSqlRawAsync("DROP TRIGGER reject_access_audit ON \"CommunityAccessAudits\"; DROP FUNCTION reject_access_audit();"); db.ChangeTracker.Clear();
         Assert.Equal(WriteStatus.Updated, await repository.ChangeAsync(community, b.PersonId, admin, new(2, true, null, "Enable locally"), At, default));
-        Assert.True((await repository.GetAsync(community, b.PersonId, admin, default))!.IsAdministrator);
+        Assert.False((await repository.GetAsync(community, b.PersonId, admin, default))!.IsAdministrator);
         Assert.Equal(2, (await repository.HistoryAsync(community, b.PersonId, admin, new(), default)).Count);
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM \"People\" WHERE \"CommunityId\"={community} AND \"Id\"={b.PersonId}"));
         await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"CommunityMemberships\" (\"CommunityId\",\"UserId\",\"PersonId\",\"IsAdministrator\") VALUES ({other},{admin},{a.PersonId},false)"));
@@ -57,7 +57,7 @@ public sealed class CommunityUserRepositoryTests
         Assert.Equal(PostgresErrorCodes.UniqueViolation, duplicate.SqlState);
     }
     [PostgresFact]
-    public async Task ConcurrentAdministratorsCannotDisableEachOtherAndLeaveNoAdministrator()
+    public async Task LocalAdministratorsCannotDisableOtherAdministrators()
     {
         await using var fixture = await ContractDatabase.CreateAsync(); var community = Guid.NewGuid(); var first = Guid.NewGuid(); var second = Guid.NewGuid(); Guid p1, p2;
         await using (var db = fixture.Context())
@@ -66,8 +66,8 @@ public sealed class CommunityUserRepositoryTests
             var a = MembershipFixtures.Create(db, community, first, true); var b = MembershipFixtures.Create(db, community, second, true); p1 = a.PersonId; p2 = b.PersonId; db.CommunityMemberships.AddRange(a, b); await db.SaveChangesAsync();
         }
         async Task<WriteStatus> Disable(Guid actor, Guid person) { await using var db = fixture.Context(); return await new CommunityUserRepository(db).ChangeAsync(community, person, actor, new(1, false, null, "Concurrent"), At, default); }
-        var results = await Task.WhenAll(Disable(first, p2), Disable(second, p1)); Assert.Single(results, x => x == WriteStatus.Updated); Assert.Single(results, x => x == WriteStatus.NotFound);
-        await using var verify = fixture.Context(); Assert.Equal(1, await verify.CommunityMemberships.CountAsync(x => x.IsAdministrator));
+        var results = await Task.WhenAll(Disable(first, p2), Disable(second, p1)); Assert.All(results, x => Assert.Equal(WriteStatus.Conflict, x));
+        await using var verify = fixture.Context(); Assert.Equal(2, await verify.CommunityMemberships.CountAsync(x => x.IsAdministrator));
     }
     [PostgresFact]
     public async Task UpgradeRequiresExplicitLinksAndRevokesUnboundLegacyInvitations()

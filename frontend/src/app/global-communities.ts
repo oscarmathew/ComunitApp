@@ -1,7 +1,8 @@
 /// <reference types="@angular/localize" />
+import { CommunityAdministrators } from './community-administrators';
 import { AppNavigation } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideArrowRight } from '@ng-icons/lucide';
+import { lucideArrowRight, lucideShield } from '@ng-icons/lucide';
 import { Component, effect, inject, output, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { CommunityForm } from './community-form';
@@ -10,9 +11,16 @@ import { UI_IMPORTS } from './shared/ui-imports';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { PageWindow, TableView } from './shared/table-view';
 @Component({
-  viewProviders: [provideIcons({ lucideArrowRight })],
+  viewProviders: [provideIcons({ lucideArrowRight, lucideShield })],
   selector: 'app-global-communities',
-  imports: [NgIcon, ReactiveFormsModule, CommunityForm, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [
+    CommunityAdministrators,
+    NgIcon,
+    ReactiveFormsModule,
+    CommunityForm,
+    ...LIST_IMPORTS,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './global-communities.html',
 })
 export class GlobalCommunities {
@@ -27,6 +35,8 @@ export class GlobalCommunities {
   protected readonly page = signal(1);
   protected readonly loading = signal(false);
   protected readonly creating = signal(false);
+  protected readonly administrators = signal<CommunitySummary | null>(null);
+  private roleRequest = 0;
   protected readonly message = signal('');
   protected readonly search = new FormControl('', { nonNullable: true });
   protected readonly searchForm = new FormGroup({ search: this.search });
@@ -37,10 +47,39 @@ export class GlobalCommunities {
       const route = this.navigation?.state();
       untracked(() => {
         if (!route || route.section !== 'communities') return;
+        if (route.view === 'administrators' && route.record) {
+          if (this.administrators()?.id !== route.record)
+            void this.openAdministratorsById(route.record);
+        } else {
+          this.roleRequest++;
+          this.administrators.set(null);
+        }
         if (route.view === 'create' && !this.creating()) this.create();
         else if (route.view !== 'create' && this.creating()) this.cancel();
       });
     });
+  }
+  protected manageAdministrators(row: CommunitySummary) {
+    this.roleRequest++;
+    this.administrators.set(row);
+    this.navigation?.detail('administrators', row.id);
+  }
+  private async openAdministratorsById(id: string) {
+    const request = ++this.roleRequest;
+    this.administrators.set(null);
+    try {
+      const row = await this.session.get<CommunitySummary>('/api/communities/' + id);
+      if (request === this.roleRequest) this.administrators.set(row);
+    } catch {
+      if (request === this.roleRequest)
+        this.message.set($localize`No s’ha pogut carregar la comunitat.`);
+    }
+  }
+  protected closeAdministrators() {
+    this.roleRequest++;
+    this.administrators.set(null);
+    this.navigation?.up();
+    void this.load();
   }
   private async load() {
     const request = ++this.request;

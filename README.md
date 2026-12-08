@@ -88,7 +88,8 @@ primer ha d'iniciar sessió amb l'adreça convidada. Si és un compte nou, envia
 La UI ofereix **Usuaris** als administradors locals: llista totes les persones,
 invitació vinculada, revocació, activació/desactivació amb motiu i historial.
 Desactivar afecta només aquella comunitat i conserva persona i titularitats.
-Els canvis de rol per UI continuen pendents de confirmació; no es modifiquen rols globals.
+Només un administrador global pot nomenar o retirar administradors de comunitat,
+a **Comunitats → Administradors de comunitat**. No es modifiquen rols globals.
 L’acceptació és a **Accepta una invitació**. El servei de correu és pendent.
 
 El client de desenvolupament arrenca amb HTTPS a https://localhost:4200 i redirigeix

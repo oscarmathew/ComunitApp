@@ -136,3 +136,9 @@ amb ListControls/Pagination oficials existents. Modes llista/detall/invitació/
 historial excloents. Accions Eye/History amb nom accessible, opcions al darrer
 th i refresh al peu. L'acceptació de codi és una vista separada; no hi ha alta
 per correu sense persona. Cap component o dependència nous.
+
+Gestió global d’administradors de comunitat: `CommunityAdministrators` reutilitza
+els components oficials card, table, button, field, input, textarea, native-select
+i alert. Taula amb cerca/paginació/densitat, menú al darrer th i refresh al peu;
+editor separat amb motiu i versió. Icones Lucide accessibles. Integració al
+catàleg global, sense crear un menú de rols dins d’una comunitat.

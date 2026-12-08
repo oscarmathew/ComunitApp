@@ -1,7 +1,7 @@
 # ADR 0021 · Usuaris de comunitat vinculats a persones
 
 Estat: implementat per a vinculació, invitacions i activació/desactivació.
-8 de desembre de 2026. Canvis de rol des de la UI pendents de confirmació explícita.
+8 de desembre de 2026. Nomenaments i retirada d’administració comunitària reservats als administradors globals, confirmat per l’usuari.
 
 ## Regla confirmada
 
@@ -25,11 +25,12 @@ globals des d'aquesta funcionalitat.
 ## Gestió local i desactivació
 
 Administració local activa: consultar persones/accessos, convidar una persona,
-activar/desactivar accessos d'altres usuaris i revocar invitacions locals.
+activar/desactivar accessos d’altres membres ordinaris i revocar invitacions locals.
 No es poden modificar els propis permisos ni deixar sense administrador actiu
-una comunitat mitjançant aquestes operacions. Canvis de rol locals per UI no
-habilitats en aquest increment: es conserva l'operació local existent. L'API
-rebutja el camp de rol abans de persistir; no es confia en ocultar un control.
+una comunitat mitjançant aquestes operacions. Els administradors locals no
+poden nomenar ni retirar altres administradors, ni desactivar-ne l’accés per
+eludir aquesta separació. La gestió local rebutja el camp de rol i protegeix
+els accessos administradors tant al servidor com a la UI.
 
 IsEnabled és local a la pertinença. Desactivar conserva persona, compte,
 titularitats, rol local anterior i historial, i no bloqueja altres comunitats
@@ -125,3 +126,30 @@ immediata, altres comunitats preservades, concurrència d'administradors,
 rollback d'auditoria i migració amb mapatge explícit. Angular cobreix modes
 separats, cap alta implícita, versions/motius, canvis de context i codis tardans.
 Revisió visual en mòbil/escriptori i recorregut d'alta per invitació.
+
+## Nomenaments des de l’administració global
+
+Només un compte amb rol global actual pot nomenar o retirar administradors de
+comunitat. Secció global Comunitats → Administradors de comunitat, sobre comptes
+ja vinculats a persones de la comunitat. No es creen persones, comptes ni
+pertinences des d’aquest flux, ni es concedeix el rol global a cap destinatari.
+L’onboarding inicial d’una comunitat sense cap usuari resta un flux pendent.
+L’operador del servidor conserva la preparació inicial auditada fora de la web.
+
+Cas d’ús i port separats, CommunityAdministratorService i
+ICommunityAdministratorRepository, amb controlador a
+/api/platform/communities/{communityId}/administrators. El rol global es
+comprova a Application i es revalida a BD en lectures i escriptures; no depèn
+de tenir persona o pertinença local. No afegeix permisos locals de finances,
+persones o invitacions a l’actor global. Només s’exposen les dades mínimes dels
+comptes vinculats per identificar el destinatari del canvi.
+
+Nomenar requereix accés actiu. Retirar l’últim administrador actiu és rebutjat;
+cal nomenar el successor abans de retirar l’anterior. Mateix bloqueig per
+comunitat que els canvis d’accés/invitacions, versió optimista i motiu obligatori.
+Canvi de rol i auditoria AccessChanged atòmics, actor global identificat; no
+modifica IsEnabled, PersonId, titularitats ni rols d’altres comunitats. Els
+permisos locals canvien a la petició següent, també amb una cookie anterior.
+
+Els càrrecs estatutaris de junta són una funcionalitat independent: ser
+president, secretari o vicepresident no concedeix administració de l’app.

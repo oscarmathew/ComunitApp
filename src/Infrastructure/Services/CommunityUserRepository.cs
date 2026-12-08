@@ -42,7 +42,7 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
         if (!await Allowed(community, actor, ct)) return WriteStatus.NotFound;
         var target = await All.SingleOrDefaultAsync(m => m.CommunityId == community && m.PersonId == person, ct);
         if (target is null) return WriteStatus.NotFound;
-        if (target.UserId == actor || target.Version != input.Version || input.Administrator.HasValue) return WriteStatus.Conflict;
+        if (target.IsAdministrator || target.UserId == actor || target.Version != input.Version || input.Administrator.HasValue) return WriteStatus.Conflict;
         var administrator = target.IsAdministrator;
         if (target.IsEnabled && administrator && !input.Enabled && await All.CountAsync(m => m.CommunityId == community && m.IsEnabled && m.IsAdministrator, ct) <= 1) return WriteStatus.Conflict;
         if (target.IsEnabled == input.Enabled) return WriteStatus.Updated;

@@ -32,4 +32,18 @@ public sealed class CommunityUserTests
         repository.ChangeAsync(community, person, user, Arg.Any<CommunityUserChange>(), Arg.Any<DateTimeOffset>(), default).Returns(WriteStatus.Updated);
         Assert.Null((await service.ChangeAsync(community, person, new(1, false, null, "Reason"), default)).Error);
     }
+    [Fact]
+    public async Task CommunityRoleManagementRequiresGlobalAdministrationAndAReason()
+    {
+        var repository = Substitute.For<ICommunityAdministratorRepository>();
+        var account = Substitute.For<ICurrentAccount>(); var user = Guid.NewGuid(); var community = Guid.NewGuid(); var person = Guid.NewGuid();
+        account.UserId.Returns(user); account.GetAsync(default).Returns(new Account(user, false));
+        var service = new CommunityAdministratorService(repository, account, TimeProvider.System);
+        Assert.Equal(Failure.Forbidden, (await service.ChangeAsync(community, person, new(1,true,"Denied"), default)).Error);
+        account.GetAsync(default).Returns(new Account(user,true));
+        Assert.Equal(Failure.Invalid, (await service.ChangeAsync(community, person, new(1,true," "), default)).Error);
+        await repository.DidNotReceive().ChangeAsync(Arg.Any<Guid>(),Arg.Any<Guid>(),Arg.Any<Guid>(),Arg.Any<CommunityAdministratorChange>(),Arg.Any<DateTimeOffset>(),default);
+        repository.ChangeAsync(community,person,user,Arg.Any<CommunityAdministratorChange>(),Arg.Any<DateTimeOffset>(),default).Returns(WriteStatus.Updated);
+        Assert.Null((await service.ChangeAsync(community, person, new(1,true,"Appointment"), default)).Error);
+    }
 }

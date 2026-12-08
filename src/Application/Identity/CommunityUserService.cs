@@ -23,7 +23,7 @@ public sealed class CommunityUserService(ICommunityUserRepository repository, IC
         if (!await Allowed(community, ct)) return Outcome<bool>.Fail(Failure.NotFound);
         var invalid = Validation.Check<bool, CommunityUserChange>(new CommunityUserChangeValidator(), input);
         if (invalid is not null) return invalid;
-        // Role changes remain disabled until the product permission is confirmed.
+        // Community administrators cannot change roles; the platform has a separate use case.
         if (input.Administrator.HasValue) return Outcome<bool>.Invalid("administrator", "communityAccess.role.unavailable");
         return Result(await repository.ChangeAsync(community, person, CurrentUserId!.Value, input, time.GetUtcNow(), ct));
     }

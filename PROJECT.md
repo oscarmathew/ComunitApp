@@ -125,8 +125,9 @@ El correu de contacte no crea ni vincula automàticament cap compte.
 Cada comunitat gestiona els seus accessos des d'Usuaris: invitació vinculada a
 persona, consulta, revocació i activació/desactivació amb historial. La baixa
 preserva persona, titularitats i altres comunitats. Administradors de plataforma
-separats i sense permisos locals implícits. Canvis de rol per UI pendents de
-confirmació; no s'amplien en aquest increment. Vegeu ADR 0021.
+separats i sense permisos locals implícits. Només administradors globals poden
+nomenar o retirar administradors de comunitat des del catàleg global. La gestió
+local no pot modificar rols ni desactivar administradors. Vegeu ADR 0021.
 
 ## Incidències i professionals · abast confirmat
 
@@ -230,3 +231,14 @@ coeficient de només lectura (model inclòs) i titularitats. Accions separades
 per dades generals i gestió de titularitats. Incidències i pagaments resten
 pendents dels seus mòduls; no es mostren estats ficticis ni s'implementen ara.
 Permisos i endpoints del backend preservats; sense migracions.
+
+
+## Càrrecs de junta · requisits del 8 de desembre de 2026
+
+Panell propi dins Configuració de cada comunitat per definir càrrecs: president
+obligatori i altres a criteri de la comunitat. Assignacions a persones amb o
+sense compte, historial de titulars i renovacions sense sobreescriure el passat.
+Cap càrrec concedeix automàticament permisos tècnics de l’app. Quan existeixin
+els documents/actes, cada nomenament podrà apuntar a l’acta emmagatzemada que
+l’aprova; aquesta integració queda explícitament pendent. Resta concretar el
+flux d’esborrany/confirmació i les multiplicitats abans d’implementar-lo.

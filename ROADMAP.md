@@ -542,5 +542,22 @@ FK composta, unicitat, IsEnabled/versions, verificació SQL d'accés actiu i
 historial transaccional. Protecció del propi accés i d'administrador actiu.
 Administració de plataforma independent. Dos passos de migració amb mapatge
 explícit dels accessos antics i revocació de codis antics sense persona.
-Lliurament automàtic, recuperació, MFA, canvis de rol per UI i portal propi
+Lliurament automàtic, recuperació, MFA i portal propi
 continuen pendents. No s'ha avançat en altres mòduls funcionals. ADR 0021.
+
+
+## Administració comunitària reservada a globals · 8 de desembre de 2026
+
+- [x] Nomenar/retirar administradors des de Comunitats, només per administradors globals.
+- [x] Protegir administradors davant canvis de rol i desactivacions locals.
+- [x] Persona prèvia, accés actiu per nomenar, versió/motiu/auditoria i protecció del darrer administrador.
+- [ ] Onboarding íntegre per UI d’una comunitat nova sense persones ni comptes locals.
+
+## Càrrecs de junta · requisit confirmat, implementació pendent
+
+- [ ] Panell a Configuració de comunitat, separat dels rols tècnics d’accés.
+- [ ] President obligatori i càrrecs addicionals definibles per comunitat (secretari, vicepresident, etc.).
+- [ ] Nomenaments vinculats a persones, tinguin usuari o no.
+- [ ] Historial de titulars, nomenaments i renovacions, preservant els anteriors.
+- [ ] Concretar gestió d’esborrany/confirmació de junta, titular únic per càrrec i acumulació de càrrecs per persona (pregunta enviada, pendent de resposta).
+- [ ] Quan existeixi el mòdul de documents/actes: vincular cada nomenament a l’acta emmagatzemada que l’aprova. No substituir l’acta per text lliure ni crear enllaços a documents inexistents.

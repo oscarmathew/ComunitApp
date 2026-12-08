@@ -295,7 +295,12 @@
               </dl>
               @if (person.isSelf) {
                 <p class="text-sm text-muted-foreground" i18n>
-                  Un altre administrador ha de gestionar els canvis del teu accés.
+                  Els canvis del teu rol d’administració corresponen a l’administració global.
+                </p>
+              } @else if (person.isAdministrator) {
+                <p class="text-sm text-muted-foreground" i18n>
+                  Els accessos d’administradors de comunitat estan protegits. Només un administrador
+                  global pot retirar aquesta funció.
                 </p>
               } @else {
                 <form [formGroup]="change" (ngSubmit)="save()" class="space-y-4">

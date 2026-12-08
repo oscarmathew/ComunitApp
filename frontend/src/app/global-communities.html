@@ -1,4 +1,11 @@
-@if (creating()) {
+@if (administrators(); as community) {
+  <p class="mb-4 font-medium">{{ community.name }}</p>
+  <app-community-administrators
+    [communityId]="community.id"
+    (closed)="closeAdministrators()"
+    (changed)="changed.emit()"
+  />
+} @else if (creating()) {
   <div class="max-w-2xl"><app-community-form (saved)="saved()" (cancelled)="cancel()" /></div>
 } @else {
   <div class="space-y-4">
@@ -86,6 +93,19 @@
                   <td z-table-cell class="font-medium">{{ row.name }}</td>
                   <td z-table-cell class="text-muted-foreground">{{ row.timeZoneId }}</td>
                   <td z-table-cell class="whitespace-nowrap text-right">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="icon"
+                      type="button"
+                      (click)="manageAdministrators(row)"
+                      aria-label="Administradors de comunitat"
+                      i18n-aria-label
+                      title="Administradors de comunitat"
+                      i18n-title
+                    >
+                      <ng-icon name="lucideShield" size="18" aria-hidden="true" />
+                    </button>
                     <button
                       z-button
                       zType="ghost"

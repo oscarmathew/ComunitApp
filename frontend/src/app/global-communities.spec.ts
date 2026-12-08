@@ -57,3 +57,10 @@ it('creates within global administration and returns to the catalog without ente
   expect(root.querySelector('#create-community-name')).toBeNull();
   expect(root.querySelector('table')).not.toBeNull();
 });
+
+it('opens role management within the global catalog', async () => {
+  const { root, click } = await setup();
+  await click('Administradors de comunitat');
+  expect(root.querySelector('app-community-administrators')).not.toBeNull();
+  expect(root.textContent).toContain('Només els administradors globals');
+});

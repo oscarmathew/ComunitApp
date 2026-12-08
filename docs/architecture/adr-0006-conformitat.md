@@ -238,3 +238,10 @@ gestió inclouen desactivats amb comprovació explícita de l'actor actiu.
 Transacció i bloqueig per comunitat, versions i auditoria immutable; cap
 reassignació d'identitats. Migració guardada sense inferir persones i Down
 protegit. UI oficial ZardUI, rutes sense secrets i descart de respostes antigues.
+
+
+Nomenaments d’administradors de comunitat: cas d’ús i port global separats,
+rol global verificat a Application i a BD, controlador derivat de BaseController,
+repositori BaseRepository. Bloqueig/versió/motiu/auditoria transaccionals sense
+atorgar accés local implícit al global. Els administradors locals no poden
+modificar rols ni desactivar administradors.

@@ -756,3 +756,51 @@ comunitat fictícia, un compte nou acceptat. Scripts a
 /tmp/comunitapp-browser-test/users-flow.cjs i users-finish.cjs; captures
 /tmp/comunitapp-users-{desktop,mobile,history}.png. Dades i secrets de prova fora
 Git. Cap correu enviat ni desplegament a producció.
+
+## 8-12-2026 · Nomenaments reservats a globals i nous requisits de junta
+
+L’usuari resol la pregunta anterior: només administradors globals poden nomenar
+administradors de comunitat. La retirada també queda reservada al global.
+Substitueix la nota pendent del bloc anterior; no habilitar rols als locals.
+
+Implementat cas d’ús/port/repositori/controlador separats per rols comunitaris,
+ruta /api/platform/communities/{communityId}/administrators. A la UI global
+Comunitats, icona d’escut → Administradors de comunitat. Selecció d’un compte
+existent amb persona; promoció només si actiu, retirada amb successor perquè
+no es pot retirar l’últim administrador actiu. No crea persona/compte/vincle,
+no canvia IsEnabled ni concedeix rols globals. Onboarding íntegre d’una comunitat
+buida continua pendent. Operador de servidor conserva setup inicial auditat.
+
+Autorització global a Application i BD, incloses lectures i UPDATE SQL. Bloqueig
+transaccional compartit per comunitat, versió/motiu/auditoria atòmics. Global no
+necessita persona local ni obté accés implícit a dades locals. La gestió local
+protegeix tots els administradors, encara que n’hi hagi més d’un: no es poden
+canviar rols ni desactivar administradors per eludir la regla. Pot administrar
+accessos de membres ordinaris. No hi ha migració nova ni dependències noves.
+
+Revisió Chromium amb dades fictícies existents: nomenament global, local rebutjat
+(403) a l’API de plataforma, camp de rol local rebutjat (400), desactivació local
+d’un altre administrador rebutjada (409), retirada global, permisos immediats amb
+cookie existent, recàrrega directa a editor i taula responsive 1440/390 px.
+Membre de prova restaurat al rol original. Sense errors JS ni desbordament de
+pàgina; historial de nomenament/retirada conservat. Script
+/tmp/comunitapp-browser-test/global-roles.cjs; captures
+/tmp/comunitapp-global-roles-{desktop,mobile}.png. Primera execució abans de
+readiness de l’API no va arribar a iniciar sessió; segona completada sense canvis
+addicionals de dades de prova.
+
+Nou requisit de l’usuari: Configuració → Càrrecs de junta, president obligatori,
+altres càrrecs definibles per comunitat, vinculats a persones amb o sense usuari,
+històric i renovacions. Separat dels rols tècnics: ser president no concedeix
+administració de l’app. Integració amb acta emmagatzemada explícitament pendent
+fins al mòdul documents. Registrat a PROJECT/ROADMAP, encara no implementat.
+Pregunta enviada sobre gestió per administradors locals, càrrec amb titular únic,
+persona amb diversos càrrecs i junta en esborrany fins confirmar un president;
+pendent de resposta abans de fixar aquestes regles i l’esquema. No inventar
+criteris estatutaris ni sobreescriure nomenaments anteriors en renovar.
+
+Validació d’aquest increment: 99 Application + 100 API/arquitectura/PostgreSQL
+real + 81 Angular = 280 proves passades. Inclou retirada global concurrent
+(protecció d’un administrador actiu), rollback si falla l’auditoria, versions,
+aïllament i revocació del rol global de l’actor. Build correcte i 795 missatges
+i18n; advertiment de bundle inicial 508,18 kB davant de 500 kB, pressupost intacte.

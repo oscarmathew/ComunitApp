@@ -111,5 +111,7 @@ incorpora paginació amb lookahead i ordenació per nom sense ampliar l'accés.
 L'ADR 0021 afegeix la secció Usuaris: consulta local, invitació des d'una persona,
 revocació i activació/desactivació amb motiu/versió/auditoria. Les persones sense
 accés digital es mantenen íntegres. L'administració de plataforma és independent.
-Els canvis de rol per UI continuen sense habilitar mentre no es confirmi aquesta
-ampliació dels permisos; l'ordre local existent es conserva i ara queda auditada.
+Només els administradors globals poden nomenar o retirar administradors de
+comunitat, des del catàleg global. La gestió local no pot modificar aquests
+rols ni desactivar altres administradors. L’ordre local d’operador es conserva
+per preparació inicial auditada.

@@ -16,9 +16,16 @@ const person = {
   invitedEmail: null,
   isSelf: false,
 };
-async function setup(linked = false) {
+async function setup(linked = false, administrator = false) {
   const data = linked
-    ? { ...person, userId: 'user-a', loginEmail: 'login@example.test', isEnabled: true, version: 3 }
+    ? {
+        ...person,
+        userId: 'user-a',
+        loginEmail: 'login@example.test',
+        isEnabled: true,
+        isAdministrator: administrator,
+        version: 3,
+      }
     : person;
   const get = vi.fn(async (url: string) =>
     url.includes('?') ? { items: [data], hasNext: false } : data,
@@ -110,4 +117,12 @@ it('discards an old private token even after navigating away and returning to th
   await Promise.resolve();
   await fixture.whenStable();
   expect(root.querySelector('#user-invitation-token')).toBeNull();
+});
+
+it('keeps community administrator access read-only in local management', async () => {
+  const { root, click, post } = await setup(true, true);
+  await click('Gestiona l’accés');
+  expect(root.querySelector('#user-access-status')).toBeNull();
+  expect(root.textContent).toContain('Només un administrador global');
+  expect(post).not.toHaveBeenCalled();
 });

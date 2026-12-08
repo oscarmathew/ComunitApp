@@ -1,0 +1,174 @@
+<div class="space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-xl font-semibold" i18n>Administradors de comunitat</h2>
+    @if (selected()) {
+      <button z-button zType="outline" type="button" (click)="back()" i18n>
+        Torna als comptes
+      </button>
+    } @else {
+      <button z-button zType="outline" type="button" (click)="closed.emit()" i18n>
+        Torna a comunitats
+      </button>
+    }
+  </div>
+  <p class="text-sm text-muted-foreground" i18n>
+    Només els administradors globals poden nomenar o retirar administradors de comunitat. Els
+    comptes han d’estar vinculats a persones de la comunitat.
+  </p>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @if (loading()) {
+    <p role="status" i18n>Carregant…</p>
+  }
+  @if (selected(); as member) {
+    <z-card class="max-w-2xl"
+      ><z-card-header
+        ><h3 class="font-semibold">{{ member.personName }}</h3>
+        <p class="break-all text-sm text-muted-foreground">{{ member.email }}</p></z-card-header
+      ><z-card-content>
+        <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
+          <z-field
+            ><label z-field-label for="platform-community-role" i18n>Rol comunitari</label
+            ><select z-native-select id="platform-community-role" formControlName="role">
+              <option value="member" i18n>Membre</option>
+              <option value="administrator" [disabled]="!member.enabled" i18n>
+                Administrador de comunitat
+              </option>
+            </select></z-field
+          >
+          @if (!member.enabled) {
+            <p class="text-sm text-muted-foreground" i18n>
+              Aquest accés està desactivat. No es pot nomenar administrador fins que estigui actiu.
+            </p>
+          }
+          <z-field
+            ><label z-field-label for="platform-role-reason" i18n>Motiu del canvi</label
+            ><textarea
+              z-textarea
+              id="platform-role-reason"
+              formControlName="reason"
+              maxlength="1000"
+            ></textarea>
+          </z-field>
+          <button z-button type="submit" [zDisabled]="busy() || form.invalid" i18n>
+            Desa el rol
+          </button>
+        </form>
+      </z-card-content></z-card
+    >
+  } @else {
+    <z-card
+      ><z-card-content>
+        <form
+          [formGroup]="searchForm"
+          (ngSubmit)="filter()"
+          role="search"
+          class="mb-4 flex items-end gap-2"
+        >
+          <z-field class="min-w-0 flex-1"
+            ><label z-field-label for="platform-role-search" i18n>Cerca per persona o correu</label
+            ><input
+              z-input
+              id="platform-role-search"
+              formControlName="search"
+              type="search"
+              maxlength="100" /></z-field
+          ><button z-button zType="outline" type="submit" [zDisabled]="loading()" i18n>
+            Cerca
+          </button>
+        </form>
+        <div
+          class="w-full max-w-full overflow-x-auto rounded-lg border"
+          role="region"
+          tabindex="0"
+          aria-label="Comptes i rols comunitaris"
+          i18n-aria-label
+          [attr.aria-busy]="loading()"
+        >
+          <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+            <caption class="sr-only" i18n>
+              Comptes vinculats a persones de la comunitat
+            </caption>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Persona</th>
+                <th z-table-head i18n>Correu d’accés</th>
+                <th z-table-head i18n>Estat</th>
+                <th z-table-head i18n>Rol comunitari</th>
+                <th z-table-head>
+                  <div class="flex items-center justify-end gap-2">
+                    <span i18n>Accions</span
+                    ><app-list-controls
+                      [options]="options"
+                      sortBy="name"
+                      [descending]="table.descending()"
+                      [density]="table.preferences.tableDensity()"
+                      [disabled]="loading()"
+                      (sortChange)="sort(false)"
+                      (directionChange)="sort($event)"
+                      (densityChange)="table.preferences.setTableDensity($event)"
+                    />
+                  </div>
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (member of rows(); track member.personId) {
+                <tr z-table-row>
+                  <td z-table-cell class="font-medium">{{ member.personName }}</td>
+                  <td z-table-cell>{{ member.email || '—' }}</td>
+                  <td z-table-cell>
+                    @if (member.enabled) {
+                      <span i18n>Actiu</span>
+                    } @else {
+                      <span i18n>Desactivat</span>
+                    }
+                  </td>
+                  <td z-table-cell>
+                    @if (member.administrator) {
+                      <span i18n>Administrador</span>
+                    } @else {
+                      <span i18n>Membre</span>
+                    }
+                  </td>
+                  <td z-table-cell class="text-right">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="icon"
+                      type="button"
+                      (click)="edit(member)"
+                      aria-label="Gestiona el rol comunitari"
+                      i18n-aria-label
+                      title="Gestiona el rol comunitari"
+                      i18n-title
+                    >
+                      <ng-icon name="lucideShield" size="18" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row [hidden]="loading()">
+                  <td z-table-cell colspan="5" class="py-8 text-center text-muted-foreground" i18n>
+                    No hi ha comptes vinculats. Una persona sense usuari no es pot nomenar
+                    administradora.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div> </z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="page()"
+          [pageSize]="table.preferences.tablePageSize()"
+          [count]="rows().length"
+          [hasNext]="table.hasNext()"
+          [disabled]="loading()"
+          (refresh)="reload()"
+          (pageChange)="pageTo($event)"
+          (sizeChange)="resize($event)" /></z-card-footer
+    ></z-card>
+  }
+</div>
