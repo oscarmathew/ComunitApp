@@ -3,7 +3,7 @@ using FluentValidation;
 namespace ComunitApp.Application.Identity;
 
 public sealed record CommunityUserDetails(Guid PersonId, string PersonName, string? ContactEmail, Guid? UserId, string? LoginEmail,
-    bool IsEnabled, bool IsAdministrator, long Version, Guid? InvitationId, DateTimeOffset? InvitationExpiresAt, long? InvitationVersion, string? InvitedEmail, bool IsSelf);
+    bool IsEnabled, bool IsAdministrator, long Version, Guid? InvitationId, DateTimeOffset? InvitationExpiresAt, long? InvitationVersion, string? InvitedEmail, bool IsSelf, bool IsArchived = false);
 public sealed record CommunityUserChange(long Version, bool Enabled, bool? Administrator, string Reason);
 public sealed record InvitationRevoke(long Version, string Reason);
 public sealed record CommunityAccessHistory(string Action, string Source, long Version, DateTimeOffset At, string Reason, bool? Enabled, bool? IsAdministrator, Guid? ActorUserId = null, string? ActorName = null);

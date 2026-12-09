@@ -150,3 +150,9 @@ selecció paginada de persona, preparació, vigent i historial. Taules a totes
 les amplades, menú al darrer th, refresh al peu, densitat i paginació. Icones
 Lucide amb nom accessible. Dates civils amb CivilDatePipe, audit UTC amb zona
 comunitària. No s’introdueixen dependències ni components alternatius.
+
+Revisió de Veïns/arxiu del 9 de desembre: filtres d’arxiu amb Checkbox oficial
+existent, opcions del selector amb Button oficial i manteniment de Table/Pager.
+La cerca en viu conserva accents al nom mostrat i consulta pàgines remotes,
+sense descarregar el catàleg complet. L’accés digital es presenta com a subvista
+de Veïns; historial accessible amb rutes de subpanell, sense codis a URL.

@@ -11,6 +11,7 @@ import { PropertyDetail } from './property-details';
 import { Ownerships } from './ownerships';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { TableView, PageWindow } from './shared/table-view';
+import { ZardCheckboxComponent } from './shared/checkbox';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface PropertyDetails {
@@ -25,6 +26,7 @@ interface PropertyDetails {
   viewProviders: [provideIcons({ lucideEye })],
   selector: 'app-properties',
   imports: [
+    ZardCheckboxComponent,
     NgIcon,
     ReactiveFormsModule,
     Ownerships,
@@ -46,6 +48,7 @@ export class Properties {
   private readonly session = inject(SessionService);
   private readonly history = inject(AppNavigation, { optional: true });
   private routeRequest = 0;
+  private mutation = 0;
   protected readonly properties = signal<PropertyDetails[]>([]);
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
@@ -62,6 +65,7 @@ export class Properties {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editingArchived = signal(false);
   protected readonly includeArchived = signal(false);
+  protected readonly archiveFilter = new FormControl(false, { nonNullable: true });
   protected readonly archiveReason = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, Validators.maxLength(1000)],
@@ -82,6 +86,7 @@ export class Properties {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       ++this.routeRequest;
+      ++this.mutation;
     });
     effect(() => {
       const id = this.communityId();
@@ -111,7 +116,7 @@ export class Properties {
     const request = ++this.routeRequest;
     if (route.section !== 'properties' || route.community !== community) return;
     if (!canEdit || route.view === 'list') {
-      this.reset();
+      if (this.editorOpen() || this.detailProperty() || this.ownershipProperty()) this.reset();
       return;
     }
     if (route.view === 'create') {
@@ -266,6 +271,7 @@ export class Properties {
   }
 
   protected edit(property: PropertyDetails): void {
+    ++this.mutation;
     this.reset();
     this.editorOpen.set(true);
     this.editingId.set(property.id);
@@ -277,6 +283,8 @@ export class Properties {
   }
 
   protected reset(): void {
+    ++this.mutation;
+    this.busy.set(false);
     this.ownershipProperty.set(null);
     this.detailProperty.set(null);
     this.editorOpen.set(false);
@@ -292,21 +300,26 @@ export class Properties {
     this.busy.set(true);
     this.message.set('');
     const communityId = this.communityId();
+    const operation = ++this.mutation;
     try {
       await this.session.post(
         `/api/communities/${communityId}/properties/${id}/${archived ? 'archive' : 'restore'}`,
         { version: this.editingVersion, reason: this.archiveReason.value.trim() },
       );
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.reset();
       this.history?.up();
+      const completion = this.mutation;
       await this.load(communityId, this.page());
+      if (completion !== this.mutation || communityId !== this.communityId()) return;
       this.message.set(archived ? $localize`Finca arxivada.` : $localize`Finca restaurada.`);
     } catch (error) {
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.message.set(
         apiErrorMessage(error, $localize`No s'ha pogut canviar l'estat d'arxiu de la finca.`),
       );
     } finally {
-      this.busy.set(false);
+      if (operation === this.mutation) this.busy.set(false);
     }
   }
 
@@ -315,6 +328,7 @@ export class Properties {
     this.busy.set(true);
     this.message.set('');
     const communityId = this.communityId();
+    const operation = ++this.mutation;
     const id = this.editingId();
     try {
       await this.session.post(
@@ -322,12 +336,16 @@ export class Properties {
         { ...this.form.getRawValue(), version: id ? this.editingVersion : 1 },
         id ? 'PUT' : 'POST',
       );
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.reset();
       if (id) this.history?.up('details', id);
       else this.history?.up();
+      const completion = this.mutation;
       await this.load(communityId, this.page());
+      if (completion !== this.mutation || communityId !== this.communityId()) return;
       this.message.set($localize`Finca desada.`);
     } catch (error) {
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.message.set(
         apiErrorMessage(
           error,
@@ -335,7 +353,7 @@ export class Properties {
         ),
       );
     } finally {
-      this.busy.set(false);
+      if (operation === this.mutation) this.busy.set(false);
     }
   }
 }

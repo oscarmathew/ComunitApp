@@ -59,3 +59,22 @@ l’[ADR 0009](0009-titularitats-historic.md).
 [Regles d'arquitectura](0006-escalabilitat-testabilitat-solid.md).
 
 > Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.
+
+### Veïns i selecció en viu · 9 de desembre de 2026
+
+Veïns agrupa la fitxa de persona, les seves finques i l’accés digital opcional.
+La invitació/activació es gestiona des de la fila de la persona, amb vistes
+separades; no hi ha una alta de compte desvinculada de persona. Els subpanells
+d’accés tenen ruta per recuperar-los amb enrere/endavant o recàrrega, sense
+incloure codis ni dades de formulari a la URL.
+
+La cerca de persones és literal, insensible a majúscules i accents i paginada
+al servidor. Infrastructure utilitza l’extensió PostgreSQL estàndard `unaccent`,
+instal·lada explícitament a `public` i mapejada a EF; no afegeix dependències
+NuGet/npm ni normalització de noms al Domain. Es manté el nom original. `%`,
+`_` i barra inversa es tracten com text, no com comodins de cerca.
+
+El selector de titulars envia la cerca en viu amb una espera de 200 ms, una
+pàgina de 50 resultats i navegació explícita. No descarrega totes les persones.
+En escriure es desfà la selecció anterior i s’ignoren respostes de cerques o
+comunitats anteriors. Les persones arxivades no són candidates noves.

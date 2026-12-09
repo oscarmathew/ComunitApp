@@ -11,6 +11,7 @@ import { PersonProperties } from './person-properties';
 import { CommunityUsers } from './community-users';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { TableView, PageWindow } from './shared/table-view';
+import { ZardCheckboxComponent } from './shared/checkbox';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface PersonDetails {
@@ -25,7 +26,15 @@ interface PersonDetails {
 @Component({
   viewProviders: [provideIcons({ lucideHouse, lucideKeyRound, lucidePencil })],
   selector: 'app-people',
-  imports: [NgIcon, ReactiveFormsModule, PersonProperties, CommunityUsers, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [
+    ZardCheckboxComponent,
+    NgIcon,
+    ReactiveFormsModule,
+    PersonProperties,
+    CommunityUsers,
+    ...LIST_IMPORTS,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './people.html',
 })
 export class People {
@@ -48,6 +57,7 @@ export class People {
   private readonly session = inject(SessionService);
   private readonly history = inject(AppNavigation, { optional: true });
   private routeRequest = 0;
+  private mutation = 0;
   protected readonly people = signal<PersonDetails[]>([]);
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
@@ -63,6 +73,7 @@ export class People {
   protected readonly editingId = signal<string | null>(null);
   protected readonly editingArchived = signal(false);
   protected readonly includeArchived = signal(false);
+  protected readonly archiveFilter = new FormControl(false, { nonNullable: true });
   protected readonly archiveReason = new FormControl('', {
     nonNullable: true,
     validators: [Validators.required, Validators.maxLength(1000)],
@@ -85,6 +96,7 @@ export class People {
   constructor() {
     inject(DestroyRef).onDestroy(() => {
       ++this.routeRequest;
+      ++this.mutation;
     });
     effect(() => {
       const id = this.communityId();
@@ -114,7 +126,7 @@ export class People {
     const request = ++this.routeRequest;
     if (route.section !== 'people' || route.community !== community) return;
     if (!canEdit || route.view === 'list') {
-      this.reset();
+      if (this.editorOpen() || this.selectedPerson() || this.accessPerson()) this.reset();
       return;
     }
     if (route.view === 'create') {
@@ -280,6 +292,7 @@ export class People {
   }
 
   protected edit(person: PersonDetails): void {
+    ++this.mutation;
     this.editorOpen.set(true);
     this.editingId.set(person.id);
     this.editingArchived.set(person.isArchived ?? false);
@@ -291,6 +304,8 @@ export class People {
   }
 
   protected reset(): void {
+    ++this.mutation;
+    this.busy.set(false);
     this.accessPerson.set(null);
     this.selectedPerson.set(null);
     this.editorOpen.set(false);
@@ -306,21 +321,26 @@ export class People {
     this.busy.set(true);
     this.message.set('');
     const communityId = this.communityId();
+    const operation = ++this.mutation;
     try {
       await this.session.post(
         `/api/communities/${communityId}/people/${id}/${archived ? 'archive' : 'restore'}`,
         { version: this.editingVersion, reason: this.archiveReason.value.trim() },
       );
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.reset();
       this.history?.up();
+      const completion = this.mutation;
       await this.load(communityId, this.page());
+      if (completion !== this.mutation || communityId !== this.communityId()) return;
       this.message.set(archived ? $localize`Persona arxivada.` : $localize`Persona restaurada.`);
     } catch (error) {
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.message.set(
         apiErrorMessage(error, $localize`No s'ha pogut canviar l'estat d'arxiu de la persona.`),
       );
     } finally {
-      this.busy.set(false);
+      if (operation === this.mutation) this.busy.set(false);
     }
   }
 
@@ -329,6 +349,7 @@ export class People {
     this.busy.set(true);
     this.message.set('');
     const communityId = this.communityId();
+    const operation = ++this.mutation;
     const id = this.editingId();
     try {
       await this.session.post(
@@ -336,11 +357,15 @@ export class People {
         { ...this.form.getRawValue(), version: id ? this.editingVersion : 1 },
         id ? 'PUT' : 'POST',
       );
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.reset();
       this.history?.up();
+      const completion = this.mutation;
       await this.load(communityId, this.page());
+      if (completion !== this.mutation || communityId !== this.communityId()) return;
       this.message.set($localize`Persona desada.`);
     } catch (error) {
+      if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.message.set(
         apiErrorMessage(
           error,
@@ -348,7 +373,7 @@ export class People {
         ),
       );
     } finally {
-      this.busy.set(false);
+      if (operation === this.mutation) this.busy.set(false);
     }
   }
 }

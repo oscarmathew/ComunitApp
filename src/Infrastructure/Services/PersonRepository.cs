@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComunitApp.Infrastructure.Services;
 
-public sealed class PersonRepository(CommunityDbContext db) : BaseRepository<Person>(db), IPersonRepository
+public sealed class PersonRepository(CommunityDbContext db, TimeProvider? time = null) : BaseRepository<Person>(db), IPersonRepository
 {
     private IQueryable<Person> Authorized(Guid communityId, Guid userId) =>
         Context.People.Where(person => person.CommunityId == communityId &&
@@ -16,7 +16,12 @@ public sealed class PersonRepository(CommunityDbContext db) : BaseRepository<Per
         PageQuery page, CancellationToken cancellationToken, bool includeArchived = false)
     {
         var query = Authorized(communityId, userId).AsNoTracking().Where(person => includeArchived || !person.IsArchived);
-        if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(person => EF.Functions.ILike(person.Name, "%" + page.Search + "%"));
+        var now = (time ?? TimeProvider.System).GetUtcNow();
+        if (!string.IsNullOrWhiteSpace(page.Search))
+        {
+            var pattern = "%" + page.Search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            query = query.Where(person => EF.Functions.ILike(Context.Unaccent(person.Name), Context.Unaccent(pattern), "\\"));
+        }
         var ordered = (page.SortBy, page.Descending) switch
         {
             ("email", false) => query.OrderBy(person => person.Email),
@@ -31,7 +36,8 @@ public sealed class PersonRepository(CommunityDbContext db) : BaseRepository<Per
                     .Where(member => member.CommunityId == communityId && member.PersonId == person.Id)
                     .Select(member => member.IsEnabled ? "active" : "disabled").FirstOrDefault() ??
                 (Context.CommunityInvitations.Any(invitation => invitation.CommunityId == communityId &&
-                    invitation.PersonId == person.Id && invitation.AcceptedAt == null && invitation.RevokedAt == null)
+                    invitation.PersonId == person.Id && invitation.AcceptedAt == null && invitation.RevokedAt == null && invitation.ExpiresAt > now &&
+                    !person.IsArchived && Context.CanAdminister(communityId, invitation.IssuedByUserId))
                     ? "invited" : "none")))
             .ToListAsync(cancellationToken);
     }
@@ -69,15 +75,17 @@ public sealed class PersonRepository(CommunityDbContext db) : BaseRepository<Per
         if (input.Version < 1 || input.Version == long.MaxValue) throw new DomainRuleException("version.invalid");
         var audit = new ArchiveAudit(communityId, ArchiveAudit.PersonTarget, personId, input.Version + 1,
             archived ? ArchiveAudit.Archived : ArchiveAudit.Restored, userId, at, input.Reason);
-        var today = DateOnly.FromDateTime(at.UtcDateTime);
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        await CommunityUserRepository.LockAsync(Context, communityId, cancellationToken);
+        var today = await CommunityCalendar.TodayAsAdministratorAsync(Context, communityId, userId, at, cancellationToken);
+        if (!today.HasValue) return ArchiveStatus.NotFound;
         var query = Authorized(communityId, userId).Where(person => person.Id == personId);
         var current = await query.AsNoTracking().Select(person => new { person.Version, person.IsArchived })
             .SingleOrDefaultAsync(cancellationToken);
         if (current is null) return ArchiveStatus.NotFound;
         if (current.Version != input.Version || current.IsArchived == archived) return ArchiveStatus.Conflict;
         if (archived && (await Context.Ownerships.AnyAsync(item => item.CommunityId == communityId &&
-                item.PersonId == personId && !item.IsSuperseded && (item.ValidTo == null || item.ValidTo >= today),
+                item.PersonId == personId && !item.IsSuperseded && (item.ValidTo == null || item.ValidTo >= today.Value),
                 cancellationToken) ||
             await Context.CommunityMemberships.AnyAsync(member => member.CommunityId == communityId &&
                 member.PersonId == personId, cancellationToken) ||

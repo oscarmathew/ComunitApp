@@ -35,6 +35,7 @@ interface PersonAccess {
   invitationVersion: number | null;
   invitedEmail: string | null;
   isSelf: boolean;
+  isArchived?: boolean;
 }
 interface Audit {
   actorUserId: string | null;
@@ -115,7 +116,17 @@ export class CommunityUsers {
           this.appliedSearch = '';
         }
         if (person) {
-          if (this.record() !== person) this.apply('edit', person);
+          const embeddedView =
+            route?.section === 'people' &&
+            route.view === 'access' &&
+            route.record === person &&
+            route.panel.startsWith('user-')
+              ? route.panel.slice(5)
+              : 'edit';
+          this.apply(
+            ['edit', 'invite', 'history'].includes(embeddedView) ? embeddedView : 'edit',
+            person,
+          );
         } else if (!route) this.apply('list', '');
         else if (route.section === 'users' && route.community === community)
           this.apply(route.view, route.record);
@@ -129,15 +140,17 @@ export class CommunityUsers {
     return this.communityId() + '|' + this.view() + '|' + this.record();
   }
   protected go(view: string, person = '') {
-    if (this.personId()) this.apply(view, person || this.personId()!);
-    else if (this.history) this.history.detail(view, person);
+    if (this.personId()) {
+      if (this.history) this.history.panel(view === 'edit' ? '' : 'user-' + view);
+      else this.apply(view, person || this.personId()!);
+    } else if (this.history) this.history.detail(view, person);
     else this.apply(view, person);
   }
   protected back() {
     const embedded = this.personId();
     if (embedded) {
       if (this.view() === 'edit') this.closed.emit();
-      else this.apply('edit', embedded);
+      else this.go('edit', embedded);
     } else if (this.history) this.history.up();
     else this.apply('list', '');
   }
@@ -218,7 +231,7 @@ export class CommunityUsers {
   }
   protected async issue() {
     const person = this.selected();
-    if (!person || person.userId || this.busy() || this.invite.invalid) return;
+    if (!person || person.isArchived || person.userId || this.busy() || this.invite.invalid) return;
     const operation = ++this.operation,
       key = this.key();
     this.busy.set(true);
@@ -247,7 +260,8 @@ export class CommunityUsers {
   }
   protected async save() {
     const person = this.selected();
-    if (!person?.userId || person.isSelf || this.busy() || this.change.invalid) return;
+    if (!person?.userId || person.isArchived || person.isSelf || this.busy() || this.change.invalid)
+      return;
     const operation = ++this.operation,
       key = this.key();
     this.busy.set(true);

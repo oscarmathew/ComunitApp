@@ -49,8 +49,14 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
         Details(Authorized(communityId, propertyId, userId).Where(item => item.Id == ownershipId))
             .SingleOrDefaultAsync(cancellationToken);
 
-    public Task<WriteStatus> AddAsAdministratorAsync(Ownership ownership, Guid userId, CancellationToken cancellationToken) =>
-        InsertAsync(ownership, userId, cancellationToken);
+    public async Task<WriteStatus> AddAsAdministratorAsync(Ownership ownership, Guid userId, CancellationToken cancellationToken)
+    {
+        await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        await CommunityUserRepository.LockAsync(Context, ownership.CommunityId, cancellationToken);
+        var result = await InsertAsync(ownership, userId, cancellationToken);
+        if (result == WriteStatus.Updated) await transaction.CommitAsync(cancellationToken);
+        return result;
+    }
 
     private async Task<WriteStatus> InsertAsync(Ownership ownership, Guid userId, CancellationToken cancellationToken)
     {
@@ -97,6 +103,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
         if (!OwnershipCorrection.ValidReason(reason)) throw new DomainRuleException("ownership.correction.reason.invalid");
         if (originalVersion < 1 || originalVersion == long.MaxValue) throw new DomainRuleException("version.invalid");
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        await CommunityUserRepository.LockAsync(Context, replacement.CommunityId, cancellationToken);
         var original = Authorized(replacement.CommunityId, replacement.PropertyId, userId).Where(item => item.Id == originalOwnershipId);
         var changed = await original.Where(item => !item.IsSuperseded && item.Version == originalVersion &&
             item.CreatedAt <= replacement.CreatedAt && (item.EndedAt == null || item.EndedAt <= replacement.CreatedAt)).ExecuteUpdateAsync(update => update

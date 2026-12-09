@@ -252,3 +252,17 @@ ADR 0022: mòdul Governance amb BoardService/IBoardRepository, BoardRepository
 validació/DTOs/ports a Application, metadades/càrrecs atòmics i aïllament compost.
 Versions, lock per comunitat, guard SQL d’actor actiu i historial immutable amb
 triggers diferits per president. No concedeix cap rol tècnic pel càrrec de junta.
+
+## Revisió del 9 de desembre
+
+Els ADR 0023/0024 incorporen arxiu auditat i administració global de totes les
+comunitats. La funció comunitapp_can_administer manté la comprovació a la BD
+en consultes LINQ i escriptures SQL. No es creen pertinences globals sintètiques.
+Arxiu, titularitats, invitacions, accessos i juntes comparteixen serialització
+per comunitat; les persones arxivades es rebutgen com a candidats nous.
+
+La cerca accent-insensible es manté a Infrastructure (unaccent), amb pàgines
+acotades i cerca literal. Domain no depèn de PostgreSQL ni de mecanismes de UI.
+ArchiveAudit s’inclou a la prova arquitectònica de setters privats. La migració
+additiva PreserveArchiveHistory protegeix auditoria i rollback sense modificar
+migracions ja publicades. Les respostes de contextos antics no governen la UI.

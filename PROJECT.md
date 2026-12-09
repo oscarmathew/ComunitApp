@@ -125,7 +125,8 @@ El correu de contacte no crea ni vincula automàticament cap compte.
 Cada comunitat gestiona els seus accessos des d'Usuaris: invitació vinculada a
 persona, consulta, revocació i activació/desactivació amb historial. La baixa
 preserva persona, titularitats i altres comunitats. Administradors de plataforma
-separats i sense permisos locals implícits. Només administradors globals poden
+separats: segons ADR 0024 administren totes les comunitats sense crear-se
+cap persona ni pertinença local fictícia. Només administradors globals poden
 nomenar o retirar administradors de comunitat des del catàleg global. La gestió
 local no pot modificar rols ni desactivar administradors. Vegeu ADR 0021.
 
@@ -243,3 +244,12 @@ els documents/actes, cada nomenament podrà apuntar a l’acta emmagatzemada que
 l’aprova; aquesta integració queda explícitament pendent. Criteri confirmat:
 titular únic per càrrec, acumulació per persona i esborrany fins confirmar president. Panell implementat amb versions completes
 immutables i renovacions, sense modificar permisos de l’app. Vegeu ADR 0022.
+
+
+## Revisió de continuïtat · 9 de desembre de 2026
+
+Veïns unifica fitxes de persones, finques i accés digital opcional. Finques i
+persones es poden arxivar/restaurar amb motiu i auditoria, sense esborrar històric
+(ADR 0023). Els globals poden configurar una comunitat nova des de la UI sense
+persona pròpia fictícia (ADR 0024); només ells nomenen administradors locals.
+Cerca de persones en viu, sense accents/majúscules i amb paginació al servidor.

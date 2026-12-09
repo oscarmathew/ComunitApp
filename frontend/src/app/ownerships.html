@@ -221,7 +221,9 @@
                 i18n-placeholder
                 aria-controls="ownership-person-options"
               />
-              <p z-field-description i18n>Els veïns es donen d’alta des de la secció Veïns.</p></z-field
+              <p z-field-description i18n>
+                Els veïns es donen d’alta des de la secció Veïns.
+              </p></z-field
             >
             @if (loadingPeople()) {
               <p role="status" class="text-sm text-muted-foreground" i18n>Carregant persones…</p>
@@ -232,10 +234,16 @@
                 class="max-h-60 divide-y overflow-y-auto rounded-md border"
               >
                 @for (person of filteredPeople(); track person.id) {
-                  <li role="option" [attr.aria-selected]="createForm.controls.personId.value === person.id">
+                  <li
+                    role="option"
+                    [attr.aria-selected]="createForm.controls.personId.value === person.id"
+                  >
                     <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
                       type="button"
-                      class="w-full px-3 py-2 text-left text-sm hover:bg-muted"
+                      class="w-full justify-start rounded-none px-3 py-2 text-left text-sm"
                       [class.bg-muted]="createForm.controls.personId.value === person.id"
                       [class.font-semibold]="createForm.controls.personId.value === person.id"
                       (click)="pickPerson(person)"
@@ -250,6 +258,32 @@
                 }
               </ul>
             }
+            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span><span i18n>Pàgina de persones</span> {{ peoplePage() }}</span>
+              <div class="flex gap-2">
+                <button
+                  z-button
+                  zType="outline"
+                  zSize="sm"
+                  type="button"
+                  [zDisabled]="loadingPeople() || peoplePage() === 1"
+                  (click)="peoplePageTo(peoplePage() - 1)"
+                  i18n
+                >
+                  Persones anteriors</button
+                ><button
+                  z-button
+                  zType="outline"
+                  zSize="sm"
+                  type="button"
+                  [zDisabled]="loadingPeople() || !peopleHasNext()"
+                  (click)="peoplePageTo(peoplePage() + 1)"
+                  i18n
+                >
+                  Més persones
+                </button>
+              </div>
+            </div>
             <z-field
               ><label z-field-label for="ownership-from" i18n>Data d’inici</label
               ><input z-input id="ownership-from" formControlName="validFrom" type="date" required

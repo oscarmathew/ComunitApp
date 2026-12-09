@@ -66,8 +66,10 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         if (input.Version < 1 || input.Version == long.MaxValue) throw new DomainRuleException("version.invalid");
         var audit = new ArchiveAudit(communityId, ArchiveAudit.PropertyTarget, propertyId, input.Version + 1,
             archived ? ArchiveAudit.Archived : ArchiveAudit.Restored, userId, at, input.Reason);
-        var today = DateOnly.FromDateTime(at.UtcDateTime);
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        await CommunityUserRepository.LockAsync(Context, communityId, cancellationToken);
+        var today = await CommunityCalendar.TodayAsAdministratorAsync(Context, communityId, userId, at, cancellationToken);
+        if (!today.HasValue) return ArchiveStatus.NotFound;
         var authorized = Context.Properties.Where(item => item.CommunityId == communityId && item.Id == propertyId &&
             Context.CanAdminister(item.CommunityId, userId));
         var current = await authorized.AsNoTracking().Select(item => new { item.Version, item.IsArchived })
@@ -75,7 +77,7 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         if (current is null) return ArchiveStatus.NotFound;
         if (current.Version != input.Version || current.IsArchived == archived) return ArchiveStatus.Conflict;
         if (archived && await Context.Ownerships.AnyAsync(item => item.CommunityId == communityId &&
-                item.PropertyId == propertyId && !item.IsSuperseded && (item.ValidTo == null || item.ValidTo >= today),
+                item.PropertyId == propertyId && !item.IsSuperseded && (item.ValidTo == null || item.ValidTo >= today.Value),
                 cancellationToken))
             return ArchiveStatus.InUse;
         var changed = await authorized.Where(item => item.Version == input.Version && item.IsArchived != archived)

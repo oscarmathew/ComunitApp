@@ -873,3 +873,86 @@ persona sense compte, titular compartit entre càrrecs, president obligatori,
 versions concurrents, rollback atòmic, FK tenant i immutabilitat/Down protegits.
 Model EF sense canvis pendents. Build correcte i 873 missatges i18n. Advertiment
 existent de bundle inicial: 509,39 kB davant de 500 kB, pressupost no modificat.
+
+## 9-12-2026 · Revisió dels canvis de l’usuari i continuïtat
+
+Després del push oblidat, integrats per fast-forward sis commits publicats:
+fae7b55 arxiu/restauració, 06adb82 globals administren totes les comunitats,
+e837d87 ADR 0023/0024, 7b40a03 UI arxiu de finques, 9088f13 Veïns unifica Persones
++ Usuaris i 8df556c selector viu sense accents. Base de l’increment: 8df556c.
+AGENTS no ha canviat. ADR 0024 és una decisió explícita nova: substitueix els
+blocs anteriors que impedien administrar dades locals als globals. Els globals
+no requereixen persona ni pertinença local; només ells nomenen/retiren admins
+locals. La funció comunitapp_can_administer manté la verificació a cada SQL.
+
+Revisió inicial: backend 108 Application + 104 API correctes; UI amb sis proves
+antigues desactualitzades (Persones→Veïns, acceptació fora nav local i selector
+sense select). Actualitzades a la nova UI i afegides proves de regressió.
+
+Tancats buits d’arxiu: bloqueig comunitari compartit amb altes/rectificacions
+de titularitat, invitacions, accessos i juntes; «avui» segons zona comunitària.
+No es poden acceptar/emprar invitacions, reactivar accessos ni nomenar càrrecs
+sobre persona arxivada. Restaurar recupera candidats subjectes a versions,
+caducitat, emissor i resta de regles. Cap identitat o titularitat es reassigna.
+La UI rebutja controls d’accés sobre fitxa arxivada i descarta mutacions tardanes
+al canviar de context. Missatges de desat no es perden pel retorn normal a llista.
+
+Historial d’accés ara accessible des del detall de Veïns; subpanells user-invite
+/user-history a la ruta de persona per back/forward/reload. Codis mai a URL i
+nets quan es canvia de vista. Recarrega correcta encara que el mateix Guid de
+persona existeixi en dos tenants. Filtres d’arxiu i opcions del selector amb
+components oficials ZardUI ja presents, sense components ni paquets nous.
+
+Cerca viva amb espera de 200 ms i pàgines remotes de 50, no prefetch de tot el
+catàleg. Cerca literal insensible a majúscules/accents a Infrastructure, amb
+unaccent de PostgreSQL, noms originals preservats i comodins escapats. Extensió
+estàndard disponible a PostgreSQL 17-alpine verificada i instal·lada a public;
+cap dependència NuGet/npm nova. La seva instal·lació utilitza lock de BD per
+serialitzar migradors d’esquemes diferents; Down la conserva perquè és compartida
+i no conté dades de comunitat. Els tests PostgreSQL utilitzen esquemes privats
+sense public al search_path: EF mapeja explícitament public.unaccent.
+
+Migracions addicionals no publicades prèviament:
+20261209222722_AccentInsensitivePersonSearch i 20261209222958_PreserveArchiveHistory.
+La segona protegeix UPDATE/DELETE d’ArchiveAudits i impedeix baixar més enllà
+si hi ha auditoria o entitats arxivades. No es modifica la migració ja publicada
+d’arxiu. Model EF sense canvis pendents. Important: mantenir explícitament public
+al HasPostgresExtension dels dos designers i snapshot; el scaffolding Npgsql
+ha generat aquesta extensió sense l’esquema explícit, i cal comprovar el model
+abans de publicar qualsevol migració futura. S’han eliminat els scaffolds
+temporals de diagnòstic, no formen part de la solució.
+
+Previsualització: API aturada, pg_dump privat a /tmp/comunitapp-before-dec9-review.dump,
+migracions d’usuari + les dues addicionals aplicades, API reiniciada. Cap seed
+ni pertinença sintètica introduïts per les migracions. Runtime/model sincronitzats.
+
+Chromium verificat amb comunitat fictícia nova
+6724f1ba-ca27-4f8c-a07a-d91543bdbaab: alta íntegra per UI global de comunitat i persona
+inicial, invitació privada, acceptació amb compte nou, nomenament del primer
+administrador local i entrada amb menú d’administració local. No s’ha creat
+persona ni pertinença per al global. Historial d’accés amb reload/back; codi net.
+
+Veí fictici José Àlex sense compte: cerca jose alex, arxiu/restauració amb motiu,
+visibilitat del filtre i accés digital arxivat protegit. Finca fictícia arxivada
+i restaurada. Selector en viu: una sola pàgina inicial, consulta amb text sense
+accents i alta explícita d’una titularitat històrica tancada 2020–2025. No crea
+compte al veí. Vistes 1440/390 px sense errors JS ni overflow de pàgina. El pilot
+Carrer del Teatre 8 i la seva titularitat/finances no s’han modificat.
+
+Scripts /tmp/comunitapp-browser-test/dec9-review*.cjs i context privat
+/tmp/comunitapp-dec9-review-context.json. Primer script va arribar a completar
+l’onboarding; es va aturar per selector ambigu de Veïns (nav+card). Continuacions
+sobre les mateixes dades: detectat i corregit el missatge d’arxiu després de
+navegar; una espera posterior requeria fila, perquè la badge d’arxiu altera el
+text exacte de cel·la. Script dec9-review-complete.cjs completat amb èxit sense
+crear més entitats. Captures /tmp/comunitapp-dec9-neighbours-{desktop,mobile}.png.
+No repetir aquests scripts sobre dades actuals sense adaptar-los; no correus
+ni producció. Actor/persona/propietat ficticis registrats al context privat.
+
+Validació final: 108 Application + 108 API/arquitectura/PostgreSQL + 90 Angular =
+306 proves passades. Inclou cursa arxiu/titularitat, límits de dates Madrid/Honolulu,
+persona arxivada/invitacions/junta/reactivació, immutabilitat/Down i cerca literal,
+accents, paginació i aïllament. Build correcte, model EF sincronitzat, 899 missatges
+i18n. Advertiment existent de bundle inicial: 510,59 kB davant de 500 kB; no s’ha
+modificat el pressupost. Efecte econòmic de finques arxivades sobre futurs
+repartiments pendent de concretar; no es reinterpreten totals/coeficients ara.

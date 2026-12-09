@@ -53,15 +53,12 @@
             <button z-button zType="outline" type="submit" [zDisabled]="loading() || busy()" i18n>
               Cerca
             </button>
-            <label class="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                [checked]="includeArchived()"
-                [disabled]="loading() || busy()"
-                (change)="toggleIncludeArchived($any($event.target).checked)"
-              />
-              <span i18n>Mostra arxivades</span>
-            </label>
+            <z-checkbox
+              [formControl]="archiveFilter"
+              [zDisabled]="loading() || busy()"
+              (checkChange)="toggleIncludeArchived($event)"
+              ><span i18n>Mostra arxivades</span></z-checkbox
+            >
           </form>
 
           @if (loading()) {
@@ -134,11 +131,11 @@
                 @for (person of people(); track person.id) {
                   <tr z-table-row>
                     <td z-table-cell class="font-medium">
-                                          {{ person.name }}
-                                          @if (person.isArchived) {
-                                            <z-badge zType="outline" class="ml-2">{{ archivedLabel }}</z-badge>
-                                          }
-                                        </td>
+                      {{ person.name }}
+                      @if (person.isArchived) {
+                        <z-badge zType="outline" class="ml-2">{{ archivedLabel }}</z-badge>
+                      }
+                    </td>
                     <td z-table-cell class="text-muted-foreground break-all">
                       {{ person.email || noEmailLabel }}
                     </td>
@@ -289,7 +286,8 @@
             @if (editingId()) {
               <div class="mt-6 space-y-3 border-t pt-5">
                 <z-field
-                  ><label z-field-label for="person-archive-reason" i18n>Motiu d'arxiu o restauració</label
+                  ><label z-field-label for="person-archive-reason" i18n
+                    >Motiu d'arxiu o restauració</label
                   ><input
                     z-input
                     id="person-archive-reason"
@@ -311,8 +309,7 @@
                 </button>
               </div>
             }
-          </z-card-content
-          >
+          </z-card-content>
         </z-card>
       }
     </div>

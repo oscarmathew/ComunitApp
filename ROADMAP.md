@@ -552,7 +552,7 @@ continuen pendents. No s'ha avançat en altres mòduls funcionals. ADR 0021.
 - [x] Nomenar/retirar administradors des de Comunitats, només per administradors globals.
 - [x] Protegir administradors davant canvis de rol i desactivacions locals.
 - [x] Persona prèvia, accés actiu per nomenar, versió/motiu/auditoria i protecció del darrer administrador.
-- [ ] Onboarding íntegre per UI d’una comunitat nova sense persones ni comptes locals.
+- [x] Onboarding per UI d’una comunitat nova: global crea persona, convida i nomena el primer administrador després de l’acceptació (ADR 0024).
 
 ## Càrrecs de junta · implementat el 8 de desembre de 2026
 
@@ -566,3 +566,20 @@ continuen pendents. No s'ha avançat en altres mòduls funcionals. ADR 0021.
 Fotografies immutables de junta completa, dates civils, motiu/actor/UTC, versions,
 bloqueig per comunitat i transacció. Confirmar exigeix president; un esborrany
 posterior no altera la junta vigent. Sense altes de compte ni canvis de rols. ADR 0022.
+
+## Revisió de continuïtat · 9 de desembre de 2026
+
+Integrats sis commits de l’usuari (fae7b55…8df556c): arxiu/restauració de persones
+i finques, globals amb administració de totes les comunitats (ADR 0024), Veïns
+com a secció unificada i selector de titulars en viu sense accents.
+
+- [x] Actualitzar proves de UI a Veïns i selecció explícita del selector nou.
+- [x] Arxiu coherent amb noves titularitats, invitacions, reactivació d’accessos i juntes.
+- [x] Serialitzar arxiu amb altes/rectificacions i aplicar data civil comunitària.
+- [x] Cerca literal sense accents/majúscules al servidor, paginació acotada i cerca en viu.
+- [x] Historial d’accés accessible des de Veïns, rutes i respostes tardanes protegides.
+- [x] Auditoria d’arxiu immutable i rollback protegit amb migració additiva.
+
+Les regles econòmiques i l’efecte d’una finca arxivada sobre futurs repartiments
+s’han de definir en el seu increment. Aquesta revisió no reinterpreta coeficients,
+imports ni les fotografies dels registres econòmics existents.

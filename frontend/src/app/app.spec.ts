@@ -101,9 +101,9 @@ it('only exposes member sections when local administration is unavailable', asyn
   await fixture.whenStable();
   expect(fixture.nativeElement.querySelector('h1')?.textContent).toBe('Inici');
   expect(nav.textContent).toContain('Finques');
-  expect(nav.textContent).toContain('Accepta una invitació');
+  expect(fixture.nativeElement.textContent).toContain('Accepta una invitació');
   expect(nav.textContent).not.toContain('Usuaris');
-  expect(nav.textContent).not.toContain('Persones');
+  expect(nav.textContent).not.toContain('Veïns');
   expect(nav.textContent).not.toContain('Despeses');
   expect(nav.textContent).not.toContain('Comunitats');
   expect(fixture.nativeElement.querySelector('nav[aria-label="Administració global"]')).toBeNull();
@@ -135,7 +135,7 @@ it('leaves the people section when switching to a community without administrati
   await fixture.whenStable();
   const root: HTMLElement = fixture.nativeElement;
   const people = [...root.querySelectorAll<HTMLButtonElement>('nav button')].find((button) =>
-    button.textContent?.includes('Persones'),
+    button.textContent?.includes('Veïns'),
   )!;
   people.click();
   await fixture.whenStable();

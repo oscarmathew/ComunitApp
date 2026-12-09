@@ -34,6 +34,7 @@ public sealed class CommunityAdministratorRepository(CommunityDbContext db) : Ba
         var target = await Context.CommunityMemberships.IgnoreQueryFilters().AsNoTracking().SingleOrDefaultAsync(x => x.CommunityId == community && x.PersonId == person, ct);
         if (target is null) return WriteStatus.NotFound;
         if (target.Version != input.Version || (input.Administrator && !target.IsEnabled)) return WriteStatus.Conflict;
+        if (input.Administrator && !await Context.People.AnyAsync(p => p.CommunityId == community && p.Id == person && !p.IsArchived, ct)) return WriteStatus.Conflict;
         if (target.IsAdministrator == input.Administrator) return WriteStatus.Updated;
         if (target.IsEnabled && target.IsAdministrator && !input.Administrator &&
             await Context.CommunityMemberships.CountAsync(x => x.CommunityId == community && x.IsAdministrator, ct) <= 1) return WriteStatus.Conflict;

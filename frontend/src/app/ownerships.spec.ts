@@ -16,7 +16,9 @@ async function setup(rows: object[] = []) {
   const get = vi
     .fn()
     .mockImplementation(async (path: string) =>
-      path.includes('/people?') ? [{ id: 'person-a', name: 'Anna' }] : rows,
+      path.includes('/people?')
+        ? { items: [{ id: 'person-a', name: 'Anna' }], hasNext: false }
+        : rows,
     );
   const post = vi.fn().mockResolvedValue(null);
   TestBed.configureTestingModule({
@@ -52,7 +54,7 @@ it('only creates a link after explicit selection of a person and start date', as
   const { root, click, fill, post } = await setup();
   expect(root.querySelector('#ownership-person')).toBeNull();
   await click('Afegeix un titular');
-  await fill('#ownership-person', 'person-a');
+  await click('Anna');
   await fill('#ownership-from', '2026-01-01');
   await click('Desa la titularitat');
   expect(post).toHaveBeenCalledWith(
@@ -103,7 +105,7 @@ it('keeps ownership pagination stable when the page changes', async () => {
 it('does not allow a person from a previous community to remain selected', async () => {
   const { fixture, root, click, fill, post } = await setup();
   await click('Afegeix un titular');
-  await fill('#ownership-person', 'person-a');
+  await click('Anna');
   fixture.componentRef.setInput('communityId', 'community-b');
   await fixture.whenStable();
   expect(root.querySelector('#ownership-person')).toBeNull();
@@ -113,7 +115,7 @@ it('does not allow a person from a previous community to remain selected', async
 it('registers a closed historical period without a separate finalization request', async () => {
   const { click, fill, post, root } = await setup([record]);
   await click('Afegeix un titular');
-  await fill('#ownership-person', 'person-a');
+  await click('Anna');
   await fill('#ownership-from', '2020-01-01');
   await fill('#ownership-until', '2025-12-31');
   await click('Desa la titularitat');
@@ -127,7 +129,7 @@ it('registers a closed historical period without a separate finalization request
 it('blocks historical registration with a final date before the initial date', async () => {
   const { click, fill, post, root } = await setup();
   await click('Afegeix un titular');
-  await fill('#ownership-person', 'person-a');
+  await click('Anna');
   await fill('#ownership-from', '2020-02-01');
   await fill('#ownership-until', '2020-01-31');
   const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
@@ -211,4 +213,41 @@ it('shows correction audit snapshots in a read-only history view', async () => {
   expect(root.textContent).toContain('UTC');
   expect(root.querySelector('#ownership-correction-reason')).toBeNull();
   expect(post).not.toHaveBeenCalled();
+});
+
+it('loads one bounded page of people and loads the next only on request', async () => {
+  const { click, get, root } = await setup();
+  get.mockImplementation(async (path: string) =>
+    path.includes('/people?')
+      ? {
+          items: path.includes('page=2')
+            ? [{ id: 'person-next', name: 'Next person' }]
+            : [{ id: 'person-a', name: 'Anna' }],
+          hasNext: !path.includes('page=2'),
+        }
+      : [],
+  );
+  await click('Afegeix un titular');
+  expect(get.mock.calls.filter(([url]) => url.includes('/people?'))).toHaveLength(1);
+  await click('Més persones');
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/communities/community-a/people?window=true&page=2&pageSize=50&sortBy=name&search=',
+  );
+  expect(root.querySelector('[role=listbox]')?.textContent).toContain('Next person');
+});
+
+it('searches live on the server and clears a previous selection after typing', async () => {
+  const { fixture, click, fill, get, root } = await setup();
+  await click('Afegeix un titular');
+  await click('Anna');
+  await fill('#ownership-person-search', 'jose');
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await fixture.whenStable();
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/communities/community-a/people?window=true&page=1&pageSize=50&sortBy=name&search=jose',
+  );
+  const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    (x) => x.textContent?.trim() === 'Desa la titularitat',
+  )!;
+  expect(save.disabled).toBe(true);
 });

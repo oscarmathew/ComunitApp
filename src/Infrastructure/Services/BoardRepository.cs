@@ -44,7 +44,7 @@ public sealed class BoardRepository(CommunityDbContext db) : BaseRepository<Boar
         if (state.Version != expectedVersion || revision.Version != expectedVersion + 1 ||
             (revision.Confirmed && (revision.EffectiveOn > state.Today || (state.Current is not null && revision.EffectiveOn < state.Current.EffectiveOn)))) return WriteStatus.Conflict;
         var ids = revision.Seats.Where(x => x.PersonId.HasValue).Select(x => x.PersonId!.Value).Distinct().ToArray();
-        if (await Context.People.CountAsync(p => p.CommunityId == revision.CommunityId && ids.Contains(p.Id), ct) != ids.Length) return WriteStatus.NotFound;
+        if (await Context.People.CountAsync(p => p.CommunityId == revision.CommunityId && !p.IsArchived && ids.Contains(p.Id), ct) != ids.Length) return WriteStatus.NotFound;
         var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "BoardRevisions" ("CommunityId","Id","Version","Confirmed","EffectiveOn","ActorUserId","At","Reason")
             SELECT {revision.CommunityId},{revision.Id},{revision.Version},{revision.Confirmed},{revision.EffectiveOn},{revision.ActorUserId},{revision.At},{revision.Reason}

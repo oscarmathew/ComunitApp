@@ -126,3 +126,26 @@ it('keeps community administrator access read-only in local management', async (
   expect(root.textContent).toContain('Només un administrador global');
   expect(post).not.toHaveBeenCalled();
 });
+
+it('reloads embedded access when community changes even with the same person identifier', async () => {
+  const { fixture, get } = await setup();
+  fixture.componentRef.setInput('personId', 'person-a');
+  await fixture.whenStable();
+  fixture.componentRef.setInput('communityId', 'community-b');
+  await fixture.whenStable();
+  expect(get).toHaveBeenLastCalledWith('/api/communities/community-b/users/person-a');
+});
+
+it('keeps access history reachable from the merged neighbours section', async () => {
+  const { fixture, click, get, root } = await setup();
+  fixture.componentRef.setInput('personId', 'person-a');
+  await fixture.whenStable();
+  get.mockResolvedValueOnce(person).mockResolvedValueOnce({ items: [], hasNext: false });
+  await click('Historial d’accés');
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/communities/community-a/users/person-a/history?page=1&pageSize=50',
+  );
+  expect(root.querySelector('#user-invite-email')).toBeNull();
+  await click('Torna a l’accés digital');
+  expect(root.textContent).toContain('Convida la persona');
+});

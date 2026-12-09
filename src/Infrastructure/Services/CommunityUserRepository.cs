@@ -30,7 +30,7 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
             row.Membership != null && row.Membership.IsEnabled, row.Membership != null && row.Membership.IsAdministrator,
             row.Membership == null ? 0 : row.Membership.Version, row.Invitation == null ? null : row.Invitation.Id,
             row.Invitation == null ? null : row.Invitation.ExpiresAt, row.Invitation == null ? null : row.Invitation.Version,
-            row.Invitation == null ? null : row.Invitation.Email, row.Membership != null && row.Membership.UserId == actor));
+            row.Invitation == null ? null : row.Invitation.Email, row.Membership != null && row.Membership.UserId == actor, row.Person.IsArchived));
     }
     public async Task<IReadOnlyList<CommunityUserDetails>> ListAsync(Guid community, Guid actor, PageQuery page, CancellationToken ct) =>
         await Rows(community, actor, page.Search, page.Descending, page.Offset, page.Limit).ToListAsync(ct);
@@ -43,6 +43,7 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
         var target = await All.SingleOrDefaultAsync(m => m.CommunityId == community && m.PersonId == person, ct);
         if (target is null) return WriteStatus.NotFound;
         if (target.IsAdministrator || target.UserId == actor || target.Version != input.Version || input.Administrator.HasValue) return WriteStatus.Conflict;
+        if (input.Enabled && !await Context.People.AnyAsync(p => p.CommunityId == community && p.Id == person && !p.IsArchived, ct)) return WriteStatus.Conflict;
         var administrator = target.IsAdministrator;
         if (target.IsEnabled && administrator && !input.Enabled && await All.CountAsync(m => m.CommunityId == community && m.IsEnabled && m.IsAdministrator, ct) <= 1) return WriteStatus.Conflict;
         if (target.IsEnabled == input.Enabled) return WriteStatus.Updated;
@@ -50,6 +51,7 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
             UPDATE "CommunityMemberships" SET "IsEnabled"={input.Enabled}, "IsAdministrator"={administrator}, "Version"="Version"+1
             WHERE "CommunityId"={community} AND "UserId"={target.UserId} AND "PersonId"={person} AND "Version"={input.Version}
             AND comunitapp_can_administer({community}, {actor})
+            AND (NOT {input.Enabled} OR EXISTS(SELECT 1 FROM "People" p WHERE p."CommunityId"={community} AND p."Id"={person} AND NOT p."IsArchived"))
             """, ct);
         if (changed == 0) return WriteStatus.Conflict;
         Context.CommunityAccessAudits.Add(new(community, person, target.UserId, "Membership", target.Version + 1, "AccessChanged", actor, "Administrator", at, input.Reason, input.Enabled, administrator));

@@ -47,6 +47,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<Property> Properties => Set<Property>();
 
+    public string Unaccent(string value) => throw new InvalidOperationException("Database-only function.");
+
     public bool CanAdminister(Guid communityId, Guid userId) => throw new InvalidOperationException("Database-only function.");
 
     private void AdvanceVersions()
@@ -75,6 +77,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     {
         base.OnModelCreating(builder);
         builder.HasPostgresExtension("btree_gist");
+        builder.HasPostgresExtension("public", "unaccent");
+        builder.HasDbFunction(typeof(CommunityDbContext).GetMethod(nameof(Unaccent))!).HasName("unaccent").HasSchema("public");
         builder.HasDbFunction(typeof(CommunityDbContext).GetMethod(nameof(CanAdminister))!).HasName("comunitapp_can_administer");
         builder.Entity<StatementImportProfile>(p =>
         {

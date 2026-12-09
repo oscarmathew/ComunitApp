@@ -287,3 +287,18 @@ POST amb CSRF, version, confirm, effectiveOn (YYYY-MM-DD), reason i seats
 `b0a00000-0000-4000-8000-000000000001`. Conflictes de versió retornen 409.
 Migració CommunityBoardHistory, sense seeds; historial protegit contra modificació,
 esborrat i rollback destructiu. Vegeu [ADR 0022](docs/adr/0022-carrecs-junta-i-historial.md).
+
+
+### Continuïtat del 9 de desembre
+
+Veïns agrupa fitxes, titularitats i accés digital. Un administrador global pot
+crear una comunitat, entrar-hi, crear la persona del primer administrador,
+convidar-la des d’Accés digital i nomenar-la administradora després d’acceptar.
+No cal crear una persona per a l’actor global. Els càrrecs de junta segueixen
+separats dels permisos de l’app. Vegeu ADR 0023/0024.
+
+Abans d’iniciar l’API actualitzada, aplica totes les migracions, inclosa
+AccentInsensitivePersonSearch (`unaccent` a l’esquema `public`) i
+PreserveArchiveHistory. Aquesta última protegeix l’auditoria d’arxiu i bloqueja
+rollbacks destructius quan hi ha historial. El servidor necessita permisos per
+crear l’extensió PostgreSQL durant la migració. No hi ha dependències npm/NuGet noves.

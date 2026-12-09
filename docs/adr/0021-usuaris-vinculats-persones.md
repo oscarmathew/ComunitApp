@@ -3,6 +3,13 @@
 Estat: implementat per a vinculació, invitacions i activació/desactivació.
 8 de desembre de 2026. Nomenaments i retirada d’administració comunitària reservats als administradors globals, confirmat per l’usuari.
 
+## Abast global revisat
+
+L’ADR 0024 substitueix les restriccions d’accés local implícit al global
+d’aquest ADR: els globals administren totes les comunitats, sense crear persona
+ni pertinença local sintètica. Nomenar/retirar administradors locals continua
+reservat als globals. Les altres regles de vinculació i auditoria es mantenen.
+
 ## Regla confirmada
 
 Una persona de comunitat pot existir sense usuari. Un usuari de comunitat no

@@ -78,3 +78,47 @@ it('submits a server search without submitting the editing form', async () => {
   );
   expect(post).not.toHaveBeenCalled();
 });
+
+it('ignores a late archive completion after switching community', async () => {
+  let finish!: (value: unknown) => void;
+  const row = {
+    id: 'person-a',
+    name: 'Old community person',
+    email: null,
+    version: 1,
+    isArchived: false,
+  };
+  const get = vi.fn(async (path: string) => (path.includes('community-a') ? [row] : []));
+  const post = vi.fn(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  TestBed.configureTestingModule({
+    providers: [{ provide: SessionService, useValue: { get, post } }],
+  });
+  const fixture = TestBed.createComponent(People);
+  fixture.componentRef.setInput('communityId', 'community-a');
+  fixture.componentRef.setInput('canEdit', true);
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  expect(root.textContent).toContain('Old community person');
+  root.querySelector<HTMLButtonElement>('[title="Edita la persona"]')!.click();
+  await fixture.whenStable();
+  const reason = root.querySelector<HTMLTextAreaElement>('#person-archive-reason')!;
+  reason.value = 'Moving away';
+  reason.dispatchEvent(new Event('input'));
+  await fixture.whenStable();
+  [...root.querySelectorAll<HTMLButtonElement>('button')]
+    .find((x) => x.textContent?.trim() === 'Arxiva la persona')!
+    .click();
+  await fixture.whenStable();
+  fixture.componentRef.setInput('communityId', 'community-b');
+  await fixture.whenStable();
+  finish(null);
+  await Promise.resolve();
+  await fixture.whenStable();
+  expect(root.textContent).not.toContain('Persona arxivada.');
+  expect(root.textContent).not.toContain('Old community person');
+});

@@ -15,6 +15,7 @@ public sealed class InvitationService(IInvitationRepository invitations, IInvita
         if (personId == Guid.Empty) return Outcome<IssuedInvitation>.Invalid("personId", "person.id.invalid");
         var person = await communityUsers.GetAsync(communityId, personId, CurrentUserId.Value, cancellationToken);
         if (person is null) return Outcome<IssuedInvitation>.Fail(Failure.NotFound);
+        if (person.IsArchived) return Outcome<IssuedInvitation>.Fail(Failure.Conflict);
         if (person.UserId.HasValue) return Outcome<IssuedInvitation>.Fail(Failure.Conflict);
         email = email?.Trim();
         var invalid = Validation.Check<IssuedInvitation, EmailInput>(new EmailInputValidator(), new(email));
