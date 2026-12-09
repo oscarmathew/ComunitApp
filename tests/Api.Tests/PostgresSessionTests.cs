@@ -367,22 +367,22 @@ public sealed class PostgresSessionTests
         using var globalDetails = await globalClient.GetAsync($"/api/communities/{communities[0]}");
         Assert.Equal(HttpStatusCode.OK, globalDetails.StatusCode);
         using var globalOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/ownerships");
-        Assert.Equal(HttpStatusCode.NotFound, globalOwnerships.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, globalOwnerships.StatusCode);
         using var globalCorrections = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/ownerships/corrections");
-        Assert.Equal(HttpStatusCode.NotFound, globalCorrections.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, globalCorrections.StatusCode);
         using var globalPersonOwnerships = await globalClient.GetAsync($"/api/communities/{communities[0]}/people/{personIds[0]}/ownerships");
-        Assert.Equal(HttpStatusCode.NotFound, globalPersonOwnerships.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, globalPersonOwnerships.StatusCode);
         var globalCommunityWindow = await globalClient.GetFromJsonAsync<JsonElement>("/api/session/communities?window=true&pageSize=1&sortBy=name&descending=true");
         Assert.Single(globalCommunityWindow.GetProperty("items").EnumerateArray());
         Assert.True(globalCommunityWindow.GetProperty("hasNext").GetBoolean());
         using var globalCategories = await globalClient.GetAsync($"/api/communities/{communities[0]}/expense-categories");
-        Assert.Equal(HttpStatusCode.NotFound, globalCategories.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, globalCategories.StatusCode);
         using var globalReview = await globalClient.GetAsync($"/api/communities/{communities[0]}/coefficient-review");
-        Assert.Equal(HttpStatusCode.NotFound, globalReview.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, globalReview.StatusCode);
         using var globalCoefficient = await globalClient.GetAsync($"/api/communities/{communities[0]}/properties/{propertyIds[0]}/coefficient");
-        Assert.Equal(HttpStatusCode.NotFound, globalCoefficient.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, globalCoefficient.StatusCode);
         using var globalPolicy = await globalClient.GetAsync($"/api/communities/{communities[0]}/coefficient-policy");
-        Assert.Equal(HttpStatusCode.NotFound, globalPolicy.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, globalPolicy.StatusCode);
 
         using var createdCommunity = await SendWithCsrfAsync(globalClient, "/api/communities",
             new { name = "Created community", timeZoneId = "Europe/Madrid" });
@@ -393,7 +393,7 @@ public sealed class PostgresSessionTests
 
         using var globalInvitation = await SendWithCsrfAsync(globalClient,
             $"/api/communities/{communities[0]}/invitations", new { personId = invitationPeople[0], email = invitedEmail });
-        Assert.Equal(HttpStatusCode.Forbidden, globalInvitation.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, globalInvitation.StatusCode);
     }
 
     private static async Task SignInAsync(HttpClient client, string email, string password)

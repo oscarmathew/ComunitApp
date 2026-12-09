@@ -12,7 +12,7 @@ public sealed class CoefficientReviewReader(CommunityDbContext db) : BaseReposit
         bool pendingOnly, CancellationToken cancellationToken)
     {
         await using var transaction = await Context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
-        if (!await Context.CommunityMemberships.AnyAsync(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator, cancellationToken)) return null;
+        if (!await Context.Communities.AnyAsync(_ => Context.CanAdminister(communityId, userId), cancellationToken)) return null;
         var policy = await Context.CoefficientPolicyRevisions.AsNoTracking().Where(item => item.CommunityId == communityId)
             .OrderByDescending(item => item.Version).FirstOrDefaultAsync(cancellationToken);
         var policyId = policy?.Id ?? Guid.Empty;
@@ -27,10 +27,10 @@ public sealed class CoefficientReviewReader(CommunityDbContext db) : BaseReposit
                 ORDER BY c."Version" DESC LIMIT 1
             ) v ON true
             WHERE p."CommunityId" = {communityId}
-                AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {communityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+                AND comunitapp_can_administer({communityId}, {userId})
             """).SingleAsync(cancellationToken);
         var query = Context.Properties.AsNoTracking().Where(property => property.CommunityId == communityId &&
-            Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator))
+            Context.CanAdminister(communityId, userId))
             .Select(property => new { property.Id, property.Name, property.Kind,
                 Value = ReadOnlyQuery.Where(value => value.CommunityId == communityId && value.PropertyId == property.Id && value.PolicyRevisionId == policyId)
                     .OrderByDescending(value => value.Version).Select(value => (decimal?)value.Value).FirstOrDefault() });

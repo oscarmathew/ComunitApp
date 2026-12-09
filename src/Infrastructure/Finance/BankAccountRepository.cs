@@ -7,7 +7,7 @@ using Npgsql;
 namespace ComunitApp.Infrastructure.Finance;
 public sealed class BankAccountRepository(CommunityDbContext db) : BaseRepository<BankAccount>(db), IBankAccountRepository
 {
-    private IQueryable<BankAccount> Authorized(Guid community,Guid user)=>ReadOnlyQuery.Where(a=>a.CommunityId==community&&Context.CommunityMemberships.Any(m=>m.CommunityId==community&&m.UserId==user&&m.IsAdministrator));
+    private IQueryable<BankAccount> Authorized(Guid community,Guid user)=>ReadOnlyQuery.Where(a=>a.CommunityId==community&&Context.CanAdminister(community, user));
     public async Task<IReadOnlyList<AccountDetails>> ListAsync(Guid community,Guid user,PageQuery page,CancellationToken ct)
     {
         var query=Authorized(community,user);if(!string.IsNullOrWhiteSpace(page.Search))query=query.Where(a=>a.Name.Contains(page.Search));
@@ -24,7 +24,7 @@ public sealed class BankAccountRepository(CommunityDbContext db) : BaseRepositor
             var inserted=await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "BankAccounts" ("CommunityId","Id","Name","NormalizedName","Currency","CreatedByUserId","CreatedAt")
                 SELECT {account.CommunityId},{account.Id},{account.Name},{account.NormalizedName},{account.Currency},{account.CreatedByUserId},{account.CreatedAt}
-                WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={account.CommunityId} AND "UserId"={account.CreatedByUserId} AND "IsEnabled" AND "IsAdministrator")
+                WHERE comunitapp_can_administer({account.CommunityId}, {account.CreatedByUserId})
                 """,ct);
             if(inserted==0)return new(FinancialWriteStatus.NotFound);
             await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,new(account.Id,account.Name,account.Currency));

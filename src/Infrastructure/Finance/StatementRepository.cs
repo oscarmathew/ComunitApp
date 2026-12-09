@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ComunitApp.Infrastructure.Finance;
 public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<StatementBatch>(db), IStatementRepository
 {
-    private IQueryable<StatementBatch> Authorized(Guid community,Guid user)=>ReadOnlyQuery.Where(b=>b.CommunityId==community&&Context.CommunityMemberships.Any(m=>m.CommunityId==community&&m.UserId==user&&m.IsAdministrator));
+    private IQueryable<StatementBatch> Authorized(Guid community,Guid user)=>ReadOnlyQuery.Where(b=>b.CommunityId==community&&Context.CanAdminister(community, user));
     private IQueryable<BatchDetails> Details(Guid community, Guid user, Guid? id = null, PageQuery? page = null)
     {
         var query = Authorized(community,user);
@@ -23,13 +23,13 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
     {
         if(rows.Count is <1 or >10000||rows.Any(r=>r.CommunityId!=batch.CommunityId||r.BatchId!=batch.Id))throw new ArgumentException("Invalid statement rows.");
         await using var tx=await Context.Database.BeginTransactionAsync(ct);await FinancialPersistence.LockAsync(Context,batch.CommunityId,ct);
-        if(!await Context.BankAccounts.AnyAsync(a=>a.CommunityId==batch.CommunityId&&a.Id==batch.AccountId&&Context.CommunityMemberships.Any(m=>m.CommunityId==batch.CommunityId&&m.UserId==batch.CreatedByUserId&&m.IsAdministrator),ct))return new(FinancialWriteStatus.NotFound);
+        if(!await Context.BankAccounts.AnyAsync(a=>a.CommunityId==batch.CommunityId&&a.Id==batch.AccountId&&Context.CanAdminister(batch.CommunityId, batch.CreatedByUserId),ct))return new(FinancialWriteStatus.NotFound);
         var old=await Authorized(batch.CommunityId,batch.CreatedByUserId).SingleOrDefaultAsync(b=>b.AccountId==batch.AccountId&&b.FileHash==batch.FileHash&&b.MappingHash==batch.MappingHash,ct);
         if(old is not null)return new(FinancialWriteStatus.Existing,new(old.Id,true));
         var inserted=await Context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "StatementBatches" ("CommunityId","AccountId","Id","FileHash","MappingHash","CreatedByUserId","CreatedAt")
             SELECT {batch.CommunityId},{batch.AccountId},{batch.Id},{batch.FileHash},{batch.MappingHash},{batch.CreatedByUserId},{batch.CreatedAt}
-            WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={batch.CommunityId} AND "UserId"={batch.CreatedByUserId} AND "IsEnabled" AND "IsAdministrator")
+            WHERE comunitapp_can_administer({batch.CommunityId}, {batch.CreatedByUserId})
             """,ct);
         if(inserted==0)return new(FinancialWriteStatus.NotFound);
         Context.StatementRows.AddRange(rows);await Context.SaveChangesAsync(ct);await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,new(batch.Id,false));
@@ -109,7 +109,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var written=await Context.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "StatementRows" SET "Status"={row.Status},"ExpenseId"={row.ExpenseId},"Version"={row.Version},"ReviewedByUserId"={user},"ReviewedAt"={at},"ReviewNote"={row.ReviewNote}
             WHERE "CommunityId"={community} AND "Id"={row.Id} AND "Version"={input.Version} AND "Status"='Pending'
-            AND EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={community} AND "UserId"={user} AND "IsEnabled" AND "IsAdministrator")
+            AND comunitapp_can_administer({community}, {user})
             """,ct);
         if(written==0)return new(FinancialWriteStatus.Conflict);
         await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,await ReviewDetailsAsync(row,user,ct));

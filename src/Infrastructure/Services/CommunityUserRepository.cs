@@ -11,12 +11,12 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
     internal static Task<int> LockAsync(CommunityDbContext db, Guid community, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({"community-access:" + community}))", ct);
     private IQueryable<CommunityMembership> All => Context.CommunityMemberships.IgnoreQueryFilters().AsNoTracking();
-    private Task<bool> Allowed(Guid community, Guid actor, CancellationToken ct) => All.AnyAsync(a =>
-        a.CommunityId == community && a.UserId == actor && a.IsEnabled && a.IsAdministrator, ct);
+    private Task<bool> Allowed(Guid community, Guid actor, CancellationToken ct) =>
+        Context.Communities.AnyAsync(c => c.Id == community && Context.CanAdminister(community, actor), ct);
     private IQueryable<CommunityUserDetails> Rows(Guid community, Guid actor, string? search, bool descending, int skip, int take, Guid? person = null)
     {
         var people = ReadOnlyQuery.Where(p => p.CommunityId == community && (!person.HasValue || p.Id == person.Value) &&
-            Context.CommunityMemberships.IgnoreQueryFilters().Any(a => a.CommunityId == community && a.UserId == actor && a.IsEnabled && a.IsAdministrator));
+            Context.CanAdminister(community, actor));
         var query = from p in people
                     from m in Context.CommunityMemberships.IgnoreQueryFilters().Where(m => m.CommunityId == community && m.PersonId == p.Id).DefaultIfEmpty()
                     from u in Context.Users.Where(u => m != null && u.Id == m.UserId).DefaultIfEmpty()
@@ -49,7 +49,7 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
         var changed = await Context.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "CommunityMemberships" SET "IsEnabled"={input.Enabled}, "IsAdministrator"={administrator}, "Version"="Version"+1
             WHERE "CommunityId"={community} AND "UserId"={target.UserId} AND "PersonId"={person} AND "Version"={input.Version}
-            AND EXISTS(SELECT 1 FROM "CommunityMemberships" actor WHERE actor."CommunityId"={community} AND actor."UserId"={actor} AND actor."IsEnabled" AND actor."IsAdministrator")
+            AND comunitapp_can_administer({community}, {actor})
             """, ct);
         if (changed == 0) return WriteStatus.Conflict;
         Context.CommunityAccessAudits.Add(new(community, person, target.UserId, "Membership", target.Version + 1, "AccessChanged", actor, "Administrator", at, input.Reason, input.Enabled, administrator));
@@ -65,7 +65,7 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
         var changed = await Context.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE "CommunityInvitations" SET "RevokedAt"={at}, "Version"="Version"+1
             WHERE "CommunityId"={community} AND "PersonId"={person} AND "Id"={invitation} AND "Version"={input.Version} AND "AcceptedAt" IS NULL AND "RevokedAt" IS NULL
-            AND EXISTS(SELECT 1 FROM "CommunityMemberships" a WHERE a."CommunityId"={community} AND a."UserId"={actor} AND a."IsEnabled" AND a."IsAdministrator")
+            AND comunitapp_can_administer({community}, {actor})
             """, ct);
         if (changed == 0) return WriteStatus.Conflict;
         Context.CommunityAccessAudits.Add(new(community, person, invitation, "Invitation", input.Version + 1, "InvitationRevoked", actor, "Administrator", at, input.Reason));
@@ -73,7 +73,7 @@ public sealed class CommunityUserRepository(CommunityDbContext db) : BaseReposit
     }
     public async Task<IReadOnlyList<CommunityAccessHistory>> HistoryAsync(Guid community, Guid person, Guid actor, PageQuery page, CancellationToken ct) =>
         await Context.CommunityAccessAudits.AsNoTracking().Where(item => item.CommunityId == community && item.PersonId == person &&
-            Context.CommunityMemberships.IgnoreQueryFilters().Any(m => m.CommunityId == community && m.UserId == actor && m.IsEnabled && m.IsAdministrator))
+            Context.CanAdminister(community, actor))
         .OrderByDescending(item => item.At).ThenBy(item => item.Id).Skip(page.Offset).Take(page.Limit)
         .Select(item => new CommunityAccessHistory(item.Action, item.Source, item.Version, item.At, item.Reason, item.Enabled, item.IsAdministrator,
             item.ActorUserId, (from m in Context.CommunityMemberships.IgnoreQueryFilters()

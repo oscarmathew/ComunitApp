@@ -74,7 +74,8 @@ public sealed class CommunityUserRepositoryTests
     {
         await using var fixture = await ContractDatabase.CreateAsync("20261208214042_PrepareCommunityPersonLinks"); await using var db = fixture.Context();
         var community = Guid.NewGuid(); var user = Guid.NewGuid(); var person = Guid.NewGuid(); var invitation = Guid.NewGuid();
-        db.Users.Add(new ApplicationUser { Id = user }); db.Communities.Add(new Community(community, "Legacy", "UTC")); db.People.Add(new Person(community, person, "Explicitly selected person", null)); await db.SaveChangesAsync();
+        db.Users.Add(new ApplicationUser { Id = user }); db.Communities.Add(new Community(community, "Legacy", "UTC")); await db.SaveChangesAsync();
+        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT INTO \"People\" (\"CommunityId\",\"Id\",\"Name\",\"Version\") VALUES ({community},{person},'Explicitly selected person',1)");
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "CommunityMemberships" ("CommunityId","UserId","IsAdministrator") VALUES ({community},{user},true);
             INSERT INTO "CommunityInvitations" ("Id","CommunityId","IssuedByUserId","Email","TokenHash","ExpiresAt") VALUES ({invitation},{community},{user},'legacy@example.test',{new string('A', 64)},{At.AddYears(1)});

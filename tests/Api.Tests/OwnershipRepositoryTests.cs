@@ -218,10 +218,10 @@ public sealed class OwnershipRepositoryTests
         await using var db = fixture.Context();
         db.Users.AddRange(new ApplicationUser { Id = ids.Admin }, new ApplicationUser { Id = ids.Member });
         db.Communities.Add(new Community(ids.Community, "Legacy", "UTC"));
-        db.People.AddRange(new Person(ids.Community, ids.Person, "Legacy admin person", null), new Person(ids.Community, ids.OtherPerson, "Legacy member person", null));
-        db.Properties.Add(new Property(ids.Community, ids.Property, "Legacy property", PropertyKind.Residential));
         await db.SaveChangesAsync();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "People" ("CommunityId","Id","Name","Version") VALUES ({ids.Community},{ids.Person},'Legacy admin person',1),({ids.Community},{ids.OtherPerson},'Legacy member person',1);
+            INSERT INTO "Properties" ("CommunityId","Id","Name","Kind","Version") VALUES ({ids.Community},{ids.Property},'Legacy property','Residential',1);
             INSERT INTO "CommunityMemberships" ("CommunityId","UserId","IsAdministrator") VALUES ({ids.Community},{ids.Admin},true),({ids.Community},{ids.Member},false);
             INSERT INTO "Ownerships" ("CommunityId","Id","PropertyId","PersonId","ValidFrom","CreatedByUserId","CreatedAt","Version")
             VALUES ({ids.Community},{original.Id},{ids.Property},{ids.Person},{Start},{ids.Admin},{Now},1);

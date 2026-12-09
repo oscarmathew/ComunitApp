@@ -19,20 +19,17 @@ public sealed class CommunityRepository(CommunityDbContext db) : BaseRepository<
         return await ordered.ThenBy(item => item.Id)
             .Skip(page.Offset).Take(page.Limit)
             .Select(item => new CommunitySummary(item.Id, item.Name, item.TimeZoneId,
-                Context.CommunityMemberships.Any(member => member.CommunityId == item.Id &&
-                    member.UserId == userId && member.IsAdministrator), item.Version)).ToListAsync(cancellationToken);
+                Context.CanAdminister(item.Id, userId), item.Version)).ToListAsync(cancellationToken);
     }
 
     public Task<CommunityDetails?> GetAsync(Guid communityId, Guid userId, bool global, CancellationToken cancellationToken) =>
         ReadOnlyQuery.Where(item => item.Id == communityId &&
             (global || Context.CommunityMemberships.Any(member => member.CommunityId == item.Id && member.UserId == userId)))
         .Select(item => new CommunityDetails(item.Id, item.Name, item.TimeZoneId, item.Version,
-            Context.CommunityMemberships.Any(member => member.CommunityId == item.Id &&
-                member.UserId == userId && member.IsAdministrator))).SingleOrDefaultAsync(cancellationToken);
+            Context.CanAdminister(item.Id, userId))).SingleOrDefaultAsync(cancellationToken);
 
     public Task<bool> IsAdministratorAsync(Guid communityId, Guid userId, CancellationToken cancellationToken) =>
-        Context.CommunityMemberships.AnyAsync(item => item.CommunityId == communityId &&
-            item.UserId == userId && item.IsAdministrator, cancellationToken);
+        Context.Communities.AnyAsync(_ => Context.CanAdminister(communityId, userId), cancellationToken);
 
     public Task AddAsync(Community community, CancellationToken cancellationToken) => SaveNewAsync(community, cancellationToken);
 
@@ -41,8 +38,7 @@ public sealed class CommunityRepository(CommunityDbContext db) : BaseRepository<
     {
         var validated = new Community(communityId, input.Name, input.TimeZoneId);
         if (input.Version < 1) throw new DomainRuleException("version.invalid");
-        var authorized = Context.Communities.Where(item => item.Id == communityId && Context.CommunityMemberships.Any(
-            member => member.CommunityId == item.Id && member.UserId == userId && member.IsAdministrator));
+        var authorized = Context.Communities.Where(item => item.Id == communityId && Context.CanAdminister(item.Id, userId));
         var changed = await authorized.Where(item => item.Version == input.Version)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.Name, validated.Name)
                 .SetProperty(item => item.TimeZoneId, validated.TimeZoneId)

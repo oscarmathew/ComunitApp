@@ -12,7 +12,7 @@ public sealed class PropertyCoefficientRepository(CommunityDbContext db)
     public async Task<PropertyCoefficientSnapshot?> GetAsAdministratorAsync(Guid communityId, Guid propertyId, Guid userId, CancellationToken cancellationToken)
     {
         var state = await Context.Properties.AsNoTracking().Where(property => property.CommunityId == communityId && property.Id == propertyId &&
-            Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator))
+            Context.CanAdminister(communityId, userId))
             .Select(property => new { Latest = ReadOnlyQuery.Where(item => item.CommunityId == communityId && item.PropertyId == propertyId)
                 .OrderByDescending(item => item.Version).FirstOrDefault() }).SingleOrDefaultAsync(cancellationToken);
         return state is null ? null : state.Latest is null ? new(0, null, null, null) :
@@ -22,8 +22,7 @@ public sealed class PropertyCoefficientRepository(CommunityDbContext db)
         PageQuery page, CancellationToken cancellationToken)
     {
         var rows = await (from item in ReadOnlyQuery
-            where item.CommunityId == communityId && item.PropertyId == propertyId && Context.CommunityMemberships.Any(member =>
-                member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator)
+            where item.CommunityId == communityId && item.PropertyId == propertyId && Context.CanAdminister(communityId, userId)
             join policy in Context.CoefficientPolicyRevisions on new { item.CommunityId, Id = item.PolicyRevisionId } equals new { policy.CommunityId, policy.Id }
             join actor in Context.Users on item.ChangedByUserId equals actor.Id
             orderby item.Version descending
@@ -41,7 +40,7 @@ public sealed class PropertyCoefficientRepository(CommunityDbContext db)
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
         await Context.Database.ExecuteSqlInterpolatedAsync($"""
             SELECT 1 FROM "Communities" WHERE "Id" = {revision.CommunityId}
-            AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+            AND comunitapp_can_administer({revision.CommunityId}, {userId})
             FOR UPDATE
             """, cancellationToken);
         try
@@ -49,7 +48,7 @@ public sealed class PropertyCoefficientRepository(CommunityDbContext db)
             var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "PropertyCoefficientRevisions" ("CommunityId", "PropertyId", "Id", "PolicyRevisionId", "Version", "Value", "Reason", "ChangedByUserId", "EffectiveFrom")
                 SELECT {revision.CommunityId}, {revision.PropertyId}, {revision.Id}, {revision.PolicyRevisionId}, {revision.Version}, {revision.Value}, {revision.Reason}, {userId}, {revision.EffectiveFrom}
-                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+                WHERE comunitapp_can_administer({revision.CommunityId}, {userId})
                 AND EXISTS (SELECT 1 FROM "Properties" WHERE "CommunityId" = {revision.CommunityId} AND "Id" = {revision.PropertyId})
                 AND {revision.PolicyRevisionId} = (SELECT "Id" FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId} ORDER BY "Version" DESC LIMIT 1)
                 AND EXISTS (SELECT 1 FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "Id" = {revision.PolicyRevisionId}

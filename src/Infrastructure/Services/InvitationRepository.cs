@@ -19,7 +19,7 @@ public sealed class InvitationRepository(CommunityDbContext db) : BaseRepository
 {
     private IQueryable<CommunityInvitation> Eligible(string hash, DateTimeOffset now) =>
         Context.CommunityInvitations.Where(item => item.TokenHash == hash && item.PersonId != null && item.RevokedAt == null && item.AcceptedAt == null &&
-            item.ExpiresAt > now && Context.CommunityMemberships.Any(member => member.CommunityId == item.CommunityId && member.UserId == item.IssuedByUserId && member.IsEnabled && member.IsAdministrator) &&
+            item.ExpiresAt > now && Context.CanAdminister(item.CommunityId, item.IssuedByUserId) &&
             Context.People.Any(p => p.CommunityId == item.CommunityId && p.Id == item.PersonId) &&
             !Context.CommunityMemberships.IgnoreQueryFilters().Any(m => m.CommunityId == item.CommunityId && m.PersonId == item.PersonId));
 
@@ -27,7 +27,7 @@ public sealed class InvitationRepository(CommunityDbContext db) : BaseRepository
     {
         await using var tx = await Context.Database.BeginTransactionAsync(cancellationToken);
         await CommunityUserRepository.LockAsync(Context, invitation.CommunityId, cancellationToken);
-        if (!await Context.CommunityMemberships.AnyAsync(m => m.CommunityId == invitation.CommunityId && m.UserId == invitation.IssuedByUserId && m.IsAdministrator, cancellationToken) ||
+        if (!await Context.Communities.AnyAsync(_ => Context.CanAdminister(invitation.CommunityId, invitation.IssuedByUserId), cancellationToken) ||
             !await Context.People.AnyAsync(p => p.CommunityId == invitation.CommunityId && p.Id == invitation.PersonId, cancellationToken) ||
             await Context.CommunityMemberships.IgnoreQueryFilters().AnyAsync(m => m.CommunityId == invitation.CommunityId && m.PersonId == invitation.PersonId, cancellationToken)) return false;
         var old = await Context.CommunityInvitations.AsNoTracking().Where(i => i.CommunityId == invitation.CommunityId && i.PersonId == invitation.PersonId && i.AcceptedAt == null && i.RevokedAt == null).ToListAsync(cancellationToken);
@@ -39,7 +39,7 @@ public sealed class InvitationRepository(CommunityDbContext db) : BaseRepository
         var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "CommunityInvitations" ("Id", "CommunityId", "IssuedByUserId", "PersonId", "Email", "TokenHash", "ExpiresAt", "AcceptedAt", "RevokedAt", "Version")
             SELECT {invitation.Id}, {invitation.CommunityId}, {invitation.IssuedByUserId}, {invitation.PersonId}, {invitation.Email}, {invitation.TokenHash}, {invitation.ExpiresAt}, NULL, NULL, 1
-            WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={invitation.CommunityId} AND "UserId"={invitation.IssuedByUserId} AND "IsEnabled" AND "IsAdministrator")
+            WHERE comunitapp_can_administer({invitation.CommunityId}, {invitation.IssuedByUserId})
             AND EXISTS(SELECT 1 FROM "People" WHERE "CommunityId"={invitation.CommunityId} AND "Id"={invitation.PersonId})
             AND NOT EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={invitation.CommunityId} AND "PersonId"={invitation.PersonId})
             """, cancellationToken);

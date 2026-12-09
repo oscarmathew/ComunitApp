@@ -9,8 +9,7 @@ namespace ComunitApp.Infrastructure.Finance;
 
 public sealed class ExpenseReportReader(CommunityDbContext db) : BaseRepository<Expense>(db), IExpenseReportReader
 {
-    private Task<bool> CanReadAsync(Guid community, Guid user, CancellationToken ct) => Context.CommunityMemberships.AnyAsync(
-        m => m.CommunityId == community && m.UserId == user && m.IsAdministrator, ct);
+    private Task<bool> CanReadAsync(Guid community, Guid user, CancellationToken ct) => Context.Communities.AnyAsync(_ => Context.CanAdminister(community, user), ct);
     private IQueryable<Expense> Filter(Guid community, Guid user, ExpenseReportQuery query)
     {
         var rows = FinancialPersistence.Expenses(Context, community, user);

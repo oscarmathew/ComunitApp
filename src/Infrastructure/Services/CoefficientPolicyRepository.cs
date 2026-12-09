@@ -11,9 +11,9 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
 {
     public async Task<CoefficientPolicyState?> GetAsAdministratorAsync(Guid communityId, Guid userId, CancellationToken cancellationToken)
     {
-        var state = await Context.CommunityMemberships.AsNoTracking()
-            .Where(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator)
-            .Select(member => new { Latest = Context.CoefficientPolicyRevisions.Where(item => item.CommunityId == communityId)
+        var state = await Context.Communities.AsNoTracking()
+            .Where(community => community.Id == communityId && Context.CanAdminister(communityId, userId))
+            .Select(community => new { Latest = Context.CoefficientPolicyRevisions.Where(item => item.CommunityId == communityId)
                 .OrderByDescending(item => item.Version).FirstOrDefault() }).SingleOrDefaultAsync(cancellationToken);
         if (state is null) return null;
         return state.Latest is null ? new(nameof(CoefficientModel.Percentage), 0, null, null)
@@ -23,8 +23,7 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
     public async Task<IReadOnlyList<CoefficientPolicyRevisionDetails>> HistoryAsAdministratorAsync(Guid communityId, Guid userId,
         PageQuery page, CancellationToken cancellationToken) =>
         await (from item in ReadOnlyQuery
-            where item.CommunityId == communityId && Context.CommunityMemberships.Any(member => member.CommunityId == communityId &&
-                member.UserId == userId && member.IsAdministrator)
+            where item.CommunityId == communityId && Context.CanAdminister(communityId, userId)
             join actor in Context.Users on item.ChangedByUserId equals actor.Id
             orderby item.Version descending
             select new { Revision = item, Actor = actor })
@@ -40,7 +39,7 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
         await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
         await Context.Database.ExecuteSqlInterpolatedAsync($"""
             SELECT 1 FROM "Communities" WHERE "Id" = {revision.CommunityId}
-            AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+            AND comunitapp_can_administer({revision.CommunityId}, {userId})
             FOR UPDATE
             """, cancellationToken);
         try
@@ -48,7 +47,7 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
             var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "CoefficientPolicyRevisions" ("CommunityId", "Id", "Version", "Model", "Reason", "ChangedByUserId", "EffectiveFrom")
                 SELECT {revision.CommunityId}, {revision.Id}, {revision.Version}, {revision.Model.ToString()}, {revision.Reason}, {userId}, {revision.EffectiveFrom}
-                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+                WHERE comunitapp_can_administer({revision.CommunityId}, {userId})
                 AND COALESCE((SELECT MAX("Version") FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId}), 0) = {expectedVersion}
                 AND NOT EXISTS (SELECT 1 FROM "CoefficientPolicyRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "EffectiveFrom" > {revision.EffectiveFrom})
                 """, cancellationToken);
@@ -57,7 +56,6 @@ public sealed class CoefficientPolicyRepository(CommunityDbContext db)
         catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation &&
             exception.ConstraintName == "IX_CoefficientPolicyRevisions_CommunityId_Version")
         { return WriteStatus.Conflict; }
-        return await Context.CommunityMemberships.AnyAsync(member => member.CommunityId == revision.CommunityId &&
-            member.UserId == userId && member.IsAdministrator, cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
+        return await Context.Communities.AnyAsync(_ => Context.CanAdminister(revision.CommunityId, userId), cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
     }
 }

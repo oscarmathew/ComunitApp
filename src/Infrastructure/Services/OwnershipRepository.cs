@@ -12,8 +12,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
 {
     private IQueryable<Ownership> Authorized(Guid communityId, Guid propertyId, Guid userId) =>
         Context.Ownerships.AsNoTracking().Where(item => item.CommunityId == communityId && item.PropertyId == propertyId &&
-            Context.CommunityMemberships.Any(member => member.CommunityId == communityId &&
-                member.UserId == userId && member.IsAdministrator));
+            Context.CanAdminister(communityId, userId));
 
     private IQueryable<OwnershipDetails> Details(IQueryable<Ownership> query) =>
         from item in query
@@ -50,7 +49,10 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
         Details(Authorized(communityId, propertyId, userId).Where(item => item.Id == ownershipId))
             .SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<WriteStatus> AddAsAdministratorAsync(Ownership ownership, Guid userId, CancellationToken cancellationToken)
+    public Task<WriteStatus> AddAsAdministratorAsync(Ownership ownership, Guid userId, CancellationToken cancellationToken) =>
+        InsertAsync(ownership, userId, cancellationToken);
+
+    private async Task<WriteStatus> InsertAsync(Ownership ownership, Guid userId, CancellationToken cancellationToken)
     {
         if (ownership.IsSuperseded) throw new DomainRuleException("ownership.superseded");
         if (ownership.CreatedByUserId != userId) throw new ArgumentException("Ownership actor must match the administrator.");
@@ -61,10 +63,9 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
                 SELECT {ownership.CommunityId}, {ownership.Id}, {ownership.PropertyId}, {ownership.PersonId},
                     {ownership.ValidFrom}, {ownership.ValidTo}, {ownership.Version}, {userId}, {ownership.CreatedAt},
                     {ownership.EndedByUserId}, {ownership.EndedAt}
-                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {ownership.CommunityId}
-                    AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
-                AND EXISTS (SELECT 1 FROM "Properties" WHERE "CommunityId" = {ownership.CommunityId} AND "Id" = {ownership.PropertyId})
-                AND EXISTS (SELECT 1 FROM "People" WHERE "CommunityId" = {ownership.CommunityId} AND "Id" = {ownership.PersonId})
+                WHERE comunitapp_can_administer({ownership.CommunityId}, {userId})
+                AND EXISTS (SELECT 1 FROM "Properties" WHERE "CommunityId" = {ownership.CommunityId} AND "Id" = {ownership.PropertyId} AND NOT "IsArchived")
+                AND EXISTS (SELECT 1 FROM "People" WHERE "CommunityId" = {ownership.CommunityId} AND "Id" = {ownership.PersonId} AND NOT "IsArchived")
                 """, cancellationToken);
             return changed == 0 ? WriteStatus.NotFound : WriteStatus.Updated;
         }
@@ -102,7 +103,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
                 .SetProperty(item => item.IsSuperseded, true)
                 .SetProperty(item => item.Version, item => item.Version + 1), cancellationToken);
         if (changed == 0) return await original.AnyAsync(cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
-        var status = await AddAsAdministratorAsync(replacement, userId, cancellationToken);
+        var status = await InsertAsync(replacement, userId, cancellationToken);
         if (status != WriteStatus.Updated) return status;
         var originalDetails = await GetAsAdministratorAsync(replacement.CommunityId, replacement.PropertyId, originalOwnershipId, userId, cancellationToken);
         var replacementDetails = await GetAsAdministratorAsync(replacement.CommunityId, replacement.PropertyId, replacement.Id, userId, cancellationToken);
@@ -116,8 +117,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
             SELECT {audit.CommunityId}, {audit.Id}, {audit.PropertyId}, {audit.OriginalOwnershipId}, {audit.ReplacementOwnershipId},
                 {audit.OriginalVersion}, {audit.Reason}, {audit.CorrectedByUserId}, {audit.CorrectedAt},
                 {audit.OriginalPersonName}, {audit.ReplacementPersonName}, {audit.ReplacementValidTo}
-            WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {audit.CommunityId}
-                AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+            WHERE comunitapp_can_administer({audit.CommunityId}, {userId})
             """, cancellationToken);
         if (inserted == 0) return WriteStatus.NotFound;
         await transaction.CommitAsync(cancellationToken);
@@ -129,7 +129,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
     {
         var query = from correction in Context.OwnershipCorrections.AsNoTracking()
             where correction.CommunityId == communityId && correction.PropertyId == propertyId &&
-                Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator)
+                Context.CanAdminister(communityId, userId)
             join original in Context.Ownerships on new { correction.CommunityId, Id = correction.OriginalOwnershipId } equals new { original.CommunityId, original.Id }
             join replacement in Context.Ownerships on new { correction.CommunityId, Id = correction.ReplacementOwnershipId } equals new { replacement.CommunityId, replacement.Id }
             join actor in Context.Users on correction.CorrectedByUserId equals actor.Id
@@ -147,7 +147,7 @@ public sealed class OwnershipRepository(CommunityDbContext db) : BaseRepository<
     {
         var query = from ownership in Context.Ownerships.AsNoTracking()
             where ownership.CommunityId == communityId && ownership.PersonId == personId &&
-                Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator)
+                Context.CanAdminister(communityId, userId)
             join property in Context.Properties on new { ownership.CommunityId, Id = ownership.PropertyId } equals new { property.CommunityId, property.Id }
             select new { Ownership = ownership, Property = property };
         if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(row => row.Property.Name.Contains(page.Search));

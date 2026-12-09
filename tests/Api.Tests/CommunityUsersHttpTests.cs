@@ -64,8 +64,8 @@ public sealed class CommunityUsersHttpTests
         (await Post(client, targetPath, new { version = 3, enabled = false, reason = "Keep other community access" }, HttpMethod.Put)).EnsureSuccessStatusCode();
         Assert.Equal(other, Assert.Single((await invited.GetFromJsonAsync<JsonElement[]>("/api/session/communities"))!).GetProperty("id").GetGuid());
         using var globalClient = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await Login(globalClient, "global@example.test", password);
-        Assert.Equal(HttpStatusCode.NotFound, (await globalClient.GetAsync(root + "/users")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await Post(globalClient, targetPath, new { version = 4, enabled = true, reason = "Denied global-only" }, HttpMethod.Put)).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await globalClient.GetAsync(root + "/users")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post(globalClient, targetPath, new { version = 4, enabled = true, reason = "Global administrators administer every community" }, HttpMethod.Put)).StatusCode);
         Assert.True((await globalClient.GetFromJsonAsync<JsonElement>("/api/session/capabilities")).GetProperty("canCreateCommunity").GetBoolean());
         await using var verify = factory.Services.CreateAsyncScope(); var final = verify.ServiceProvider.GetRequiredService<CommunityDbContext>();
         Assert.Equal(4, await final.Users.CountAsync()); Assert.Equal(target, (await final.CommunityMemberships.IgnoreQueryFilters().SingleAsync(m => m.CommunityId == community && m.UserId == accepted.GetProperty("userId").GetGuid())).PersonId);

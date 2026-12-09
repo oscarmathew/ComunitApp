@@ -63,6 +63,7 @@ public sealed class StatementProfileRepositoryTests
         Assert.Single(writes, write => write.Status == FinancialWriteStatus.Written);
         Assert.Single(writes, write => write.Status == FinancialWriteStatus.Existing);
         await Assert.ThrowsAsync<PostgresException>(() => db.GetService<IMigrator>().MigrateAsync("20261208094415_IndexStatementSimilarity"));
+        await db.GetService<IMigrator>().MigrateAsync();
         Assert.Equal(3, await db.StatementImportProfiles.CountAsync());
         // Authorization must also hold for a retry after the caller loses administration.
         await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE \"CommunityMemberships\" SET \"IsAdministrator\"=false WHERE \"CommunityId\"={community} AND \"UserId\"={admin}");

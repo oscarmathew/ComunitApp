@@ -7,9 +7,9 @@ namespace ComunitApp.Infrastructure.Services;
 public sealed class BoardRepository(CommunityDbContext db) : BaseRepository<BoardRevision>(db), IBoardRepository
 {
     private IQueryable<BoardRevision> Allowed(Guid community, Guid actor) => ReadOnlyQuery.Where(x => x.CommunityId == community &&
-        Context.CommunityMemberships.Any(m => m.CommunityId == community && m.UserId == actor && m.IsAdministrator));
+        Context.CanAdminister(community, actor));
     private Task<string?> Zone(Guid community, Guid actor, CancellationToken ct) => Context.Communities.Where(c => c.Id == community &&
-        Context.CommunityMemberships.Any(m => m.CommunityId == community && m.UserId == actor && m.IsAdministrator)).Select(c => c.TimeZoneId).SingleOrDefaultAsync(ct);
+        Context.CanAdminister(community, actor)).Select(c => c.TimeZoneId).SingleOrDefaultAsync(ct);
     private async Task<BoardDetails> Details(BoardRevision revision, CancellationToken ct)
     {
         var seats = await (from seat in Context.BoardSeats.AsNoTracking()
@@ -48,7 +48,7 @@ public sealed class BoardRepository(CommunityDbContext db) : BaseRepository<Boar
         var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "BoardRevisions" ("CommunityId","Id","Version","Confirmed","EffectiveOn","ActorUserId","At","Reason")
             SELECT {revision.CommunityId},{revision.Id},{revision.Version},{revision.Confirmed},{revision.EffectiveOn},{revision.ActorUserId},{revision.At},{revision.Reason}
-            WHERE EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={revision.CommunityId} AND "UserId"={revision.ActorUserId} AND "IsEnabled" AND "IsAdministrator")
+            WHERE comunitapp_can_administer({revision.CommunityId}, {revision.ActorUserId})
             """, ct);
         if (inserted == 0) return WriteStatus.NotFound;
         Context.BoardSeats.AddRange(revision.Seats); await Context.SaveChangesAsync(ct); await tx.CommitAsync(ct);

@@ -334,6 +334,60 @@ namespace ComunitApp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Communities.ArchiveAudit", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("TargetId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TargetKind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("CommunityId", "TargetKind", "TargetId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("ArchiveAudits", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ArchiveAudits_Action", "\"Action\" IN ('Archived','Restored')");
+
+                            t.HasCheckConstraint("CK_ArchiveAudits_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+
+                            t.HasCheckConstraint("CK_ArchiveAudits_Target", "\"TargetKind\" IN ('Property','Person')");
+
+                            t.HasCheckConstraint("CK_ArchiveAudits_Version", "\"Version\" > 0");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Communities.Community", b =>
                 {
                     b.Property<Guid>("Id")
@@ -530,6 +584,11 @@ namespace ComunitApp.Infrastructure.Migrations
 
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
+
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Kind")
                         .IsRequired()
@@ -940,6 +999,11 @@ namespace ComunitApp.Infrastructure.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");
 
+                    b.Property<bool>("IsArchived")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1269,6 +1333,21 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasOne("ComunitApp.Domain.Communities.Property", null)
                         .WithMany()
                         .HasForeignKey("CommunityId", "PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Communities.ArchiveAudit", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

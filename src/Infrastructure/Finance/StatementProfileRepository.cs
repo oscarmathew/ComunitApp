@@ -19,8 +19,7 @@ public sealed class StatementProfileRepository(CommunityDbContext db)
     : BaseRepository<StatementImportProfile>(db), IStatementProfileRepository
 {
     private IQueryable<StatementImportProfile> Authorized(Guid community, Guid user) => ReadOnlyQuery.Where(p =>
-        p.CommunityId == community && Context.CommunityMemberships.Any(m =>
-            m.CommunityId == community && m.UserId == user && m.IsAdministrator));
+        p.CommunityId == community && Context.CanAdminister(community, user));
 
     public async Task<IReadOnlyList<StatementProfileSummary>> ListAsync(Guid community, Guid account, Guid user, PageQuery page, CancellationToken ct)
     {
@@ -41,7 +40,7 @@ public sealed class StatementProfileRepository(CommunityDbContext db)
         await FinancialPersistence.LockAsync(Context, profile.CommunityId, ct);
         // Re-read authorization inside the write transaction, including idempotent retries.
         var allowed = await Context.BankAccounts.AnyAsync(a => a.CommunityId == profile.CommunityId && a.Id == profile.AccountId &&
-            Context.CommunityMemberships.Any(m => m.CommunityId == profile.CommunityId && m.UserId == profile.CreatedByUserId && m.IsAdministrator), ct);
+            Context.CanAdminister(profile.CommunityId, profile.CreatedByUserId), ct);
         if (!allowed) return new(FinancialWriteStatus.NotFound);
         var old = await Authorized(profile.CommunityId, profile.CreatedByUserId).SingleOrDefaultAsync(p => p.Id == profile.Id, ct);
         if (old is not null)
@@ -54,7 +53,7 @@ public sealed class StatementProfileRepository(CommunityDbContext db)
                 INSERT INTO "StatementImportProfiles" ("CommunityId", "AccountId", "Id", "Name", "NormalizedName", "Layout", "FormatVersion", "Currency", "CreatedByUserId", "CreatedAt")
                 SELECT {profile.CommunityId}, {profile.AccountId}, {profile.Id}, {profile.Name}, {profile.NormalizedName}, CAST({json} AS jsonb), {profile.FormatVersion}, {profile.Currency}, {profile.CreatedByUserId}, {profile.CreatedAt}
                 WHERE EXISTS(SELECT 1 FROM "BankAccounts" a WHERE a."CommunityId"={profile.CommunityId} AND a."Id"={profile.AccountId})
-                AND EXISTS(SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={profile.CommunityId} AND "UserId"={profile.CreatedByUserId} AND "IsEnabled" AND "IsAdministrator")
+                AND comunitapp_can_administer({profile.CommunityId}, {profile.CreatedByUserId})
                 """, ct);
             if (inserted == 0) return new(FinancialWriteStatus.NotFound);
             await tx.CommitAsync(ct);

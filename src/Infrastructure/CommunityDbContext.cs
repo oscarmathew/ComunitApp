@@ -24,6 +24,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
     public DbSet<Community> Communities => Set<Community>();
     public DbSet<CommunityAccessAudit> CommunityAccessAudits => Set<CommunityAccessAudit>();
+    public DbSet<ArchiveAudit> ArchiveAudits => Set<ArchiveAudit>();
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
 
     public DbSet<CommunityInvitation> CommunityInvitations => Set<CommunityInvitation>();
@@ -45,6 +46,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<ExpenseCategoryRevision> ExpenseCategoryRevisions => Set<ExpenseCategoryRevision>();
 
     public DbSet<Property> Properties => Set<Property>();
+
+    public bool CanAdminister(Guid communityId, Guid userId) => throw new InvalidOperationException("Database-only function.");
 
     private void AdvanceVersions()
     {
@@ -72,6 +75,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     {
         base.OnModelCreating(builder);
         builder.HasPostgresExtension("btree_gist");
+        builder.HasDbFunction(typeof(CommunityDbContext).GetMethod(nameof(CanAdminister))!).HasName("comunitapp_can_administer");
         builder.Entity<StatementImportProfile>(p =>
         {
             p.HasKey(x => new { x.CommunityId, x.Id });
@@ -236,6 +240,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             person.HasKey(item => new { item.CommunityId, item.Id });
             person.Property(item => item.Name).HasMaxLength(200);
             person.Property(item => item.Email).HasMaxLength(256);
+            person.Property(item => item.IsArchived).HasDefaultValue(false);
             person.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
             person.HasIndex(item => new { item.CommunityId, item.Name, item.Id });
             person.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId)
@@ -247,6 +252,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             property.HasKey(item => new { item.CommunityId, item.Id });
             property.Property(item => item.Name).HasMaxLength(100);
             property.Property(item => item.Kind).HasConversion<string>().HasMaxLength(20);
+            property.Property(item => item.IsArchived).HasDefaultValue(false);
             property.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
             property.HasIndex(item => new { item.CommunityId, item.Name, item.Id });
             property.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId)
@@ -287,6 +293,24 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             seat.ToTable("BoardSeats", table => {
                 table.HasCheckConstraint("CK_BoardSeats_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
                 table.HasCheckConstraint("CK_BoardSeats_President", "\"IsPresident\" = (\"RoleId\" = 'b0a00000-0000-4000-8000-000000000001'::uuid)");
+            });
+        });
+
+        builder.Entity<ArchiveAudit>(audit =>
+        {
+            audit.HasKey(item => new { item.CommunityId, item.Id });
+            audit.Property(item => item.TargetKind).HasMaxLength(20);
+            audit.Property(item => item.Action).HasMaxLength(20);
+            audit.Property(item => item.Reason).HasMaxLength(1000);
+            audit.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            audit.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+            audit.HasIndex(item => new { item.CommunityId, item.TargetKind, item.TargetId, item.Version }).IsUnique();
+            audit.ToTable("ArchiveAudits", table =>
+            {
+                table.HasCheckConstraint("CK_ArchiveAudits_Version", "\"Version\" > 0");
+                table.HasCheckConstraint("CK_ArchiveAudits_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+                table.HasCheckConstraint("CK_ArchiveAudits_Target", "\"TargetKind\" IN ('Property','Person')");
+                table.HasCheckConstraint("CK_ArchiveAudits_Action", "\"Action\" IN ('Archived','Restored')");
             });
         });
 

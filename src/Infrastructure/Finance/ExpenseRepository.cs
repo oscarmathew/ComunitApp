@@ -10,11 +10,11 @@ internal static class FinancialPersistence
     public static Task<int> LockAsync(CommunityDbContext db, Guid community, CancellationToken ct) =>
         db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtext({community.ToString()}))", ct);
     public static IQueryable<Expense> Expenses(CommunityDbContext db, Guid community, Guid user) => db.Expenses.AsNoTracking().Where(e => e.CommunityId == community &&
-        db.CommunityMemberships.Any(m => m.CommunityId == community && m.UserId == user && m.IsAdministrator));
+        db.CanAdminister(community, user));
     public static Task<int> InsertExpenseAsync(CommunityDbContext db, Expense e, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
         INSERT INTO "Expenses" ("CommunityId", "Id", "CategoryId", "Date", "Description", "Amount", "Currency", "Origin", "CreatedByUserId", "CreatedAt")
         SELECT {e.CommunityId}, {e.Id}, {e.CategoryId}, {e.Date}, {e.Description}, {e.Amount}, {e.Currency}, {e.Origin}, {e.CreatedByUserId}, {e.CreatedAt}
-        WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId"={e.CommunityId} AND "UserId"={e.CreatedByUserId} AND "IsEnabled" AND "IsAdministrator")
+        WHERE comunitapp_can_administer({e.CommunityId}, {e.CreatedByUserId})
         AND EXISTS (SELECT 1 FROM "ExpenseCategories" WHERE "CommunityId"={e.CommunityId} AND "Id"={e.CategoryId})
         ON CONFLICT ("CommunityId", "Id") DO NOTHING
         """, ct);

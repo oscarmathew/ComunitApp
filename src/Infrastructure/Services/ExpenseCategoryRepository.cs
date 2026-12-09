@@ -8,7 +8,7 @@ namespace ComunitApp.Infrastructure.Services;
 public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepository<ExpenseCategory>(db), IExpenseCategoryRepository
 {
     private IQueryable<ExpenseCategory> Authorized(Guid communityId, Guid userId) => ReadOnlyQuery.Where(category => category.CommunityId == communityId &&
-        Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator));
+        Context.CanAdminister(communityId, userId));
     public async Task<IReadOnlyList<ExpenseCategoryDetails>> ListAsAdministratorAsync(Guid communityId, Guid userId, PageQuery page, CancellationToken cancellationToken)
     {
         var query = Authorized(communityId, userId);
@@ -22,7 +22,7 @@ public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepos
     public async Task<IReadOnlyList<ExpenseCategoryHistory>> HistoryAsAdministratorAsync(Guid communityId, Guid categoryId, Guid userId, PageQuery page, CancellationToken cancellationToken) =>
         await (from revision in Context.ExpenseCategoryRevisions.AsNoTracking()
             where revision.CommunityId == communityId && revision.CategoryId == categoryId &&
-                Context.CommunityMemberships.Any(member => member.CommunityId == communityId && member.UserId == userId && member.IsAdministrator)
+                Context.CanAdminister(communityId, userId)
             join actor in Context.Users on revision.ChangedByUserId equals actor.Id
             orderby revision.Version descending
             select new { Revision = revision, Actor = actor.UserName })
@@ -38,7 +38,7 @@ public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepos
             var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO "ExpenseCategories" ("CommunityId", "Id", "Name", "NormalizedName", "Description", "Version")
                 SELECT {category.CommunityId}, {category.Id}, {category.Name}, {category.NormalizedName}, {category.Description}, 1
-                WHERE EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {category.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+                WHERE comunitapp_can_administer({category.CommunityId}, {userId})
                 """, cancellationToken);
             if (inserted == 0) return ExpenseCategoryWriteStatus.NotFound;
             await InsertRevisionAsync(revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated;
@@ -56,7 +56,7 @@ public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepos
             var updated = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                 UPDATE "ExpenseCategories" SET "Name" = {revision.Name}, "NormalizedName" = {nameKey}, "Description" = {revision.Description}, "Version" = {revision.Version}
                 WHERE "CommunityId" = {revision.CommunityId} AND "Id" = {revision.CategoryId} AND "Version" = {expectedVersion}
-                AND EXISTS (SELECT 1 FROM "CommunityMemberships" WHERE "CommunityId" = {revision.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+                AND comunitapp_can_administer({revision.CommunityId}, {userId})
                 AND NOT EXISTS (SELECT 1 FROM "ExpenseCategoryRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "CategoryId" = {revision.CategoryId} AND "ChangedAt" > {revision.ChangedAt})
                 """, cancellationToken);
             if (updated > 0) { await InsertRevisionAsync(revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated; }
