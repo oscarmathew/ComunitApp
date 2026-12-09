@@ -18,6 +18,12 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`Revisa el nom i la seva longitud.`;
     }
     if (codes.includes('property.kind.invalid')) return $localize`El tipus de finca no és vàlid.`;
+    if (codes.includes('property.archive.inUse'))
+      return $localize`No es pot arxivar una finca amb titularitats vigents.`;
+    if (codes.includes('person.archive.inUse'))
+      return $localize`No es pot arxivar una persona amb titularitats vigents o accés actiu.`;
+    if (codes.includes('archive.reason.invalid'))
+      return $localize`Indica un motiu de com a màxim 1000 caràcters.`;
   }
   return fallback;
 }

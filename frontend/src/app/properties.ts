@@ -18,6 +18,7 @@ interface PropertyDetails {
   name: string;
   kind: string;
   version: number;
+  isArchived?: boolean;
 }
 
 @Component({
@@ -59,6 +60,13 @@ export class Properties {
   protected appliedSearch = '';
   private editingVersion = 1;
   protected readonly editingId = signal<string | null>(null);
+  protected readonly editingArchived = signal(false);
+  protected readonly includeArchived = signal(false);
+  protected readonly archiveReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(1000)],
+  });
+  protected readonly archivedLabel = $localize`Arxivada`;
   protected readonly residentialLabel = $localize`Habitatge`;
   protected readonly commercialLabel = $localize`Local`;
   protected readonly editLabel = $localize`Edita la finca`;
@@ -164,7 +172,9 @@ export class Properties {
           this.table.preferences.tablePageSize() +
           this.table.query() +
           '&search=' +
-          encodeURIComponent(this.appliedSearch),
+          encodeURIComponent(this.appliedSearch) +
+          '&includeArchived=' +
+          this.includeArchived(),
       );
       if (
         requestVersion === this.requestVersion &&
@@ -249,10 +259,17 @@ export class Properties {
     this.history?.detail('create');
   }
 
+  protected toggleIncludeArchived(value: boolean): void {
+    this.includeArchived.set(value);
+    this.page.set(1);
+    this.reload();
+  }
+
   protected edit(property: PropertyDetails): void {
     this.reset();
     this.editorOpen.set(true);
     this.editingId.set(property.id);
+    this.editingArchived.set(property.isArchived ?? false);
     this.history?.detail('edit', property.id);
     this.editingVersion = property.version;
     this.form.setValue({ name: property.name, kind: property.kind });
@@ -264,7 +281,33 @@ export class Properties {
     this.detailProperty.set(null);
     this.editorOpen.set(false);
     this.editingId.set(null);
+    this.editingArchived.set(false);
+    this.archiveReason.reset('');
     this.form.reset({ name: '', kind: 'Residential' });
+  }
+
+  protected async setArchived(archived: boolean): Promise<void> {
+    const id = this.editingId();
+    if (this.busy() || !id || !this.canEdit() || this.archiveReason.invalid) return;
+    this.busy.set(true);
+    this.message.set('');
+    const communityId = this.communityId();
+    try {
+      await this.session.post(
+        `/api/communities/${communityId}/properties/${id}/${archived ? 'archive' : 'restore'}`,
+        { version: this.editingVersion, reason: this.archiveReason.value.trim() },
+      );
+      this.reset();
+      this.history?.up();
+      await this.load(communityId, this.page());
+      this.message.set(archived ? $localize`Finca arxivada.` : $localize`Finca restaurada.`);
+    } catch (error) {
+      this.message.set(
+        apiErrorMessage(error, $localize`No s'ha pogut canviar l'estat d'arxiu de la finca.`),
+      );
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async save(): Promise<void> {

@@ -70,6 +70,15 @@
             <button z-button zType="outline" type="submit" [zDisabled]="loading() || busy()" i18n>
               Cerca
             </button>
+            <label class="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                [checked]="includeArchived()"
+                [disabled]="loading() || busy()"
+                (change)="toggleIncludeArchived($any($event.target).checked)"
+              />
+              <span i18n>Mostra arxivades</span>
+            </label>
           </form>
 
           @if (loading()) {
@@ -140,7 +149,12 @@
               <tbody z-table-body>
                 @for (property of properties(); track property.id) {
                   <tr z-table-row>
-                    <td z-table-cell class="font-medium">{{ property.name }}</td>
+                    <td z-table-cell class="font-medium">
+                                          {{ property.name }}
+                                          @if (property.isArchived) {
+                                            <z-badge zType="outline" class="ml-2">{{ archivedLabel }}</z-badge>
+                                          }
+                                        </td>
                     <td z-table-cell class="whitespace-nowrap text-muted-foreground">
                       {{ property.kind === 'Residential' ? residentialLabel : commercialLabel }}
                     </td>
@@ -252,7 +266,33 @@
                   </button>
                 }
               </div>
-            </form></z-card-content
+            </form>
+            @if (editingId()) {
+              <div class="mt-6 space-y-3 border-t pt-5">
+                <z-field
+                  ><label z-field-label for="property-archive-reason" i18n>Motiu d'arxiu o restauració</label
+                  ><input
+                    z-input
+                    id="property-archive-reason"
+                    [formControl]="archiveReason"
+                    maxlength="1000"
+                /></z-field>
+                <button
+                  z-button
+                  zType="outline"
+                  type="button"
+                  [zDisabled]="busy() || archiveReason.invalid"
+                  (click)="setArchived(!editingArchived())"
+                >
+                  @if (editingArchived()) {
+                    <span i18n>Restaura la finca</span>
+                  } @else {
+                    <span i18n>Arxiva la finca</span>
+                  }
+                </button>
+              </div>
+            }
+          </z-card-content
           >
         </z-card>
       }
