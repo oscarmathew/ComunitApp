@@ -22,7 +22,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] CRUD comunitats, finques, persones, titularitats, coeficients i càrrecs.
   - [x] Arxiu i restauració auditats de finques i persones, sense esborrat físic (ADR 0023).
 - [ ] Configuració pilot amb vuit finques i dades personals fictícies.
-- [ ] Tests d'aïllament entre dues comunitats, incloses escriptures i accessos directes per ID.
+- [x] Tests d'aïllament entre dues comunitats, incloses escriptures i accessos directes per ID.
 
 ## Fase 2 — Economia
 - [x] Catàleg de categories per comunitat amb historial i control de versions.

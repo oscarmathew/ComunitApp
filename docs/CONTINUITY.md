@@ -23,8 +23,7 @@ Les migracions estan versionades. El README descriu l'arrencada HTTPS.
 - L'alta ordinària és per invitació.
 - Diversos administradors globals poden veure totes les comunitats.
 - Cada comunitat pot tenir diversos administradors locals.
-- Actualment un administrador global només pot convidar si també té administració local.
-  L'ampliació d'aquest permís requereix acord explícit.
+- Els administradors globals administren de facto totes les comunitats, sense persona ni pertinença local (ADR 0024).
 - Les invitacions creen membres. L'assignació d'administració es fa amb una ordre local.
 - PWA, Capacitor i Weblate queden per a fases posteriors.
 
@@ -40,7 +39,8 @@ Les migracions estan versionades. El README descriu l'arrencada HTTPS.
 3. Preparar lliurament de correus, confirmació i recuperació de comptes.
    Proveïdor i configuració externa pendents. No enviar correus sense autorització.
 4. CRUD de comunitats, finques, persones, titularitats, coeficients i càrrecs.
-   Encara no hi ha aquests fluxos ni les seves proves d'aïllament per ID i escriptures.
+   Finques, persones i titularitats ja existeixen amb arxiu auditat. L'aïllament per ID i escriptures\r
+   es prova a CommunityIsolationHttpTests i PostgresSessionTests.
 5. Configuració pilot amb vuit finques i dades personals fictícies.
 6. Auditoria de canvis de permisos i gestió operativa d'administradors.
 
