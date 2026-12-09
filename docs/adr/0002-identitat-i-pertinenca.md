@@ -30,9 +30,9 @@ La identitat i les pertinences es comproven al servidor.
 |---|---|---|---|
 | Consultar comunitats i finques | Totes | Les seves comunitats | Les seves comunitats |
 | Crear comunitats | Permès | Requereix també rol global | Requereix rol global |
-| Editar dades generals d'una comunitat | Requereix administració local | La seva comunitat | Requereix administració local |
-| Crear i editar finques | Requereix administració local | La seva comunitat | Requereix administració local |
-| Emetre invitacions | Requereix administració local | La seva comunitat | Requereix administració local |
+| Editar dades generals d'una comunitat | Totes (ADR 0024) | La seva comunitat | Requereix administració local |
+| Crear i editar finques | Totes (ADR 0024) | La seva comunitat | Requereix administració local |
+| Emetre invitacions | Totes (ADR 0024) | La seva comunitat | Requereix administració local |
 
 GlobalAdministrator és un rol tècnic d'Identity. L'administració local es
 desa a la pertinença. Els dos nivells poden coexistir en un compte.
@@ -40,7 +40,7 @@ Crear una comunitat conserva aquests nivells independents.
 
 CommunityAccessPolicy agrupa les comprovacions compartides. Cada cas d'ús
 declara el permís necessari. Les operacions SQL d'escriptura comproven
-l'administració local de manera atòmica. Els detalls inaccessibles i els
+l'administració local o global de manera atòmica (ADR 0024). Els detalls inaccessibles i els
 inexistents utilitzen la mateixa resposta 404.
 
 Les capacitats retornades per l'API guien la interfície. El servidor aplica

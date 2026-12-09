@@ -82,3 +82,5 @@ descàrrega llegida com a CSV i retorn de detall sense perdre els filtres.
 El tauler econòmic global, agrupacions per categoria, pressupost, ingressos,
 rectificacions, rebuts i conciliació continuen pendents. Aquest resum només
 consulta les despeses ja registrades.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

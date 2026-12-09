@@ -57,3 +57,5 @@ l’[ADR 0009](0009-titularitats-historic.md).
 
 [Identitat](0002-identitat-i-pertinenca.md) ·
 [Regles d'arquitectura](0006-escalabilitat-testabilitat-solid.md).
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

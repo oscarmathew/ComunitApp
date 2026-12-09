@@ -163,3 +163,5 @@ CancellationToken. Cap dependència externa nova ni fitxer bancari real a Git.
 L'usuari confirma EUR amb un màxim de 2 decimals el 8 de desembre de 2026.
 El servei passa escala 2 al lector i torna a validar el rang amb EuroMoney;
 imports sobrants i altres monedes es rebutgen sense arrodonir. Vegeu ADR 0017.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

@@ -87,3 +87,5 @@ canvi posterior d'aquests camps ha de preservar-la explícitament.
 Proves: invariants, validació, actor i temps controlats, permisos, FK entre
 tenants, relació molts a molts, límits inclusius, paginació, versions, carreres
 d'inserció/finalització, CSRF, HTTP i navegador real. Vegeu ROADMAP.md.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

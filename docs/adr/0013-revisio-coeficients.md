@@ -75,3 +75,5 @@ Les URLs antigues d'edició de coeficient sota Finques es normalitzen a consulta
 La fitxa només consumeix dades existents: propietat, coeficient i titularitats
 amb paginació limitada i avís de continuació. Incidències i estat de pagaments
 s'incorporaran quan els seus mòduls estiguin implementats; no s'inventa cap estat.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

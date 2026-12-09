@@ -65,3 +65,5 @@ error d'auditoria, FK composta, noms independents entre comunitats, revocació,
 filtres/pàgines i protecció del rollback de migració. HTTP cobreix CSRF,
 aïllament i denegació a membres/globals. Angular cobreix modes separats,
 versions, duplicats i formularis, historial i canvis de context.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

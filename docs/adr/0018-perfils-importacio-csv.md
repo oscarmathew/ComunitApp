@@ -76,3 +76,5 @@ XLSX està implementat segons ADR 0019 i reutilitza les columnes dels perfils,
 sense desar el full ni utilitzar el separador CSV. Gestió de revisions/arxiu
 de perfils, rectificacions i conciliació resten pendents. Un perfil és configuració reutilitzable; no certifica que un extracte
 sigui correcte ni substitueix la revisió manual.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

@@ -89,3 +89,5 @@ l’acta emmagatzemada que l’aprova. BoardRevision.Id i BoardSeat.RoleId ofere
 un destí estable i acotat per comunitat. La futura relació serà privada,
 autoritzada i auditada, sense sobreescriure les fotografies històriques.
 No s’afegeix ara un identificador de document lliure, una URL ni actes fictícies.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

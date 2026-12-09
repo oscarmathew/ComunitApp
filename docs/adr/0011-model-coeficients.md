@@ -53,3 +53,5 @@ La UI ZardUI separa consulta, configuració i historial, envia la versió llegid
 i requereix motiu. Els instants es mostren en la zona de comunitat, amb fallback
 UTC explícit. Les proves cobreixen domini, servei amb dobles, permisos, CSRF,
 aïllament, revisions concurrents i historial amb PostgreSQL real, i formularis Angular.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

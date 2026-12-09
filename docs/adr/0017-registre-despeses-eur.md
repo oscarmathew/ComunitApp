@@ -121,3 +121,5 @@ HTTP: CSRF, permisos, EUR/precisió, preparació sense altes i vinculació expre
 Angular: decimals sobrants, clau de reintent, prepare/inspect sense despeses,
 confirmació de coincidències i neteja de fitxer/context. Chromium recorre el
 flux en escriptori/mòbil amb dades fictícies, sense modificar el pilot.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.

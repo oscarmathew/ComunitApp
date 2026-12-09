@@ -91,3 +91,5 @@ l'exclusió temporal. El rollback es bloqueja abans d'alterar dades si ja hi ha
 rectificacions, per evitar perdre l'auditoria o restaurar una exclusió incompatible.
 Cal desplegar la migració i l'API de manera coordinada: clients anteriors no
 interpreten IsSuperseded i no són aptes per determinar l'estat corregit.
+
+> Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.
