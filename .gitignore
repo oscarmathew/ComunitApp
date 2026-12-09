@@ -5,3 +5,6 @@
 **/.angular/
 **/dist/
 **/TestResults/
+
+# Visual Studio
+.vs/
