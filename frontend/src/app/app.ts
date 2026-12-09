@@ -131,9 +131,9 @@ export class App {
     if (this.selectedCommunity()?.canInvite)
       items.push({
         id: 'people',
-        label: $localize`Persones`,
+        label: $localize`Veïns`,
         icon: 'lucideUsers',
-        description: $localize`Organitza les fitxes i les dades de contacte.`,
+        description: $localize`Fitxes dels veïns, finques i accés digital opcional.`,
       });
     if (this.selectedCommunity()?.canInvite)
       items.push({
@@ -142,19 +142,6 @@ export class App {
         icon: 'lucideTags',
         description: $localize`Registra les despeses i revisa els extractes bancaris.`,
       });
-    if (this.selectedCommunity()?.canInvite)
-      items.push({
-        id: 'users',
-        label: $localize`Usuaris`,
-        icon: 'lucideUserPlus',
-        description: $localize`Gestiona l’accés digital de les persones de la comunitat.`,
-      });
-    items.push({
-      id: 'invitations',
-      label: $localize`Accepta una invitació`,
-      icon: 'lucideUserPlus',
-      description: $localize`Incorpora una comunitat al teu compte amb una invitació privada.`,
-    });
     if (this.selectedCommunity()?.canInvite)
       items.push({
         id: 'settings',
@@ -169,10 +156,17 @@ export class App {
         icon: 'lucideBuilding2',
         description: $localize`Catàleg i administració global de comunitats.`,
       });
+    items.push({
+      id: 'invitations',
+      label: $localize`Accepta una invitació`,
+      icon: 'lucideUserPlus',
+      description: $localize`Incorpora una comunitat al teu compte amb una invitació privada.`,
+    });
     return items;
   });
+  protected readonly invitationLabel = $localize`Accepta una invitació`;
   protected readonly communityNavigation = computed(() =>
-    this.navigation().filter((item) => item.id !== 'communities'),
+    this.navigation().filter((item) => item.id !== 'communities' && item.id !== 'invitations'),
   );
   protected readonly globalLabel = $localize`Administració global`;
   protected readonly sectionTitle = computed(

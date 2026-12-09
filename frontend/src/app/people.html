@@ -1,4 +1,11 @@
-@if (canEdit() ? selectedPerson() : null; as person) {
+@if (canEdit() ? accessPerson() : null; as person) {
+  <app-community-users
+    [communityId]="communityId()"
+    [timeZone]="timeZone()"
+    [personId]="person.id"
+    (closed)="closeAccess()"
+  />
+} @else if (canEdit() ? selectedPerson() : null; as person) {
   @defer (on immediate) {
     <app-person-properties
       [communityId]="communityId()"
@@ -46,6 +53,15 @@
             <button z-button zType="outline" type="submit" [zDisabled]="loading() || busy()" i18n>
               Cerca
             </button>
+            <label class="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                [checked]="includeArchived()"
+                [disabled]="loading() || busy()"
+                (change)="toggleIncludeArchived($any($event.target).checked)"
+              />
+              <span i18n>Mostra arxivades</span>
+            </label>
           </form>
 
           @if (loading()) {
@@ -95,6 +111,7 @@
                       <span aria-hidden="true">{{ table.indicator('email') }}</span>
                     </button>
                   </th>
+                  <th z-table-head i18n>Accés digital</th>
                   <th z-table-head class="text-right">
                     <div class="flex items-center justify-end gap-2">
                       <span i18n>Accions</span
@@ -116,12 +133,33 @@
               <tbody z-table-body>
                 @for (person of people(); track person.id) {
                   <tr z-table-row>
-                    <td z-table-cell class="font-medium">{{ person.name }}</td>
+                    <td z-table-cell class="font-medium">
+                                          {{ person.name }}
+                                          @if (person.isArchived) {
+                                            <z-badge zType="outline" class="ml-2">{{ archivedLabel }}</z-badge>
+                                          }
+                                        </td>
                     <td z-table-cell class="text-muted-foreground break-all">
                       {{ person.email || noEmailLabel }}
                     </td>
+                    <td z-table-cell>
+                      <z-badge [zType]="person.access === 'active' ? 'default' : 'outline'">{{
+                        accessLabels[person.access ?? 'none']
+                      }}</z-badge>
+                    </td>
                     @if (canEdit()) {
                       <td z-table-cell class="whitespace-nowrap text-right">
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="showAccess(person)"
+                          [attr.aria-label]="accessActionLabel + ': ' + person.name"
+                          [title]="accessActionLabel"
+                        >
+                          <ng-icon name="lucideKeyRound" size="18" aria-hidden="true" />
+                        </button>
                         <button
                           z-button
                           zType="ghost"
@@ -247,7 +285,33 @@
                   </button>
                 }
               </div>
-            </form></z-card-content
+            </form>
+            @if (editingId()) {
+              <div class="mt-6 space-y-3 border-t pt-5">
+                <z-field
+                  ><label z-field-label for="person-archive-reason" i18n>Motiu d'arxiu o restauració</label
+                  ><input
+                    z-input
+                    id="person-archive-reason"
+                    [formControl]="archiveReason"
+                    maxlength="1000"
+                /></z-field>
+                <button
+                  z-button
+                  zType="outline"
+                  type="button"
+                  [zDisabled]="busy() || archiveReason.invalid"
+                  (click)="setArchived(!editingArchived())"
+                >
+                  @if (editingArchived()) {
+                    <span i18n>Restaura la persona</span>
+                  } @else {
+                    <span i18n>Arxiva la persona</span>
+                  }
+                </button>
+              </div>
+            }
+          </z-card-content
           >
         </z-card>
       }

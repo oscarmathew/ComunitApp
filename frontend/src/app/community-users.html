@@ -132,7 +132,15 @@
   } @else {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-xl font-semibold">{{ selected()?.personName }}</h2>
-      <button z-button zType="outline" type="button" (click)="back()" i18n>Torna a usuaris</button>
+      <button z-button zType="outline" type="button" (click)="back()">
+        @if (personId() && view() === 'edit') {
+          <span i18n>Torna als veïns</span>
+        } @else if (personId()) {
+          <span i18n>Torna a l’accés digital</span>
+        } @else {
+          <span i18n>Torna a usuaris</span>
+        }
+      </button>
     </div>
     @if (loading()) {
       <p role="status" i18n>Carregant…</p>

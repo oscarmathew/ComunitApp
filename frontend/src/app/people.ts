@@ -2,12 +2,13 @@
 import { DestroyRef } from '@angular/core';
 import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideHouse, lucidePencil } from '@ng-icons/lucide';
+import { lucideHouse, lucideKeyRound, lucidePencil } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
 import { PersonProperties } from './person-properties';
+import { CommunityUsers } from './community-users';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { TableView, PageWindow } from './shared/table-view';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -17,12 +18,14 @@ interface PersonDetails {
   name: string;
   email: string | null;
   version: number;
+  isArchived?: boolean;
+  access?: 'none' | 'invited' | 'active' | 'disabled' | null;
 }
 
 @Component({
-  viewProviders: [provideIcons({ lucideHouse, lucidePencil })],
+  viewProviders: [provideIcons({ lucideHouse, lucideKeyRound, lucidePencil })],
   selector: 'app-people',
-  imports: [NgIcon, ReactiveFormsModule, PersonProperties, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [NgIcon, ReactiveFormsModule, PersonProperties, CommunityUsers, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './people.html',
 })
 export class People {
@@ -33,6 +36,15 @@ export class People {
   ];
   readonly communityId = input.required<string>();
   readonly canEdit = input(false);
+  readonly timeZone = input('UTC');
+  protected readonly accessPerson = signal<PersonDetails | null>(null);
+  protected readonly accessLabels: Record<string, string> = {
+    none: $localize`Sense accés`,
+    invited: $localize`Convidat`,
+    active: $localize`Actiu`,
+    disabled: $localize`Desactivat`,
+  };
+  protected readonly accessActionLabel = $localize`Accés digital`;
   private readonly session = inject(SessionService);
   private readonly history = inject(AppNavigation, { optional: true });
   private routeRequest = 0;
@@ -49,6 +61,13 @@ export class People {
   protected appliedSearch = '';
   private editingVersion = 1;
   protected readonly editingId = signal<string | null>(null);
+  protected readonly editingArchived = signal(false);
+  protected readonly includeArchived = signal(false);
+  protected readonly archiveReason = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(1000)],
+  });
+  protected readonly archivedLabel = $localize`Arxivada`;
   protected readonly noEmailLabel = $localize`Sense correu`;
   protected readonly editLabel = $localize`Edita la persona`;
   protected readonly createLabel = $localize`Afegeix una persona`;
@@ -103,6 +122,22 @@ export class People {
       return;
     }
 
+    if (route.view === 'access' && route.record) {
+      if (this.accessPerson()?.id === route.record) return;
+      try {
+        const row =
+          this.people().find((item) => item.id === route.record) ??
+          (await this.session.get<PersonDetails>(
+            `/api/communities/${community}/people/${encodeURIComponent(route.record)}`,
+          ));
+        if (request !== this.routeRequest || community !== this.communityId()) return;
+        this.reset();
+        this.accessPerson.set(row);
+      } catch {
+        if (request === this.routeRequest) this.history?.detail('list', '', true);
+      }
+      return;
+    }
     if (!['edit', 'properties'].includes(route.view) || !route.record) {
       this.history?.detail('list', '', true);
       return;
@@ -145,7 +180,9 @@ export class People {
           this.table.preferences.tablePageSize() +
           this.table.query() +
           '&search=' +
-          encodeURIComponent(this.appliedSearch),
+          encodeURIComponent(this.appliedSearch) +
+          '&includeArchived=' +
+          this.includeArchived(),
       );
       if (
         requestVersion === this.requestVersion &&
@@ -208,6 +245,19 @@ export class People {
     void this.load(this.communityId(), this.page());
   }
 
+  protected showAccess(person: PersonDetails): void {
+    if (!this.canEdit() || this.busy()) return;
+    this.reset();
+    this.accessPerson.set(person);
+    this.history?.detail('access', person.id);
+  }
+
+  protected closeAccess(): void {
+    this.reset();
+    this.history?.up();
+    void this.load(this.communityId(), this.page());
+  }
+
   protected showProperties(person: PersonDetails): void {
     if (!this.canEdit() || this.busy()) return;
     this.reset();
@@ -223,9 +273,17 @@ export class People {
     this.history?.detail('create');
   }
 
+  protected toggleIncludeArchived(value: boolean): void {
+    this.includeArchived.set(value);
+    this.page.set(1);
+    this.reload();
+  }
+
   protected edit(person: PersonDetails): void {
     this.editorOpen.set(true);
     this.editingId.set(person.id);
+    this.editingArchived.set(person.isArchived ?? false);
+    this.archiveReason.reset('');
     this.history?.detail('edit', person.id);
     this.editingVersion = person.version;
     this.form.setValue({ name: person.name, email: person.email ?? '' });
@@ -233,10 +291,37 @@ export class People {
   }
 
   protected reset(): void {
+    this.accessPerson.set(null);
     this.selectedPerson.set(null);
     this.editorOpen.set(false);
     this.editingId.set(null);
+    this.editingArchived.set(false);
+    this.archiveReason.reset('');
     this.form.reset({ name: '', email: '' });
+  }
+
+  protected async setArchived(archived: boolean): Promise<void> {
+    const id = this.editingId();
+    if (this.busy() || !id || !this.canEdit() || this.archiveReason.invalid) return;
+    this.busy.set(true);
+    this.message.set('');
+    const communityId = this.communityId();
+    try {
+      await this.session.post(
+        `/api/communities/${communityId}/people/${id}/${archived ? 'archive' : 'restore'}`,
+        { version: this.editingVersion, reason: this.archiveReason.value.trim() },
+      );
+      this.reset();
+      this.history?.up();
+      await this.load(communityId, this.page());
+      this.message.set(archived ? $localize`Persona arxivada.` : $localize`Persona restaurada.`);
+    } catch (error) {
+      this.message.set(
+        apiErrorMessage(error, $localize`No s'ha pogut canviar l'estat d'arxiu de la persona.`),
+      );
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async save(): Promise<void> {

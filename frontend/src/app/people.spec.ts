@@ -74,7 +74,7 @@ it('submits a server search without submitting the editing form', async () => {
   expect(root.querySelector('tbody')?.textContent).toContain('Anna');
   expect(root.querySelector('tbody')?.textContent).not.toContain('Bernat');
   expect(get).toHaveBeenLastCalledWith(
-    '/api/communities/community-a/people/?page=1&pageSize=50&window=true&sortBy=name&descending=false&search=Anna',
+    '/api/communities/community-a/people/?page=1&pageSize=50&window=true&sortBy=name&descending=false&search=Anna&includeArchived=false',
   );
   expect(post).not.toHaveBeenCalled();
 });

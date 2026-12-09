@@ -123,6 +123,15 @@
           </p>
           <button
             z-button
+            type="button"
+            class="w-full justify-start gap-3"
+            [zType]="activeSection() === 'invitations' ? 'secondary' : 'ghost'"
+            (click)="navigate('invitations')"
+          >
+            <ng-icon name="lucideUserPlus" /><span>{{ invitationLabel }}</span>
+          </button>
+          <button
+            z-button
             zType="ghost"
             type="button"
             class="w-full justify-start gap-3"
@@ -278,7 +287,7 @@
             @if (selectedCommunity(); as selected) {
               @if (selected.canInvite) {
                 @defer (on immediate) {
-                  <app-people [communityId]="selected.id" [canEdit]="true" />
+                  <app-people [communityId]="selected.id" [timeZone]="selected.timeZoneId" [canEdit]="true" />
                 } @placeholder {
                   <p role="status" i18n>Carregant persones…</p>
                 } @error {

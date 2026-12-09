@@ -6,6 +6,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked,
   LOCALE_ID,
@@ -55,6 +56,8 @@ interface Audit {
 export class CommunityUsers {
   readonly communityId = input.required<string>();
   readonly timeZone = input('UTC');
+  readonly personId = input<string | null>(null);
+  readonly closed = output<void>();
   private readonly session = inject(SessionService);
   private readonly history = inject(AppNavigation, { optional: true });
   private readonly locale = inject(LOCALE_ID);
@@ -99,6 +102,7 @@ export class CommunityUsers {
     });
     effect(() => {
       const community = this.communityId(),
+        person = this.personId(),
         route = this.history?.state();
       untracked(() => {
         if (community !== this.context) {
@@ -110,7 +114,9 @@ export class CommunityUsers {
           this.search.reset();
           this.appliedSearch = '';
         }
-        if (!route) this.apply('list', '');
+        if (person) {
+          if (this.record() !== person) this.apply('edit', person);
+        } else if (!route) this.apply('list', '');
         else if (route.section === 'users' && route.community === community)
           this.apply(route.view, route.record);
       });
@@ -123,11 +129,16 @@ export class CommunityUsers {
     return this.communityId() + '|' + this.view() + '|' + this.record();
   }
   protected go(view: string, person = '') {
-    if (this.history) this.history.detail(view, person);
+    if (this.personId()) this.apply(view, person || this.personId()!);
+    else if (this.history) this.history.detail(view, person);
     else this.apply(view, person);
   }
   protected back() {
-    if (this.history) this.history.up();
+    const embedded = this.personId();
+    if (embedded) {
+      if (this.view() === 'edit') this.closed.emit();
+      else this.apply('edit', embedded);
+    } else if (this.history) this.history.up();
     else this.apply('list', '');
   }
   private apply(view: string, person: string) {
