@@ -49,6 +49,14 @@ interface OwnershipCorrectionDetails {
   correctedAt: string;
 }
 
+function normalizeSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .trim();
+}
+
 interface PersonOption {
   id: string;
   name: string;
@@ -91,7 +99,6 @@ export class Ownerships {
   protected readonly ownerships = signal<OwnershipDetails[]>([]);
   protected readonly ending = signal<OwnershipDetails | null>(null);
   protected readonly people = signal<PersonOption[]>([]);
-  protected readonly peoplePage = signal(1);
   protected readonly page = signal(1);
   protected readonly loading = signal(false);
   protected readonly loadingPeople = signal(false);
@@ -99,9 +106,14 @@ export class Ownerships {
   protected readonly message = signal('');
   private request = 0;
   private peopleRequest = 0;
-  private peopleSearch = '';
   protected readonly personSearch = new FormControl('', { nonNullable: true });
-  protected readonly searchForm = new FormGroup({ search: this.personSearch });
+  private readonly personQuery = signal('');
+  protected readonly filteredPeople = computed(() => {
+    const query = normalizeSearch(this.personQuery());
+    return query
+      ? this.people().filter((person) => normalizeSearch(person.name).includes(query))
+      : this.people();
+  });
   protected readonly createForm = new FormGroup({
     personId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     validFrom: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -254,21 +266,20 @@ export class Ownerships {
     this.message.set('');
     this.mode.set('create');
     this.navigation?.panel('create');
-    this.peopleSearch = '';
     this.personSearch.reset();
-    this.peoplePage.set(1);
+    this.personQuery.set('');
     void this.loadPeople();
   }
 
-  protected searchPeople(): void {
-    this.peopleSearch = this.personSearch.value.trim();
-    this.peoplePage.set(1);
-    void this.loadPeople();
+  protected onPersonSearch(): void {
+    this.personQuery.set(this.personSearch.value);
+    this.createForm.controls.personId.reset();
   }
 
-  protected changePeoplePage(delta: number): void {
-    this.peoplePage.update((page) => Math.max(1, page + delta));
-    void this.loadPeople();
+  protected pickPerson(person: PersonOption): void {
+    this.createForm.controls.personId.setValue(person.id);
+    this.personSearch.setValue(person.name);
+    this.personQuery.set(person.name);
   }
 
   private async loadPeople(selection?: PersonOption): Promise<void> {
@@ -278,15 +289,22 @@ export class Ownerships {
     this.people.set([]);
     if (!selection) this.createForm.controls.personId.reset();
     try {
-      const people = await this.session.get<PersonOption[]>(
-        `/api/communities/${community}/people?page=${this.peoplePage()}&pageSize=50&search=${encodeURIComponent(this.peopleSearch)}`,
-      );
-      if (request === this.peopleRequest && community === this.communityId())
+      const people: PersonOption[] = [];
+      for (let page = 1; ; page++) {
+        const batch = await this.session.get<PersonOption[]>(
+          `/api/communities/${community}/people?page=${page}&pageSize=50&sortBy=name`,
+        );
+        if (request !== this.peopleRequest) return;
+        people.push(...batch);
+        if (batch.length < 50) break;
+      }
+      if (request === this.peopleRequest && community === this.communityId()) {
         this.people.set(
           selection && !people.some((person) => person.id === selection.id)
             ? [...people, selection]
             : people,
         );
+      }
     } catch {
       if (request === this.peopleRequest)
         this.message.set($localize`No s’han pogut carregar les persones.`);
@@ -346,9 +364,8 @@ export class Ownerships {
       validFrom: ownership.validFrom,
       validTo: ownership.validTo ?? '',
     });
-    this.peopleSearch = '';
-    this.personSearch.reset();
-    this.peoplePage.set(1);
+    this.personSearch.setValue(ownership.personName);
+    this.personQuery.set(ownership.personName);
     void this.loadPeople({ id: ownership.personId, name: ownership.personName });
   }
 
