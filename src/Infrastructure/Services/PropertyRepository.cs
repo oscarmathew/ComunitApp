@@ -8,10 +8,10 @@ namespace ComunitApp.Infrastructure.Services;
 public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<Property>(db), IPropertyRepository
 {
     public async Task<IReadOnlyList<PropertyDetails>> ListAsync(Guid communityId,
-        CancellationToken cancellationToken, PageQuery? page = null)
+        CancellationToken cancellationToken, PageQuery? page = null, bool includeArchived = false)
     {
         page ??= new();
-        var query = ReadOnlyQuery.Where(item => item.CommunityId == communityId);
+        var query = ReadOnlyQuery.Where(item => item.CommunityId == communityId && (includeArchived || !item.IsArchived));
         if (!string.IsNullOrWhiteSpace(page.Search))
             query = query.Where(item => item.Name.Contains(page.Search));
         var ordered = (page.SortBy, page.Descending) switch
@@ -23,13 +23,13 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         };
         return await ordered.ThenBy(item => item.Id)
             .Skip(page.Offset).Take(page.Limit)
-            .Select(item => new PropertyDetails(item.Id, item.Name, item.Kind.ToString(), item.Version))
+            .Select(item => new PropertyDetails(item.Id, item.Name, item.Kind.ToString(), item.Version, item.IsArchived))
             .ToListAsync(cancellationToken);
     }
 
     public Task<PropertyDetails?> GetAsync(Guid communityId, Guid propertyId, CancellationToken cancellationToken) =>
         ReadOnlyQuery.Where(item => item.CommunityId == communityId && item.Id == propertyId)
-        .Select(item => new PropertyDetails(item.Id, item.Name, item.Kind.ToString(), item.Version))
+        .Select(item => new PropertyDetails(item.Id, item.Name, item.Kind.ToString(), item.Version, item.IsArchived))
         .SingleOrDefaultAsync(cancellationToken);
 
     public async Task<bool> AddAsAdministratorAsync(Property property, Guid userId, CancellationToken cancellationToken)
@@ -39,9 +39,7 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         return await Context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO "Properties" ("CommunityId", "Id", "Name", "Kind", "Version")
             SELECT {property.CommunityId}, {property.Id}, {property.Name}, {kind}, {property.Version}
-            WHERE EXISTS (
-                SELECT 1 FROM "CommunityMemberships"
-                WHERE "CommunityId" = {property.CommunityId} AND "UserId" = {userId} AND "IsEnabled" AND "IsAdministrator")
+            WHERE comunitapp_can_administer({property.CommunityId}, {userId})
             """, cancellationToken) != 0;
     }
 
@@ -53,13 +51,40 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         if (input.Version < 1) throw new DomainRuleException("version.invalid");
         var kind = validated.Kind;
         var authorized = Context.Properties.Where(item => item.CommunityId == communityId && item.Id == propertyId &&
-            Context.CommunityMemberships.Any(member => member.CommunityId == item.CommunityId &&
-                member.UserId == userId && member.IsAdministrator));
+            Context.CanAdminister(item.CommunityId, userId));
         var changed = await authorized.Where(item => item.Version == input.Version)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.Name, validated.Name)
                 .SetProperty(item => item.Kind, kind).SetProperty(item => item.Version, item => item.Version + 1),
                 cancellationToken);
         if (changed != 0) return WriteStatus.Updated;
         return await authorized.AnyAsync(cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
+    }
+
+    public async Task<ArchiveStatus> SetArchivedAsAdministratorAsync(Guid communityId, Guid propertyId, Guid userId,
+        bool archived, ArchiveInput input, DateTimeOffset at, CancellationToken cancellationToken)
+    {
+        if (input.Version < 1 || input.Version == long.MaxValue) throw new DomainRuleException("version.invalid");
+        var audit = new ArchiveAudit(communityId, ArchiveAudit.PropertyTarget, propertyId, input.Version + 1,
+            archived ? ArchiveAudit.Archived : ArchiveAudit.Restored, userId, at, input.Reason);
+        var today = DateOnly.FromDateTime(at.UtcDateTime);
+        await using var transaction = await Context.Database.BeginTransactionAsync(cancellationToken);
+        var authorized = Context.Properties.Where(item => item.CommunityId == communityId && item.Id == propertyId &&
+            Context.CanAdminister(item.CommunityId, userId));
+        var current = await authorized.AsNoTracking().Select(item => new { item.Version, item.IsArchived })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (current is null) return ArchiveStatus.NotFound;
+        if (current.Version != input.Version || current.IsArchived == archived) return ArchiveStatus.Conflict;
+        if (archived && await Context.Ownerships.AnyAsync(item => item.CommunityId == communityId &&
+                item.PropertyId == propertyId && !item.IsSuperseded && (item.ValidTo == null || item.ValidTo >= today),
+                cancellationToken))
+            return ArchiveStatus.InUse;
+        var changed = await authorized.Where(item => item.Version == input.Version && item.IsArchived != archived)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.IsArchived, archived)
+                .SetProperty(item => item.Version, item => item.Version + 1), cancellationToken);
+        if (changed == 0) return ArchiveStatus.Conflict;
+        Context.ArchiveAudits.Add(audit);
+        await Context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return ArchiveStatus.Updated;
     }
 }

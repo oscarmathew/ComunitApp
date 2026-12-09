@@ -74,7 +74,7 @@ public sealed class UseCaseTests
     [Fact]
     public async Task InaccessibleCommunityNeverLoadsProperties()
     {
-        var result = await new PropertyService(properties, new CommunityAccessPolicy(communities, current), current).ListAsync(communityId, default);
+        var result = await new PropertyService(properties, new CommunityAccessPolicy(communities, current), current, TimeProvider.System).ListAsync(communityId, default);
         Assert.Equal(Failure.NotFound, result.Error);
         await properties.DidNotReceive().ListAsync(Arg.Any<Guid>(), default);
     }
@@ -82,7 +82,7 @@ public sealed class UseCaseTests
     [Fact]
     public async Task PropertyCreationRequiresLocalAdministration()
     {
-        var service = new PropertyService(properties, new CommunityAccessPolicy(communities, current), current);
+        var service = new PropertyService(properties, new CommunityAccessPolicy(communities, current), current, TimeProvider.System);
         var denied = await service.CreateAsync(communityId, new("Flat", "Residential"), default);
         Assert.Equal(Failure.NotFound, denied.Error);
         await properties.DidNotReceive().AddAsAdministratorAsync(Arg.Any<Property>(), userId, default);
@@ -99,7 +99,7 @@ public sealed class UseCaseTests
     {
         var id = Guid.NewGuid();
         var input = new PropertyInput("Flat", "Commercial");
-        var result = await new PropertyService(properties, new CommunityAccessPolicy(communities, current), current)
+        var result = await new PropertyService(properties, new CommunityAccessPolicy(communities, current), current, TimeProvider.System)
             .UpdateAsync(communityId, id, input, default);
         Assert.Equal(Failure.NotFound, result.Error);
         await properties.Received().UpdateAsAdministratorAsync(communityId, id, userId, input, default);

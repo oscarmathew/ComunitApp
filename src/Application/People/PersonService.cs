@@ -5,18 +5,29 @@ using ComunitApp.Domain.People;
 
 namespace ComunitApp.Application.People;
 
-public sealed class PersonService(IPersonRepository people, ICommunityAccessPolicy access, ICurrentAccount current)
-    : BaseLogic(current)
+public sealed class PersonService(IPersonRepository people, ICommunityAccessPolicy access, ICurrentAccount current,
+    TimeProvider time) : BaseLogic(current)
 {
     public async Task<Outcome<IReadOnlyList<PersonDetails>>> ListAsync(Guid communityId, PageQuery page,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, bool includeArchived = false)
     {
         if (!CurrentUserId.HasValue || !await access.CanAdministerAsync(communityId, cancellationToken))
             return Outcome<IReadOnlyList<PersonDetails>>.Fail(Failure.NotFound);
         var invalid = Validation.Check<IReadOnlyList<PersonDetails>, PageQuery>(new PageQueryValidator("name", "email"), page);
         if (invalid is not null) return invalid;
         return Outcome<IReadOnlyList<PersonDetails>>.Success(
-            await people.ListAsAdministratorAsync(communityId, CurrentUserId.Value, page, cancellationToken));
+            await people.ListAsAdministratorAsync(communityId, CurrentUserId.Value, page, cancellationToken, includeArchived));
+    }
+
+    public async Task<Outcome<bool>> SetArchivedAsync(Guid communityId, Guid personId, bool archived, ArchiveInput input,
+        CancellationToken cancellationToken)
+    {
+        if (!CurrentUserId.HasValue) return Outcome<bool>.Fail(Failure.Unauthorized);
+        var invalid = Validation.Check<bool, ArchiveInput>(new ArchiveInputValidator(), input);
+        if (invalid is not null) return invalid;
+        var status = await people.SetArchivedAsAdministratorAsync(communityId, personId, CurrentUserId.Value, archived,
+            input with { Reason = input.Reason.Trim() }, time.GetUtcNow(), cancellationToken);
+        return ArchiveOutcome.From(status, "person.archive.inUse");
     }
 
     public async Task<Outcome<PersonDetails>> GetAsync(Guid communityId, Guid personId, CancellationToken cancellationToken)

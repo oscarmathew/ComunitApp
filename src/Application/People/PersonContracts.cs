@@ -4,7 +4,7 @@ using FluentValidation;
 
 namespace ComunitApp.Application.People;
 
-public sealed record PersonDetails(Guid Id, string Name, string? Email, long Version);
+public sealed record PersonDetails(Guid Id, string Name, string? Email, long Version, bool IsArchived = false, string? Access = null);
 public sealed record PersonInput(string Name, string? Email, long Version = 1);
 
 public sealed class PersonInputValidator : AbstractValidator<PersonInput>
@@ -20,10 +20,12 @@ public sealed class PersonInputValidator : AbstractValidator<PersonInput>
 public interface IPersonRepository
 {
     Task<IReadOnlyList<PersonDetails>> ListAsAdministratorAsync(Guid communityId, Guid userId,
-        PageQuery page, CancellationToken cancellationToken);
+        PageQuery page, CancellationToken cancellationToken, bool includeArchived = false);
     Task<PersonDetails?> GetAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
         CancellationToken cancellationToken);
     Task<bool> AddAsAdministratorAsync(Person person, Guid userId, CancellationToken cancellationToken);
     Task<WriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
         PersonInput input, CancellationToken cancellationToken);
+    Task<ArchiveStatus> SetArchivedAsAdministratorAsync(Guid communityId, Guid personId, Guid userId, bool archived,
+        ArchiveInput input, DateTimeOffset at, CancellationToken cancellationToken);
 }

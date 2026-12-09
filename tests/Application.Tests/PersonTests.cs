@@ -28,7 +28,7 @@ public sealed class PersonTests
         current.UserId.Returns(Guid.NewGuid());
         var access = Substitute.For<ICommunityAccessPolicy>();
         var repository = Substitute.For<IPersonRepository>();
-        var service = new PersonService(repository, access, current);
+        var service = new PersonService(repository, access, current, TimeProvider.System);
         Assert.Equal(Failure.NotFound, (await service.ListAsync(Guid.NewGuid(), new(), default)).Error);
         Assert.Equal(Failure.NotFound, (await service.CreateAsync(Guid.NewGuid(), new("Name", null), default)).Error);
         await repository.DidNotReceive().AddAsAdministratorAsync(Arg.Any<Person>(), Arg.Any<Guid>(), default);

@@ -17,6 +17,7 @@ public sealed class Property
     public string Name { get; private set; } = string.Empty;
     public PropertyKind Kind { get; private set; }
     public long Version { get; private set; } = 1;
+    public bool IsArchived { get; private set; }
     public static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= 100;
     public static bool ValidKind(string? kind) => kind is "Residential" or "Commercial";
 

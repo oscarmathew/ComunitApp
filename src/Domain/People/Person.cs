@@ -21,6 +21,7 @@ public sealed class Person
     public string Name { get; private set; } = string.Empty;
     public string? Email { get; private set; }
     public long Version { get; private set; } = 1;
+    public bool IsArchived { get; private set; }
 
     public static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= 200;
     public static bool ValidEmail(string? email) => string.IsNullOrWhiteSpace(email) ||

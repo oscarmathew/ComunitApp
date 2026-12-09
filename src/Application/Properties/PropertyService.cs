@@ -5,15 +5,27 @@ using ComunitApp.Domain.Communities;
 
 namespace ComunitApp.Application.Properties;
 
-public sealed class PropertyService(IPropertyRepository properties, ICommunityAccessPolicy access, ICurrentAccount current) : BaseLogic(current)
+public sealed class PropertyService(IPropertyRepository properties, ICommunityAccessPolicy access, ICurrentAccount current,
+    TimeProvider time) : BaseLogic(current)
 {
-    public async Task<Outcome<IReadOnlyList<PropertyDetails>>> ListAsync(Guid communityId, CancellationToken cancellationToken, PageQuery? page = null)
+    public async Task<Outcome<IReadOnlyList<PropertyDetails>>> ListAsync(Guid communityId, CancellationToken cancellationToken, PageQuery? page = null, bool includeArchived = false)
     {
         if (!await access.CanReadAsync(communityId, cancellationToken))
             return Outcome<IReadOnlyList<PropertyDetails>>.Fail(Failure.NotFound);
         var invalidPage = Validation.Check<IReadOnlyList<PropertyDetails>, PageQuery>(new PageQueryValidator("name", "kind"), page ?? new());
         if (invalidPage is not null) return invalidPage;
-        return Outcome<IReadOnlyList<PropertyDetails>>.Success(await properties.ListAsync(communityId, cancellationToken, page));
+        return Outcome<IReadOnlyList<PropertyDetails>>.Success(await properties.ListAsync(communityId, cancellationToken, page, includeArchived));
+    }
+
+    public async Task<Outcome<bool>> SetArchivedAsync(Guid communityId, Guid propertyId, bool archived, ArchiveInput input,
+        CancellationToken cancellationToken)
+    {
+        if (!CurrentUserId.HasValue) return Outcome<bool>.Fail(Failure.Unauthorized);
+        var invalid = Validation.Check<bool, ArchiveInput>(new ArchiveInputValidator(), input);
+        if (invalid is not null) return invalid;
+        var status = await properties.SetArchivedAsAdministratorAsync(communityId, propertyId, CurrentUserId.Value, archived,
+            input with { Reason = input.Reason.Trim() }, time.GetUtcNow(), cancellationToken);
+        return ArchiveOutcome.From(status, "property.archive.inUse");
     }
 
     public async Task<Outcome<PropertyDetails>> GetAsync(Guid communityId, Guid propertyId, CancellationToken cancellationToken)

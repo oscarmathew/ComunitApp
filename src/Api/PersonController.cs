@@ -12,8 +12,18 @@ public sealed class PersonController(PersonService service, PersonOwnershipServi
 {
     [HttpGet]
     public async Task<IResult> ListAsync(Guid communityId, CancellationToken cancellationToken,
-        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false, [FromQuery] bool window = false) =>
-        RespondPage(await service.ListAsync(communityId, new PageQuery(page, pageSize, search, sortBy, descending, window), cancellationToken), window, page, pageSize);
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false, [FromQuery] bool window = false, [FromQuery] bool includeArchived = false) =>
+        RespondPage(await service.ListAsync(communityId, new PageQuery(page, pageSize, search, sortBy, descending, window), cancellationToken, includeArchived), window, page, pageSize);
+
+    [HttpPost("{personId:guid}/archive")]
+    public Task<IResult> ArchiveAsync(Guid communityId, Guid personId, ArchiveInput input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => service.SetArchivedAsync(communityId, personId, true, input, cancellationToken),
+            _ => TypedResults.NoContent());
+
+    [HttpPost("{personId:guid}/restore")]
+    public Task<IResult> RestoreAsync(Guid communityId, Guid personId, ArchiveInput input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => service.SetArchivedAsync(communityId, personId, false, input, cancellationToken),
+            _ => TypedResults.NoContent());
 
     [HttpGet("{personId:guid}")]
     public async Task<IResult> GetAsync(Guid communityId, Guid personId, CancellationToken cancellationToken) =>
