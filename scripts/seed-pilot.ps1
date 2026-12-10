@@ -35,7 +35,12 @@ function Invoke-Api([string] $Method, [string] $Path, $Body = $null) {
 Invoke-Api POST '/api/session/login' @{ email = $Email; password = $Password } | Out-Null
 Write-Host "Signed in as $Email"
 
-$existing = @(Invoke-Api GET '/api/session/communities?page=1&pageSize=200') | Where-Object { $_.name -eq $CommunityName }
+$existing = @(); $page = 1
+do {
+    $batch = @(Invoke-Api GET "/api/session/communities?page=$page&pageSize=50")
+    $existing += $batch | Where-Object { $_.name -eq $CommunityName }
+    $page++
+} while ($batch.Count -eq 50 -and -not $existing)
 if ($existing) { Write-Host "Community '$CommunityName' already exists ($($existing[0].id)). Nothing to do."; return }
 
 $community = Invoke-Api POST '/api/communities' @{ name = $CommunityName; timeZoneId = $TimeZone }
