@@ -51,7 +51,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Incidències de tipus tiquet amb estat, historial, fotos i seguiment des del portal.
 - [ ] Agenda de contactes de professionals i contacte preferit per comunitat.
 - [ ] Agenda i recordatoris.
-- [ ] Juntes, convocatòries, assistència, representació, acords i actes PDF; revisió jurídica prèvia a automatitzacions.
+revisió jurídica prèvia a automatitzacions.
+- [ ] Signatura digital de les actes; eina, proveïdor i validesa jurídica per decidir.
 - [ ] Comunicacions i correu transaccional.
 
 ## Fase 5 — Pilot de producció
