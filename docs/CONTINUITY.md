@@ -41,7 +41,7 @@ Les migracions estan versionades. El README descriu l'arrencada HTTPS.
 4. CRUD de comunitats, finques, persones, titularitats, coeficients i càrrecs.
    Finques, persones i titularitats ja existeixen amb arxiu auditat. L'aïllament per ID i escriptures\r
    es prova a CommunityIsolationHttpTests i PostgresSessionTests.
-5. Configuració pilot amb vuit finques i dades personals fictícies: scripts/seed-pilot.ps1\r
+5. Configuració pilot completada amb scripts/seed-pilot.ps1: 8 finques, 10 veïns i 11 titularitats fictícies.
    (via API, idempotent per nom de comunitat, 10 veïns i 11 titularitats incloent cotitularitat i històric).
 6. Auditoria de canvis de permisos i gestió operativa d'administradors.
 
