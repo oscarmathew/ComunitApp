@@ -2,11 +2,11 @@
   "profiles": {
     "Api": {
       "commandName": "Project",
-      "launchBrowser": true,
+      "launchBrowser": false,
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"
       },
-      "applicationUrl": "https://localhost:54669;http://localhost:54670"
+      "applicationUrl": "https://localhost:5001"
     }
   }
 }

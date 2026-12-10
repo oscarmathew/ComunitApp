@@ -15,6 +15,25 @@
       </header>
       <z-card>
         <z-card-content>
+          <form
+            [formGroup]="searchForm"
+            (ngSubmit)="applySearch()"
+            role="search"
+            class="mb-4 flex flex-wrap items-end gap-2"
+          >
+            <z-field class="min-w-0 flex-1"
+              ><label z-field-label for="allocation-search" i18n>Cerca per nom</label>
+              <input
+                z-input
+                id="allocation-search"
+                type="search"
+                formControlName="search"
+                maxlength="100"
+            /></z-field>
+            <button z-button zType="outline" type="submit" [zDisabled]="loading() || busy()" i18n>
+              Cerca
+            </button>
+          </form>
           @if (loading()) {
             <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
               Carregant…
@@ -28,17 +47,42 @@
             aria-label="Taula de regles de repartiment"
             i18n-aria-label
           >
-            <table z-table class="min-w-[40rem]">
+            <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
               <caption class="sr-only" i18n>
                 Regles de repartiment de la comunitat
               </caption>
               <thead z-table-header>
                 <tr z-table-row>
-                  <th z-table-head i18n>Nom</th>
+                  <th z-table-head [attr.aria-sort]="table.ariaSort('name')">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="sm"
+                      type="button"
+                      (click)="sortTable('name')"
+                    >
+                      <span i18n>Nom</span
+                      ><span aria-hidden="true">{{ table.indicator('name') }}</span>
+                    </button>
+                  </th>
                   <th z-table-head i18n>Mètode</th>
                   <th z-table-head i18n>Finques</th>
                   <th z-table-head i18n>Vigent des de</th>
-                  <th z-table-head class="text-right" i18n>Accions</th>
+                  <th z-table-head class="text-right">
+                    <div class="flex items-center justify-end gap-2">
+                      <span i18n>Accions</span>
+                      <app-list-controls
+                        [options]="sortOptions"
+                        [sortBy]="table.sortBy()"
+                        [descending]="table.descending()"
+                        [density]="table.preferences.tableDensity()"
+                        [disabled]="loading() || busy()"
+                        (sortChange)="sortTable($event, false)"
+                        (directionChange)="sortTable(table.sortBy(), $event)"
+                        (densityChange)="table.preferences.setTableDensity($event)"
+                      />
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody z-table-body>
@@ -50,21 +94,59 @@
                     <td z-table-cell>{{ instant(rule.effectiveFrom) }}</td>
                     <td z-table-cell class="text-right">
                       <div class="flex justify-end gap-1">
-                        <button z-button zType="ghost" zSize="sm" type="button" [zDisabled]="busy()" (click)="openPreview(rule)" i18n>
-                          Calcula
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          [zDisabled]="busy()"
+                          (click)="openPreview(rule)"
+                          aria-label="Calcula"
+                          i18n-aria-label
+                          title="Calcula"
+                          i18n-title
+                        >
+                          <ng-icon name="lucideCalculator" size="18" aria-hidden="true" />
                         </button>
-                        <button z-button zType="ghost" zSize="sm" type="button" [zDisabled]="busy()" (click)="edit(rule)" i18n>
-                          Edita
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          [zDisabled]="busy()"
+                          (click)="edit(rule)"
+                          aria-label="Edita"
+                          i18n-aria-label
+                          title="Edita"
+                          i18n-title
+                        >
+                          <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
                         </button>
-                        <button z-button zType="ghost" zSize="sm" type="button" [zDisabled]="busy()" (click)="showHistory(rule)" i18n>
-                          Historial
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          [zDisabled]="busy()"
+                          (click)="showHistory(rule)"
+                          aria-label="Historial"
+                          i18n-aria-label
+                          title="Historial"
+                          i18n-title
+                        >
+                          <ng-icon name="lucideHistory" size="18" aria-hidden="true" />
                         </button>
                       </div>
                     </td>
                   </tr>
                 } @empty {
                   <tr z-table-row [hidden]="loading()">
-                    <td z-table-cell colspan="5" class="py-10 text-center text-muted-foreground" i18n>
+                    <td
+                      z-table-cell
+                      colspan="5"
+                      class="py-10 text-center text-muted-foreground"
+                      i18n
+                    >
                       Encara no hi ha regles de repartiment.
                     </td>
                   </tr>
@@ -73,6 +155,17 @@
             </table>
           </div>
         </z-card-content>
+        <z-card-footer class="border-t py-4"
+          ><app-table-pager
+            (refresh)="load()"
+            [page]="page()"
+            [pageSize]="table.preferences.tablePageSize()"
+            [count]="rules().length"
+            [hasNext]="table.hasNext()"
+            [disabled]="loading() || busy()"
+            (pageChange)="tablePage($event)"
+            (sizeChange)="tableSize($event)"
+        /></z-card-footer>
       </z-card>
     }
     @case ('form') {
@@ -104,7 +197,9 @@
               </select>
             </z-field>
             <z-field>
-              <label z-field-label for="allocation-category" i18n>Categoria de despesa (opcional)</label>
+              <label z-field-label for="allocation-category" i18n
+                >Categoria de despesa (opcional)</label
+              >
               <select z-native-select id="allocation-category" formControlName="expenseCategoryId">
                 <option value="" i18n>Sense categoria</option>
                 @for (category of categories(); track category.id) {
@@ -113,17 +208,22 @@
               </select>
             </z-field>
             <fieldset class="space-y-2">
-              <legend class="text-sm font-medium" i18n>Finques participants ({{ selected().size }})</legend>
-              <div class="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-3">
+              <legend class="text-sm font-medium" i18n>
+                Finques participants ({{ selected().size }})
+              </legend>
+              <div
+                class="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-3"
+              >
                 @for (property of activeProperties(); track property.id) {
-                  <label class="flex items-center gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      [checked]="selected().has(property.id)"
-                      (change)="toggle(property.id, $any($event.target).checked)"
-                    />
+                  <z-checkbox
+                    [formControl]="participantControl(property.id)"
+                    (checkChange)="toggle(property.id, $event)"
+                  >
                     {{ property.name }}
-                  </label>
+                    @if (property.isArchived) {
+                      <span i18n>(Arxivada)</span>
+                    }
+                  </z-checkbox>
                 } @empty {
                   <p class="text-sm text-muted-foreground" i18n>No hi ha finques actives.</p>
                 }
@@ -131,13 +231,32 @@
             </fieldset>
             <z-field>
               <label z-field-label for="allocation-reason" i18n>Motiu de l’alta o del canvi</label>
-              <textarea z-textarea id="allocation-reason" formControlName="reason" maxlength="1000" required></textarea>
+              <textarea
+                z-textarea
+                id="allocation-reason"
+                formControlName="reason"
+                maxlength="1000"
+                required
+              ></textarea>
             </z-field>
             <div class="flex flex-wrap gap-2">
-              <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || invalid" i18n>
+              <button
+                z-button
+                type="submit"
+                [zLoading]="busy()"
+                [zDisabled]="busy() || invalid"
+                i18n
+              >
                 Desa la regla
               </button>
-              <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back()" i18n>
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                [zDisabled]="busy()"
+                (click)="back()"
+                i18n
+              >
                 Cancel·la
               </button>
             </div>
@@ -157,40 +276,92 @@
         <z-card>
           <z-card-header>
             <div class="flex flex-wrap justify-between gap-2">
-              <h3 class="font-semibold">{{ revision.name }} · {{ methodLabel(revision.method) }}</h3>
+              <h3 class="font-semibold">
+                {{ revision.name }} · {{ methodLabel(revision.method) }}
+              </h3>
               <z-badge zType="outline"><span i18n>Revisió</span> {{ revision.version }}</z-badge>
             </div>
-            <p class="text-sm text-muted-foreground">{{ instant(revision.effectiveFrom) }} · {{ clock().zone }}</p>
+            <p class="text-sm text-muted-foreground">
+              {{ instant(revision.effectiveFrom) }} · {{ clock().zone }}
+            </p>
           </z-card-header>
           <z-card-content class="space-y-2 text-sm">
-            <p class="break-words"><span class="font-medium" i18n>Finques:</span> {{ propertyNames(revision.propertyIds) }}</p>
-            <p class="break-all text-muted-foreground"><span i18n>Registrat per</span> {{ revision.changedByName }}</p>
-            <p class="whitespace-pre-wrap break-all"><span class="font-medium" i18n>Motiu:</span> {{ revision.reason }}</p>
+            <p class="break-words">
+              <span class="font-medium" i18n>Finques:</span>
+              {{ propertyNames(revision.propertyIds) }}
+            </p>
+            <p class="break-all text-muted-foreground">
+              <span i18n>Registrat per</span> {{ revision.changedByName }}
+            </p>
+            <p class="whitespace-pre-wrap break-all">
+              <span class="font-medium" i18n>Motiu:</span> {{ revision.reason }}
+            </p>
           </z-card-content>
         </z-card>
       }
+      <app-table-pager
+        [page]="historyPage()"
+        [pageSize]="historySize()"
+        [count]="history().length"
+        [hasNext]="historyNext()"
+        [disabled]="busy()"
+        (pageChange)="historyMove($event)"
+        (sizeChange)="historyResize($event)"
+        (refresh)="historyMove(historyPage())"
+      />
     }
     @case ('preview') {
       <z-card class="max-w-3xl">
         <z-card-header>
-          <h2 class="font-semibold"><span i18n>Previsualitza el repartiment</span> · {{ previewRule()?.name }}</h2>
+          <h2 class="font-semibold">
+            <span i18n>Previsualitza el repartiment</span> · {{ previewRule()?.name }}
+          </h2>
           <p class="text-sm text-muted-foreground" i18n>
             Càlcul informatiu en EUR amb el mètode del residu més gran. No crea quotes ni moviments.
           </p>
         </z-card-header>
         <z-card-content class="space-y-5">
-          <form [formGroup]="previewForm" (ngSubmit)="calculate()" class="flex flex-wrap items-end gap-2">
+          <form
+            [formGroup]="previewForm"
+            (ngSubmit)="calculate()"
+            class="flex flex-wrap items-end gap-2"
+          >
             <z-field class="min-w-0 flex-1">
               <label z-field-label for="allocation-amount" i18n>Import (EUR)</label>
-              <input z-input id="allocation-amount" formControlName="amount" inputmode="decimal" placeholder="1234.56" />
+              <input
+                z-input
+                id="allocation-amount"
+                formControlName="amount"
+                inputmode="decimal"
+                placeholder="1234.56"
+              />
             </z-field>
-            <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || previewForm.invalid" i18n>Calcula</button>
-            <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back()" i18n>Torna a regles</button>
+            <button
+              z-button
+              type="submit"
+              [zLoading]="busy()"
+              [zDisabled]="busy() || previewForm.invalid"
+              i18n
+            >
+              Calcula
+            </button>
+            <button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="back()"
+              i18n
+            >
+              Torna a regles
+            </button>
           </form>
           @if (preview(); as result) {
             <div class="w-full overflow-x-auto rounded-lg border">
               <table z-table>
-                <caption class="sr-only" i18n>Resultat del repartiment</caption>
+                <caption class="sr-only" i18n>
+                  Resultat del repartiment
+                </caption>
                 <thead z-table-header>
                   <tr z-table-row>
                     <th z-table-head i18n>Finca</th>

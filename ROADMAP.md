@@ -26,7 +26,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 
 ## Fase 2 — Economia
 - [x] Catàleg de categories per comunitat amb historial i control de versions.
-- [ ] Regles de repartiment, pressupost, reserva, quotes i derrames.
+- [x] Regles de repartiment per coeficient o parts iguals, participants explícits, historial i previsualització exacta (ADR 0025).
+- [ ] Pressupost, reserva, quotes, derrames i consolidació de repartiments.
 - [x] Registre inicial immutable de despeses i comptes de referència en EUR, amb auditoria i altes idempotents.
 - [ ] Ingressos, rebuts, rectificacions, moviments consolidats i conciliació manual.
 - [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
@@ -51,7 +52,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Incidències de tipus tiquet amb estat, historial, fotos i seguiment des del portal.
 - [ ] Agenda de contactes de professionals i contacte preferit per comunitat.
 - [ ] Agenda i recordatoris.
-revisió jurídica prèvia a automatitzacions.
+- [ ] Juntes, convocatòries, assistència, representació, acords i actes PDF; revisió jurídica prèvia a automatitzacions.
 - [ ] Signatura digital de les actes; eina, proveïdor i validesa jurídica per decidir.
 - [ ] Comunicacions i correu transaccional.
 
@@ -584,3 +585,29 @@ com a secció unificada i selector de titulars en viu sense accents.
 Les regles econòmiques i l’efecte d’una finca arxivada sobre futurs repartiments
 s’han de definir en el seu increment. Aquesta revisió no reinterpreta coeficients,
 imports ni les fotografies dels registres econòmics existents.
+
+
+## Revisió de continuïtat · 10 de desembre de 2026
+
+Revisats els quatre commits f5346df…acd4c02: regles de repartiment, UI,
+configuració local i signatura digital d'actes com a tasca futura per decidir.
+Restaurat l'ítem de juntes que havia quedat tallat al full de ruta.
+
+- [x] Historial de regles immutable al domini i PostgreSQL, incloses altes tardanes de participants; migració additiva i rollback protegit.
+- [x] Permís i versió a les escriptures SQL, lectura coherent RepeatableRead i desempat d'arxius amb el mateix instant per versió.
+- [x] Edició de regles amb finques arxivades conservant els participants explícits; les finques arxivades continuen excloses del càlcul.
+- [x] Taula ZardUI amb icones, menú al darrer th, densitat, cerca/ordre/paginació remots i refresh al peu; historial paginat i navegació enrere/recàrrega.
+- [x] Respostes tardanes descartades en canviar de comunitat i missatges dels errors de càlcul traduïbles.
+- [x] Corregit el catch del seed que contenia dues còpies del mateix script: restaurat exactament el fitxer validat al commit 16eb58c, sense tornar a executar-lo sobre el pilot.
+- [x] Arrencada d'API alineada amb el proxy Angular i el README (HTTPS localhost:5001).
+
+Validació: 122 proves Application, 111 API/arquitectura/PostgreSQL i 95 Angular
+(328), totes superades. Build Release correcte, model EF sense canvis pendents
+i extracció de 967 missatges i18n. Bundle inicial 512,05 kB amb l'avís existent
+sobre 500 kB, sense canviar pressupostos.
+
+Chromium a 1440/390 px: alta/edició, suma exacta, exclusió d'arxivades, historial,
+retorn natiu i recàrrega, cerca, paginació, densitat i normalització dels coeficients
+actuals. Sense desbordament global ni errors JavaScript. Proves en comunitats
+fictícies dedicades, sense crear despeses. Previsualització migrada amb backup
+previ i sense modificar el pilot. Quotes, rebuts i consolidacions continuen pendents.

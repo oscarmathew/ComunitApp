@@ -8,6 +8,18 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   }
   if (error.error?.code === 'validation.failed') {
     const codes = Object.values(error.error.errors ?? {}).flat();
+    if (codes.includes('allocation.name.duplicate'))
+      return $localize`Ja hi ha una regla amb aquest nom en aquesta comunitat.`;
+    if (codes.includes('allocation.coefficients.incomplete'))
+      return $localize`Cal informar els coeficients de totes les finques participants elegibles al model actual.`;
+    if (codes.includes('allocation.weights.zero'))
+      return $localize`La suma dels pesos participants ha de ser positiva.`;
+    if (codes.includes('allocation.participants.empty'))
+      return $localize`No hi ha finques participants elegibles en aquest instant.`;
+    if (codes.includes('allocation.amount.invalid'))
+      return $localize`Indica un import positiu en EUR amb un màxim de dos decimals, separats per un punt.`;
+    if (codes.includes('allocation.references.invalid'))
+      return $localize`Revisa les finques i la categoria. No es poden afegir finques arxivades.`;
     if (codes.includes('expenseCategory.name.duplicate'))
       return $localize`Ja hi ha una categoria amb aquest nom en aquesta comunitat.`;
     if (codes.includes('expenseCategory.name.invalid'))

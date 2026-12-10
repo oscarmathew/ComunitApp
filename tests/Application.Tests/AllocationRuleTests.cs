@@ -40,6 +40,7 @@ public sealed class AllocationRuleTests
     public void ZeroWeightsAndInvalidParticipantsAreRejected()
     {
         Assert.Throws<DomainRuleException>(() => AllocationCalculator.Split(1m, [new(Guid.NewGuid(), "A", 0)]));
+        Assert.Throws<DomainRuleException>(() => AllocationCalculator.Split(1m, [new(Guid.NewGuid(), "A", decimal.MaxValue)]));
         var id = Guid.NewGuid();
         Assert.Throws<DomainRuleException>(() => AllocationCalculator.Split(1m, [new(id, "A", 1), new(id, "B", 1)]));
         Assert.Throws<DomainRuleException>(() => new AllocationRuleRevision(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), 1, "Rule",
@@ -50,7 +51,7 @@ public sealed class AllocationRuleTests
     public void ArchiveStateFollowsLatestAuditBeforeInstant()
     {
         var archived = Now.AddDays(-10); var restored = Now.AddDays(-2);
-        (string, DateTimeOffset)[] audits = [(ArchiveAudit.Archived, archived), (ArchiveAudit.Restored, restored)];
+        (string, DateTimeOffset, long)[] audits = [(ArchiveAudit.Archived, archived, 2), (ArchiveAudit.Restored, restored, 3)];
         Assert.False(AllocationCalculator.IsArchivedAt(audits, archived.AddTicks(-1)));
         Assert.True(AllocationCalculator.IsArchivedAt(audits, archived));
         Assert.True(AllocationCalculator.IsArchivedAt(audits, restored.AddTicks(-1)));
@@ -97,6 +98,17 @@ public sealed class AllocationRuleTests
             [new(active, "1A", false, 30m), new(other, "1B", false, null)]));
         var incomplete = await service.PreviewAsync(community, rule, new("100", null), default);
         Assert.Equal("allocation.coefficients.incomplete", incomplete.ValidationErrors!["participants"].Single());
+    }
+
+    [Fact]
+    public void SameInstantArchiveTransitionsFollowVersionAndLargeWeightsRemainExact()
+    {
+        Assert.False(AllocationCalculator.IsArchivedAt([(ArchiveAudit.Archived, Now, 2), (ArchiveAudit.Restored, Now, 3)], Now));
+        Assert.True(AllocationCalculator.IsArchivedAt([(ArchiveAudit.Restored, Now, 3), (ArchiveAudit.Archived, Now, 4)], Now));
+        const decimal maximum = 9999999999999999999999.999999m;
+        var shares = AllocationCalculator.Split(999999999999.99m, [new(Guid.NewGuid(), "A", maximum), new(Guid.NewGuid(), "B", maximum)]);
+        Assert.Equal(999999999999.99m, shares.Sum(share => share.Amount));
+        Assert.Equal(500000000000.00m, shares[0].Amount);
     }
 
     private static (IAllocationRuleRepository, AllocationRuleService, Guid, Guid) Setup()

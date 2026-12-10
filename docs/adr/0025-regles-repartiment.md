@@ -17,9 +17,15 @@ obligacions, quotes, rebuts ni moviments econòmics.
 AllocationRule conserva la capçalera (nom normalitzat únic per comunitat i versió).
 Cada alta o canvi afegeix una AllocationRuleRevision immutable amb versió
 consecutiva, nom, mètode, categoria, motiu, actor i instant UTC EffectiveFrom, i
-la seva llista de participants. No hi ha edició ni eliminació de revisions.
+la seva llista de participants, exposada com a col·lecció de només lectura al
+domini. No hi ha edició ni eliminació de revisions.
 Només administradors (locals o globals segons ADR 0024). La inserció comprova
 permís i versió esperada a la mateixa sentència SQL; una versió obsoleta retorna 409.
+Capçalera, revisió i participants s'escriuen en una transacció serialitzada amb
+la resta d'operacions de la comunitat. La previsualització llegeix una instantània
+coherent RepeatableRead. La migració additiva PreserveAllocationHistory rebutja
+UPDATE/DELETE de revisions i participants, així com afegir participants a una
+revisió ja confirmada; exigeix entre 1 i 2.000 participants i protegeix el rollback.
 
 ## Càlcul
 
@@ -38,6 +44,14 @@ permís i versió esperada a la mateixa sentència SQL; una versió obsoleta ret
 
 Una finca és exclosa d'un càlcul a l'instant T si la darrera auditoria d'arxiu
 amb At ≤ T és Archived. Si es restaura, torna a participar des de la restauració.
+En empats d'instant d'auditoria, preval la versió més alta. Una regla existent
+pot conservar una finca arxivada als participants i modificar-ne altres dades;
+no es poden afegir finques ja arxivades com a participants nous.
+
+El paràmetre `at` de la previsualització consulta aquest estat d'arxiu; la regla,
+els noms i el model de coeficients són els actuals. No és una reconstrucció
+històrica completa del repartiment. La UI presenta un càlcul amb dades actuals.
+
 Els càlculs ja consolidats en futurs increments conservaran una instantània i no
 es recalcularan.
 

@@ -1,3 +1,4 @@
+using System.Data;
 using ComunitApp.Application.Allocation;
 using ComunitApp.Application.Common;
 using ComunitApp.Domain.Allocation;
@@ -14,12 +15,13 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
     {
         if (!await Context.Communities.AsNoTracking().AnyAsync(community => community.Id == communityId && Context.CanAdminister(communityId, userId), cancellationToken))
             return null;
-        var rows = await (from rule in Context.AllocationRules.AsNoTracking()
-            where rule.CommunityId == communityId
+        var query = (from rule in Context.AllocationRules.AsNoTracking()
+            where rule.CommunityId == communityId && Context.CanAdminister(communityId, userId)
             let latest = ReadOnlyQuery.Where(item => item.CommunityId == communityId && item.RuleId == rule.Id).OrderByDescending(item => item.Version).First()
-            orderby rule.Name, rule.Id
-            select new { rule.Id, latest.Name, latest.Method, latest.ExpenseCategoryId, Count = latest.Participants.Count, latest.Version, latest.EffectiveFrom })
-            .Skip(page.Offset).Take(page.PageSize).ToListAsync(cancellationToken);
+            select new { rule.Id, latest.Name, latest.Method, latest.ExpenseCategoryId, Count = latest.Participants.Count, latest.Version, latest.EffectiveFrom });
+        if (!string.IsNullOrWhiteSpace(page.Search)) query = query.Where(row => row.Name.Contains(page.Search));
+        var ordered = page.Descending ? query.OrderByDescending(row => row.Name) : query.OrderBy(row => row.Name);
+        var rows = await ordered.ThenBy(row => row.Id).Skip(page.Offset).Take(page.Limit).ToListAsync(cancellationToken);
         return rows.Select(row => new AllocationRuleSummary(row.Id, row.Name, row.Method.ToString(), row.ExpenseCategoryId, row.Count, row.Version, row.EffectiveFrom)).ToList();
     }
 
@@ -39,7 +41,7 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
             join actor in Context.Users on item.ChangedByUserId equals actor.Id
             orderby item.Version descending
             select new { Revision = item, Actor = actor.UserName })
-            .Skip(page.Offset).Take(page.PageSize).ToListAsync(cancellationToken);
+            .Skip(page.Offset).Take(page.Limit).ToListAsync(cancellationToken);
         return rows.Select(row => new AllocationRuleHistory(row.Revision.Id, row.Revision.Version, row.Revision.Name, row.Revision.Method.ToString(),
             row.Revision.ExpenseCategoryId, row.Revision.Participants.Select(item => item.PropertyId).OrderBy(id => id).ToList(),
             row.Revision.Reason, row.Revision.ChangedByUserId, row.Actor, row.Revision.EffectiveFrom)).ToList();
@@ -59,7 +61,9 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
         if (locked.Count == 0) return AllocationWriteStatus.NotFound;
         var propertyIds = revision.Participants.Select(item => item.PropertyId).ToList();
         var validProperties = await Context.Properties.AsNoTracking()
-            .CountAsync(property => property.CommunityId == communityId && propertyIds.Contains(property.Id) && !property.IsArchived, cancellationToken);
+            .CountAsync(property => property.CommunityId == communityId && propertyIds.Contains(property.Id) && (!property.IsArchived || expectedVersion > 0 && Context.AllocationRuleRevisions.Any(previous =>
+                previous.CommunityId == communityId && previous.RuleId == revision.RuleId && previous.Version == expectedVersion &&
+                previous.Participants.Any(participant => participant.PropertyId == property.Id))), cancellationToken);
         var validCategory = revision.ExpenseCategoryId is null || await Context.ExpenseCategories.AsNoTracking()
             .AnyAsync(category => category.CommunityId == communityId && category.Id == revision.ExpenseCategoryId, cancellationToken);
         if (validProperties != propertyIds.Count || !validCategory) return AllocationWriteStatus.ReferencesInvalid;
@@ -70,34 +74,50 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
         {
             if (expectedVersion == 0)
             {
-                Context.AllocationRules.Add(new AllocationRule(communityId, revision.RuleId, revision.Name));
-                await Context.SaveChangesAsync(cancellationToken);
-                Context.ChangeTracker.Clear();
+                var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO "AllocationRules" ("CommunityId", "Id", "Name", "NormalizedName", "Version")
+                    SELECT {communityId}, {revision.RuleId}, {revision.Name}, {normalized}, 1
+                    WHERE comunitapp_can_administer({communityId}, {userId})
+                    """, cancellationToken);
+                if (inserted == 0) return AllocationWriteStatus.NotFound;
             }
             else
             {
                 var updated = await Context.Database.ExecuteSqlInterpolatedAsync($"""
                     UPDATE "AllocationRules" SET "Name" = {revision.Name}, "NormalizedName" = {normalized}, "Version" = {revision.Version}
                     WHERE "CommunityId" = {communityId} AND "Id" = {revision.RuleId} AND "Version" = {expectedVersion}
+                    AND comunitapp_can_administer({communityId}, {userId})
                     """, cancellationToken);
                 if (updated == 0)
-                    return await Context.AllocationRules.AsNoTracking().AnyAsync(rule => rule.CommunityId == communityId && rule.Id == revision.RuleId, cancellationToken)
+                    return await Context.AllocationRules.AsNoTracking().AnyAsync(rule => rule.CommunityId == communityId && rule.Id == revision.RuleId && Context.CanAdminister(communityId, userId), cancellationToken)
                         ? AllocationWriteStatus.Conflict : AllocationWriteStatus.NotFound;
             }
-            Context.AllocationRuleRevisions.Add(revision);
-            await Context.SaveChangesAsync(cancellationToken);
+            var insertedRevision = await Context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "AllocationRuleRevisions"
+                    ("CommunityId", "Id", "RuleId", "Version", "Name", "Method", "ExpenseCategoryId", "Reason", "ChangedByUserId", "EffectiveFrom")
+                SELECT {communityId}, {revision.Id}, {revision.RuleId}, {revision.Version}, {revision.Name}, {revision.Method.ToString()},
+                    {revision.ExpenseCategoryId}, {revision.Reason}, {userId}, {revision.EffectiveFrom}
+                WHERE comunitapp_can_administer({communityId}, {userId}) AND EXISTS (
+                    SELECT 1 FROM "AllocationRules" WHERE "CommunityId"={communityId} AND "Id"={revision.RuleId} AND "Version"={revision.Version})
+                """, cancellationToken);
+            if (insertedRevision == 0) return AllocationWriteStatus.NotFound;
+            await Context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "AllocationRuleParticipants" ("CommunityId", "RevisionId", "PropertyId")
+                SELECT {communityId}, {revision.Id}, property_id FROM unnest({propertyIds.ToArray()}) AS property_id
+                """, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return AllocationWriteStatus.Updated;
         }
-        catch (DbUpdateException exception) when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             Context.ChangeTracker.Clear();
-            return unique.ConstraintName == "IX_AllocationRules_CommunityId_NormalizedName" ? AllocationWriteStatus.NameInUse : AllocationWriteStatus.Conflict;
+            return exception.ConstraintName == "IX_AllocationRules_CommunityId_NormalizedName" ? AllocationWriteStatus.NameInUse : AllocationWriteStatus.Conflict;
         }
     }
 
     public async Task<AllocationPreviewData?> PreviewDataAsAdministratorAsync(Guid communityId, Guid ruleId, DateTimeOffset at, Guid userId, CancellationToken cancellationToken)
     {
+        await using var snapshot = await Context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var rule = await GetAsAdministratorAsync(communityId, ruleId, userId, cancellationToken);
         if (rule is null) return null;
         var ids = rule.PropertyIds.ToList();
@@ -105,7 +125,7 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
             .Select(property => new { property.Id, property.Name }).ToListAsync(cancellationToken);
         var audits = await Context.ArchiveAudits.AsNoTracking()
             .Where(audit => audit.CommunityId == communityId && audit.TargetKind == ArchiveAudit.PropertyTarget && ids.Contains(audit.TargetId) && audit.At <= at)
-            .Select(audit => new { audit.TargetId, audit.Action, audit.At }).ToListAsync(cancellationToken);
+            .Select(audit => new { audit.TargetId, audit.Action, audit.At, audit.Version }).ToListAsync(cancellationToken);
         var policyId = await Context.CoefficientPolicyRevisions.AsNoTracking().Where(policy => policy.CommunityId == communityId)
             .OrderByDescending(policy => policy.Version).Select(policy => (Guid?)policy.Id).FirstOrDefaultAsync(cancellationToken);
         var coefficients = await Context.PropertyCoefficientRevisions.AsNoTracking()
@@ -116,7 +136,7 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
         var method = Enum.Parse<AllocationMethod>(rule.Method);
         return new(method, properties.OrderBy(property => property.Name, StringComparer.Ordinal).ThenBy(property => property.Id).Select(property =>
         {
-            var archived = AllocationCalculator.IsArchivedAt(audits.Where(audit => audit.TargetId == property.Id).Select(audit => (audit.Action, audit.At)), at);
+            var archived = AllocationCalculator.IsArchivedAt(audits.Where(audit => audit.TargetId == property.Id).Select(audit => (audit.Action, audit.At, audit.Version)), at);
             var coefficient = coefficients.FirstOrDefault(item => item.PropertyId == property.Id);
             return new AllocationPreviewParticipant(property.Id, property.Name, archived,
                 policyId.HasValue && coefficient is not null && coefficient.PolicyRevisionId == policyId ? coefficient.Value : null);

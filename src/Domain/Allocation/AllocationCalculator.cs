@@ -1,4 +1,5 @@
 using System.Numerics;
+using ComunitApp.Domain.Coefficients;
 using ComunitApp.Domain.Communities;
 
 namespace ComunitApp.Domain.Allocation;
@@ -18,7 +19,7 @@ public static class AllocationCalculator
     {
         if (!ValidAmount(amount)) throw new DomainRuleException("allocation.amount.invalid");
         if (participants is null || participants.Count == 0) throw new DomainRuleException("allocation.participants.empty");
-        if (participants.Any(item => item.Weight < 0 || decimal.Round(item.Weight, WeightScale) != item.Weight) ||
+        if (participants.Any(item => item.PropertyId == Guid.Empty || item.Weight < 0 || item.Weight > PropertyCoefficientRevision.MaximumValue || decimal.Round(item.Weight, WeightScale) != item.Weight) ||
             participants.Select(item => item.PropertyId).Distinct().Count() != participants.Count)
             throw new DomainRuleException("allocation.participants.invalid");
         var weights = participants.Select(item => new BigInteger(item.Weight * 1000000m)).ToList();
@@ -40,9 +41,9 @@ public static class AllocationCalculator
             (decimal)(share.Cents + (bonus.Contains(index) ? 1 : 0)) / 100m)).ToList();
     }
 
-    public static bool IsArchivedAt(IEnumerable<(string Action, DateTimeOffset At)> audits, DateTimeOffset instant)
+    public static bool IsArchivedAt(IEnumerable<(string Action, DateTimeOffset At, long Version)> audits, DateTimeOffset instant)
     {
-        var latest = audits.Where(audit => audit.At <= instant).OrderByDescending(audit => audit.At).FirstOrDefault();
+        var latest = audits.Where(audit => audit.At <= instant).OrderByDescending(audit => audit.At).ThenByDescending(audit => audit.Version).FirstOrDefault();
         return latest.Action == ArchiveAudit.Archived;
     }
 }

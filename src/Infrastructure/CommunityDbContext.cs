@@ -236,6 +236,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             revision.HasOne<AllocationRule>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.RuleId }).OnDelete(DeleteBehavior.Restrict);
             revision.HasOne<ExpenseCategory>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.ExpenseCategoryId }).OnDelete(DeleteBehavior.Restrict);
             revision.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ChangedByUserId).OnDelete(DeleteBehavior.Restrict);
+            revision.Navigation(item => item.Participants).UsePropertyAccessMode(PropertyAccessMode.Field);
             revision.HasMany(item => item.Participants).WithOne().HasForeignKey(item => new { item.CommunityId, item.RevisionId }).OnDelete(DeleteBehavior.Restrict);
             revision.ToTable("AllocationRuleRevisions", table =>
             {

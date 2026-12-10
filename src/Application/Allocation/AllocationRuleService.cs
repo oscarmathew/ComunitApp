@@ -64,7 +64,7 @@ public sealed class AllocationRuleService(IAllocationRuleRepository rules, ICurr
     public async Task<Outcome<IReadOnlyList<AllocationRuleSummary>>> ListAsync(Guid communityId, PageQuery page, CancellationToken cancellationToken)
     {
         if (!CurrentUserId.HasValue) return Outcome<IReadOnlyList<AllocationRuleSummary>>.Fail(Failure.Unauthorized);
-        var invalid = Validation.Check<IReadOnlyList<AllocationRuleSummary>, PageQuery>(new PageQueryValidator(), page);
+        var invalid = Validation.Check<IReadOnlyList<AllocationRuleSummary>, PageQuery>(new PageQueryValidator("name"), page);
         if (invalid is not null) return invalid;
         var items = await rules.ListAsAdministratorAsync(communityId, CurrentUserId.Value, page, cancellationToken);
         return items is null ? Outcome<IReadOnlyList<AllocationRuleSummary>>.Fail(Failure.NotFound) : Outcome<IReadOnlyList<AllocationRuleSummary>>.Success(items);

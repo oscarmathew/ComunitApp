@@ -26,6 +26,7 @@ public sealed class AllocationRule
 
 public sealed class AllocationRuleRevision
 {
+    private readonly List<AllocationRuleParticipant> _participants = [];
     private AllocationRuleRevision() { }
     public AllocationRuleRevision(Guid communityId, Guid ruleId, Guid id, long version, string name, AllocationMethod method,
         Guid? expenseCategoryId, IReadOnlyCollection<Guid> participantPropertyIds, string reason, Guid changedByUserId, DateTimeOffset effectiveFrom)
@@ -42,7 +43,7 @@ public sealed class AllocationRuleRevision
         if (effectiveFrom == default || effectiveFrom.Offset != TimeSpan.Zero) throw new DomainRuleException("allocation.effectiveFrom.invalid");
         CommunityId = communityId; RuleId = ruleId; Id = id; Version = version; Name = name.Trim(); Method = method;
         ExpenseCategoryId = expenseCategoryId; Reason = reason.Trim(); ChangedByUserId = changedByUserId; EffectiveFrom = effectiveFrom;
-        Participants = participantPropertyIds.Select(propertyId => new AllocationRuleParticipant(communityId, id, propertyId)).ToList();
+        _participants.AddRange(participantPropertyIds.Select(propertyId => new AllocationRuleParticipant(communityId, id, propertyId)));
     }
     public Guid CommunityId { get; private set; }
     public Guid RuleId { get; private set; }
@@ -54,7 +55,7 @@ public sealed class AllocationRuleRevision
     public string Reason { get; private set; } = string.Empty;
     public Guid ChangedByUserId { get; private set; }
     public DateTimeOffset EffectiveFrom { get; private set; }
-    public List<AllocationRuleParticipant> Participants { get; private set; } = [];
+    public IReadOnlyList<AllocationRuleParticipant> Participants => _participants.AsReadOnly();
 }
 
 public sealed class AllocationRuleParticipant
@@ -62,6 +63,8 @@ public sealed class AllocationRuleParticipant
     private AllocationRuleParticipant() { }
     public AllocationRuleParticipant(Guid communityId, Guid revisionId, Guid propertyId)
     {
+        if (communityId == Guid.Empty || revisionId == Guid.Empty || propertyId == Guid.Empty)
+            throw new DomainRuleException("allocation.id.invalid");
         CommunityId = communityId; RevisionId = revisionId; PropertyId = propertyId;
     }
     public Guid CommunityId { get; private set; }

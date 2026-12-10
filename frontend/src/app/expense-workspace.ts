@@ -356,7 +356,8 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (!this.categoriesView() && view !== 'expense-report') void this.reload();
+    } else if (!this.categoriesView() && view !== 'expense-report' && view !== 'allocations')
+      void this.reload();
   }
   protected async reload() {
     const request = ++this.request;

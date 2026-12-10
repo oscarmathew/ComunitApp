@@ -37,13 +37,17 @@ async function setup() {
     return Promise.resolve([rule]);
   });
   const post = vi.fn().mockResolvedValue(null);
-  TestBed.configureTestingModule({ providers: [{ provide: SessionService, useValue: { get, post } }] });
+  TestBed.configureTestingModule({
+    providers: [{ provide: SessionService, useValue: { get, post } }],
+  });
   const fixture = TestBed.createComponent(AllocationRules);
   fixture.componentRef.setInput('communityId', 'community-a');
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
-    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label)!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label)!
+      .click();
     await fixture.whenStable();
   };
   const fill = async (id: string, value: string) => {
@@ -52,7 +56,7 @@ async function setup() {
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
   };
-  return { root, get, post, click, fill };
+  return { fixture, root, get, post, click, fill };
 }
 
 it('creates a rule with active properties preselected and archived ones hidden', async () => {
@@ -65,7 +69,14 @@ it('creates a rule with active properties preselected and archived ones hidden',
   await click('Desa la regla');
   expect(post).toHaveBeenCalledWith(
     '/api/communities/community-a/allocation-rules',
-    { name: 'Escala', method: 'Coefficient', expenseCategoryId: null, propertyIds: ['p1', 'p2'], reason: 'Acord junta', version: 0 },
+    {
+      name: 'Escala',
+      method: 'Coefficient',
+      expenseCategoryId: null,
+      propertyIds: ['p1', 'p2'],
+      reason: 'Acord junta',
+      version: 0,
+    },
     'POST',
   );
 });
@@ -75,7 +86,55 @@ it('previews a split and lists archived exclusions', async () => {
   await click('Calcula');
   await fill('#allocation-amount', '100');
   await click('Calcula');
-  expect(get).toHaveBeenCalledWith('/api/communities/community-a/allocation-rules/rule-a/preview?amount=100');
+  expect(get).toHaveBeenCalledWith(
+    '/api/communities/community-a/allocation-rules/rule-a/preview?amount=100',
+  );
   expect(root.textContent).toContain('50.00');
   expect(root.textContent).toContain('1C');
+});
+
+it('ignores a previous community edit response after switching communities', async () => {
+  const { fixture, root, get } = await setup();
+  let resolve!: (value: unknown) => void;
+  get.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  root.querySelector<HTMLButtonElement>('button[aria-label="Edita"]')!.click();
+  fixture.componentRef.setInput('communityId', 'community-b');
+  fixture.detectChanges();
+  resolve({ ...rule, propertyIds: ['p1'] });
+  await fixture.whenStable();
+  expect(root.querySelector('#allocation-name')).toBeNull();
+  expect(
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+      (button) => button.textContent?.trim() === 'Afegeix una regla',
+    )!.disabled,
+  ).toBe(false);
+});
+
+it('retains existing archived participants while editing, with explicit removal', async () => {
+  const { root, get, click, fill, post } = await setup();
+  get.mockImplementationOnce(() => Promise.resolve({ ...rule, propertyIds: ['p1', 'p3'] }));
+  await click('Edita');
+  expect(root.textContent).toContain('(Arxivada)');
+  await fill('#allocation-reason', 'Canvi de nom');
+  await click('Desa la regla');
+  expect(post.mock.calls[0][1].propertyIds).toEqual(['p1', 'p3']);
+});
+
+it('loads subsequent pages and sorts on the server', async () => {
+  const { fixture, root, get, click } = await setup();
+  expect(get).toHaveBeenCalledWith(expect.stringContaining('window=true&sortBy=name'));
+  get.mockResolvedValueOnce({ items: [rule], hasNext: true });
+  await click('Actualitza la taula');
+  await click('Següent');
+  expect(get).toHaveBeenLastCalledWith(expect.stringContaining('?page=2&'));
+  root.querySelector<HTMLButtonElement>('th button')!.click();
+  await fixture.whenStable();
+  expect(get).toHaveBeenLastCalledWith(expect.stringContaining('sortBy=name&descending=true'));
+  await click('Opcions de la taula');
+  expect(document.body.textContent).toContain('Densitat');
 });

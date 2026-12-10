@@ -156,3 +156,12 @@ existent, opcions del selector amb Button oficial i manteniment de Table/Pager.
 La cerca en viu conserva accents al nom mostrat i consulta pàgines remotes,
 sense descarregar el catàleg complet. L’accés digital es presenta com a subvista
 de Veïns; historial accessible amb rutes de subpanell, sense codis a URL.
+
+
+Regles de repartiment (10 de desembre): AllocationRules reutilitza Card, Field,
+Input, Textarea, NativeSelect, Checkbox, Button, Alert, Badge i Table oficials
+ja incorporats. Checkbox usa el ControlValueAccessor oficial amb Reactive Forms.
+ListControls al darrer th i TablePager al peu aporten densitat, ordenació remota,
+paginació i refresh. Accions Calculator/Pencil/History amb nom accessible.
+Modes separats, subpanells a l'historial del navegador i respostes tardanes
+invalidades en canviar de comunitat o destruir la vista. Sense dependències noves.

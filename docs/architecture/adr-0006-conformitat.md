@@ -266,3 +266,15 @@ acotades i cerca literal. Domain no depèn de PostgreSQL ni de mecanismes de UI.
 ArchiveAudit s’inclou a la prova arquitectònica de setters privats. La migració
 additiva PreserveArchiveHistory protegeix auditoria i rollback sense modificar
 migracions ja publicades. Les respostes de contextos antics no governen la UI.
+
+
+## Revisió del 10 de desembre · regles de repartiment
+
+ADR 0025: AllocationCalculator al domini amb cèntims i BigInteger, servei/DTOs/
+validació/port a Application, AllocationRuleRepository i controlador base.
+Permís i versió a SQL, lock de comunitat, FK compostes i transacció per revisió
+amb participants. Historial immutable amb migració additiva i rollback protegit.
+Previsualització RepeatableRead; exclusió auditada amb desempat de versió.
+Proves amb PostgreSQL de permisos locals/globals, revocació, aïllament, concurrència,
+canvi de model, arxiu i intents d'alteració de l'historial. La UI reutilitza els
+components oficials i els controls de taula comuns. No consolida imports.
