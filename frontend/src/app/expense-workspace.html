@@ -61,6 +61,17 @@
     >
       Extractes
     </button>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="go('allocations')"
+      [class.bg-accent]="view() === 'allocations'"
+      [attr.aria-current]="view() === 'allocations' ? 'page' : null"
+      i18n
+    >
+      Repartiments
+    </button>
   </nav>
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
@@ -78,6 +89,10 @@
   } @else if (categoriesView()) {
     @defer (on immediate) {
       <app-expense-categories [communityId]="communityId()" [timeZone]="timeZone()" />
+    }
+  } @else if (view() === 'allocations') {
+    @defer (on immediate) {
+      <app-allocation-rules [communityId]="communityId()" [timeZone]="timeZone()" />
     }
   } @else if (view() === 'expense-create') {
     <z-card class="max-w-2xl"

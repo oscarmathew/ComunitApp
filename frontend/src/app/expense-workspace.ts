@@ -23,6 +23,7 @@ import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
 import { ExpenseCategories } from './expense-categories';
+import { AllocationRules } from './allocation-rules';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { PageWindow, TableView } from './shared/table-view';
@@ -86,6 +87,7 @@ interface Choice {
     NgIcon,
     CivilDatePipe,
     ExpenseCategories,
+    AllocationRules,
     ...UI_IMPORTS,
     ...LIST_IMPORTS,
   ],
@@ -312,6 +314,7 @@ export class ExpenseWorkspace {
       'category-create',
       'category-edit',
       'category-history',
+      'allocations',
     ];
     if (!allowed.includes(view)) {
       this.go('list', '', true);

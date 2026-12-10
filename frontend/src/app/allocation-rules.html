@@ -1,0 +1,230 @@
+<div class="space-y-5">
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @switch (mode()) {
+    @case ('list') {
+      <header class="flex flex-wrap items-start justify-between gap-3">
+        <p class="max-w-2xl text-sm text-muted-foreground" i18n>
+          Les regles defineixen com es reparteix un import entre finques: per coeficient o a parts
+          iguals. Les finques arxivades queden excloses des de la data d’arxiu.
+        </p>
+        <button z-button type="button" [zDisabled]="busy()" (click)="create()" i18n>
+          Afegeix una regla
+        </button>
+      </header>
+      <z-card>
+        <z-card-content>
+          @if (loading()) {
+            <p role="status" class="py-8 text-center text-sm text-muted-foreground" i18n>
+              Carregant…
+            </p>
+          }
+          <div
+            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            role="region"
+            [attr.aria-busy]="loading()"
+            tabindex="0"
+            aria-label="Taula de regles de repartiment"
+            i18n-aria-label
+          >
+            <table z-table class="min-w-[40rem]">
+              <caption class="sr-only" i18n>
+                Regles de repartiment de la comunitat
+              </caption>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head i18n>Nom</th>
+                  <th z-table-head i18n>Mètode</th>
+                  <th z-table-head i18n>Finques</th>
+                  <th z-table-head i18n>Vigent des de</th>
+                  <th z-table-head class="text-right" i18n>Accions</th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (rule of rules(); track rule.id) {
+                  <tr z-table-row>
+                    <td z-table-cell class="font-medium">{{ rule.name }}</td>
+                    <td z-table-cell>{{ methodLabel(rule.method) }}</td>
+                    <td z-table-cell>{{ rule.participantCount }}</td>
+                    <td z-table-cell>{{ instant(rule.effectiveFrom) }}</td>
+                    <td z-table-cell class="text-right">
+                      <div class="flex justify-end gap-1">
+                        <button z-button zType="ghost" zSize="sm" type="button" [zDisabled]="busy()" (click)="openPreview(rule)" i18n>
+                          Calcula
+                        </button>
+                        <button z-button zType="ghost" zSize="sm" type="button" [zDisabled]="busy()" (click)="edit(rule)" i18n>
+                          Edita
+                        </button>
+                        <button z-button zType="ghost" zSize="sm" type="button" [zDisabled]="busy()" (click)="showHistory(rule)" i18n>
+                          Historial
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr z-table-row [hidden]="loading()">
+                    <td z-table-cell colspan="5" class="py-10 text-center text-muted-foreground" i18n>
+                      Encara no hi ha regles de repartiment.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </z-card-content>
+      </z-card>
+    }
+    @case ('form') {
+      <z-card class="max-w-2xl">
+        <z-card-header>
+          <h2 class="font-semibold">
+            @if (editing()) {
+              <span i18n>Edita la regla de repartiment</span>
+            } @else {
+              <span i18n>Afegeix una regla de repartiment</span>
+            }
+          </h2>
+          <p class="text-sm text-muted-foreground" i18n>
+            El canvi quedarà registrat a l’historial amb el motiu i el compte d’administració.
+            Excloure una finca és no marcar-la; ser un local no l’exclou automàticament.
+          </p>
+        </z-card-header>
+        <z-card-content>
+          <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+            <z-field>
+              <label z-field-label for="allocation-name" i18n>Nom</label>
+              <input z-input id="allocation-name" formControlName="name" maxlength="100" required />
+            </z-field>
+            <z-field>
+              <label z-field-label for="allocation-method" i18n>Mètode</label>
+              <select z-native-select id="allocation-method" formControlName="method">
+                <option value="Coefficient" i18n>Coeficient</option>
+                <option value="Equal" i18n>Parts iguals</option>
+              </select>
+            </z-field>
+            <z-field>
+              <label z-field-label for="allocation-category" i18n>Categoria de despesa (opcional)</label>
+              <select z-native-select id="allocation-category" formControlName="expenseCategoryId">
+                <option value="" i18n>Sense categoria</option>
+                @for (category of categories(); track category.id) {
+                  <option [value]="category.id">{{ category.name }}</option>
+                }
+              </select>
+            </z-field>
+            <fieldset class="space-y-2">
+              <legend class="text-sm font-medium" i18n>Finques participants ({{ selected().size }})</legend>
+              <div class="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-3">
+                @for (property of activeProperties(); track property.id) {
+                  <label class="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      [checked]="selected().has(property.id)"
+                      (change)="toggle(property.id, $any($event.target).checked)"
+                    />
+                    {{ property.name }}
+                  </label>
+                } @empty {
+                  <p class="text-sm text-muted-foreground" i18n>No hi ha finques actives.</p>
+                }
+              </div>
+            </fieldset>
+            <z-field>
+              <label z-field-label for="allocation-reason" i18n>Motiu de l’alta o del canvi</label>
+              <textarea z-textarea id="allocation-reason" formControlName="reason" maxlength="1000" required></textarea>
+            </z-field>
+            <div class="flex flex-wrap gap-2">
+              <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || invalid" i18n>
+                Desa la regla
+              </button>
+              <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back()" i18n>
+                Cancel·la
+              </button>
+            </div>
+          </form>
+        </z-card-content>
+      </z-card>
+    }
+    @case ('history') {
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl font-semibold" i18n>Historial de la regla</h2>
+          <p class="mt-1 text-sm text-muted-foreground">{{ previewRule()?.name }}</p>
+        </div>
+        <button z-button zType="outline" type="button" (click)="back()" i18n>Torna a regles</button>
+      </div>
+      @for (revision of history(); track revision.id) {
+        <z-card>
+          <z-card-header>
+            <div class="flex flex-wrap justify-between gap-2">
+              <h3 class="font-semibold">{{ revision.name }} · {{ methodLabel(revision.method) }}</h3>
+              <z-badge zType="outline"><span i18n>Revisió</span> {{ revision.version }}</z-badge>
+            </div>
+            <p class="text-sm text-muted-foreground">{{ instant(revision.effectiveFrom) }} · {{ clock().zone }}</p>
+          </z-card-header>
+          <z-card-content class="space-y-2 text-sm">
+            <p class="break-words"><span class="font-medium" i18n>Finques:</span> {{ propertyNames(revision.propertyIds) }}</p>
+            <p class="break-all text-muted-foreground"><span i18n>Registrat per</span> {{ revision.changedByName }}</p>
+            <p class="whitespace-pre-wrap break-all"><span class="font-medium" i18n>Motiu:</span> {{ revision.reason }}</p>
+          </z-card-content>
+        </z-card>
+      }
+    }
+    @case ('preview') {
+      <z-card class="max-w-3xl">
+        <z-card-header>
+          <h2 class="font-semibold"><span i18n>Previsualitza el repartiment</span> · {{ previewRule()?.name }}</h2>
+          <p class="text-sm text-muted-foreground" i18n>
+            Càlcul informatiu en EUR amb el mètode del residu més gran. No crea quotes ni moviments.
+          </p>
+        </z-card-header>
+        <z-card-content class="space-y-5">
+          <form [formGroup]="previewForm" (ngSubmit)="calculate()" class="flex flex-wrap items-end gap-2">
+            <z-field class="min-w-0 flex-1">
+              <label z-field-label for="allocation-amount" i18n>Import (EUR)</label>
+              <input z-input id="allocation-amount" formControlName="amount" inputmode="decimal" placeholder="1234.56" />
+            </z-field>
+            <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || previewForm.invalid" i18n>Calcula</button>
+            <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back()" i18n>Torna a regles</button>
+          </form>
+          @if (preview(); as result) {
+            <div class="w-full overflow-x-auto rounded-lg border">
+              <table z-table>
+                <caption class="sr-only" i18n>Resultat del repartiment</caption>
+                <thead z-table-header>
+                  <tr z-table-row>
+                    <th z-table-head i18n>Finca</th>
+                    <th z-table-head class="text-right" i18n>Pes</th>
+                    <th z-table-head class="text-right" i18n>Import</th>
+                  </tr>
+                </thead>
+                <tbody z-table-body>
+                  @for (share of result.shares; track share.propertyId) {
+                    <tr z-table-row>
+                      <td z-table-cell>{{ share.propertyName }}</td>
+                      <td z-table-cell class="text-right tabular-nums">{{ share.weight }}</td>
+                      <td z-table-cell class="text-right tabular-nums">{{ share.amount }}</td>
+                    </tr>
+                  }
+                  <tr z-table-row class="font-semibold">
+                    <td z-table-cell i18n>Total</td>
+                    <td z-table-cell></td>
+                    <td z-table-cell class="text-right tabular-nums">{{ result.amount }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            @if (result.excluded.length) {
+              <p class="text-sm text-muted-foreground">
+                <span i18n>Excloses per arxiu:</span>
+                @for (item of result.excluded; track item.propertyId; let last = $last) {
+                  {{ item.propertyName }}{{ last ? '' : ', ' }}
+                }
+              </p>
+            }
+          }
+        </z-card-content>
+      </z-card>
+    }
+  }
+</div>
