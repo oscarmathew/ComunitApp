@@ -21,7 +21,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Gestió local d’usuaris des de la UI amb persona obligatòria, invitacions, revocació i activació/desactivació auditades.
 - [ ] CRUD comunitats, finques, persones, titularitats, coeficients i càrrecs.
   - [x] Arxiu i restauració auditats de finques i persones, sense esborrat físic (ADR 0023).
-- [ ] Configuració pilot amb vuit finques i dades personals fictícies.
+- [x] Configuració pilot fictícia amb 8 finques, 10 persones i 11 titularitats via scripts/seed-pilot.ps1, validada en una BD temporal.
 - [x] Tests d'aïllament entre dues comunitats, incloses escriptures i accessos directes per ID.
 
 ## Fase 2 — Economia

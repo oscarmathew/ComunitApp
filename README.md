@@ -302,3 +302,27 @@ AccentInsensitivePersonSearch (`unaccent` a l’esquema `public`) i
 PreserveArchiveHistory. Aquesta última protegeix l’auditoria d’arxiu i bloqueja
 rollbacks destructius quan hi ha historial. El servidor necessita permisos per
 crear l’extensió PostgreSQL durant la migració. No hi ha dependències npm/NuGet noves.
+
+
+### Pilot fictici per API
+
+`scripts/seed-pilot.ps1` crea una comunitat fictícia amb 8 finques (6 habitatges,
+2 locals), 10 persones i 11 titularitats. Inclou cotitularitat, una persona amb
+més d’una finca i un període històric tancat. No crea comptes ni pertinences.
+Requereix un administrador global i una API amb les migracions aplicades.
+
+```powershell
+$credentials = Get-Credential
+./scripts/seed-pilot.ps1 -Email $credentials.UserName -Password ($credentials.GetNetworkCredential().Password) -BaseUrl 'https://localhost:5001'
+```
+
+Ajusta BaseUrl al servidor real de proves (el valor per defecte de l’script és
+https://localhost:5011). Únicament per bases amb dades fictícies. Es conserva
+UTF-8 amb BOM per als noms amb accents.
+
+Si ja hi ha una comunitat amb el mateix nom, l’script no escriu res. Això també
+passa si una execució anterior es va interrompre: no valida ni completa un
+pilot parcial. En aquest cas cal revisar-lo manualment o donar un altre nom
+fictici amb CommunityName. La càrrega completa no és una transacció única.
+Validat amb PowerShell 7.5 sobre una API HTTPS i PostgreSQL temporals: 8/10/11,
+accents preservats, reexecució sense duplicats i errors HTTP contextualitzats.

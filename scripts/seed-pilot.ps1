@@ -7,6 +7,9 @@
   Requires a running API and a global administrator account. Idempotent: if a community with the same
   name already exists the script stops without changes. All personal data is fictitious (example.test).
   Never run against a database containing real data.
+  This is a create-once helper, not a transactional or resumable import. An interrupted run may leave
+  a partial community. An existing name is always skipped without validation or repair; inspect the
+  partial data manually or choose a new fictitious CommunityName. No accounts or memberships are created.
 
 .EXAMPLE
   ./scripts/seed-pilot.ps1 -Email admin@example.test -Password 'secret'

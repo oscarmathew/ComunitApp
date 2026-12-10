@@ -39,6 +39,11 @@ public sealed class CommunityIsolationHttpTests
 
         // Foreign community routes.
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(foreignRoot + "/people")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(foreignRoot + "/properties")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(foreignRoot + $"/properties/{foreignProperty}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, foreignRoot + "/properties", new { name = "Intruder home", kind = "Residential" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, foreignRoot + $"/properties/{foreignProperty}", new { name = "Renamed home", kind = "Residential", version = 1 }, HttpMethod.Put)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, foreignRoot + $"/properties/{foreignProperty}/restore", new { version = 1, reason = "Cross-community restore" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(foreignRoot + $"/people/{foreignPerson}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(foreignRoot + $"/people/{foreignPerson}/ownerships")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Send(client, foreignRoot + "/people", new { name = "Intruder", email = (string?)null })).StatusCode);
@@ -53,12 +58,14 @@ public sealed class CommunityIsolationHttpTests
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(ownRoot + $"/people/{foreignPerson}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(ownRoot + $"/properties/{foreignProperty}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(ownRoot + $"/properties/{foreignProperty}/ownerships")).StatusCode);
-        Assert.False((await Send(client, ownRoot + $"/properties/{ownProperty}/ownerships", new { personId = foreignPerson, validFrom = "2026-01-01" })).IsSuccessStatusCode);
-        Assert.False((await Send(client, ownRoot + $"/properties/{foreignProperty}/ownerships", new { personId = ownPerson, validFrom = "2026-01-01" })).IsSuccessStatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, ownRoot + $"/properties/{ownProperty}/ownerships", new { personId = foreignPerson, validFrom = "2026-01-01" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Send(client, ownRoot + $"/properties/{foreignProperty}/ownerships", new { personId = ownPerson, validFrom = "2026-01-01" })).StatusCode);
 
         await using var verify = fixture.Context();
         Assert.Equal("Foreign person", verify.People.Single(p => p.Id == foreignPerson).Name);
         Assert.Empty(verify.Ownerships);
+        Assert.Empty(verify.ArchiveAudits);
+        Assert.Equal("Foreign home", verify.Properties.Single(p => p.Id == foreignProperty).Name);
         Assert.False(verify.People.Single(p => p.Id == foreignPerson).IsArchived);
         Assert.False(verify.Properties.Single(p => p.Id == foreignProperty).IsArchived);
     }

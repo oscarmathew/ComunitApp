@@ -24,7 +24,8 @@ Les migracions estan versionades. El README descriu l'arrencada HTTPS.
 - Diversos administradors globals poden veure totes les comunitats.
 - Cada comunitat pot tenir diversos administradors locals.
 - Els administradors globals administren de facto totes les comunitats, sense persona ni pertinença local (ADR 0024).
-- Les invitacions creen membres. L'assignació d'administració es fa amb una ordre local.
+- Les invitacions creen membres. Només els globals nomenen administradors locals des de la UI global;
+  l'ordre local queda per a l'aprovisionament d'operador.
 - PWA, Capacitor i Weblate queden per a fases posteriors.
 
 ## Treball pendent de la fase 1
@@ -39,7 +40,7 @@ Les migracions estan versionades. El README descriu l'arrencada HTTPS.
 3. Preparar lliurament de correus, confirmació i recuperació de comptes.
    Proveïdor i configuració externa pendents. No enviar correus sense autorització.
 4. CRUD de comunitats, finques, persones, titularitats, coeficients i càrrecs.
-   Finques, persones i titularitats ja existeixen amb arxiu auditat. L'aïllament per ID i escriptures\r
+   Finques, persones i titularitats ja existeixen amb arxiu auditat. L'aïllament per ID i escriptures
    es prova a CommunityIsolationHttpTests i PostgresSessionTests.
 5. Configuració pilot completada amb scripts/seed-pilot.ps1: 8 finques, 10 veïns i 11 titularitats fictícies.
    (via API, idempotent per nom de comunitat, 10 veïns i 11 titularitats incloent cotitularitat i històric).
@@ -957,3 +958,56 @@ accents, paginació i aïllament. Build correcte, model EF sincronitzat, 899 mis
 i18n. Advertiment existent de bundle inicial: 510,59 kB davant de 500 kB; no s’ha
 modificat el pressupost. Efecte econòmic de finques arxivades sobre futurs
 repartiments pendent de concretar; no es reinterpreten totals/coeficients ara.
+
+
+## 10-12-2026 · Validació dels últims canvis (4d23f2c)
+
+Integrats per fast-forward nou commits de l’usuari (aa7fd65…4d23f2c): ignorar .vs,
+CommunityIsolationHttpTests, actualització de continuïtat/full de ruta i
+scripts/seed-pilot.ps1 amb BOM, paginació i diagnòstic d’errors. Cap canvi de
+lògica de l’aplicació en aquest conjunt. No s’ha avançat a cap mòdul nou.
+
+Validació completa local: 108 Application + 109 API/arquitectura/PostgreSQL real
++ 90 Angular = 307 proves passades. Build correcte; mateix advertiment de bundle
+inicial 510,59 kB davant de 500 kB, sense canviar pressupost. Model EF sense
+canvis pendents. Reforçada la nova prova HTTP: llista/consulta/alta/edició i
+restauració de finques alienes retornen 404; IDs aliens en titularitats exigeixen
+404 explícit (un 500 ja no satisfà la prova). Verificat que no canvia el nom de
+la finca aliena ni apareix auditoria d’arxiu. Cas reforçat tornat a executar amb
+PostgreSQL: passat. No hi ha canvis a controladors/serveis/repositoris ni a la UI.
+
+PowerShell 7.5 instal·lat temporalment com a eina .NET en /tmp, amb execució del
+pwsh.dll Unix sota .NET 10 i DOTNET_ROLL_FORWARD=Major (el shim de la tool amb
+--allow-roll-forward contenia configuracions incompatibles). Sintaxi del fitxer
+validada amb el parser real; UTF-8 amb BOM preservat. Eina desinstal·lada al final
+per recuperar espai; cap dependència ni canvi de paquets al repositori.
+
+Script executat realment contra una API HTTPS temporal a localhost:5443 i una
+BD PostgreSQL acabada de crear, amb un únic global fictici creat per setup local.
+Certificat de prova nou amb SAN localhost i confiança explícita per procés,
+sense desactivar verificació TLS. La primera preparació va detectar que el
+certificat antic de desenvolupament havia caducat; la segona va utilitzar el
+certificat propi del test. Cap canvi als certificats de la previsualització.
+
+Resultat: 1 comunitat, 8 finques, 10 persones, 11 titularitats; 1 període tancat,
+2 finques amb cotitularitat i màxim 2 finques per persona. Noms amb Núria/Òscar/Èlia
+retornen intactes per l’API. Només hi ha el compte global inicial i 0 pertinences:
+el seed no crea usuaris ni persona fictícia per a l’actor. Segona execució amb
+el mateix nom retorna sense canvis, titularitats continuen sent 11. Zona horària
+invàlida provoca error que identifica POST /api/communities i inclou el detall
+HTTP, comprovant el gestor d’errors publicat.
+
+Limitació confirmada i documentada a ajuda de l’script/README: és una càrrega de
+creació única, no transaccional global ni reprenable. Es va simular una càrrega
+interrompuda deixant una comunitat buida: un altre intent retorna 0 i «Nothing
+to do», mantenint-la incompleta. És l’aturada per nom existent definida per
+l’script, no una comprovació de completesa. No s’ha canviat aquest comportament
+ni s’han afegit reparacions/escriptures automàtiques sobre comunitats existents.
+Cal inspecció manual o un nom fictici nou. El checkbox del pilot al ROADMAP ara
+reflecteix la generació verificada, no un desplegament ni importació de dades reals.
+
+Harness temporal /tmp/comunitapp-validate-pilot.py, resum
+/tmp/comunitapp-pilot-validation-result.json i logs /tmp/comunitapp-pilot-*.log.
+Per repetir-lo cal preparar PowerShell i un certificat vigent de nou. BD i API
+temporals eliminades/aturades al final, port 5443 alliberat. Cap dada de la
+previsualització ni del pilot existent modificada, cap correu ni producció.
