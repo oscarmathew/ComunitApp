@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Seeds a fictitious pilot community (8 properties, fictitious neighbours and ownerships) through the public API.
 
