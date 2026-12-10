@@ -55,6 +55,7 @@ builder.Services.AddScoped<ComunitApp.Application.Coefficients.CoefficientPolicy
 builder.Services.AddScoped<ComunitApp.Application.Coefficients.PropertyCoefficientService>();
 builder.Services.AddScoped<ComunitApp.Application.Coefficients.CoefficientReviewService>();
 builder.Services.AddScoped<ComunitApp.Application.Expenses.ExpenseCategoryService>();
+builder.Services.AddScoped<ComunitApp.Application.Allocation.AllocationRuleService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.BankAccountService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.ExpenseReportService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.StatementProfileService>();

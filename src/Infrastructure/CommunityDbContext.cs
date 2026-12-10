@@ -1,3 +1,4 @@
+using ComunitApp.Domain.Allocation;
 using ComunitApp.Domain.Banking;
 using ComunitApp.Domain.Governance;
 using ComunitApp.Domain.Expenses;
@@ -44,6 +45,10 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
     public DbSet<ExpenseCategoryRevision> ExpenseCategoryRevisions => Set<ExpenseCategoryRevision>();
+
+    public DbSet<AllocationRule> AllocationRules => Set<AllocationRule>();
+    public DbSet<AllocationRuleRevision> AllocationRuleRevisions => Set<AllocationRuleRevision>();
+    public DbSet<AllocationRuleParticipant> AllocationRuleParticipants => Set<AllocationRuleParticipant>();
 
     public DbSet<Property> Properties => Set<Property>();
 
@@ -205,6 +210,46 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
                 table.HasCheckConstraint("CK_ExpenseCategoryRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
                 table.HasCheckConstraint("CK_ExpenseCategoryRevisions_Version", "\"Version\" > 0");
             });
+        });
+        builder.Entity<AllocationRule>(rule =>
+        {
+            rule.HasKey(item => new { item.CommunityId, item.Id });
+            rule.Property(item => item.Name).HasMaxLength(100);
+            rule.Property(item => item.NormalizedName).HasMaxLength(100);
+            rule.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            rule.HasIndex(item => new { item.CommunityId, item.NormalizedName }).IsUnique();
+            rule.HasIndex(item => new { item.CommunityId, item.Name, item.Id });
+            rule.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            rule.ToTable("AllocationRules", table =>
+            {
+                table.HasCheckConstraint("CK_AllocationRules_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
+                table.HasCheckConstraint("CK_AllocationRules_Version", "\"Version\" > 0");
+            });
+        });
+        builder.Entity<AllocationRuleRevision>(revision =>
+        {
+            revision.HasKey(item => new { item.CommunityId, item.Id });
+            revision.Property(item => item.Name).HasMaxLength(100);
+            revision.Property(item => item.Method).HasConversion<string>().HasMaxLength(20);
+            revision.Property(item => item.Reason).HasMaxLength(1000);
+            revision.HasIndex(item => new { item.CommunityId, item.RuleId, item.Version }).IsUnique();
+            revision.HasOne<AllocationRule>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.RuleId }).OnDelete(DeleteBehavior.Restrict);
+            revision.HasOne<ExpenseCategory>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.ExpenseCategoryId }).OnDelete(DeleteBehavior.Restrict);
+            revision.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ChangedByUserId).OnDelete(DeleteBehavior.Restrict);
+            revision.HasMany(item => item.Participants).WithOne().HasForeignKey(item => new { item.CommunityId, item.RevisionId }).OnDelete(DeleteBehavior.Restrict);
+            revision.ToTable("AllocationRuleRevisions", table =>
+            {
+                table.HasCheckConstraint("CK_AllocationRuleRevisions_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100");
+                table.HasCheckConstraint("CK_AllocationRuleRevisions_Method", "\"Method\" IN ('Coefficient', 'Equal')");
+                table.HasCheckConstraint("CK_AllocationRuleRevisions_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
+                table.HasCheckConstraint("CK_AllocationRuleRevisions_Version", "\"Version\" > 0");
+            });
+        });
+        builder.Entity<AllocationRuleParticipant>(participant =>
+        {
+            participant.HasKey(item => new { item.CommunityId, item.RevisionId, item.PropertyId });
+            participant.HasOne<Property>().WithMany().HasForeignKey(item => new { item.CommunityId, Id = item.PropertyId }).OnDelete(DeleteBehavior.Restrict);
+            participant.ToTable("AllocationRuleParticipants");
         });
         builder.Entity<PropertyCoefficientRevision>(revision =>
         {
