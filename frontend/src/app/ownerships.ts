@@ -22,6 +22,7 @@ import { apiErrorMessage } from './api-error';
 import { SessionService } from './session.service';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { TableView, PageWindow } from './shared/table-view';
+import { AssessmentReceipts } from './assessment-receipts';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 interface OwnershipDetails {
@@ -57,7 +58,7 @@ interface PersonOption {
 @Component({
   viewProviders: [provideIcons({ lucideCalendarX, lucideFilePenLine })],
   selector: 'app-ownerships',
-  imports: [NgIcon, CivilDatePipe, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [AssessmentReceipts, NgIcon, CivilDatePipe, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './ownerships.html',
 })
 export class Ownerships {

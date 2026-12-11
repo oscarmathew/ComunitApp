@@ -1,0 +1,127 @@
+<h3 class="text-xl font-semibold" i18n>Rebuts de derrames de la finca</h3>
+@if (message()) {
+  <p role="alert">{{ message() }}</p>
+}
+@if (mode() === 'list') {
+  <button z-button [zDisabled]="busy()" (click)="edit(null)" i18n>Emet un rebut</button>
+  @if (rows().length) {
+    <div class="overflow-x-auto">
+      <table z-table>
+        <thead z-table-header>
+          <tr z-table-row>
+            <th z-table-head i18n>Venciment</th>
+            <th z-table-head i18n>Referència</th>
+            <th z-table-head i18n>Pagador</th>
+            <th z-table-head i18n>Import</th>
+            <th z-table-head i18n>Versió</th>
+          </tr>
+        </thead>
+        <tbody z-table-body>
+          @for (row of rows(); track row.id + ':' + row.version; let i = $index) {
+            <tr z-table-row>
+              <td z-table-cell>{{ row.dueDate | civilDate }}</td>
+              <td z-table-cell>{{ row.reference }}</td>
+              <td z-table-cell>{{ row.payerName }}</td>
+              <td z-table-cell>{{ row.amount.replace('.', ',') }} €</td>
+              <td z-table-cell>
+                v{{ row.version }} {{ row.reason }}
+                @if (i === 0 || rows()[i - 1].id !== row.id) {
+                  <button z-button zType="ghost" [zDisabled]="busy()" (click)="edit(row)" i18n>
+                    Rectifica el pagador
+                  </button>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  } @else if (!busy() && !message()) {
+    <p i18n>Encara no hi ha rebuts emesos.</p>
+  }
+} @else {
+  <button z-button zType="ghost" [zDisabled]="busy()" (click)="list()" i18n>
+    Torna als rebuts
+  </button>
+  @if (mode() === 'form') {
+    <form [formGroup]="form" (ngSubmit)="review()" class="grid gap-3">
+      <fieldset [disabled]="busy()" class="grid gap-3">
+        <z-field
+          ><label z-field-label for="receipt-reference" i18n
+            >Referència de l’acord i del venciment</label
+          >
+          <input
+            z-input
+            id="receipt-reference"
+            maxlength="200"
+            formControlName="reference"
+            [readOnly]="!!current()"
+        /></z-field>
+        <z-field
+          ><label z-field-label for="receipt-due" i18n>Data de venciment</label
+          ><input
+            z-input
+            id="receipt-due"
+            type="date"
+            formControlName="dueDate"
+            [readOnly]="!!current()"
+        /></z-field>
+        <z-field
+          ><label z-field-label for="receipt-amount" i18n
+            >Import aprovat per a aquesta finca (€)</label
+          ><input
+            z-input
+            id="receipt-amount"
+            inputmode="decimal"
+            formControlName="amount"
+            [readOnly]="!!current()"
+        /></z-field>
+        @if (current()) {
+          <z-field
+            ><label z-field-label for="receipt-reason" i18n>Motiu de la rectificació</label
+            ><input z-input id="receipt-reason" formControlName="reason" maxlength="1000"
+          /></z-field>
+        }
+        <button z-button type="submit" i18n>Revisa el pagador</button>
+      </fieldset>
+    </form>
+  } @else {
+    <p>
+      {{ form.controls.reference.value }} · {{ form.controls.dueDate.value | civilDate }} ·
+      {{ form.controls.amount.value.replace('.', ',') }} €
+    </p>
+    @if (options().length > 1) {
+      <z-field
+        ><label z-field-label for="receipt-payer" i18n>Qui paga el venciment?</label>
+        <select
+          z-native-select
+          id="receipt-payer"
+          [disabled]="busy()"
+          (change)="selectPayer($any($event.target).value)"
+        >
+          <option value="" i18n>Tria el pagador</option>
+          @for (option of options(); track option.id; let i = $index) {
+            <option [value]="option.id">
+              {{ option.name }} ·
+              @if (i === 0) {
+                <span i18n>Sortint</span>
+              } @else {
+                <span i18n>Entrant</span>
+              }
+            </option>
+          }
+        </select></z-field
+      >
+    }
+    @if (payer(); as person) {
+      <p i18n>Pagador del rebut íntegre: {{ person.name }}</p>
+    }
+    <button z-button [zDisabled]="busy() || !payer()" (click)="confirm()">
+      @if (current()) {
+        <span i18n>Confirma la rectificació</span>
+      } @else {
+        <span i18n>Confirma l’emissió</span>
+      }
+    </button>
+  }
+}

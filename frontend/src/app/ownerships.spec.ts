@@ -22,11 +22,13 @@ async function setup(rows: object[] = []) {
     );
   const post = vi.fn().mockResolvedValue(null);
   TestBed.configureTestingModule({
+    imports: [Ownerships],
     providers: [
       { provide: LOCALE_ID, useValue: 'ca' },
       { provide: SessionService, useValue: { get, post } },
     ],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(Ownerships);
   fixture.componentRef.setInput('communityId', 'community-a');
   fixture.componentRef.setInput('propertyId', 'property-a');

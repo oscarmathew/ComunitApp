@@ -658,3 +658,7 @@ Despeses → Pressupost permet desar exercicis anuals, consultar versions, regis
 ## Derrames extraordinàries · simulació
 
 A Despeses → Derrames, l’administració pot provar una regla existent i un calendari de venciments d’imports diferents. L’API valida el calendari i calcula el total per finca. Pendents el desament de l’acord, la consolidació del repartiment i l’emissió de rebuts amb la tria del pagador del mes del canvi de titularitat acordada a l’ADR 0027.
+
+## Rebuts de derrames per finca
+
+Finques → Titularitats → Rebuts de derrames permet registrar manualment un venciment aprovat, revisar el pagador i emetre el rebut. La rectificació explícita conserva les versions anteriors. Pendents la consolidació automàtica del calendari de la derrama i la gestió dels cobraments.

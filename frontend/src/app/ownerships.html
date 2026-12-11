@@ -13,6 +13,13 @@
   }
   @switch (mode()) {
     @case ('list') {
+      @defer (on interaction) {
+        @for (key of [communityId() + '/' + propertyId()]; track key) {
+          <app-assessment-receipts [communityId]="communityId()" [propertyId]="propertyId()" />
+        }
+      } @placeholder {
+        <button z-button zType="outline" type="button" i18n>Rebuts de derrames</button>
+      }
       <header class="flex items-start justify-between gap-3">
         <div class="min-w-0 flex flex-wrap gap-2">
           <button z-button type="button" [zDisabled]="busy()" (click)="create()" i18n>
