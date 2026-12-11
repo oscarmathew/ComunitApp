@@ -2,6 +2,7 @@ using System.Text.Json;
 using ComunitApp.Application.Assessments;
 using ComunitApp.Application.Common;
 using ComunitApp.Domain.Communities;
+using ComunitApp.Domain.Assessments;
 using Microsoft.EntityFrameworkCore;
 
 namespace ComunitApp.Infrastructure.Services;
@@ -15,16 +16,55 @@ public sealed class AssessmentAgreementRepository(CommunityDbContext db) : BaseR
             ORDER BY meeting_date DESC,id LIMIT {page.Limit} OFFSET {page.Offset}
             """).ToListAsync(ct);
 
-    private sealed record Stored(Guid Id, DateOnly MeetingDate, string Reference, string Concept, string Amount, Guid RuleId, string Snapshot, Guid Actor, DateTimeOffset RecordedAt);
+    private sealed record Stored(Guid Id, DateOnly MeetingDate, string Reference, string Concept, string Amount, Guid RuleId, string Snapshot, Guid Actor, DateTimeOffset RecordedAt, bool Generated);
     public async Task<AssessmentAgreement?> FindAsync(Guid community, Guid id, Guid actor, CancellationToken ct)
     {
         var row = await Context.Database.SqlQuery<Stored>($"""
             SELECT id AS "Id", meeting_date AS "MeetingDate", reference AS "Reference", concept AS "Concept", amount::text AS "Amount",
-            rule AS "RuleId", snapshot::text AS "Snapshot", actor AS "Actor", recorded_at AS "RecordedAt"
+            rule AS "RuleId", snapshot::text AS "Snapshot", actor AS "Actor", recorded_at AS "RecordedAt",
+            EXISTS(SELECT 1 FROM assessment_plans WHERE community={community} AND agreement={id}) AS "Generated"
             FROM assessment_agreements WHERE community={community} AND id={id} AND comunitapp_can_administer({community},{actor})
             """).SingleOrDefaultAsync(ct);
         return row is null ? null : new(new(row.Id, row.MeetingDate, row.Reference, row.Concept, row.Amount), row.RuleId,
-            JsonSerializer.Deserialize<AssessmentPreview>(row.Snapshot)!, row.Actor, row.RecordedAt);
+            JsonSerializer.Deserialize<AssessmentPreview>(row.Snapshot)!, row.Actor, row.RecordedAt, row.Generated);
+    }
+
+    public Task<List<PropertyInstallment>> InstallmentsAsync(Guid community, Guid agreement, int number, Guid actor, CancellationToken ct) =>
+        Context.Database.SqlQuery<PropertyInstallment>($"""
+            SELECT property AS "PropertyId", property_name AS "PropertyName", due_date AS "DueDate", amount::text AS "Amount"
+            FROM assessment_property_installments WHERE community={community} AND agreement={agreement} AND number={number}
+                AND comunitapp_can_administer({community},{actor}) ORDER BY property_name,property
+            """).ToListAsync(ct);
+
+    public async Task<Outcome<bool>> StoreInstallmentsAsync(Guid community, Guid agreement, Guid actor,
+        IEnumerable<InstallmentAllocation> schedule, CancellationToken ct)
+    {
+        await using var tx = await Context.Database.BeginTransactionAsync(ct);
+        var added = await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO assessment_plans(community,agreement,actor)
+            SELECT community,id,{actor} FROM assessment_agreements WHERE community={community} AND id={agreement}
+                AND comunitapp_can_administer({community},{actor}) ON CONFLICT DO NOTHING
+            """, ct);
+        if (added == 0)
+        {
+            var existing = await FindAsync(community, agreement, actor, ct);
+            return existing?.InstallmentsGenerated == true ? Outcome<bool>.Success(true) : Outcome<bool>.Fail(Failure.NotFound);
+        }
+        foreach (var installment in schedule)
+        {
+            ct.ThrowIfCancellationRequested();
+            var ids = installment.Shares.Select(row => row.PropertyId).ToArray();
+            var names = installment.Shares.Select(row => row.PropertyName).ToArray();
+            var amounts = installment.Shares.Select(row => row.Amount).ToArray();
+            var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO assessment_property_installments(community,agreement,number,property,property_name,due_date,amount)
+                SELECT {community},{agreement},{installment.Number},p.id,p.name,{installment.DueDate},p.amount
+                FROM unnest({ids},{names},{amounts}) AS p(id,name,amount) WHERE comunitapp_can_administer({community},{actor})
+                """, ct);
+            if (inserted != ids.Length) return Outcome<bool>.Fail(Failure.NotFound);
+        }
+        await tx.CommitAsync(ct);
+        return Outcome<bool>.Success(true);
     }
 
     public async Task<Outcome<Guid>> InsertAsync(Guid community, AssessmentAgreement agreement, CancellationToken ct)

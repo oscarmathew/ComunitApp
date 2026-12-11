@@ -666,3 +666,7 @@ Finques → Titularitats → Rebuts de derrames permet registrar manualment un v
 ## Acords de derrames amb repartiment consolidat
 
 Despeses → Derrames permet confirmar la simulació revisada i consultar els acords registrats per data de reunió. Cada acord conserva les partides per finca i el calendari global aprovats. Pendent la generació dels venciments individuals i la vinculació amb els rebuts.
+
+## Venciments individuals de derrames
+
+Al detall d’un acord registrat es pot generar i consultar el repartiment per finca de cada venciment. El calendari és immutable i els imports quadren al cèntim tant per venciment com per finca. Queda pendent vincular el venciment individual amb l’emissió del rebut i la tria del pagador.

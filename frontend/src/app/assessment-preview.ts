@@ -23,7 +23,14 @@ interface AgreementSummary {
   meetingDate: string;
   amount: string;
 }
+interface PropertyInstallment {
+  propertyId: string;
+  propertyName: string;
+  amount: string;
+  dueDate: string;
+}
 interface Agreement {
+  installmentsGenerated: boolean;
   summary: AgreementSummary;
   snapshot: Preview;
 }
@@ -119,6 +126,44 @@ export class AssessmentPreviewComponent implements OnInit {
       this.busy.set(false);
     }
   }
+  protected readonly installmentNumber = signal(1);
+  protected readonly propertyInstallments = signal<PropertyInstallment[]>([]);
+
+  protected async showInstallment(number: number) {
+    const agreement = this.selected();
+    if (!agreement) return;
+    this.busy.set(true);
+    this.message.set('');
+    this.installmentNumber.set(number);
+    this.propertyInstallments.set([]);
+    try {
+      const rows = await this.session.get<PropertyInstallment[]>(
+        `${this.agreementPath}/${agreement.summary.id}/installments/${number}`,
+      );
+      if (!this.destroy.destroyed) this.propertyInstallments.set(rows);
+    } catch {
+      this.message.set($localize`No s’ha pogut consultar el venciment.`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async generateInstallments() {
+    const agreement = this.selected();
+    if (!agreement || this.busy()) return;
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      await this.session.post(`${this.agreementPath}/${agreement.summary.id}/installments`, {});
+      if (this.destroy.destroyed) return;
+      this.selected.set({ ...agreement, installmentsGenerated: true });
+      await this.showInstallment(1);
+    } catch {
+      this.message.set($localize`No s’han pogut generar els venciments. Torna-ho a provar.`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
   protected async open(id: string) {
     this.message.set('');
     this.busy.set(true);
@@ -127,6 +172,9 @@ export class AssessmentPreviewComponent implements OnInit {
       if (this.destroy.destroyed) return;
       this.selected.set(data);
       this.mode.set('detail');
+      this.installmentNumber.set(1);
+      this.propertyInstallments.set([]);
+      if (data.installmentsGenerated) await this.showInstallment(1);
     } catch {
       this.message.set($localize`No s’ha pogut obrir l’acord.`);
     } finally {

@@ -1,14 +1,20 @@
 using ComunitApp.Application.Common;
 using ComunitApp.Application.Communities;
 using ComunitApp.Application.Identity;
+using ComunitApp.Domain.Allocation;
+using ComunitApp.Domain.Assessments;
+using ComunitApp.Domain.Expenses;
 
 namespace ComunitApp.Application.Assessments;
 
 public sealed record AgreementInput(Guid RequestId, DateOnly MeetingDate, string Reference, string Concept, string Fingerprint, AssessmentPreviewInput Calculation);
 public sealed record AgreementSummary(Guid Id, DateOnly MeetingDate, string Reference, string Concept, string Amount);
-public sealed record AssessmentAgreement(AgreementSummary Summary, Guid RuleId, AssessmentPreview Snapshot, Guid Actor, DateTimeOffset RecordedAt);
+public sealed record AssessmentAgreement(AgreementSummary Summary, Guid RuleId, AssessmentPreview Snapshot, Guid Actor, DateTimeOffset RecordedAt, bool InstallmentsGenerated = false);
+public sealed record PropertyInstallment(Guid PropertyId, string PropertyName, DateOnly DueDate, string Amount);
 public interface IAssessmentAgreementRepository
 {
+    Task<Outcome<bool>> StoreInstallmentsAsync(Guid community, Guid agreement, Guid actor, IEnumerable<InstallmentAllocation> schedule, CancellationToken ct);
+    Task<List<PropertyInstallment>> InstallmentsAsync(Guid community, Guid agreement, int number, Guid actor, CancellationToken ct);
     Task<List<AgreementSummary>> ListAsync(Guid community, Guid actor, PageQuery page, CancellationToken ct);
     Task<AssessmentAgreement?> FindAsync(Guid community, Guid id, Guid actor, CancellationToken ct);
     Task<Outcome<Guid>> InsertAsync(Guid community, AssessmentAgreement agreement, CancellationToken ct);
@@ -35,6 +41,29 @@ public sealed class AssessmentAgreementService(ICurrentAccount account, ICommuni
     public Task<Outcome<AssessmentAgreement>> GetAsync(Guid community, Guid id, CancellationToken ct) =>
         Within(community, async actor => await repository.FindAsync(community, id, actor, ct) is { } agreement
             ? Outcome<AssessmentAgreement>.Success(agreement) : Outcome<AssessmentAgreement>.Fail(Failure.NotFound), ct);
+
+    public Task<Outcome<bool>> GenerateAsync(Guid community, Guid id, CancellationToken ct) =>
+        Within(community, async actor =>
+        {
+            var agreement = await repository.FindAsync(community, id, actor, ct);
+            if (agreement is null) return Outcome<bool>.Fail(Failure.NotFound);
+            if (agreement.InstallmentsGenerated) return Outcome<bool>.Success(true);
+            var balances = agreement.Snapshot.Allocation.Shares.Select(share =>
+            {
+                if (!EuroMoney.TryParse(share.Amount, out var amount, signed: true))
+                    throw new InvalidOperationException("Invalid approved property amount.");
+                return new AllocationShareInput(share.PropertyId, share.PropertyName, amount);
+            }).ToArray();
+            var schedule = PropertyInstallments.Generate(balances, agreement.Snapshot.Installments);
+            return await repository.StoreInstallmentsAsync(community, id, actor, schedule, ct);
+        }, ct);
+
+    public Task<Outcome<List<PropertyInstallment>>> InstallmentAsync(Guid community, Guid id, int number, CancellationToken ct) =>
+        Within(community, async actor =>
+        {
+            var rows = await repository.InstallmentsAsync(community, id, number, actor, ct);
+            return rows.Count == 0 ? Outcome<List<PropertyInstallment>>.Fail(Failure.NotFound) : Outcome<List<PropertyInstallment>>.Success(rows);
+        }, ct);
 
     public Task<Outcome<Guid>> ConfirmAsync(Guid community, AgreementInput input, CancellationToken ct) =>
         Within(community, async actor =>

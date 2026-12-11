@@ -64,6 +64,26 @@ public sealed class AssessmentAgreementTests
         Assert.Equal(admin, saved.Actor);
         Assert.Single((await service.ListAsync(community, 1, default)).Value!.Items);
         Assert.Equal(Failure.NotFound, (await Service(member).GetAsync(community, input.RequestId, default)).Error);
+        Assert.False(saved.InstallmentsGenerated);
+        Assert.Equal(Failure.NotFound, (await Service(member).GenerateAsync(community, input.RequestId, default)).Error);
+        Assert.Equal(Failure.NotFound, (await service.GenerateAsync(other, input.RequestId, default)).Error);
+        async Task<Outcome<bool>> Generate()
+        {
+            await using var connection = fixture.Context();
+            var generator = new AssessmentAgreementService(account, new CommunityAccessPolicy(new CommunityRepository(connection), account),
+                preview, new AssessmentAgreementRepository(connection), TimeProvider.System);
+            return await generator.GenerateAsync(community, input.RequestId, default);
+        }
+        var concurrent = await Task.WhenAll(Generate(), Generate());
+        Assert.All(concurrent, r => Assert.Null(r.Error));
+        Assert.True((await service.GetAsync(community, input.RequestId, default)).Value!.InstallmentsGenerated);
+        Assert.Equal("60.00", Assert.Single((await service.InstallmentAsync(community, input.RequestId, 1, default)).Value!).Amount);
+        Assert.Equal("40.01", Assert.Single((await service.InstallmentAsync(community, input.RequestId, 2, default)).Value!).Amount);
+        Assert.Equal(Failure.NotFound, (await service.InstallmentAsync(community, input.RequestId, 3, default)).Error);
+        Assert.Equal(Failure.NotFound, (await Service(member).InstallmentAsync(community, input.RequestId, 1, default)).Error);
+        var mutation = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM assessment_property_installments WHERE agreement={input.RequestId}"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, mutation.SqlState);
         var denied = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM assessment_agreements WHERE community={community}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, denied.SqlState);

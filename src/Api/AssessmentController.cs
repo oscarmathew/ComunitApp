@@ -16,6 +16,14 @@ public sealed class AssessmentController(AssessmentPreviewService service, Asses
     [HttpGet("agreements/{id:guid}")]
     public async Task<IResult> GetAsync(Guid communityId, Guid id, CancellationToken ct) => Respond(await agreements.GetAsync(communityId, id, ct));
 
+    [HttpPost("agreements/{id:guid}/installments")]
+    public Task<IResult> GenerateAsync(Guid communityId, Guid id, CancellationToken ct) =>
+        ExecuteWriteAsync(() => agreements.GenerateAsync(communityId, id, ct));
+
+    [HttpGet("agreements/{id:guid}/installments/{number:int:min(1)}")]
+    public async Task<IResult> InstallmentAsync(Guid communityId, Guid id, int number, CancellationToken ct) =>
+        Respond(await agreements.InstallmentAsync(communityId, id, number, ct));
+
     [HttpPost("agreements")]
     public Task<IResult> ConfirmAsync(Guid communityId, AgreementInput input, CancellationToken ct) =>
         ExecuteWriteAsync(() => agreements.ConfirmAsync(communityId, input, ct));

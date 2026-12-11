@@ -182,6 +182,60 @@
   >
 }
 
+@if (mode() === 'detail') {
+  @if (selected(); as agreement) {
+    <z-card
+      ><z-card-header><h3 class="font-semibold" i18n>Venciments per finca</h3></z-card-header>
+      <z-card-content class="grid gap-3">
+        @if (!agreement.installmentsGenerated) {
+          <button z-button [zDisabled]="busy()" (click)="generateInstallments()" i18n>
+            Genera els venciments per finca
+          </button>
+        } @else {
+          <z-field
+            ><label z-field-label for="individual-due" i18n>Venciment de la comunitat</label>
+            <select
+              z-native-select
+              id="individual-due"
+              [disabled]="busy()"
+              [value]="installmentNumber()"
+              (change)="showInstallment(+$any($event.target).value)"
+            >
+              @for (due of agreement.snapshot.installments; track $index) {
+                <option [value]="$index + 1">
+                  {{ $index + 1 }} · {{ due.dueDate | civilDate }} ·
+                  {{ due.amount.replace('.', ',') }} €
+                </option>
+              }
+            </select></z-field
+          >
+          @if (propertyInstallments().length) {
+            <table z-table>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head i18n>Finca</th>
+                  <th z-table-head i18n>Import del venciment</th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (row of propertyInstallments(); track row.propertyId) {
+                  <tr z-table-row>
+                    <td z-table-cell>{{ row.propertyName }}</td>
+                    <td z-table-cell>{{ row.amount.replace('.', ',') }} €</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          } @else if (!busy()) {
+            <button z-button zType="outline" (click)="showInstallment(installmentNumber())" i18n>
+              Torna-ho a provar
+            </button>
+          }
+        }
+      </z-card-content></z-card
+    >
+  }
+}
 @if (mode() === 'preview' && result()) {
   <form class="grid gap-3" [formGroup]="agreementForm" (ngSubmit)="confirm()">
     <z-card>

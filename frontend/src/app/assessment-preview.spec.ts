@@ -67,7 +67,12 @@ it('opens an approved agreement and renders its saved rule and installments with
   };
   const post = vi.fn();
   const get = vi.fn(async (path: string) => {
-    if (path.endsWith('/agreements/agreement')) return { summary, snapshot };
+    if (path.endsWith('/installments/1'))
+      return [
+        { propertyId: 'p', propertyName: 'Local històric', amount: '12.34', dueDate: '2027-03-01' },
+      ];
+    if (path.endsWith('/agreements/agreement'))
+      return { summary, snapshot, installmentsGenerated: false };
     if (path.includes('/agreements?')) return { items: [summary], hasNext: false };
     return { items: [], hasNext: false };
   });
@@ -98,4 +103,17 @@ it('opens an approved agreement and renders its saved rule and installments with
   expect(element.textContent).toContain('Regla antiga');
   expect(element.querySelector('#assessment-total')).toBeNull();
   expect(post).not.toHaveBeenCalled();
+  await click('Genera els venciments per finca');
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(element.querySelector('#individual-due')).not.toBeNull();
+    expect(element.querySelectorAll('tbody tr')).toHaveLength(2);
+  });
+  expect(post).toHaveBeenCalledWith(
+    '/api/communities/community/assessments/agreements/agreement/installments',
+    {},
+  );
+  expect(get).toHaveBeenCalledWith(
+    '/api/communities/community/assessments/agreements/agreement/installments/1',
+  );
 });

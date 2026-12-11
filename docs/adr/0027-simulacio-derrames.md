@@ -21,3 +21,9 @@ El final de titularitat és inclusiu. En un relleu entre dues persones, el perí
 La simulació esdevé un acord persistent quan l’administrador confirma la referència de l’acta, la data de la reunió i el concepte. En confirmar, el servidor torna a calcular el repartiment i compara amb la simulació revisada la versió i el nom de la regla, les finques, els pesos, les exclusions, els imports i el calendari. Un canvi obliga a revisar el nou càlcul.
 
 La consulta d’un acord llegeix la instantània immutable registrada amb l’autor i l’instant de confirmació. La comunitat pot registrar més d’una derrama aprovada en una mateixa reunió. La clau de petició evita duplicar una confirmació reenviada. L’emissió posterior dels rebuts continua sent una operació explícita.
+
+## Generació dels venciments per finca
+
+Des del detall d’un acord, l’administrador pot generar una vegada el calendari individual. El càlcul parteix exclusivament dels totals per finca i dels venciments globals de la instantània aprovada. Segueix la data civil de venciment i, en cas d’empat, l’ordre registrat. Cada venciment es reparteix en proporció al saldo pendent de cada finca aplicant el mètode dels residus més grans i els desempats de l’ADR 0025. A continuació es dedueix la quota assignada de cada saldo. Al darrer venciment, el repartiment coincideix amb els saldos pendents. S’hi conserven els imports zero per poder verificar el desglossament complet.
+
+L’operació atòmica conserva l’autor, l’instant UTC, el número de venciment i els imports EUR per finca. Una petició repetida recupera el mateix pla. Els acords anteriors a la funcionalitat segueixen el mateix procediment. Els rebuts i els cobraments tenen el seu propi cicle.
