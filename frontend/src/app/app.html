@@ -468,6 +468,7 @@
           >
         </z-card>
         @defer (when !busy()) {
+          <app-password-recovery />
           <app-invitations />
         } @placeholder {
           <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>

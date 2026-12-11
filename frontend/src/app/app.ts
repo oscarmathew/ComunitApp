@@ -6,6 +6,7 @@ import { ExpenseWorkspace } from './expense-workspace';
 import { People } from './people';
 import { Properties } from './properties';
 import { Invitations } from './invitations';
+import { PasswordRecovery } from './password-recovery';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionService, CommunitySummary } from './session.service';
 import {
@@ -48,6 +49,7 @@ import { AppNavigation, Section } from './app-navigation';
     ...UI_IMPORTS,
     Invitations,
     CommunitySettings,
+    PasswordRecovery,
     CommunityUsers,
     Properties,
     People,

@@ -2,7 +2,7 @@
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
-  @switch (mode()) {
+  @switch (mode() === 'history' ? 'history' : 'list') {
     @case ('list') {
       <header class="flex items-start justify-between gap-3">
         <button z-button type="button" [zDisabled]="busy()" (click)="create()" i18n>
@@ -146,12 +146,6 @@
         /></z-card-footer>
       </z-card>
     }
-    @case ('create') {
-      <ng-container [ngTemplateOutlet]="editor" />
-    }
-    @case ('edit') {
-      <ng-container [ngTemplateOutlet]="editor" />
-    }
     @case ('history') {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -201,21 +195,14 @@
     }
   }
 </div>
-<ng-template #editor
-  ><z-card class="max-w-2xl"
-    ><z-card-header
-      ><h2 class="font-semibold">
-        @if (mode() === 'create') {
-          <span i18n>Afegeix una categoria</span>
-        } @else {
-          <span i18n>Edita la categoria</span>
-        }
-      </h2>
-      <p class="text-sm text-muted-foreground" i18n>
-        El canvi quedarà registrat a l’historial amb el motiu i el compte d’administració.
-      </p></z-card-header
-    ><z-card-content
-      ><form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+<app-form-modal
+  [open]="mode() === 'create' || mode() === 'edit'"
+  [title]="mode() === 'create' ? createTitle : editTitle"
+  description="El canvi quedarà registrat a l’historial amb el motiu i el compte d’administració."
+  i18n-description
+  (closed)="cancel()"
+>
+      <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
         <z-field
           ><label z-field-label for="category-name" i18n>Nom</label
           ><input
@@ -265,7 +252,6 @@
             Recarrega les categories
           </button>
         </div>
-      </form></z-card-content
-    ></z-card
-  ></ng-template
->
+      </form>
+</app-form-modal>
+

@@ -42,6 +42,8 @@ builder.Services.AddAuthorization();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddInfrastructure(builder.Configuration.GetConnectionString("Postgres"));
 builder.Services.AddSharedDataProtection(builder.Configuration);
+builder.Services.AddEmailDelivery(builder.Configuration);
+builder.Services.AddScoped<ComunitApp.Application.Identity.PasswordRecoveryService>();
 builder.Services.AddScoped<ComunitApp.Application.Identity.AdministratorService>();
 builder.Services.AddScoped<ComunitApp.Application.Identity.CommunityUserService>();
 builder.Services.AddScoped<ComunitApp.Application.Governance.BoardService>();

@@ -10,7 +10,7 @@ namespace ComunitApp.Api;
 
 [Route("api/session")]
 public sealed class SessionController(SessionService sessions, CommunityService communities,
-    ICurrentAccount current, IAntiforgery antiforgery) : BaseController(antiforgery)
+    PasswordRecoveryService recovery, ICurrentAccount current, IAntiforgery antiforgery) : BaseController(antiforgery)
 {
     [HttpGet("csrf")]
     public IResult Csrf() =>
@@ -46,6 +46,19 @@ public sealed class SessionController(SessionService sessions, CommunityService 
         return TypedResults.NoContent();
     }
 
+    [HttpPost("password-reset/request")]
+    [EnableRateLimiting("login")]
+    public Task<IResult> RequestPasswordResetAsync(PasswordResetRequest input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => recovery.RequestAsync(input.Email, cancellationToken), _ => TypedResults.NoContent());
+
+    [HttpPost("password-reset/confirm")]
+    [EnableRateLimiting("login")]
+    public Task<IResult> ConfirmPasswordResetAsync(PasswordResetConfirmation input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => recovery.ResetAsync(input.Email, input.Token, input.Password, cancellationToken),
+            _ => TypedResults.NoContent());
+
     public sealed record LoginRequest(string Email, string Password);
+    public sealed record PasswordResetRequest(string? Email);
+    public sealed record PasswordResetConfirmation(string? Email, string? Token, string? Password);
     public sealed record CsrfToken(string Token);
 }

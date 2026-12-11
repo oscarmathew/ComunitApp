@@ -3,7 +3,6 @@ import { DestroyRef } from '@angular/core';
 import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideHistory, lucidePencil } from '@ng-icons/lucide';
-import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -35,7 +34,7 @@ interface Revision extends Category {
 @Component({
   viewProviders: [provideIcons({ lucideHistory, lucidePencil })],
   selector: 'app-expense-categories',
-  imports: [NgIcon, ReactiveFormsModule, NgTemplateOutlet, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [NgIcon, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './expense-categories.html',
 })
 export class ExpenseCategories {
@@ -56,6 +55,8 @@ export class ExpenseCategories {
   protected readonly busy = signal(false);
   protected readonly message = signal('');
   protected readonly mode = signal<'list' | 'create' | 'edit' | 'history'>('list');
+  protected readonly createTitle = $localize`Afegeix una categoria`;
+  protected readonly editTitle = $localize`Edita la categoria`;
   protected readonly history = signal<Revision[]>([]);
   protected readonly historyPage = signal(1);
   protected readonly historyNext = signal(false);

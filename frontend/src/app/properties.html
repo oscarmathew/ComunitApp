@@ -49,7 +49,7 @@
         </button>
       }
     </header>
-    <div class="grid items-start gap-6" [class.xl:grid-cols-2]="editorOpen()">
+    <div class="grid items-start gap-6">
       <z-card class="min-w-0">
         <z-card-content>
           <form
@@ -207,16 +207,15 @@
             (sizeChange)="tableSize($event)"
         /></z-card-footer>
       </z-card>
-      @if (canEdit() && editorOpen()) {
-        <z-card
-          ><z-card-header
-            ><h2 class="font-semibold">{{ editingId() ? editLabel : createLabel }}</h2>
-            <p class="text-sm text-muted-foreground" i18n>
-              Identifica la finca i indica si és un habitatge o un local.
-            </p></z-card-header
-          >
-          <z-card-content
-            ><form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+      @if (canEdit()) {
+        <app-form-modal
+          [open]="editorOpen()"
+          [title]="editingId() ? editLabel : createLabel"
+          description="Identifica la finca i indica si és un habitatge o un local."
+          i18n-description
+          (closed)="backToList()"
+        >
+            <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
               <z-field
                 ><label z-field-label for="property-name" i18n>Nom de la finca</label
                 ><input
@@ -290,8 +289,7 @@
                 </button>
               </div>
             }
-          </z-card-content>
-        </z-card>
+        </app-form-modal>
       }
     </div>
     @if (message()) {

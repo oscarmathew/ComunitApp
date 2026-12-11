@@ -24,6 +24,7 @@ import { ZardNativeSelectDirective } from './native-select';
 import { ZardTextareaComponent } from './textarea';
 import { ZardAlertComponent } from './alert';
 import { ZardBadgeComponent } from './badge';
+import { FormModalComponent } from './form-modal/form-modal.component';
 
 // Only the official standalone components used by the current feature views.
 export const UI_IMPORTS = [
@@ -47,4 +48,5 @@ export const UI_IMPORTS = [
   ZardTextareaComponent,
   ZardAlertComponent,
   ZardBadgeComponent,
+  FormModalComponent,
 ] as const;
