@@ -166,7 +166,7 @@ export class AllocationRules {
         if (
           !route ||
           route.community !== community ||
-          route.section !== 'expenses' ||
+          route.section !== 'economy' ||
           route.view !== 'allocations'
         )
           return;

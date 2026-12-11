@@ -105,7 +105,7 @@ it('only exposes member sections when local administration is unavailable', asyn
   expect(fixture.nativeElement.textContent).toContain('Accepta una invitació');
   expect(nav.textContent).not.toContain('Usuaris');
   expect(nav.textContent).not.toContain('Veïns');
-  expect(nav.textContent).not.toContain('Despeses');
+  expect(nav.textContent).not.toContain('Economia');
   expect(nav.textContent).not.toContain('Comunitats');
   expect(fixture.nativeElement.querySelector('nav[aria-label="Administració global"]')).toBeNull();
   expect(fixture.nativeElement.querySelector('app-people')).toBeNull();

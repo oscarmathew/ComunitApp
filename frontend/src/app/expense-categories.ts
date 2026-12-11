@@ -108,7 +108,7 @@ export class ExpenseCategories {
 
   private async restoreView(route: NavigationState, community: string): Promise<void> {
     const request = ++this.routeRequest;
-    if (route.section !== 'expenses' || route.community !== community) return;
+    if (route.section !== 'economy' || route.community !== community) return;
     if (
       !['categories', 'category-create', 'category-edit', 'category-history'].includes(route.view)
     )

@@ -133,7 +133,7 @@ it('validates cents and keeps the idempotency key across a failed manual submiss
 });
 it('preparing and inspecting a CSV never posts an expense and duplicate creation needs explicit acknowledgement', async () => {
   const { fixture, root, post, click, fill } = await setup();
-  await click('Extractes');
+  await click('Banc');
   await click('Importa un extracte');
   await fill('#statement-account', 'account-a');
   const file = root.querySelector<HTMLInputElement>('#statement-file')!;
@@ -177,7 +177,7 @@ it('preparing and inspecting a CSV never posts an expense and duplicate creation
 });
 it('clears selected bank files and lookup choices on a community change', async () => {
   const { fixture, root, post, click } = await setup();
-  await click('Extractes');
+  await click('Banc');
   await click('Importa un extracte');
   const file = root.querySelector<HTMLInputElement>('#statement-file')!;
   Object.defineProperty(file, 'files', { value: [new File(['test'], 'private-file.csv')] });
@@ -192,7 +192,7 @@ it('clears selected bank files and lookup choices on a community change', async 
 
 it('applying a saved profile fills all columns, requires EUR confirmation again and leaves the file unsubmitted', async () => {
   const { fixture, root, post, fill, click } = await setup();
-  await click('Extractes');
+  await click('Banc');
   await click('Importa un extracte');
   await fill('#statement-account', 'account-a');
   const file = root.querySelector<HTMLInputElement>('#statement-file')!;
@@ -231,7 +231,7 @@ it('applying a saved profile fills all columns, requires EUR confirmation again 
 
 it('inspects workbook sheets without importing and submits only the explicitly selected sheet after EUR reconfirmation', async () => {
   const { fixture, root, post, fill, click } = await setup();
-  await click('Extractes');
+  await click('Banc');
   await click('Importa un extracte');
   await fill('#statement-account', 'account-a');
   const input = root.querySelector<HTMLInputElement>('#statement-file')!;
@@ -265,7 +265,7 @@ it('inspects workbook sheets without importing and submits only the explicitly s
 });
 it('discards workbook metadata after replacing the file or changing community', async () => {
   const { fixture, root, post, fill, click } = await setup();
-  await click('Extractes');
+  await click('Banc');
   await click('Importa un extracte');
   await fill('#statement-account', 'account-a');
   let resolve!: (value: { sheets: { id: string; name: string }[] }) => void;
@@ -296,4 +296,29 @@ it('discards workbook metadata after replacing the file or changing community', 
   await fixture.whenStable();
   expect(root.textContent).not.toContain('new.csv');
   expect(post).toHaveBeenCalledTimes(1);
+});
+
+it('groups economic views under four primary tabs and keeps the selected tab on child views', async () => {
+  const { root, click } = await setup();
+  const tabs = root.querySelector('nav[aria-label="Pestanyes d’economia"]')!;
+  const active = () => tabs.querySelector('[aria-current="page"]')?.textContent?.trim();
+  expect([...tabs.querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual([
+    'Despeses',
+    'Pressupost',
+    'Derrames',
+    'Banc',
+  ]);
+  expect(active()).toBe('Despeses');
+  await click('Categories');
+  expect(active()).toBe('Despeses');
+  expect(root.querySelector('app-expense-categories')).not.toBeNull();
+  await click('Banc');
+  expect(active()).toBe('Banc');
+  await click('Comptes bancaris');
+  expect(active()).toBe('Banc');
+  await click('Afegeix un compte');
+  expect(active()).toBe('Banc');
+  await click('Regles de repartiment');
+  expect(active()).toBeUndefined();
+  expect(root.querySelector('app-allocation-rules')).not.toBeNull();
 });

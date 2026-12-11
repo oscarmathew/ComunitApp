@@ -1,80 +1,58 @@
-<div class="space-y-5">
-  <nav class="flex flex-wrap gap-2" aria-label="Gestió de despeses" i18n-aria-label>
-    <button
-      z-button
-      zType="outline"
-      type="button"
-      (click)="go('list')"
-      [class.bg-accent]="
-        view() === 'list' || (view().startsWith('expense-') && view() !== 'expense-report')
-      "
-      [attr.aria-current]="
-        view() === 'list' || (view().startsWith('expense-') && view() !== 'expense-report')
-          ? 'page'
-          : null
-      "
-      i18n
+<div class="min-w-0 space-y-5">
+  <div class="flex min-w-0 items-center gap-2 border-b border-border">
+    <nav
+      class="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+      aria-label="Pestanyes d’economia"
+      i18n-aria-label
     >
-      Registre
-    </button>
+      @for (tab of economyTabs; track tab.id) {
+        <button
+          z-button
+          zType="ghost"
+          type="button"
+          class="shrink-0 rounded-none border-b-2 border-transparent px-3 sm:px-5 data-[active=true]:border-primary data-[active=true]:font-semibold"
+          [attr.data-active]="economyTab() === tab.id"
+          [attr.aria-current]="economyTab() === tab.id ? 'page' : null"
+          (click)="go(tab.id)"
+        >
+          {{ tab.label }}
+        </button>
+      }
+    </nav>
     <button
       z-button
-      zType="outline"
+      zType="ghost"
+      zSize="icon"
       type="button"
-      (click)="go('expense-report')"
-      [class.bg-accent]="view() === 'expense-report'"
-      [attr.aria-current]="view() === 'expense-report' ? 'page' : null"
-      i18n
-    >
-      Resum
-    </button>
-    <button
-      z-button
-      zType="outline"
-      type="button"
-      (click)="go('categories')"
-      [class.bg-accent]="categoriesView()"
-      [attr.aria-current]="categoriesView() ? 'page' : null"
-      i18n
-    >
-      Categories
-    </button>
-    <button
-      z-button
-      zType="outline"
-      type="button"
-      (click)="go('accounts')"
-      [class.bg-accent]="view() === 'accounts' || view() === 'account-create'"
-      [attr.aria-current]="view() === 'accounts' || view() === 'account-create' ? 'page' : null"
-      i18n
-    >
-      Comptes
-    </button>
-    <button
-      z-button
-      zType="outline"
-      type="button"
-      (click)="go('imports')"
-      [class.bg-accent]="view() === 'imports' || view().startsWith('import-')"
-      [attr.aria-current]="view() === 'imports' || view().startsWith('import-') ? 'page' : null"
-      i18n
-    >
-      Extractes
-    </button>
-    <button
-      z-button
-      zType="outline"
-      type="button"
+      class="shrink-0"
       (click)="go('allocations')"
-      [class.bg-accent]="view() === 'allocations'"
-      [attr.aria-current]="view() === 'allocations' ? 'page' : null"
-      i18n
+      [class.bg-accent]="economyTab() === 'allocations'"
+      [attr.aria-current]="economyTab() === 'allocations' ? 'page' : null"
+      aria-label="Regles de repartiment"
+      i18n-aria-label
+      title="Regles de repartiment"
+      i18n-title
     >
-      Repartiments
+      <ng-icon name="lucideSettings" size="18" aria-hidden="true" />
     </button>
-    <button z-button zType="outline" type="button" (click)="go('budget')" [class.bg-accent]="view() === 'budget'" [attr.aria-current]="view() === 'budget' ? 'page' : null" i18n>Pressupost</button>
-    <button z-button zType="outline" type="button" (click)="go('assessments')" [class.bg-accent]="view() === 'assessments'" [attr.aria-current]="view() === 'assessments' ? 'page' : null" i18n>Derrames</button>
-  </nav>
+  </div>
+  @if (economyTab() === 'list' || economyTab() === 'imports') {
+    <nav class="flex flex-wrap gap-2" aria-label="Vistes de la pestanya" i18n-aria-label>
+      @for (entry of economyTab() === 'list' ? expenseViews : bankViews; track entry.id) {
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          zSize="sm"
+          [class.bg-accent]="subview() === entry.id"
+          [attr.aria-current]="subview() === entry.id ? 'page' : null"
+          (click)="go(entry.id)"
+        >
+          {{ entry.label }}
+        </button>
+      }
+    </nav>
+  }
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
   }

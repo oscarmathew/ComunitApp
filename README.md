@@ -251,7 +251,7 @@ per a administració local. Vegeu [ADR 0013](docs/adr/0013-revisio-coeficients.m
 
 ### Categories de despesa
 
-La secció **Despeses** permet als administradors locals crear i editar categories
+La pestanya **Economia → Despeses** permet als administradors locals crear i editar categories
 amb nom únic dins de la comunitat i descripció opcional. Cada canvi requereix
 motiu i conserva les dades anteriors, autor i instant a **Historial**.
 Taula ZardUI amb cerca, ordre, densitat i paginació també en mòbil.

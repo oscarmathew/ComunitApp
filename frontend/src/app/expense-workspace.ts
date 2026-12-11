@@ -18,7 +18,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye } from '@ng-icons/lucide';
+import { lucideEye, lucideSettings } from '@ng-icons/lucide';
 import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
@@ -95,7 +95,7 @@ interface Choice {
     ...UI_IMPORTS,
     ...LIST_IMPORTS,
   ],
-  viewProviders: [provideIcons({ lucideEye })],
+  viewProviders: [provideIcons({ lucideEye, lucideSettings })],
   templateUrl: './expense-workspace.html',
 })
 export class ExpenseWorkspace {
@@ -198,6 +198,35 @@ export class ExpenseWorkspace {
   protected readonly categoriesView = computed(
     () => this.view() === 'categories' || this.view().startsWith('category-'),
   );
+  protected readonly economyTabs = [
+    { id: 'list', label: $localize`Despeses` },
+    { id: 'budget', label: $localize`Pressupost` },
+    { id: 'assessments', label: $localize`Derrames` },
+    { id: 'imports', label: $localize`Banc` },
+  ] as const;
+  protected readonly bankViews = [
+    { id: 'imports', label: $localize`Extractes` },
+    { id: 'accounts', label: $localize`Comptes bancaris` },
+  ] as const;
+  protected readonly expenseViews = [
+    { id: 'list', label: $localize`Registre` },
+    { id: 'expense-report', label: $localize`Resum` },
+    { id: 'categories', label: $localize`Categories` },
+  ] as const;
+  protected readonly economyTab = computed(() => {
+    const view = this.view();
+    if (view === 'budget' || view === 'assessments' || view === 'allocations') return view;
+    if (view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
+      return 'imports';
+    return 'list';
+  });
+  protected readonly subview = computed(() => {
+    const view = this.view();
+    if (this.categoriesView()) return 'categories';
+    if (view === 'accounts' || view === 'account-create') return 'accounts';
+    if (this.economyTab() === 'imports') return 'imports';
+    return view === 'expense-report' ? view : 'list';
+  });
   protected readonly sortOptions = computed(() =>
     this.view() === 'accounts'
       ? [{ value: 'name', label: $localize`Nom` }]
@@ -270,7 +299,7 @@ export class ExpenseWorkspace {
           });
           this.routeKey = '';
         }
-        if (route && route.section === 'expenses' && route.community === community)
+        if (route && route.section === 'economy' && route.community === community)
           this.apply(route.view, route.record, route.panel);
         else if (!route) this.apply('list', '', '');
       });

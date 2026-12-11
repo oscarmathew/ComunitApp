@@ -9,7 +9,7 @@ export type Section =
   | 'people'
   | 'settings'
   | 'invitations'
-  | 'expenses'
+  | 'economy'
   | 'communities'
   | 'users';
 export interface NavigationState {
@@ -26,7 +26,7 @@ const sections: Section[] = [
   'settings',
   'invitations',
   'users',
-  'expenses',
+  'economy',
   'communities',
 ];
 
@@ -43,10 +43,11 @@ export class AppNavigation {
       if (event instanceof NavigationEnd) this.current.set(this.read());
     });
   }
-  private read(): NavigationState {
-    const query = this.router.parseUrl(this.router.url).queryParams;
+  private read(url = this.router.url): NavigationState {
+    const query = this.router.parseUrl(url).queryParams;
+    const section = query['section'] === 'expenses' ? 'economy' : query['section'];
     return {
-      section: sections.includes(query['section']) ? query['section'] : 'overview',
+      section: sections.includes(section) ? section : 'overview',
       community: typeof query['community'] === 'string' ? query['community'] : '',
       view: typeof query['view'] === 'string' ? query['view'] : 'list',
       record: typeof query['record'] === 'string' ? query['record'] : '',
@@ -87,7 +88,7 @@ export class AppNavigation {
     const next = { ...this.state(), view, record, panel };
     if (this.url(next) === this.router.url) return;
     const parent = (this.location.getState() as { comunitappParent?: string })?.comunitappParent;
-    if (parent === this.url(next)) this.location.back();
+    if (parent && this.url(this.read(parent)) === this.url(next)) this.location.back();
     else this.go(next, true);
   }
   reset(): void {

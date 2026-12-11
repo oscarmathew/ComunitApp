@@ -32,7 +32,7 @@ import {
   lucideHouse,
   lucideUsers,
   lucideSettings,
-  lucideTags,
+  lucideWallet,
   lucideUserPlus,
 } from '@ng-icons/lucide';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -68,7 +68,7 @@ import { AppNavigation, Section } from './app-navigation';
       lucideHouse,
       lucideUsers,
       lucideSettings,
-      lucideTags,
+      lucideWallet,
       lucideUserPlus,
     }),
   ],
@@ -133,10 +133,10 @@ export class App {
       });
     if (this.selectedCommunity()?.canInvite)
       items.push({
-        id: 'expenses',
-        label: $localize`Despeses`,
-        icon: 'lucideTags',
-        description: $localize`Registra les despeses i revisa els extractes bancaris.`,
+        id: 'economy',
+        label: $localize`Economia`,
+        icon: 'lucideWallet',
+        description: $localize`Gestiona despeses, pressupostos, derrames i extractes bancaris.`,
       });
     if (this.selectedCommunity()?.canInvite)
       items.push({

@@ -86,3 +86,28 @@ it('clears child views on community changes and resets navigation on logout', as
   await settled(() => navigation.reset());
   expect(TestBed.inject(Router).url).toBe('/');
 });
+
+it('opens legacy expense links in Economia and returns to them with browser back', async () => {
+  await settled(() => TestBed.inject(Router).initialNavigation());
+  const router = TestBed.inject(Router);
+  const navigation = TestBed.inject(AppNavigation);
+  await router.navigateByUrl(
+    '/?section=expenses&community=community-a&view=import-review&record=batch-a&panel=row-a',
+  );
+  expect(navigation.state()).toEqual({
+    section: 'economy',
+    community: 'community-a',
+    view: 'import-review',
+    record: 'batch-a',
+    panel: 'row-a',
+  });
+  await settled(() => navigation.detail('budget'));
+  expect(router.url).toContain('section=economy');
+  expect(navigation.state()).toMatchObject({ view: 'budget', record: '', panel: '' });
+  await settled(() => TestBed.inject(Location).back());
+  expect(navigation.state()).toMatchObject({
+    section: 'economy',
+    view: 'import-review',
+    panel: 'row-a',
+  });
+});
