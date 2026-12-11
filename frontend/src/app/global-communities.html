@@ -6,7 +6,9 @@
     (changed)="changed.emit()"
   />
 } @else if (creating()) {
-  <div class="max-w-2xl"><app-community-form (saved)="saved()" (cancelled)="cancel()" /></div>
+  <app-form-modal [open]="true" title="Crea una comunitat" i18n-title (closed)="cancel()">
+    <app-community-form [inModal]="true" (saved)="saved()" (cancelled)="cancel()" />
+  </app-form-modal>
 } @else {
   <div class="space-y-4">
     @if (message()) {

@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideShield } from '@ng-icons/lucide';
+import { lucidePencil } from '@ng-icons/lucide';
 import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
@@ -29,7 +29,7 @@ interface Member {
 @Component({
   selector: 'app-community-administrators',
   imports: [NgIcon, ReactiveFormsModule, ...UI_IMPORTS, ...LIST_IMPORTS],
-  viewProviders: [provideIcons({ lucideShield })],
+  viewProviders: [provideIcons({ lucidePencil })],
   templateUrl: './community-administrators.html',
 })
 export class CommunityAdministrators {

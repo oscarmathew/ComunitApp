@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { GlobalCommunities } from './global-communities';
 import { SessionService } from './session.service';
@@ -18,7 +19,7 @@ async function setup() {
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
+    [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label)!
       .click();
     await fixture.whenStable();
@@ -29,7 +30,7 @@ it('opens a selected community explicitly without exposing local editing in the 
   const { fixture, root, click } = await setup();
   const opened = vi.fn();
   fixture.componentInstance.opened.subscribe(opened);
-  expect(root.querySelector('table')).not.toBeNull();
+  expect((openFormModal() ?? root).querySelector('table')).not.toBeNull();
   expect(root.textContent).not.toContain('Edita la comunitat');
   await click('Obre la comunitat');
   expect(opened).toHaveBeenCalledWith(row);
@@ -41,8 +42,10 @@ it('creates within global administration and returns to the catalog without ente
   fixture.componentInstance.opened.subscribe(opened);
   fixture.componentInstance.changed.subscribe(changed);
   await click('Crea una comunitat');
-  expect(root.querySelector('table')).toBeNull();
-  const input = root.querySelector<HTMLInputElement>('#create-community-name')!;
+  expect((openFormModal() ?? root).querySelector('table')).toBeNull();
+  const input = (openFormModal() ?? root).querySelector<HTMLInputElement>(
+    '#create-community-name',
+  )!;
   input.value = 'New community';
   input.dispatchEvent(new Event('input'));
   await fixture.whenStable();
@@ -54,13 +57,13 @@ it('creates within global administration and returns to the catalog without ente
   );
   expect(changed).toHaveBeenCalledOnce();
   expect(opened).not.toHaveBeenCalled();
-  expect(root.querySelector('#create-community-name')).toBeNull();
-  expect(root.querySelector('table')).not.toBeNull();
+  expect((openFormModal() ?? root).querySelector('#create-community-name')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('table')).not.toBeNull();
 });
 
 it('opens role management within the global catalog', async () => {
   const { root, click } = await setup();
   await click('Administradors de comunitat');
-  expect(root.querySelector('app-community-administrators')).not.toBeNull();
+  expect((openFormModal() ?? root).querySelector('app-community-administrators')).not.toBeNull();
   expect(root.textContent).toContain('Només els administradors globals');
 });

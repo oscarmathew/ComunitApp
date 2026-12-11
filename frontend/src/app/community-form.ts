@@ -11,6 +11,7 @@ import { UI_IMPORTS } from './shared/ui-imports';
   templateUrl: './community-form.html',
 })
 export class CommunityForm {
+  readonly inModal = input(false);
   readonly community = input<CommunitySummary>();
   readonly saved = output<string>();
   readonly cancelled = output<void>();

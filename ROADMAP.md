@@ -674,3 +674,9 @@ Al detall d’un acord registrat es pot generar i consultar el repartiment per f
 ## Emissió de rebuts des d’un venciment individual
 
 Despeses → Derrames → Acords registrats permet revisar el pagador i confirmar l’emissió per finca des d’un calendari generat. La pantalla mostra els rebuts emesos i el pagador vigent. Els imports zero queden fora de l’emissió. El seguiment del cobrament continua pendent.
+
+## Edició i noms de finca
+
+Les finques tenen una acció de llapis que obre el mateix formulari modal que l’alta amb les dades carregades. Els editors fan servir el diàleg d’escriptori i el panell inferior en mòbil.
+
+Els noms de finca es reserven per comunitat, incloses les finques arxivades. La base de dades rebutja altes i canvis de nom amb la mateixa clau, comparada sense distingir majúscules i ignorant els espais dels extrems. Els duplicats anteriors es poden corregir reanomenant-los des de la taula. [ADR 0028](docs/adr/0028-noms-de-finca.md)

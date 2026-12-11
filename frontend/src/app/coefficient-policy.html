@@ -5,7 +5,7 @@
       Torna a configuració
     </button>
   </div>
-  @if (message()) {
+  @if (message() && mode() !== 'edit') {
     <z-alert zRole="status" [zDescription]="message()" />
   }
   @if (loading()) {
@@ -64,82 +64,82 @@
       }
     }
     @case ('edit') {
-      <z-card class="max-w-2xl"
-        ><z-card-header
-          ><h3 class="font-semibold" i18n>Configura el model</h3>
-          <p class="text-sm text-muted-foreground" i18n>
-            El canvi s’aplicarà des del moment en què el desis. Es conservaran les configuracions
-            anteriors.
-          </p>
-          <p class="text-sm text-muted-foreground" i18n>
-            En canviar de model, caldrà informar de nou els coeficients de les finques. Els valors
-            anteriors es conservaran a l’historial.
-          </p></z-card-header
-        ><z-card-content
-          ><form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
-            <z-field
-              ><label z-field-label for="coefficient-model" i18n>Model</label
-              ><select
-                z-native-select
-                id="coefficient-model"
-                formControlName="model"
-                class="w-full"
-              >
-                <option value="Percentage" i18n>Percentatges</option>
-                <option value="RelativeWeight" i18n>Pesos relatius</option>
-              </select></z-field
-            >
-            <z-field
-              ><label z-field-label for="coefficient-reason" i18n>Motiu de la configuració</label
-              ><textarea
-                z-textarea
-                id="coefficient-reason"
-                formControlName="reason"
-                maxlength="1000"
-                required
-                aria-describedby="coefficient-reason-help"
-              ></textarea>
-              <p z-field-description id="coefficient-reason-help" i18n>
-                Explica el motiu del canvi. Màxim 1.000 caràcters.
-              </p></z-field
-            >
-            @if (state()!.version > 0 && form.controls.model.value === state()!.model) {
-              <p class="text-sm text-muted-foreground" i18n>
-                Tria un model diferent per registrar un canvi.
-              </p>
-            }
-            <div class="flex flex-wrap gap-2">
-              <button
-                z-button
-                type="submit"
-                [zLoading]="busy()"
-                [zDisabled]="busy() || invalidChange"
-                i18n
-              >
-                Desa el model</button
-              ><button
-                z-button
-                zType="outline"
-                type="button"
-                [zDisabled]="busy()"
-                (click)="cancel()"
-                i18n
-              >
-                Cancel·la</button
-              ><button
-                z-button
-                zType="ghost"
-                type="button"
-                [zDisabled]="busy()"
-                (click)="reload()"
-                i18n
-              >
-                Recarrega
-              </button>
-            </div>
-          </form></z-card-content
-        ></z-card
+      <app-form-modal
+        [open]="true"
+        title="Configura el model"
+        i18n-title
+        (closed)="cancel()"
+        [busy]="busy()"
       >
+        <p class="text-sm text-muted-foreground" i18n>
+          El canvi s’aplicarà des del moment en què el desis. Es conservaran les configuracions
+          anteriors.
+        </p>
+        <p class="text-sm text-muted-foreground" i18n>
+          En canviar de model, caldrà informar de nou els coeficients de les finques. Els valors
+          anteriors es conservaran a l’historial.
+        </p>
+        @if (message()) {
+          <z-alert zRole="status" [zDescription]="message()" />
+        }
+        <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+          <z-field
+            ><label z-field-label for="coefficient-model" i18n>Model</label
+            ><select z-native-select id="coefficient-model" formControlName="model" class="w-full">
+              <option value="Percentage" i18n>Percentatges</option>
+              <option value="RelativeWeight" i18n>Pesos relatius</option>
+            </select></z-field
+          >
+          <z-field
+            ><label z-field-label for="coefficient-reason" i18n>Motiu de la configuració</label
+            ><textarea
+              z-textarea
+              id="coefficient-reason"
+              formControlName="reason"
+              maxlength="1000"
+              required
+              aria-describedby="coefficient-reason-help"
+            ></textarea>
+            <p z-field-description id="coefficient-reason-help" i18n>
+              Explica el motiu del canvi. Màxim 1.000 caràcters.
+            </p></z-field
+          >
+          @if (state()!.version > 0 && form.controls.model.value === state()!.model) {
+            <p class="text-sm text-muted-foreground" i18n>
+              Tria un model diferent per registrar un canvi.
+            </p>
+          }
+          <div class="flex flex-wrap gap-2">
+            <button
+              z-button
+              type="submit"
+              [zLoading]="busy()"
+              [zDisabled]="busy() || invalidChange"
+              i18n
+            >
+              Desa el model</button
+            ><button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="cancel()"
+              i18n
+            >
+              Cancel·la</button
+            ><button
+              z-button
+              zType="ghost"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="reload()"
+              i18n
+            >
+              Recarrega
+            </button>
+          </div>
+        </form>
+      </app-form-modal>
     }
     @case ('history') {
       <div class="space-y-4">

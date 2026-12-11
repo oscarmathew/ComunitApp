@@ -1,8 +1,8 @@
 <div class="space-y-5">
-  @if (message()) {
+  @if (message() && mode() !== 'form') {
     <z-alert zRole="status" [zDescription]="message()" />
   }
-  @switch (mode()) {
+  @switch (mode() === 'form' ? 'list' : mode()) {
     @case ('list') {
       <header class="flex flex-wrap items-start justify-between gap-3">
         <p class="max-w-2xl text-sm text-muted-foreground" i18n>
@@ -168,102 +168,6 @@
         /></z-card-footer>
       </z-card>
     }
-    @case ('form') {
-      <z-card class="max-w-2xl">
-        <z-card-header>
-          <h2 class="font-semibold">
-            @if (editing()) {
-              <span i18n>Edita la regla de repartiment</span>
-            } @else {
-              <span i18n>Afegeix una regla de repartiment</span>
-            }
-          </h2>
-          <p class="text-sm text-muted-foreground" i18n>
-            El canvi quedarà registrat a l’historial amb el motiu i el compte d’administració.
-            Excloure una finca és no marcar-la; ser un local no l’exclou automàticament.
-          </p>
-        </z-card-header>
-        <z-card-content>
-          <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
-            <z-field>
-              <label z-field-label for="allocation-name" i18n>Nom</label>
-              <input z-input id="allocation-name" formControlName="name" maxlength="100" required />
-            </z-field>
-            <z-field>
-              <label z-field-label for="allocation-method" i18n>Mètode</label>
-              <select z-native-select id="allocation-method" formControlName="method">
-                <option value="Coefficient" i18n>Coeficient</option>
-                <option value="Equal" i18n>Parts iguals</option>
-              </select>
-            </z-field>
-            <z-field>
-              <label z-field-label for="allocation-category" i18n
-                >Categoria de despesa (opcional)</label
-              >
-              <select z-native-select id="allocation-category" formControlName="expenseCategoryId">
-                <option value="" i18n>Sense categoria</option>
-                @for (category of categories(); track category.id) {
-                  <option [value]="category.id">{{ category.name }}</option>
-                }
-              </select>
-            </z-field>
-            <fieldset class="space-y-2">
-              <legend class="text-sm font-medium" i18n>
-                Finques participants ({{ selected().size }})
-              </legend>
-              <div
-                class="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-3"
-              >
-                @for (property of activeProperties(); track property.id) {
-                  <z-checkbox
-                    [formControl]="participantControl(property.id)"
-                    (checkChange)="toggle(property.id, $event)"
-                  >
-                    {{ property.name }}
-                    @if (property.isArchived) {
-                      <span i18n>(Arxivada)</span>
-                    }
-                  </z-checkbox>
-                } @empty {
-                  <p class="text-sm text-muted-foreground" i18n>No hi ha finques actives.</p>
-                }
-              </div>
-            </fieldset>
-            <z-field>
-              <label z-field-label for="allocation-reason" i18n>Motiu de l’alta o del canvi</label>
-              <textarea
-                z-textarea
-                id="allocation-reason"
-                formControlName="reason"
-                maxlength="1000"
-                required
-              ></textarea>
-            </z-field>
-            <div class="flex flex-wrap gap-2">
-              <button
-                z-button
-                type="submit"
-                [zLoading]="busy()"
-                [zDisabled]="busy() || invalid"
-                i18n
-              >
-                Desa la regla
-              </button>
-              <button
-                z-button
-                zType="outline"
-                type="button"
-                [zDisabled]="busy()"
-                (click)="back()"
-                i18n
-              >
-                Cancel·la
-              </button>
-            </div>
-          </form>
-        </z-card-content>
-      </z-card>
-    }
     @case ('history') {
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -399,3 +303,81 @@
     }
   }
 </div>
+
+@if (mode() === 'form') {
+  <app-form-modal
+    [open]="true"
+    [title]="editing() ? editTitle : createTitle"
+    (closed)="back()"
+    [busy]="busy()"
+  >
+    @if (message()) {
+      <z-alert zRole="status" [zDescription]="message()" />
+    }
+    <p class="text-sm text-muted-foreground" i18n>
+      El canvi quedarà registrat a l’historial amb el motiu i el compte d’administració.
+    </p>
+    <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+      <z-field>
+        <label z-field-label for="allocation-name" i18n>Nom</label>
+        <input z-input id="allocation-name" formControlName="name" maxlength="100" required />
+      </z-field>
+      <z-field>
+        <label z-field-label for="allocation-method" i18n>Mètode</label>
+        <select z-native-select id="allocation-method" formControlName="method">
+          <option value="Coefficient" i18n>Coeficient</option>
+          <option value="Equal" i18n>Parts iguals</option>
+        </select>
+      </z-field>
+      <z-field>
+        <label z-field-label for="allocation-category" i18n>Categoria de despesa (opcional)</label>
+        <select z-native-select id="allocation-category" formControlName="expenseCategoryId">
+          <option value="" i18n>Sense categoria</option>
+          @for (category of categories(); track category.id) {
+            <option [value]="category.id">{{ category.name }}</option>
+          }
+        </select>
+      </z-field>
+      <fieldset class="space-y-2">
+        <legend class="text-sm font-medium" i18n>
+          Finques participants ({{ selected().size }})
+        </legend>
+        <div
+          class="grid max-h-72 grid-cols-2 gap-2 overflow-y-auto rounded-lg border p-3 sm:grid-cols-3"
+        >
+          @for (property of activeProperties(); track property.id) {
+            <z-checkbox
+              [formControl]="participantControl(property.id)"
+              (checkChange)="toggle(property.id, $event)"
+            >
+              {{ property.name }}
+              @if (property.isArchived) {
+                <span i18n>(Arxivada)</span>
+              }
+            </z-checkbox>
+          } @empty {
+            <p class="text-sm text-muted-foreground" i18n>No hi ha finques actives.</p>
+          }
+        </div>
+      </fieldset>
+      <z-field>
+        <label z-field-label for="allocation-reason" i18n>Motiu de l’alta o del canvi</label>
+        <textarea
+          z-textarea
+          id="allocation-reason"
+          formControlName="reason"
+          maxlength="1000"
+          required
+        ></textarea>
+      </z-field>
+      <div class="flex flex-wrap gap-2">
+        <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || invalid" i18n>
+          Desa la regla
+        </button>
+        <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back()" i18n>
+          Cancel·la
+        </button>
+      </div>
+    </form>
+  </app-form-modal>
+}

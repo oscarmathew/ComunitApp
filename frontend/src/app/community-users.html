@@ -1,5 +1,5 @@
 <div class="space-y-4">
-  @if (message()) {
+  @if (message() && !(view() === 'edit' && selected())) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
   @if (view() === 'list') {
@@ -91,7 +91,7 @@
                       title="Gestiona l’accés"
                       i18n-title
                     >
-                      <ng-icon name="lucideEye" size="18" aria-hidden="true" />
+                      <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
                     </button>
                     <button
                       z-button
@@ -132,11 +132,6 @@
   } @else {
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 class="text-xl font-semibold">{{ selected()?.personName }}</h2>
-      @if (personId() && view() === 'edit') {
-        <button z-button zType="outline" type="button" (click)="go('history', personId()!)" i18n>
-          Historial d’accés
-        </button>
-      }
       <button z-button zType="outline" type="button" (click)="back()">
         @if (personId() && view() === 'edit') {
           <span i18n>Torna als veïns</span>
@@ -280,111 +275,147 @@
               (sizeChange)="resize($event)" /></z-card-footer
         ></z-card>
       } @else {
-        <z-card class="max-w-2xl"
-          ><z-card-header
-            ><div class="flex flex-wrap gap-2">
-              <z-badge zType="outline">{{ status(person) }}</z-badge>
-              @if (person.isSelf) {
-                <z-badge i18n>El teu accés</z-badge>
-              }
-            </div></z-card-header
-          ><z-card-content class="space-y-4">
-            @if (person.isArchived) {
-              <p class="text-sm text-muted-foreground" i18n>
-                Restaura la fitxa del veí abans de gestionar-ne l’accés digital.
-              </p>
-            } @else if (person.userId) {
-              <dl class="space-y-3">
-                <div>
-                  <dt class="text-sm text-muted-foreground" i18n>Correu d’accés</dt>
-                  <dd class="break-all">{{ person.loginEmail }}</dd>
-                </div>
-                <div>
-                  <dt class="text-sm text-muted-foreground" i18n>Rol comunitari</dt>
-                  <dd>
-                    @if (person.isAdministrator) {
-                      <span i18n>Administrador</span>
-                    } @else {
-                      <span i18n>Membre</span>
-                    }
-                  </dd>
-                </div>
-              </dl>
-              @if (person.isSelf) {
-                <p class="text-sm text-muted-foreground" i18n>
-                  Els canvis del teu rol d’administració corresponen a l’administració global.
-                </p>
-              } @else if (person.isAdministrator) {
-                <p class="text-sm text-muted-foreground" i18n>
-                  Els accessos d’administradors de comunitat estan protegits. Només un administrador
-                  global pot retirar aquesta funció.
-                </p>
-              } @else {
-                <form [formGroup]="change" (ngSubmit)="save()" class="space-y-4">
-                  <z-field
-                    ><label z-field-label for="user-access-status" i18n>Accés a la comunitat</label
-                    ><select z-native-select id="user-access-status" formControlName="status">
-                      <option value="active" i18n>Actiu</option>
-                      <option value="disabled" i18n>Desactivat</option>
-                    </select></z-field
-                  ><z-field
-                    ><label z-field-label for="user-access-reason" i18n>Motiu del canvi</label
-                    ><textarea
-                      z-textarea
-                      id="user-access-reason"
-                      formControlName="reason"
-                      maxlength="1000"
-                    ></textarea>
-                  </z-field>
-                  <p class="text-sm text-muted-foreground" i18n>
-                    Desactivar conserva la persona, les titularitats i l’historial. L’accés a altres
-                    comunitats es manté.
-                  </p>
-                  <button z-button type="submit" [zDisabled]="busy() || change.invalid" i18n>
-                    Desa el canvi d’accés
-                  </button>
-                </form>
-              }
-            } @else {
-              <p class="text-sm text-muted-foreground" i18n>
-                Aquesta persona encara no té usuari. La seva fitxa i les seves titularitats es poden
-                gestionar sense donar-li accés digital.
-              </p>
-              <button z-button type="button" (click)="go('invite', person.personId)" i18n>
-                Convida la persona
-              </button>
-              @if (person.invitationId) {
-                <dl class="text-sm">
-                  <dt class="text-muted-foreground" i18n>Correu convidat</dt>
-                  <dd>{{ person.invitedEmail }}</dd>
-                  @if (person.invitationExpiresAt) {
-                    <dt class="mt-2 text-muted-foreground" i18n>Caducitat</dt>
-                    <dd>{{ instant(person.invitationExpiresAt) }}</dd>
-                  }
-                </dl>
-                <form [formGroup]="change" (ngSubmit)="revoke()" class="space-y-4 border-t pt-4">
-                  <z-field
-                    ><label z-field-label for="user-revoke-reason" i18n>Motiu de revocació</label
-                    ><textarea
-                      z-textarea
-                      id="user-revoke-reason"
-                      formControlName="reason"
-                      maxlength="1000"
-                    ></textarea></z-field
-                  ><button
-                    z-button
-                    zType="outline"
-                    type="submit"
-                    [zDisabled]="busy() || change.controls.reason.invalid"
-                    i18n
-                  >
-                    Revoca la invitació
-                  </button>
-                </form>
-              }
-            }
-          </z-card-content></z-card
+        <app-form-modal
+          [open]="true"
+          title="Gestiona l’accés digital"
+          i18n-title
+          [busy]="busy()"
+          (closed)="back()"
         >
+          @if (message()) {
+            <z-alert zRole="status" [zDescription]="message()" />
+          }
+          <div class="flex flex-wrap gap-2">
+            @if (personId()) {
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                [zDisabled]="busy()"
+                (click)="go('history', person.personId)"
+                i18n
+              >
+                Historial d’accés
+              </button>
+            }
+            <button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="back()"
+              i18n
+            >
+              Cancel·la
+            </button>
+          </div>
+          <z-card class="max-w-2xl"
+            ><z-card-header
+              ><div class="flex flex-wrap gap-2">
+                <z-badge zType="outline">{{ status(person) }}</z-badge>
+                @if (person.isSelf) {
+                  <z-badge i18n>El teu accés</z-badge>
+                }
+              </div></z-card-header
+            ><z-card-content class="space-y-4">
+              @if (person.isArchived) {
+                <p class="text-sm text-muted-foreground" i18n>
+                  Restaura la fitxa del veí abans de gestionar-ne l’accés digital.
+                </p>
+              } @else if (person.userId) {
+                <dl class="space-y-3">
+                  <div>
+                    <dt class="text-sm text-muted-foreground" i18n>Correu d’accés</dt>
+                    <dd class="break-all">{{ person.loginEmail }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-sm text-muted-foreground" i18n>Rol comunitari</dt>
+                    <dd>
+                      @if (person.isAdministrator) {
+                        <span i18n>Administrador</span>
+                      } @else {
+                        <span i18n>Membre</span>
+                      }
+                    </dd>
+                  </div>
+                </dl>
+                @if (person.isSelf) {
+                  <p class="text-sm text-muted-foreground" i18n>
+                    Els canvis del teu rol d’administració corresponen a l’administració global.
+                  </p>
+                } @else if (person.isAdministrator) {
+                  <p class="text-sm text-muted-foreground" i18n>
+                    Els accessos d’administradors de comunitat estan protegits. Només un
+                    administrador global pot retirar aquesta funció.
+                  </p>
+                } @else {
+                  <form [formGroup]="change" (ngSubmit)="save()" class="space-y-4">
+                    <z-field
+                      ><label z-field-label for="user-access-status" i18n
+                        >Accés a la comunitat</label
+                      ><select z-native-select id="user-access-status" formControlName="status">
+                        <option value="active" i18n>Actiu</option>
+                        <option value="disabled" i18n>Desactivat</option>
+                      </select></z-field
+                    ><z-field
+                      ><label z-field-label for="user-access-reason" i18n>Motiu del canvi</label
+                      ><textarea
+                        z-textarea
+                        id="user-access-reason"
+                        formControlName="reason"
+                        maxlength="1000"
+                      ></textarea>
+                    </z-field>
+                    <p class="text-sm text-muted-foreground" i18n>
+                      Desactivar conserva la persona, les titularitats i l’historial. L’accés a
+                      altres comunitats es manté.
+                    </p>
+                    <button z-button type="submit" [zDisabled]="busy() || change.invalid" i18n>
+                      Desa el canvi d’accés
+                    </button>
+                  </form>
+                }
+              } @else {
+                <p class="text-sm text-muted-foreground" i18n>
+                  Aquesta persona encara no té usuari. La seva fitxa i les seves titularitats es
+                  poden gestionar sense donar-li accés digital.
+                </p>
+                <button z-button type="button" (click)="go('invite', person.personId)" i18n>
+                  Convida la persona
+                </button>
+                @if (person.invitationId) {
+                  <dl class="text-sm">
+                    <dt class="text-muted-foreground" i18n>Correu convidat</dt>
+                    <dd>{{ person.invitedEmail }}</dd>
+                    @if (person.invitationExpiresAt) {
+                      <dt class="mt-2 text-muted-foreground" i18n>Caducitat</dt>
+                      <dd>{{ instant(person.invitationExpiresAt) }}</dd>
+                    }
+                  </dl>
+                  <form [formGroup]="change" (ngSubmit)="revoke()" class="space-y-4 border-t pt-4">
+                    <z-field
+                      ><label z-field-label for="user-revoke-reason" i18n>Motiu de revocació</label
+                      ><textarea
+                        z-textarea
+                        id="user-revoke-reason"
+                        formControlName="reason"
+                        maxlength="1000"
+                      ></textarea></z-field
+                    ><button
+                      z-button
+                      zType="outline"
+                      type="submit"
+                      [zDisabled]="busy() || change.controls.reason.invalid"
+                      i18n
+                    >
+                      Revoca la invitació
+                    </button>
+                  </form>
+                }
+              }
+            </z-card-content></z-card
+          >
+        </app-form-modal>
       }
     }
   }

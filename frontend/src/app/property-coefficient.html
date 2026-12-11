@@ -7,7 +7,7 @@
       {{ backLabel() }}
     </button>
   </div>
-  @if (message()) {
+  @if (message() && mode() !== 'edit') {
     <z-alert zRole="status" [zDescription]="message()" />
   }
   @if (loading()) {
@@ -65,77 +65,82 @@
       }
     }
     @case ('edit') {
-      <z-card class="max-w-2xl"
-        ><z-card-header
-          ><h3 class="font-semibold" i18n>Configura el coeficient</h3>
-          <p class="text-sm text-muted-foreground" i18n>
-            El canvi entra en vigor quan el desis. Es conserva l’historial anterior.
-          </p> </z-card-header
-        ><z-card-content>
-          <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
-            <z-field
-              ><label z-field-label for="property-coefficient-value">{{
-                label(state()!.model)
-              }}</label>
-              <input
-                z-input
-                id="property-coefficient-value"
-                type="text"
-                inputmode="decimal"
-                formControlName="value"
-                maxlength="29"
-                required
-                aria-describedby="property-coefficient-help"
-              />
-              <p z-field-description id="property-coefficient-help" i18n>
-                Fins a 6 decimals, amb coma o punt. Sense arrodoniment automàtic. Els percentatges
-                han d’estar entre 0 i 100; els pesos no poden ser negatius.
-              </p>
-            </z-field>
-            <z-field
-              ><label z-field-label for="property-coefficient-reason" i18n>Motiu del canvi</label>
-              <textarea
-                z-textarea
-                id="property-coefficient-reason"
-                formControlName="reason"
-                maxlength="1000"
-                required
-              ></textarea>
-            </z-field>
-            <div class="flex flex-wrap gap-2">
-              <button
-                z-button
-                type="submit"
-                [zLoading]="busy()"
-                [zDisabled]="busy() || invalidChange"
-                i18n
-              >
-                Desa el coeficient
-              </button>
-              <button
-                z-button
-                zType="outline"
-                type="button"
-                [zDisabled]="busy()"
-                (click)="cancel()"
-                i18n
-              >
-                Cancel·la
-              </button>
-              <button
-                z-button
-                zType="ghost"
-                type="button"
-                [zDisabled]="busy()"
-                (click)="reload()"
-                i18n
-              >
-                Recarrega
-              </button>
-            </div>
-          </form>
-        </z-card-content></z-card
+      <app-form-modal
+        [open]="true"
+        title="Configura el coeficient"
+        i18n-title
+        (closed)="cancel()"
+        [busy]="busy()"
       >
+        <p class="text-sm text-muted-foreground" i18n>
+          El canvi entra en vigor quan el desis. Es conserva l’historial anterior.
+        </p>
+        @if (message()) {
+          <z-alert zRole="status" [zDescription]="message()" />
+        }
+        <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+          <z-field
+            ><label z-field-label for="property-coefficient-value">{{
+              label(state()!.model)
+            }}</label>
+            <input
+              z-input
+              id="property-coefficient-value"
+              type="text"
+              inputmode="decimal"
+              formControlName="value"
+              maxlength="29"
+              required
+              aria-describedby="property-coefficient-help"
+            />
+            <p z-field-description id="property-coefficient-help" i18n>
+              Fins a 6 decimals, amb coma o punt. Sense arrodoniment automàtic. Els percentatges han
+              d’estar entre 0 i 100; els pesos no poden ser negatius.
+            </p>
+          </z-field>
+          <z-field
+            ><label z-field-label for="property-coefficient-reason" i18n>Motiu del canvi</label>
+            <textarea
+              z-textarea
+              id="property-coefficient-reason"
+              formControlName="reason"
+              maxlength="1000"
+              required
+            ></textarea>
+          </z-field>
+          <div class="flex flex-wrap gap-2">
+            <button
+              z-button
+              type="submit"
+              [zLoading]="busy()"
+              [zDisabled]="busy() || invalidChange"
+              i18n
+            >
+              Desa el coeficient
+            </button>
+            <button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="cancel()"
+              i18n
+            >
+              Cancel·la
+            </button>
+            <button
+              z-button
+              zType="ghost"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="reload()"
+              i18n
+            >
+              Recarrega
+            </button>
+          </div>
+        </form>
+      </app-form-modal>
     }
     @case ('history') {
       <div class="space-y-4">

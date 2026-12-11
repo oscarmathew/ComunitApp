@@ -1,3 +1,4 @@
+using ComunitApp.Application.Properties;
 using ComunitApp.Application.Finance;
 using ComunitApp.Application.Common;
 using ComunitApp.Application.Identity;
@@ -39,7 +40,7 @@ public sealed class CommunityUserRepositoryTests
         Assert.Equal(5, await db.People.CountAsync()); Assert.Equal(3, await db.Users.CountAsync());
         Assert.Null(await repository.GetAsync(community, b.PersonId, target, default));
         Assert.False(await new PersonRepository(db).AddAsAdministratorAsync(new(community, Guid.NewGuid(), "Denied", null), target, default));
-        Assert.False(await new PropertyRepository(db).AddAsAdministratorAsync(new(community, Guid.NewGuid(), "Denied", PropertyKind.Residential), target, default));
+        Assert.Equal(PropertyWriteStatus.NotFound, await new PropertyRepository(db).AddAsAdministratorAsync(new(community, Guid.NewGuid(), "Denied", PropertyKind.Residential), target, default));
         Assert.Equal(FinancialWriteStatus.NotFound, (await new ExpenseRepository(db).CreateAsync(new(community, Guid.NewGuid(), category, new(2026, 12, 8), "Denied", "1.00", target, At, "Manual"), default)).Status);
         Assert.Null(await new ExpenseReportReader(db).ReadAsync(community, target, new(), default));
         Assert.Equal(WriteStatus.Conflict, await repository.ChangeAsync(community, b.PersonId, admin, new(1, true, null, "Stale"), At, default));

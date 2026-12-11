@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { CommunityUsers } from './community-users';
 import { SessionService } from './session.service';
@@ -43,13 +44,15 @@ async function setup(linked = false, administrator = false) {
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
+    [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label)!
       .click();
     await fixture.whenStable();
   };
   const fill = async (id: string, value: string) => {
-    const e = root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(id)!;
+    const e = (openFormModal() ?? root).querySelector<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >(id)!;
     e.value = value;
     e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input'));
     await fixture.whenStable();
@@ -58,7 +61,7 @@ async function setup(linked = false, administrator = false) {
 }
 it('leaves a person without a user until explicitly issuing a person-bound invitation', async () => {
   const { root, post, click, fill } = await setup();
-  expect(root.textContent).toContain('Sense usuari');
+  expect((openFormModal() ?? root).textContent).toContain('Sense usuari');
   expect(post).not.toHaveBeenCalled();
   await click('Gestiona l’accés');
   await click('Convida la persona');
@@ -68,15 +71,17 @@ it('leaves a person without a user until explicitly issuing a person-bound invit
     personId: 'person-a',
     email: 'access@example.test',
   });
-  expect(root.querySelector<HTMLTextAreaElement>('#user-invitation-token')!.value).toBe(
-    'A'.repeat(64),
-  );
-  expect(root.querySelector('#user-access-status')).toBeNull();
+  expect(
+    (openFormModal() ?? root).querySelector<HTMLTextAreaElement>('#user-invitation-token')!.value,
+  ).toBe('A'.repeat(64));
+  expect((openFormModal() ?? root).querySelector('#user-access-status')).toBeNull();
 });
 it('changes only the linked account access with a version and required reason, preserving the person binding', async () => {
   const { root, post, click, fill } = await setup(true);
   await click('Gestiona l’accés');
-  expect(root.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+  expect(
+    (openFormModal() ?? root).querySelector<HTMLButtonElement>('button[type=submit]')!.disabled,
+  ).toBe(true);
   await fill('#user-access-status', 'disabled');
   await fill('#user-access-reason', 'Baixa de prova');
   await click('Desa el canvi d’accés');
@@ -91,10 +96,10 @@ it('clears private invitation codes when switching community', async () => {
   await click('Gestiona l’accés');
   await click('Convida la persona');
   await click('Crea la invitació');
-  expect(root.querySelector('#user-invitation-token')).not.toBeNull();
+  expect((openFormModal() ?? root).querySelector('#user-invitation-token')).not.toBeNull();
   fixture.componentRef.setInput('communityId', 'community-b');
   await fixture.whenStable();
-  expect(root.querySelector('#user-invitation-token')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('#user-invitation-token')).toBeNull();
 });
 
 it('discards an old private token even after navigating away and returning to the same person', async () => {
@@ -116,14 +121,14 @@ it('discards an old private token even after navigating away and returning to th
   await Promise.resolve();
   await Promise.resolve();
   await fixture.whenStable();
-  expect(root.querySelector('#user-invitation-token')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('#user-invitation-token')).toBeNull();
 });
 
 it('keeps community administrator access read-only in local management', async () => {
   const { root, click, post } = await setup(true, true);
   await click('Gestiona l’accés');
-  expect(root.querySelector('#user-access-status')).toBeNull();
-  expect(root.textContent).toContain('Només un administrador global');
+  expect((openFormModal() ?? root).querySelector('#user-access-status')).toBeNull();
+  expect((openFormModal() ?? root).textContent).toContain('Només un administrador global');
   expect(post).not.toHaveBeenCalled();
 });
 
@@ -145,7 +150,7 @@ it('keeps access history reachable from the merged neighbours section', async ()
   expect(get).toHaveBeenLastCalledWith(
     '/api/communities/community-a/users/person-a/history?page=1&pageSize=50',
   );
-  expect(root.querySelector('#user-invite-email')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('#user-invite-email')).toBeNull();
   await click('Torna a l’accés digital');
-  expect(root.textContent).toContain('Convida la persona');
+  expect((openFormModal() ?? root).textContent).toContain('Convida la persona');
 });

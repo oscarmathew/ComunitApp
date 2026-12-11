@@ -2,7 +2,7 @@
 import { DestroyRef } from '@angular/core';
 import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye } from '@ng-icons/lucide';
+import { lucideEye, lucidePencil } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -23,7 +23,7 @@ interface PropertyDetails {
 }
 
 @Component({
-  viewProviders: [provideIcons({ lucideEye })],
+  viewProviders: [provideIcons({ lucideEye, lucidePencil })],
   selector: 'app-properties',
   imports: [
     ZardCheckboxComponent,
@@ -62,6 +62,7 @@ export class Properties {
   protected readonly searchForm = new FormGroup({ search: this.search });
   protected appliedSearch = '';
   private editingVersion = 1;
+  private editingFromDetails = false;
   protected readonly editingId = signal<string | null>(null);
   protected readonly editingArchived = signal(false);
   protected readonly includeArchived = signal(false);
@@ -158,7 +159,10 @@ export class Properties {
   protected backToList(): void {
     this.reset();
     const route = this.history?.state();
-    if (route?.record && ['edit', 'ownerships'].includes(route.view))
+    if (
+      route?.record &&
+      (route.view === 'ownerships' || (route.view === 'edit' && this.editingFromDetails))
+    )
       this.history?.up('details', route.record);
     else this.history?.up();
   }
@@ -272,6 +276,7 @@ export class Properties {
 
   protected edit(property: PropertyDetails): void {
     ++this.mutation;
+    this.editingFromDetails = this.detailProperty()?.id === property.id;
     this.reset();
     this.editorOpen.set(true);
     this.editingId.set(property.id);
@@ -338,7 +343,7 @@ export class Properties {
       );
       if (operation !== this.mutation || communityId !== this.communityId()) return;
       this.reset();
-      if (id) this.history?.up('details', id);
+      if (id && this.editingFromDetails) this.history?.up('details', id);
       else this.history?.up();
       const completion = this.mutation;
       await this.load(communityId, this.page());

@@ -42,9 +42,13 @@ public sealed class PropertyService(IPropertyRepository properties, ICommunityAc
         var invalid = Validation.Check<PropertyDetails, PropertyInput>(new PropertyInputValidator(), input);
         if (invalid is not null) return invalid;
         var property = new Property(communityId, Guid.NewGuid(), input.Name.Trim(), Enum.Parse<PropertyKind>(input.Kind));
-        if (!await properties.AddAsAdministratorAsync(property, CurrentUserId.Value, cancellationToken))
-            return Outcome<PropertyDetails>.Fail(Failure.NotFound);
-        return Outcome<PropertyDetails>.Success(new(property.Id, property.Name, property.Kind.ToString(), property.Version));
+        var status = await properties.AddAsAdministratorAsync(property, CurrentUserId.Value, cancellationToken);
+        return status switch
+        {
+            PropertyWriteStatus.Updated => Outcome<PropertyDetails>.Success(new(property.Id, property.Name, property.Kind.ToString(), property.Version)),
+            PropertyWriteStatus.DuplicateName => Outcome<PropertyDetails>.Invalid("name", "property.name.duplicate"),
+            _ => Outcome<PropertyDetails>.Fail(Failure.NotFound),
+        };
     }
 
     public async Task<Outcome<PropertyDetails>> UpdateAsync(Guid communityId, Guid propertyId,
@@ -57,8 +61,9 @@ public sealed class PropertyService(IPropertyRepository properties, ICommunityAc
             input with { Name = input.Name.Trim() }, cancellationToken);
         return status switch
         {
-            WriteStatus.Updated => Outcome<PropertyDetails>.Success(new(propertyId, input.Name.Trim(), input.Kind, input.Version + 1)),
-            WriteStatus.Conflict => Outcome<PropertyDetails>.Fail(Failure.Conflict),
+            PropertyWriteStatus.Updated => Outcome<PropertyDetails>.Success(new(propertyId, input.Name.Trim(), input.Kind, input.Version + 1)),
+            PropertyWriteStatus.DuplicateName => Outcome<PropertyDetails>.Invalid("name", "property.name.duplicate"),
+            PropertyWriteStatus.Conflict => Outcome<PropertyDetails>.Fail(Failure.Conflict),
             _ => Outcome<PropertyDetails>.Fail(Failure.NotFound),
         };
     }

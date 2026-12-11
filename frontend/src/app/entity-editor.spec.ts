@@ -63,13 +63,7 @@ for (const { component, field, record, createLabel, path } of [
       );
     expect(openFormModal()).toBeNull();
     expect(button(createLabel)).toBeDefined();
-    if (path === 'properties') {
-      root
-        .querySelector<HTMLButtonElement>('tbody button[aria-label="Visualitza la finca"]')!
-        .click();
-      await fixture.whenStable();
-      button('Edita les dades de la finca')!.click();
-    } else root.querySelector<HTMLButtonElement>('tbody button[aria-label^="Edita"]')!.click();
+    root.querySelector<HTMLButtonElement>('tbody button[aria-label^="Edita"]')!.click();
     await fixture.whenStable();
     expect(openFormModal()?.getAttribute('data-slot')).toBe(panel);
     expect(openFormModal()?.querySelector<HTMLInputElement>(field)?.value).toBe(record.name);

@@ -67,7 +67,7 @@ const ESCAPE_KEYS = ['Escape', 'Esc'];
   template: `
     <ng-template #panel>
       <z-dialog-panel
-        [zClosable]="zClosable()"
+        [zClosable]="zClosable() && zDismissible()"
         [zWidth]="zWidth()"
         [zDuration]="zDuration()"
         [zState]="state()"
@@ -100,6 +100,7 @@ export class ZardDialogComponent extends ZardDialogHost {
 
   /** Open state, two-way bound. */
   readonly zVisible = model(false);
+  readonly zDismissible = input(true, { transform: booleanAttribute });
   /** Renders the close button in the top corner on the inline-end side. */
   readonly zClosable = input(true, { transform: booleanAttribute });
   /** Whether a click on the mask closes the dialog. */
@@ -141,7 +142,7 @@ export class ZardDialogComponent extends ZardDialogHost {
   }
 
   requestClose(): void {
-    this.zVisible.set(false);
+    if (this.zDismissible()) this.zVisible.set(false);
   }
 
   private open(): void {

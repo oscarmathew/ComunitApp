@@ -76,7 +76,7 @@ const ESCAPE_KEYS = ['Escape', 'Esc'];
         [zSize]="zSize()"
         [zWidth]="zWidth()"
         [zHeight]="zHeight()"
-        [zClosable]="zClosable()"
+        [zClosable]="zClosable() && zDismissible()"
         [zDuration]="zDuration()"
         [zState]="state()"
         [zLabelledBy]="titleId()"
@@ -108,6 +108,7 @@ export class ZardSheetComponent extends ZardSheetHost {
 
   /** Open state, two-way bound. */
   readonly zVisible = model(false);
+  readonly zDismissible = input(true, { transform: booleanAttribute });
   /** Edge of the screen the sheet slides from. */
   readonly zSide = input<ZardSheetSide>('right');
   /** Preset width (left/right) or height (top/bottom). Ignored once `zWidth` or `zHeight` is set. */
@@ -155,7 +156,7 @@ export class ZardSheetComponent extends ZardSheetHost {
   }
 
   requestClose(): void {
-    this.zVisible.set(false);
+    if (this.zDismissible()) this.zVisible.set(false);
   }
 
   private open(): void {

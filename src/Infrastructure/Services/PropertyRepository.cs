@@ -2,6 +2,7 @@ using ComunitApp.Application.Common;
 using ComunitApp.Application.Properties;
 using ComunitApp.Domain.Communities;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ComunitApp.Infrastructure.Services;
 
@@ -32,18 +33,26 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         .Select(item => new PropertyDetails(item.Id, item.Name, item.Kind.ToString(), item.Version, item.IsArchived))
         .SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<bool> AddAsAdministratorAsync(Property property, Guid userId, CancellationToken cancellationToken)
+    public async Task<PropertyWriteStatus> AddAsAdministratorAsync(Property property, Guid userId, CancellationToken cancellationToken)
     {
         // INSERT ... SELECT checks membership in the same statement that inserts the property.
         var kind = property.Kind.ToString();
-        return await Context.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "Properties" ("CommunityId", "Id", "Name", "Kind", "Version")
-            SELECT {property.CommunityId}, {property.Id}, {property.Name}, {kind}, {property.Version}
-            WHERE comunitapp_can_administer({property.CommunityId}, {userId})
-            """, cancellationToken) != 0;
+        try
+        {
+            var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "Properties" ("CommunityId", "Id", "Name", "Kind", "Version")
+                SELECT {property.CommunityId}, {property.Id}, {property.Name}, {kind}, {property.Version}
+                WHERE comunitapp_can_administer({property.CommunityId}, {userId})
+                """, cancellationToken);
+            return inserted == 0 ? PropertyWriteStatus.NotFound : PropertyWriteStatus.Updated;
+        }
+        catch (PostgresException exception) when (IsDuplicateName(exception))
+        {
+            return PropertyWriteStatus.DuplicateName;
+        }
     }
 
-    public async Task<WriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid propertyId, Guid userId,
+    public async Task<PropertyWriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid propertyId, Guid userId,
         PropertyInput input, CancellationToken cancellationToken)
     {
         if (!Property.ValidKind(input.Kind)) throw new DomainRuleException("property.kind.invalid");
@@ -52,13 +61,23 @@ public sealed class PropertyRepository(CommunityDbContext db) : BaseRepository<P
         var kind = validated.Kind;
         var authorized = Context.Properties.Where(item => item.CommunityId == communityId && item.Id == propertyId &&
             Context.CanAdminister(item.CommunityId, userId));
-        var changed = await authorized.Where(item => item.Version == input.Version)
-            .ExecuteUpdateAsync(update => update.SetProperty(item => item.Name, validated.Name)
-                .SetProperty(item => item.Kind, kind).SetProperty(item => item.Version, item => item.Version + 1),
-                cancellationToken);
-        if (changed != 0) return WriteStatus.Updated;
-        return await authorized.AnyAsync(cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
+        try
+        {
+            var changed = await authorized.Where(item => item.Version == input.Version)
+                .ExecuteUpdateAsync(update => update.SetProperty(item => item.Name, validated.Name)
+                    .SetProperty(item => item.Kind, kind).SetProperty(item => item.Version, item => item.Version + 1),
+                    cancellationToken);
+            if (changed != 0) return PropertyWriteStatus.Updated;
+            return await authorized.AnyAsync(cancellationToken) ? PropertyWriteStatus.Conflict : PropertyWriteStatus.NotFound;
+        }
+        catch (PostgresException exception) when (IsDuplicateName(exception))
+        {
+            return PropertyWriteStatus.DuplicateName;
+        }
     }
+
+    private static bool IsDuplicateName(PostgresException exception) =>
+        exception.SqlState == PostgresErrorCodes.UniqueViolation && exception.ConstraintName == "property_name_claims_pkey";
 
     public async Task<ArchiveStatus> SetArchivedAsAdministratorAsync(Guid communityId, Guid propertyId, Guid userId,
         bool archived, ArchiveInput input, DateTimeOffset at, CancellationToken cancellationToken)

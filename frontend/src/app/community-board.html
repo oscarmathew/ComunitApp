@@ -9,42 +9,36 @@
     Els càrrecs s’assignen a persones, tinguin usuari o no. No concedeixen permisos d’administració
     de l’app.
   </p>
-  @if (message()) {
+  @if (message() && !mode().startsWith('edit-role')) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
   @if (loading()) {
     <p role="status" i18n>Carregant…</p>
   }
   @if (mode().startsWith('edit-role')) {
-    <z-card class="max-w-2xl"
-      ><z-card-header
-        ><h3 class="font-semibold">
-          @if (renaming()) {
-            <span i18n>Edita el nom del càrrec</span>
-          } @else {
-            <span i18n>Afegeix un càrrec</span>
-          }
-        </h3></z-card-header
-      ><z-card-content
-        ><form [formGroup]="roleForm" (ngSubmit)="addRole()" class="space-y-4">
-          <z-field
-            ><label z-field-label for="board-role-name" i18n>Nom del càrrec</label
-            ><input z-input id="board-role-name" formControlName="name" maxlength="100"
-          /></z-field>
-          <div class="flex gap-2">
-            <button z-button type="submit" [zDisabled]="roleForm.invalid">
-              @if (renaming()) {
-                <span i18n>Desa el nom</span>
-              } @else {
-                <span i18n>Afegeix el càrrec</span>
-              }</button
-            ><button z-button zType="outline" type="button" (click)="go('edit')" i18n>
-              Cancel·la
-            </button>
-          </div>
-        </form></z-card-content
-      ></z-card
+    <app-form-modal
+      [open]="true"
+      [title]="renaming() ? renameRoleTitle : addRoleTitle"
+      (closed)="go('edit')"
     >
+      <form [formGroup]="roleForm" (ngSubmit)="addRole()" class="space-y-4">
+        <z-field
+          ><label z-field-label for="board-role-name" i18n>Nom del càrrec</label
+          ><input z-input id="board-role-name" formControlName="name" maxlength="100"
+        /></z-field>
+        <div class="flex gap-2">
+          <button z-button type="submit" [zDisabled]="roleForm.invalid">
+            @if (renaming()) {
+              <span i18n>Desa el nom</span>
+            } @else {
+              <span i18n>Afegeix el càrrec</span>
+            }</button
+          ><button z-button zType="outline" type="button" (click)="go('edit')" i18n>
+            Cancel·la
+          </button>
+        </div>
+      </form>
+    </app-form-modal>
   } @else if (selecting()) {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-semibold">{{ selectedRole()?.name }}</h3>

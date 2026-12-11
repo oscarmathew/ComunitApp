@@ -1,5 +1,7 @@
 /// <reference types="@angular/localize" />
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePencil } from '@ng-icons/lucide';
 import { CommunitySummary } from './session.service';
 import { CommunityBoard } from './community-board';
 import { CoefficientReview } from './coefficient-review';
@@ -12,7 +14,15 @@ export type CommunitySettingsView =
 
 @Component({
   selector: 'app-community-settings',
-  imports: [CommunityBoard, CoefficientReview, CoefficientPolicy, CommunityForm, ...UI_IMPORTS],
+  viewProviders: [provideIcons({ lucidePencil })],
+  imports: [
+    NgIcon,
+    CommunityBoard,
+    CoefficientReview,
+    CoefficientPolicy,
+    CommunityForm,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './community-settings.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

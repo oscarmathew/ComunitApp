@@ -73,6 +73,8 @@ const presidentId = 'b0a00000-0000-4000-8000-000000000001';
   templateUrl: './community-board.html',
 })
 export class CommunityBoard {
+  protected readonly addRoleTitle = $localize`Afegeix un càrrec`;
+  protected readonly renameRoleTitle = $localize`Edita el nom del càrrec`;
   readonly communityId = input.required<string>();
   readonly timeZone = input('UTC');
   readonly back = output<void>();

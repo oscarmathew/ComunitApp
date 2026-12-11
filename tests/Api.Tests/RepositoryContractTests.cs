@@ -92,9 +92,9 @@ public sealed class RepositoryContractTests
         await using (var setup = fixture.Context())
         {
             var repository = new PropertyRepository(setup);
-            Assert.True(await repository.AddAsAdministratorAsync(
+            Assert.Equal(PropertyWriteStatus.Updated, await repository.AddAsAdministratorAsync(
                 new Property(communityId, propertyId, "A flat", PropertyKind.Residential), userId, default));
-            Assert.False(await repository.AddAsAdministratorAsync(
+            Assert.Equal(PropertyWriteStatus.NotFound, await repository.AddAsAdministratorAsync(
                 new Property(otherId, Guid.NewGuid(), "Forbidden", PropertyKind.Commercial), userId, default));
             Assert.Null(await repository.GetAsync(otherId, propertyId, default));
             var communityRepository = new CommunityRepository(setup);
@@ -109,7 +109,7 @@ public sealed class RepositoryContractTests
             Assert.Single(localWindow);
             Assert.False(PageWindow<CommunitySummary>.From(localWindow, 1, 1).HasNext);
             for (var index = 0; index < 4; index++)
-                Assert.True(await repository.AddAsAdministratorAsync(new Property(
+                Assert.Equal(PropertyWriteStatus.Updated, await repository.AddAsAdministratorAsync(new Property(
                     communityId, Guid.NewGuid(), $"Flat {index}", PropertyKind.Residential), userId, default));
             var first = await repository.ListAsync(communityId, default, new(1, 2));
             var second = await repository.ListAsync(communityId, default, new(2, 2));
@@ -126,8 +126,8 @@ public sealed class RepositoryContractTests
                 new PropertyInput("Left", "Residential", 1), default),
             new PropertyRepository(right).UpdateAsAdministratorAsync(communityId, propertyId, userId,
                 new PropertyInput("Right", "Commercial", 1), default));
-        Assert.Single(results, status => status == WriteStatus.Updated);
-        Assert.Single(results, status => status == WriteStatus.Conflict);
+        Assert.Single(results, status => status == PropertyWriteStatus.Updated);
+        Assert.Single(results, status => status == PropertyWriteStatus.Conflict);
 
         var communityResults = await Task.WhenAll(
             new CommunityRepository(left).UpdateAsAdministratorAsync(communityId, userId,
@@ -143,9 +143,9 @@ public sealed class RepositoryContractTests
             membership.RevokeAdministrator();
             await revoke.SaveChangesAsync();
         }
-        Assert.False(await new PropertyRepository(left).AddAsAdministratorAsync(
+        Assert.Equal(PropertyWriteStatus.NotFound, await new PropertyRepository(left).AddAsAdministratorAsync(
             new Property(communityId, Guid.NewGuid(), "Revoked", PropertyKind.Residential), userId, default));
-        Assert.Equal(WriteStatus.NotFound, await new PropertyRepository(left).UpdateAsAdministratorAsync(
+        Assert.Equal(PropertyWriteStatus.NotFound, await new PropertyRepository(left).UpdateAsAdministratorAsync(
             communityId, propertyId, userId, new("Denied", "Residential", 2), default));
     }
 

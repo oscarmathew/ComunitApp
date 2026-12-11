@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -23,7 +24,13 @@ interface BudgetEntry {
 
 @Component({
   selector: 'app-budget-preview',
-  imports: [CivilDatePipe, ReactiveFormsModule, ZardCheckboxComponent, ...UI_IMPORTS],
+  imports: [
+    NgTemplateOutlet,
+    CivilDatePipe,
+    ReactiveFormsModule,
+    ZardCheckboxComponent,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './budget-preview.html',
 })
 export class BudgetPreview implements OnInit {
@@ -104,6 +111,18 @@ export class BudgetPreview implements OnInit {
     this.enabled.setValue(entry?.reserveRate != null);
     this.rate.setValue(entry?.reserveRate ?? '');
     this.mode.set('edit');
+  }
+
+  protected readonly createTitle = $localize`Nou pressupost anual`;
+  protected readonly editTitle = $localize`Edita l’esborrany del pressupost`;
+
+  protected async cancelEdit() {
+    const entry = this.selected();
+    if (entry) await this.open(entry);
+    else {
+      this.feedback.set('');
+      this.mode.set('list');
+    }
   }
 
   protected async open(entry: BudgetEntry) {

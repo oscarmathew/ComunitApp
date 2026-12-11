@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { provideLocationMocks } from '@angular/common/testing';
 import { Router, provideRouter } from '@angular/router';
 import { routes } from './app.routes';
@@ -177,8 +178,10 @@ it('separates community viewing, editing and creation into exclusive modes', asy
   await fixture.whenStable();
   const root: HTMLElement = fixture.nativeElement;
   const click = async (label: string) => {
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
-      .find((button) => button.textContent?.trim() === label)!
+    [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')]
+      .find(
+        (button) => (button.getAttribute('aria-label') ?? button.textContent?.trim()) === label,
+      )!
       .click();
     await fixture.whenStable();
   };
@@ -189,11 +192,11 @@ it('separates community viewing, editing and creation into exclusive modes', asy
   expect(root.querySelector('h1')?.textContent).toBe('Configuració');
   expect(root.querySelector('app-community-form')).toBeNull();
   await click('Edita la comunitat');
-  expect(root.querySelectorAll('app-community-form')).toHaveLength(1);
-  expect(root.querySelector<HTMLInputElement>('#edit-community-name')?.value).toBe(
-    'Existing community',
-  );
-  expect(root.querySelector('#create-community-name')).toBeNull();
+  expect((openFormModal() ?? root).querySelectorAll('app-community-form')).toHaveLength(1);
+  expect(
+    (openFormModal() ?? root).querySelector<HTMLInputElement>('#edit-community-name')?.value,
+  ).toBe('Existing community');
+  expect((openFormModal() ?? root).querySelector('#create-community-name')).toBeNull();
   await click('Cancel·la');
   expect(root.querySelector('app-community-form')).toBeNull();
   const scopedNav = root.querySelector('nav[aria-label="Navegació de la comunitat"]')!;
@@ -203,7 +206,9 @@ it('separates community viewing, editing and creation into exclusive modes', asy
   expect(root.querySelector('h1')?.textContent).toBe('Comunitats');
   expect(root.querySelector('#main')?.textContent).not.toContain('Edita la comunitat');
   await click('Crea una comunitat');
-  expect(root.querySelectorAll('app-community-form')).toHaveLength(1);
-  expect(root.querySelector<HTMLInputElement>('#create-community-name')?.value).toBe('');
-  expect(root.querySelector('#edit-community-name')).toBeNull();
+  expect((openFormModal() ?? root).querySelectorAll('app-community-form')).toHaveLength(1);
+  expect(
+    (openFormModal() ?? root).querySelector<HTMLInputElement>('#create-community-name')?.value,
+  ).toBe('');
+  expect((openFormModal() ?? root).querySelector('#edit-community-name')).toBeNull();
 });

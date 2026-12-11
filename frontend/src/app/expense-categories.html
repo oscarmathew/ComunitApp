@@ -196,6 +196,7 @@
   }
 </div>
 <app-form-modal
+  [busy]="busy()"
   [open]="mode() === 'create' || mode() === 'edit'"
   [title]="mode() === 'create' ? createTitle : editTitle"
   description="El canvi quedarà registrat a l’historial amb el motiu i el compte d’administració."

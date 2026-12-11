@@ -45,163 +45,181 @@
     } @else {
       <p class="text-muted-foreground" i18n>Encara no hi ha cap pressupost desat.</p>
     }
+  } @else if (mode() === 'edit') {
+    <app-form-modal
+      [open]="true"
+      [title]="selected() ? editTitle : createTitle"
+      [busy]="busy()"
+      (closed)="cancelEdit()"
+    >
+      <ng-container [ngTemplateOutlet]="budgetContent" />
+      @if (feedback()) {
+        <p role="alert">{{ feedback() }}</p>
+      }
+    </app-form-modal>
   } @else {
     <button z-button zType="ghost" [disabled]="busy()" (click)="load()" i18n>
       Torna a l’historial
     </button>
-    @if (selected(); as entry) {
-      <h2 class="text-xl font-semibold">
-        {{ entry.start | civilDate }} – {{ entry.end | civilDate }} · v{{ entry.version }}
-      </h2>
-      @if (entry.approved) {
-        <p i18n>
-          Aprovat en assemblea el {{ entry.meetingDate | civilDate }} · {{ entry.agreement }}
-        </p>
-        <p i18n>Data d’efecte: {{ entry.effectiveFrom | civilDate }}</p>
-        @if (entry.reason) {
-          <p>{{ entry.reason }}</p>
-        }
-      } @else {
-        <p i18n>Esborrany</p>
+    <ng-container [ngTemplateOutlet]="budgetContent" />
+  }
+  @if (feedback() && mode() !== 'edit') {
+    <p role="alert">{{ feedback() }}</p>
+  }
+}
+<ng-template #budgetContent>
+  @if (selected(); as entry) {
+    <h2 class="text-xl font-semibold">
+      {{ entry.start | civilDate }} – {{ entry.end | civilDate }} · v{{ entry.version }}
+    </h2>
+    @if (entry.approved) {
+      <p i18n>
+        Aprovat en assemblea el {{ entry.meetingDate | civilDate }} · {{ entry.agreement }}
+      </p>
+      <p i18n>Data d’efecte: {{ entry.effectiveFrom | civilDate }}</p>
+      @if (entry.reason) {
+        <p>{{ entry.reason }}</p>
       }
-      @if (approved(); as active) {
-        <p i18n>Última versió aprovada: v{{ active.version }}</p>
-      }
+    } @else {
+      <p i18n>Esborrany</p>
     }
-    @if (mode() === 'edit' && !selected()) {
-      <z-field
-        ><label z-field-label for="budget-start" i18n>Inici de l’exercici anual</label>
-        <input z-input type="date" id="budget-start" [formControl]="start"
-      /></z-field>
+    @if (approved(); as active) {
+      <p i18n>Última versió aprovada: v{{ active.version }}</p>
     }
-    <div class="grid gap-5 lg:grid-cols-2">
-      @if (mode() === 'edit') {
-        <z-card
-          ><z-card-header><h3 class="font-semibold" i18n>Despesa prevista</h3></z-card-header>
-          <z-card-content class="grid gap-3">
-            @for (part of parts(); track part.id) {
-              <z-field
-                ><label z-field-label [for]="part.id">{{ part.name }} (€)</label>
-                <input
-                  z-input
-                  [id]="part.id"
-                  inputmode="decimal"
-                  placeholder="0,00"
-                  [value]="part.amount"
-                  (input)="change(part.id, $any($event.target).value)"
-              /></z-field>
-            } @empty {
-              <p i18n>Afegeix una categoria de despesa per preparar el pressupost.</p>
-            }
-            <z-checkbox [formControl]="enabled"
-              ><span i18n>Inclou el fons de reserva</span></z-checkbox
-            >
-            @if (enabled.value) {
-              <z-field
-                ><label z-field-label for="reserve-rate" i18n
-                  >Reserva sobre la despesa prevista (%)</label
-                >
-                <input z-input id="reserve-rate" inputmode="decimal" [formControl]="rate"
-              /></z-field>
-            }</z-card-content
-        ></z-card>
-      }
+  }
+  @if (mode() === 'edit' && !selected()) {
+    <z-field
+      ><label z-field-label for="budget-start" i18n>Inici de l’exercici anual</label>
+      <input z-input type="date" id="budget-start" [formControl]="start"
+    /></z-field>
+  }
+  <div class="grid gap-5 lg:grid-cols-2">
+    @if (mode() === 'edit') {
       <z-card
-        ><z-card-header
-          ><h3 class="font-semibold" i18n>Composició del pressupost</h3></z-card-header
-        >
-        <z-card-content>
-          @if (result(); as summary) {
-            @if (summary.error === 'amount') {
-              <p role="alert" i18n>
-                Revisa els imports. Introdueix valors positius o zero amb un màxim de dos decimals.
-              </p>
-            } @else if (summary.error === 'rate') {
-              <p role="alert" i18n>
-                Indica un percentatge entre 0 i 100 amb un màxim de sis decimals.
-              </p>
-            } @else if (summary.total !== undefined) {
-              <p class="text-3xl font-semibold tabular-nums">{{ euros(summary.total) }}</p>
-              <div class="my-4 flex h-5 overflow-hidden rounded bg-muted" aria-hidden="true">
-                @for (row of summary.rows; track row.id; let i = $index) {
+        ><z-card-header><h3 class="font-semibold" i18n>Despesa prevista</h3></z-card-header>
+        <z-card-content class="grid gap-3">
+          @for (part of parts(); track part.id) {
+            <z-field
+              ><label z-field-label [for]="part.id">{{ part.name }} (€)</label>
+              <input
+                z-input
+                [id]="part.id"
+                inputmode="decimal"
+                placeholder="0,00"
+                [value]="part.amount"
+                (input)="change(part.id, $any($event.target).value)"
+            /></z-field>
+          } @empty {
+            <p i18n>Afegeix una categoria de despesa per preparar el pressupost.</p>
+          }
+          <z-checkbox [formControl]="enabled"
+            ><span i18n>Inclou el fons de reserva</span></z-checkbox
+          >
+          @if (enabled.value) {
+            <z-field
+              ><label z-field-label for="reserve-rate" i18n
+                >Reserva sobre la despesa prevista (%)</label
+              >
+              <input z-input id="reserve-rate" inputmode="decimal" [formControl]="rate"
+            /></z-field>
+          }</z-card-content
+      ></z-card>
+    }
+    <z-card
+      ><z-card-header><h3 class="font-semibold" i18n>Composició del pressupost</h3></z-card-header>
+      <z-card-content>
+        @if (result(); as summary) {
+          @if (summary.error === 'amount') {
+            <p role="alert" i18n>
+              Revisa els imports. Introdueix valors positius o zero amb un màxim de dos decimals.
+            </p>
+          } @else if (summary.error === 'rate') {
+            <p role="alert" i18n>
+              Indica un percentatge entre 0 i 100 amb un màxim de sis decimals.
+            </p>
+          } @else if (summary.total !== undefined) {
+            <p class="text-3xl font-semibold tabular-nums">{{ euros(summary.total) }}</p>
+            <div class="my-4 flex h-5 overflow-hidden rounded bg-muted" aria-hidden="true">
+              @for (row of summary.rows; track row.id; let i = $index) {
+                <span
+                  [style.flex-grow]="row.percent"
+                  [style.background-color]="
+                    row.id === 'reserve' ? '#d97706' : colors[i % colors.length]
+                  "
+                ></span>
+              }
+            </div>
+            <ul class="space-y-2">
+              @for (row of summary.rows; track row.id; let i = $index) {
+                <li class="flex flex-wrap items-center gap-2">
                   <span
-                    [style.flex-grow]="row.percent"
+                    class="size-3 rounded-sm"
+                    aria-hidden="true"
                     [style.background-color]="
                       row.id === 'reserve' ? '#d97706' : colors[i % colors.length]
                     "
                   ></span>
-                }
-              </div>
-              <ul class="space-y-2">
-                @for (row of summary.rows; track row.id; let i = $index) {
-                  <li class="flex flex-wrap items-center gap-2">
-                    <span
-                      class="size-3 rounded-sm"
-                      aria-hidden="true"
-                      [style.background-color]="
-                        row.id === 'reserve' ? '#d97706' : colors[i % colors.length]
-                      "
-                    ></span>
-                    <span class="min-w-0 flex-1 break-words">{{ row.name }}</span><span
-                      >{{ euros(row.cents) }} · {{ shareFormat.format(row.percent) }} %</span
-                    >
-                  </li>
-                }
-              </ul>
-            }
-          }
-        </z-card-content></z-card
-      >
-    </div>
-
-    @if (mode() === 'edit') {
-      <button z-button [disabled]="busy()" (click)="write(false)" i18n>Desa l’esborrany</button>
-    } @else if (selected(); as entry) {
-      @if (current()?.version === entry.version) {
-        <button z-button zType="outline" [disabled]="busy()" (click)="edit(entry)">
-          @if (entry.approved) {
-            <span i18n>Prepara una revisió</span>
-          } @else {
-            <span i18n>Edita l’esborrany</span>
-          }
-        </button>
-        @if (!entry.approved) {
-          <z-card
-            ><z-card-header><h3 class="font-semibold" i18n>Acord de l’assemblea</h3></z-card-header>
-            <z-card-content class="grid gap-3">
-              <z-field
-                ><label z-field-label for="budget-meeting" i18n>Data de l’assemblea</label>
-                <input z-input type="date" id="budget-meeting" [formControl]="meeting"
-              /></z-field>
-              <z-field
-                ><label z-field-label for="budget-effective" i18n>Data d’efecte</label
-                ><input
-                  z-input
-                  type="date"
-                  id="budget-effective"
-                  [min]="entry.start"
-                  [max]="entry.end"
-                  [formControl]="effective" /></z-field
-              ><z-field
-                ><label z-field-label for="budget-agreement" i18n>Referència de l’acord</label>
-                <input z-input id="budget-agreement" maxlength="500" [formControl]="agreement"
-              /></z-field>
-              @if (approved()) {
-                <z-field
-                  ><label z-field-label for="budget-reason" i18n>Motiu de la revisió</label>
-                  <input z-input id="budget-reason" maxlength="1000" [formControl]="reason"
-                /></z-field>
+                  <span class="min-w-0 flex-1 break-words">{{ row.name }}</span><span
+                    >{{ euros(row.cents) }} · {{ shareFormat.format(row.percent) }} %</span
+                  >
+                </li>
               }
-              <button z-button [disabled]="busy()" (click)="write(true)" i18n>
-                Registra l’aprovació
-              </button>
-            </z-card-content></z-card
-          >
+            </ul>
+          }
         }
+      </z-card-content></z-card
+    >
+  </div>
+
+  @if (mode() === 'edit') {
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button z-button [zDisabled]="busy()" (click)="write(false)" i18n>Desa l’esborrany</button>
+      <button z-button zType="outline" [zDisabled]="busy()" (click)="cancelEdit()" i18n>
+        Cancel·la
+      </button>
+    </div>
+  } @else if (selected(); as entry) {
+    @if (current()?.version === entry.version) {
+      <button z-button zType="outline" [disabled]="busy()" (click)="edit(entry)">
+        @if (entry.approved) {
+          <span i18n>Prepara una revisió</span>
+        } @else {
+          <span i18n>Edita l’esborrany</span>
+        }
+      </button>
+      @if (!entry.approved) {
+        <z-card
+          ><z-card-header><h3 class="font-semibold" i18n>Acord de l’assemblea</h3></z-card-header>
+          <z-card-content class="grid gap-3">
+            <z-field
+              ><label z-field-label for="budget-meeting" i18n>Data de l’assemblea</label>
+              <input z-input type="date" id="budget-meeting" [formControl]="meeting"
+            /></z-field>
+            <z-field
+              ><label z-field-label for="budget-effective" i18n>Data d’efecte</label
+              ><input
+                z-input
+                type="date"
+                id="budget-effective"
+                [min]="entry.start"
+                [max]="entry.end"
+                [formControl]="effective" /></z-field
+            ><z-field
+              ><label z-field-label for="budget-agreement" i18n>Referència de l’acord</label>
+              <input z-input id="budget-agreement" maxlength="500" [formControl]="agreement"
+            /></z-field>
+            @if (approved()) {
+              <z-field
+                ><label z-field-label for="budget-reason" i18n>Motiu de la revisió</label>
+                <input z-input id="budget-reason" maxlength="1000" [formControl]="reason"
+              /></z-field>
+            }
+            <button z-button [disabled]="busy()" (click)="write(true)" i18n>
+              Registra l’aprovació
+            </button>
+          </z-card-content></z-card
+        >
       }
     }
   }
-  @if (feedback()) {
-    <p role="alert">{{ feedback() }}</p>
-  }
-}
+</ng-template>

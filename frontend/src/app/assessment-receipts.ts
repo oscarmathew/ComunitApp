@@ -1,6 +1,8 @@
 /// <reference types="@angular/localize" />
 import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucidePencil } from '@ng-icons/lucide';
 import { HttpErrorResponse } from '@angular/common/http';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { CivilDatePipe } from './shared/civil-date.pipe';
@@ -24,7 +26,8 @@ interface Receipt {
 }
 @Component({
   selector: 'app-assessment-receipts',
-  imports: [ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
+  viewProviders: [provideIcons({ lucidePencil })],
+  imports: [NgIcon, ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
   templateUrl: './assessment-receipts.html',
 })
 export class AssessmentReceipts implements OnInit {
@@ -32,6 +35,8 @@ export class AssessmentReceipts implements OnInit {
   readonly propertyId = input.required<string>();
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
+  protected readonly correctionTitle = $localize`Rectifica el pagador`;
+  protected readonly issueTitle = $localize`Emet un rebut de derrama`;
   protected readonly mode = signal<'list' | 'form' | 'review'>('list');
   protected readonly rows = signal<Receipt[]>([]);
   protected readonly current = signal<Receipt | null>(null);

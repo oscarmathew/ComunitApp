@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { AllocationRules } from './allocation-rules';
 import { SessionService } from './session.service';
@@ -45,13 +46,13 @@ async function setup() {
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
+    [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label)!
       .click();
     await fixture.whenStable();
   };
   const fill = async (id: string, value: string) => {
-    const input = root.querySelector<HTMLInputElement>(id)!;
+    const input = (openFormModal() ?? root).querySelector<HTMLInputElement>(id)!;
     input.value = value;
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
@@ -61,9 +62,9 @@ async function setup() {
 
 it('creates a rule with active properties preselected and archived ones hidden', async () => {
   const { root, click, fill, post } = await setup();
-  expect(root.textContent).toContain('Ascensor');
+  expect((openFormModal() ?? root).textContent).toContain('Ascensor');
   await click('Afegeix una regla');
-  expect(root.querySelectorAll('input[type=checkbox]').length).toBe(2);
+  expect((openFormModal() ?? root).querySelectorAll('input[type=checkbox]').length).toBe(2);
   await fill('#allocation-name', 'Escala');
   await fill('#allocation-reason', 'Acord junta');
   await click('Desa la regla');
@@ -89,8 +90,8 @@ it('previews a split and lists archived exclusions', async () => {
   expect(get).toHaveBeenCalledWith(
     '/api/communities/community-a/allocation-rules/rule-a/preview?amount=100',
   );
-  expect(root.textContent).toContain('50.00');
-  expect(root.textContent).toContain('1C');
+  expect((openFormModal() ?? root).textContent).toContain('50.00');
+  expect((openFormModal() ?? root).textContent).toContain('1C');
 });
 
 it('ignores a previous community edit response after switching communities', async () => {
@@ -102,14 +103,14 @@ it('ignores a previous community edit response after switching communities', asy
         resolve = done;
       }),
   );
-  root.querySelector<HTMLButtonElement>('button[aria-label="Edita"]')!.click();
+  (openFormModal() ?? root).querySelector<HTMLButtonElement>('button[aria-label="Edita"]')!.click();
   fixture.componentRef.setInput('communityId', 'community-b');
   fixture.detectChanges();
   resolve({ ...rule, propertyIds: ['p1'] });
   await fixture.whenStable();
-  expect(root.querySelector('#allocation-name')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('#allocation-name')).toBeNull();
   expect(
-    [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+    [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')].find(
       (button) => button.textContent?.trim() === 'Afegeix una regla',
     )!.disabled,
   ).toBe(false);
@@ -119,7 +120,7 @@ it('retains existing archived participants while editing, with explicit removal'
   const { root, get, click, fill, post } = await setup();
   get.mockImplementationOnce(() => Promise.resolve({ ...rule, propertyIds: ['p1', 'p3'] }));
   await click('Edita');
-  expect(root.textContent).toContain('(Arxivada)');
+  expect((openFormModal() ?? root).textContent).toContain('(Arxivada)');
   await fill('#allocation-reason', 'Canvi de nom');
   await click('Desa la regla');
   expect(post.mock.calls[0][1].propertyIds).toEqual(['p1', 'p3']);
@@ -132,7 +133,7 @@ it('loads subsequent pages and sorts on the server', async () => {
   await click('Actualitza la taula');
   await click('Següent');
   expect(get).toHaveBeenLastCalledWith(expect.stringContaining('?page=2&'));
-  root.querySelector<HTMLButtonElement>('th button')!.click();
+  (openFormModal() ?? root).querySelector<HTMLButtonElement>('th button')!.click();
   await fixture.whenStable();
   expect(get).toHaveBeenLastCalledWith(expect.stringContaining('sortBy=name&descending=true'));
   await click('Opcions de la taula');

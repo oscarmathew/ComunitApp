@@ -1,10 +1,12 @@
 <z-card>
-  <z-card-header
-    ><h2 class="font-semibold">{{ community() ? editLabel : createLabel }}</h2>
-    <p class="text-sm text-muted-foreground" i18n>
-      Configura el nom i la zona horària de la comunitat.
-    </p></z-card-header
-  >
+  @if (!inModal()) {
+    <z-card-header
+      ><h2 class="font-semibold">{{ community() ? editLabel : createLabel }}</h2>
+      <p class="text-sm text-muted-foreground" i18n>
+        Configura el nom i la zona horària de la comunitat.
+      </p></z-card-header
+    >
+  }
   <z-card-content>
     <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
       <z-field

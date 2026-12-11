@@ -170,6 +170,17 @@
                         >
                           <ng-icon name="lucideEye" size="18" aria-hidden="true" />
                         </button>
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="edit(property)"
+                          [attr.aria-label]="editLabel"
+                          [title]="editLabel"
+                        >
+                          <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
+                        </button>
                       </td>
                     } @else {
                       <td z-table-cell></td>
@@ -209,93 +220,94 @@
       </z-card>
       @if (canEdit()) {
         <app-form-modal
+          [busy]="busy()"
           [open]="editorOpen()"
           [title]="editingId() ? editLabel : createLabel"
           description="Identifica la finca i indica si és un habitatge o un local."
           i18n-description
           (closed)="backToList()"
         >
-            @if (message() && (editorOpen())) {
-              <z-alert zRole="alert" zType="destructive" class="mb-4" [zDescription]="message()" />
-            }
-            <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
-              <z-field
-                ><label z-field-label for="property-name" i18n>Nom de la finca</label
-                ><input
-                  z-input
-                  id="property-name"
-                  formControlName="name"
-                  required
-                  maxlength="100"
-                  [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
-                />
-                @if (form.controls.name.touched && form.controls.name.invalid) {
-                  <z-field-error i18n
-                    >El nom és obligatori i ha de tenir com a màxim 100 caràcters.</z-field-error
-                  >
-                }
-              </z-field>
-              <z-field
-                ><label z-field-label for="property-kind" i18n>Tipus</label
-                ><select z-native-select id="property-kind" formControlName="kind" class="w-full">
-                  <option value="Residential" i18n>Habitatge</option>
-                  <option value="Commercial" i18n>Local</option>
-                </select></z-field
-              >
-              <div class="flex flex-wrap gap-2">
-                <button
-                  z-button
-                  type="submit"
-                  [zLoading]="busy()"
-                  [zDisabled]="busy() || form.invalid"
-                  i18n
+          @if (message() && editorOpen()) {
+            <z-alert zRole="alert" zType="destructive" class="mb-4" [zDescription]="message()" />
+          }
+          <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+            <z-field
+              ><label z-field-label for="property-name" i18n>Nom de la finca</label
+              ><input
+                z-input
+                id="property-name"
+                formControlName="name"
+                required
+                maxlength="100"
+                [attr.aria-invalid]="form.controls.name.touched && form.controls.name.invalid"
+              />
+              @if (form.controls.name.touched && form.controls.name.invalid) {
+                <z-field-error i18n
+                  >El nom és obligatori i ha de tenir com a màxim 100 caràcters.</z-field-error
                 >
-                  Desa la finca
-                </button>
-                @if (editorOpen()) {
-                  <button
-                    z-button
-                    zType="outline"
-                    type="button"
-                    [zDisabled]="busy()"
-                    (click)="backToList()"
-                    i18n
-                  >
-                    Cancel·la
-                  </button>
-                }
-              </div>
-            </form>
-            @if (editingId()) {
-              <div class="mt-6 space-y-3 border-t pt-5">
-                <z-field
-                  ><label z-field-label for="property-archive-reason" i18n
-                    >Motiu d'arxiu o restauració</label
-                  ><input
-                    z-input
-                    id="property-archive-reason"
-                    [formControl]="archiveReason"
-                    maxlength="1000"
-                /></z-field>
+              }
+            </z-field>
+            <z-field
+              ><label z-field-label for="property-kind" i18n>Tipus</label
+              ><select z-native-select id="property-kind" formControlName="kind" class="w-full">
+                <option value="Residential" i18n>Habitatge</option>
+                <option value="Commercial" i18n>Local</option>
+              </select></z-field
+            >
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                type="submit"
+                [zLoading]="busy()"
+                [zDisabled]="busy() || form.invalid"
+                i18n
+              >
+                Desa la finca
+              </button>
+              @if (editorOpen()) {
                 <button
                   z-button
                   zType="outline"
                   type="button"
-                  [zDisabled]="busy() || archiveReason.invalid"
-                  (click)="setArchived(!editingArchived())"
+                  [zDisabled]="busy()"
+                  (click)="backToList()"
+                  i18n
                 >
-                  @if (editingArchived()) {
-                    <span i18n>Restaura la finca</span>
-                  } @else {
-                    <span i18n>Arxiva la finca</span>
-                  }
+                  Cancel·la
                 </button>
-              </div>
-            }
+              }
+            </div>
+          </form>
+          @if (editingId()) {
+            <div class="mt-6 space-y-3 border-t pt-5">
+              <z-field
+                ><label z-field-label for="property-archive-reason" i18n
+                  >Motiu d'arxiu o restauració</label
+                ><input
+                  z-input
+                  id="property-archive-reason"
+                  [formControl]="archiveReason"
+                  maxlength="1000"
+              /></z-field>
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                [zDisabled]="busy() || archiveReason.invalid"
+                (click)="setArchived(!editingArchived())"
+              >
+                @if (editingArchived()) {
+                  <span i18n>Restaura la finca</span>
+                } @else {
+                  <span i18n>Arxiva la finca</span>
+                }
+              </button>
+            </div>
+          }
         </app-form-modal>
       }
     </div>
-    @if (message() && !(editorOpen())) {
+    @if (message() && !editorOpen()) {
       <z-alert zRole="status" class="mt-5" [zDescription]="message()" />
     }
   </div>

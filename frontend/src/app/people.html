@@ -221,6 +221,7 @@
       </z-card>
       @if (canEdit()) {
         <app-form-modal
+          [busy]="busy()"
           [open]="editorOpen()"
           [title]="editingId() ? editLabel : createLabel"
           description="Desa les dades bàsiques de contacte."

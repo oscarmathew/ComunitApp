@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { BudgetPreview } from './budget-preview';
 import { SessionService } from './session.service';
@@ -33,9 +34,9 @@ async function setup() {
   async function click(label: string) {
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(element.textContent).toContain(label);
+      expect((openFormModal() ?? element).textContent).toContain(label);
     });
-    const button = Array.from(element.querySelectorAll('button')).find(
+    const button = Array.from((openFormModal() ?? element).querySelectorAll('button')).find(
       (b) => b.textContent.trim() === label,
     );
     expect(button).toBeDefined();
@@ -50,10 +51,12 @@ describe('Annual budget workflow', () => {
   it('opens the approved snapshot read-only and starts a separate draft revision', async () => {
     const { element, click, post } = await setup();
     await click('Consulta');
-    expect(element.textContent).toContain('105,00 €');
-    expect(element.querySelector('#water')).toBeNull();
+    expect((openFormModal() ?? element).textContent).toContain('105,00 €');
+    expect((openFormModal() ?? element).querySelector('#water')).toBeNull();
     await click('Prepara una revisió');
-    expect(element.querySelector<HTMLInputElement>('#water')?.value).toBe('100.00');
+    expect((openFormModal() ?? element).querySelector<HTMLInputElement>('#water')?.value).toBe(
+      '100.00',
+    );
     await click('Desa l’esborrany');
     expect(post).toHaveBeenCalledWith(
       '/api/communities/community/budgets/2027-07-01',
@@ -71,12 +74,14 @@ describe('Annual budget workflow', () => {
     await click('Nou exercici');
     await click('Desa l’esborrany');
     expect(post).not.toHaveBeenCalled();
-    const input = element.querySelector<HTMLInputElement>('#water')!;
+    const input = (openFormModal() ?? element).querySelector<HTMLInputElement>('#water')!;
     input.value = '10,24';
     input.dispatchEvent(new Event('input'));
     post.mockRejectedValueOnce({ status: 409 });
     await click('Desa l’esborrany');
-    expect(element.querySelector('[role=alert]')?.textContent).toContain('versió ha canviat');
+    expect((openFormModal() ?? element).querySelector('[role=alert]')?.textContent).toContain(
+      'versió ha canviat',
+    );
     expect(input.value).toBe('10,24');
   });
 });

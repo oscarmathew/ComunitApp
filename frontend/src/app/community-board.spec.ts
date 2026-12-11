@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { CommunityBoard } from './community-board';
 import { SessionService } from './session.service';
@@ -45,13 +46,13 @@ async function setup(current = true) {
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
+    [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')]
       .find((x) => (x.getAttribute('aria-label') ?? x.textContent?.trim()) === label)!
       .click();
     await fixture.whenStable();
   };
   const fill = async (id: string, value: string) => {
-    const e = root.querySelector<HTMLInputElement | HTMLTextAreaElement>(id)!;
+    const e = (openFormModal() ?? root).querySelector<HTMLInputElement | HTMLTextAreaElement>(id)!;
     e.value = value;
     e.dispatchEvent(new Event('input'));
     await fixture.whenStable();
@@ -61,9 +62,11 @@ async function setup(current = true) {
 it('permits a vacant president only as a draft and never removes the president role', async () => {
   const { root, post, click, fill } = await setup(false);
   await click('Prepara la junta');
-  expect(root.querySelector('[aria-label="Retira el càrrec de l’esborrany"]')).toBeNull();
+  expect(
+    (openFormModal() ?? root).querySelector('[aria-label="Retira el càrrec de l’esborrany"]'),
+  ).toBeNull();
   await fill('#board-reason', 'Preparing the board');
-  const confirm = [...root.querySelectorAll<HTMLButtonElement>('button')].find(
+  const confirm = [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')].find(
     (x) => x.textContent?.trim() === 'Confirma la junta',
   )!;
   expect(confirm.disabled).toBe(true);
@@ -83,7 +86,7 @@ it('lets an existing person without an account hold multiple roles and confirms 
   await click('Afegeix un càrrec');
   await fill('#board-role-name', 'Secretari');
   await click('Afegeix el càrrec');
-  const secretary = [...root.querySelectorAll('tbody tr')].find((x) =>
+  const secretary = [...(openFormModal() ?? root).querySelectorAll('tbody tr')].find((x) =>
     x.textContent?.includes('Secretari'),
   )!;
   (secretary.querySelector('[aria-label="Assigna titular"]') as HTMLButtonElement).click();
@@ -98,7 +101,7 @@ it('lets an existing person without an account hold multiple roles and confirms 
   const seats = post.mock.calls[0][1].seats;
   expect(seats).toHaveLength(2);
   expect(seats.every((x: { personId: string }) => x.personId === 'person-a')).toBe(true);
-  expect(root.querySelector('#board-reason')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('#board-reason')).toBeNull();
 });
 it('shows a historical board read-only instead of opening the current editor', async () => {
   const { root, click } = await setup();
@@ -106,8 +109,8 @@ it('shows a historical board read-only instead of opening the current editor', a
   await click('Visualitza aquesta junta');
   expect(root.textContent).toContain('Detall històric');
   expect(root.textContent).toContain('Persona sense usuari');
-  expect(root.querySelector('#board-reason')).toBeNull();
-  expect(root.querySelector('[aria-label="Assigna titular"]')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('#board-reason')).toBeNull();
+  expect((openFormModal() ?? root).querySelector('[aria-label="Assigna titular"]')).toBeNull();
 });
 it('clears the previous community board while loading another community', async () => {
   const { fixture, root, get } = await setup();

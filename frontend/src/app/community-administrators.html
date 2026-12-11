@@ -15,48 +15,52 @@
     Només els administradors globals poden nomenar o retirar administradors de comunitat. Els
     comptes han d’estar vinculats a persones de la comunitat.
   </p>
-  @if (message()) {
+  @if (message() && !selected()) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
   @if (loading()) {
     <p role="status" i18n>Carregant…</p>
   }
   @if (selected(); as member) {
-    <z-card class="max-w-2xl"
-      ><z-card-header
-        ><h3 class="font-semibold">{{ member.personName }}</h3>
-        <p class="break-all text-sm text-muted-foreground">{{ member.email }}</p></z-card-header
-      ><z-card-content>
-        <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
-          <z-field
-            ><label z-field-label for="platform-community-role" i18n>Rol comunitari</label
-            ><select z-native-select id="platform-community-role" formControlName="role">
-              <option value="member" i18n>Membre</option>
-              <option value="administrator" [disabled]="!member.enabled" i18n>
-                Administrador de comunitat
-              </option>
-            </select></z-field
-          >
-          @if (!member.enabled) {
-            <p class="text-sm text-muted-foreground" i18n>
-              Aquest accés està desactivat. No es pot nomenar administrador fins que estigui actiu.
-            </p>
-          }
-          <z-field
-            ><label z-field-label for="platform-role-reason" i18n>Motiu del canvi</label
-            ><textarea
-              z-textarea
-              id="platform-role-reason"
-              formControlName="reason"
-              maxlength="1000"
-            ></textarea>
-          </z-field>
-          <button z-button type="submit" [zDisabled]="busy() || form.invalid" i18n>
-            Desa el rol
-          </button>
-        </form>
-      </z-card-content></z-card
+    <app-form-modal
+      [open]="true"
+      [title]="member.personName"
+      [description]="member.email ?? ''"
+      (closed)="back()"
+      [busy]="busy()"
     >
+      @if (message()) {
+        <z-alert zRole="status" [zDescription]="message()" />
+      }
+      <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4">
+        <z-field
+          ><label z-field-label for="platform-community-role" i18n>Rol comunitari</label
+          ><select z-native-select id="platform-community-role" formControlName="role">
+            <option value="member" i18n>Membre</option>
+            <option value="administrator" [disabled]="!member.enabled" i18n>
+              Administrador de comunitat
+            </option>
+          </select></z-field
+        >
+        @if (!member.enabled) {
+          <p class="text-sm text-muted-foreground" i18n>
+            Aquest accés està desactivat. No es pot nomenar administrador fins que estigui actiu.
+          </p>
+        }
+        <z-field
+          ><label z-field-label for="platform-role-reason" i18n>Motiu del canvi</label
+          ><textarea
+            z-textarea
+            id="platform-role-reason"
+            formControlName="reason"
+            maxlength="1000"
+          ></textarea>
+        </z-field>
+        <button z-button type="submit" [zDisabled]="busy() || form.invalid" i18n>
+          Desa el rol
+        </button>
+      </form>
+    </app-form-modal>
   } @else {
     <z-card
       ><z-card-content>
@@ -144,7 +148,7 @@
                       title="Gestiona el rol comunitari"
                       i18n-title
                     >
-                      <ng-icon name="lucideShield" size="18" aria-hidden="true" />
+                      <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
                     </button>
                   </td>
                 </tr>

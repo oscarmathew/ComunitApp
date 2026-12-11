@@ -58,10 +58,19 @@ interface PersonOption {
 @Component({
   viewProviders: [provideIcons({ lucideCalendarX, lucideFilePenLine })],
   selector: 'app-ownerships',
-  imports: [AssessmentReceipts, NgIcon, CivilDatePipe, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [
+    AssessmentReceipts,
+    NgIcon,
+    CivilDatePipe,
+    ReactiveFormsModule,
+    ...LIST_IMPORTS,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './ownerships.html',
 })
 export class Ownerships {
+  protected readonly createTitle = $localize`Afegeix un titular`;
+  protected readonly correctionTitle = $localize`Rectifica la titularitat`;
   protected readonly table = new TableView('validFrom', true);
   protected readonly sortOptions = [
     { value: 'name', label: $localize`Persona` },

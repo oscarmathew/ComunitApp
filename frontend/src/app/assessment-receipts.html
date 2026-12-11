@@ -1,5 +1,5 @@
 <h3 class="text-xl font-semibold" i18n>Rebuts de derrames de la finca</h3>
-@if (message()) {
+@if (message() && mode() === 'list') {
   <p role="alert">{{ message() }}</p>
 }
 @if (mode() === 'list') {
@@ -26,8 +26,16 @@
               <td z-table-cell>
                 v{{ row.version }} {{ row.reason }}
                 @if (i === 0 || rows()[i - 1].id !== row.id) {
-                  <button z-button zType="ghost" [zDisabled]="busy()" (click)="edit(row)" i18n>
-                    Rectifica el pagador
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="icon"
+                    [zDisabled]="busy()"
+                    (click)="edit(row)"
+                    [attr.aria-label]="correctionTitle"
+                    [title]="correctionTitle"
+                  >
+                    <ng-icon name="lucidePencil" size="18" aria-hidden="true" />
                   </button>
                 }
               </td>
@@ -39,89 +47,100 @@
   } @else if (!busy() && !message()) {
     <p i18n>Encara no hi ha rebuts emesos.</p>
   }
-} @else {
-  <button z-button zType="ghost" [zDisabled]="busy()" (click)="list()" i18n>
-    Torna als rebuts
-  </button>
-  @if (mode() === 'form') {
-    <form [formGroup]="form" (ngSubmit)="review()" class="grid gap-3">
-      <fieldset [disabled]="busy()" class="grid gap-3">
-        <z-field
-          ><label z-field-label for="receipt-reference" i18n
-            >Referència de l’acord i del venciment</label
-          >
-          <input
-            z-input
-            id="receipt-reference"
-            maxlength="200"
-            formControlName="reference"
-            [readOnly]="!!current()"
-        /></z-field>
-        <z-field
-          ><label z-field-label for="receipt-due" i18n>Data de venciment</label
-          ><input
-            z-input
-            id="receipt-due"
-            type="date"
-            formControlName="dueDate"
-            [readOnly]="!!current()"
-        /></z-field>
-        <z-field
-          ><label z-field-label for="receipt-amount" i18n
-            >Import aprovat per a aquesta finca (€)</label
-          ><input
-            z-input
-            id="receipt-amount"
-            inputmode="decimal"
-            formControlName="amount"
-            [readOnly]="!!current()"
-        /></z-field>
-        @if (current()) {
-          <z-field
-            ><label z-field-label for="receipt-reason" i18n>Motiu de la rectificació</label
-            ><input z-input id="receipt-reason" formControlName="reason" maxlength="1000"
-          /></z-field>
-        }
-        <button z-button type="submit" i18n>Revisa el pagador</button>
-      </fieldset>
-    </form>
-  } @else {
-    <p>
-      {{ form.controls.reference.value }} · {{ form.controls.dueDate.value | civilDate }} ·
-      {{ form.controls.amount.value.replace('.', ',') }} €
-    </p>
-    @if (options().length > 1) {
-      <z-field
-        ><label z-field-label for="receipt-payer" i18n>Qui paga el venciment?</label>
-        <select
-          z-native-select
-          id="receipt-payer"
-          [disabled]="busy()"
-          (change)="selectPayer($any($event.target).value)"
-        >
-          <option value="" i18n>Tria el pagador</option>
-          @for (option of options(); track option.id; let i = $index) {
-            <option [value]="option.id">
-              {{ option.name }} ·
-              @if (i === 0) {
-                <span i18n>Sortint</span>
-              } @else {
-                <span i18n>Entrant</span>
-              }
-            </option>
-          }
-        </select></z-field
-      >
+}
+@if (mode() !== 'list') {
+  <app-form-modal
+    [open]="true"
+    [title]="current() ? correctionTitle : issueTitle"
+    [busy]="busy()"
+    (closed)="list()"
+  >
+    @if (message()) {
+      <p role="alert">{{ message() }}</p>
     }
-    @if (payer(); as person) {
-      <p i18n>Pagador del rebut íntegre: {{ person.name }}</p>
-    }
-    <button z-button [zDisabled]="busy() || !payer()" (click)="confirm()">
-      @if (current()) {
-        <span i18n>Confirma la rectificació</span>
-      } @else {
-        <span i18n>Confirma l’emissió</span>
-      }
+    <button z-button zType="ghost" [zDisabled]="busy()" (click)="list()" i18n>
+      Torna als rebuts
     </button>
-  }
+    @if (mode() === 'form') {
+      <form [formGroup]="form" (ngSubmit)="review()" class="grid gap-3">
+        <fieldset [disabled]="busy()" class="grid gap-3">
+          <z-field
+            ><label z-field-label for="receipt-reference" i18n
+              >Referència de l’acord i del venciment</label
+            >
+            <input
+              z-input
+              id="receipt-reference"
+              maxlength="200"
+              formControlName="reference"
+              [readOnly]="!!current()"
+          /></z-field>
+          <z-field
+            ><label z-field-label for="receipt-due" i18n>Data de venciment</label
+            ><input
+              z-input
+              id="receipt-due"
+              type="date"
+              formControlName="dueDate"
+              [readOnly]="!!current()"
+          /></z-field>
+          <z-field
+            ><label z-field-label for="receipt-amount" i18n
+              >Import aprovat per a aquesta finca (€)</label
+            ><input
+              z-input
+              id="receipt-amount"
+              inputmode="decimal"
+              formControlName="amount"
+              [readOnly]="!!current()"
+          /></z-field>
+          @if (current()) {
+            <z-field
+              ><label z-field-label for="receipt-reason" i18n>Motiu de la rectificació</label
+              ><input z-input id="receipt-reason" formControlName="reason" maxlength="1000"
+            /></z-field>
+          }
+          <button z-button type="submit" i18n>Revisa el pagador</button>
+        </fieldset>
+      </form>
+    } @else {
+      <p>
+        {{ form.controls.reference.value }} · {{ form.controls.dueDate.value | civilDate }} ·
+        {{ form.controls.amount.value.replace('.', ',') }} €
+      </p>
+      @if (options().length > 1) {
+        <z-field
+          ><label z-field-label for="receipt-payer" i18n>Qui paga el venciment?</label>
+          <select
+            z-native-select
+            id="receipt-payer"
+            [disabled]="busy()"
+            (change)="selectPayer($any($event.target).value)"
+          >
+            <option value="" i18n>Tria el pagador</option>
+            @for (option of options(); track option.id; let i = $index) {
+              <option [value]="option.id">
+                {{ option.name }} ·
+                @if (i === 0) {
+                  <span i18n>Sortint</span>
+                } @else {
+                  <span i18n>Entrant</span>
+                }
+              </option>
+            }
+          </select></z-field
+        >
+      }
+      @if (payer(); as person) {
+        <p i18n>Pagador del rebut íntegre: {{ person.name }}</p>
+      }
+      <button z-button [zDisabled]="busy() || !payer()" (click)="confirm()">
+        @if (current()) {
+          <span i18n>Confirma la rectificació</span>
+        } @else {
+          <span i18n>Confirma l’emissió</span>
+        }
+      </button>
+    }
+  </app-form-modal>
 }

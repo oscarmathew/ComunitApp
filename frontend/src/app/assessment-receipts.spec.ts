@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { SessionService } from './session.service';
 import { AssessmentReceipts } from './assessment-receipts';
@@ -19,7 +20,7 @@ it('requires an explicit whole-receipt payer when a property changes hands', asy
   const element: HTMLElement = fixture.nativeElement;
   fixture.detectChanges();
   function button(text: string) {
-    return [...element.querySelectorAll('button')].find(
+    return [...(openFormModal() ?? element).querySelectorAll('button')].find(
       (item) => item.textContent.trim() === text,
     )!;
   }
@@ -34,21 +35,23 @@ it('requires an explicit whole-receipt payer when a property changes hands', asy
     ['due', '2028-03-01'],
     ['amount', '100,01'],
   ]) {
-    const input = element.querySelector<HTMLInputElement>('#receipt-' + id)!;
+    const input = (openFormModal() ?? element).querySelector<HTMLInputElement>('#receipt-' + id)!;
     input.value = value;
     input.dispatchEvent(new Event('input'));
   }
-  element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  (openFormModal() ?? element)
+    .querySelector('form')!
+    .dispatchEvent(new Event('submit', { cancelable: true }));
   await vi.waitFor(() => {
     fixture.detectChanges();
     expect(button('Confirma l’emissió')?.disabled).toBe(true);
   });
   expect(post).not.toHaveBeenCalled();
-  const select = element.querySelector<HTMLSelectElement>('#receipt-payer')!;
+  const select = (openFormModal() ?? element).querySelector<HTMLSelectElement>('#receipt-payer')!;
   select.value = 'old';
   select.dispatchEvent(new Event('change'));
   fixture.detectChanges();
-  expect(element.textContent).toContain('Pagador del rebut íntegre: Sortint');
+  expect((openFormModal() ?? element).textContent).toContain('Pagador del rebut íntegre: Sortint');
   button('Confirma l’emissió').click();
   expect(post).toHaveBeenCalledWith(
     '/api/communities/community/properties/property/assessment-receipts',

@@ -87,7 +87,7 @@ public sealed class UseCaseTests
         Assert.Equal(Failure.NotFound, denied.Error);
         await properties.DidNotReceive().AddAsAdministratorAsync(Arg.Any<Property>(), userId, default);
         communities.IsAdministratorAsync(communityId, userId, default).Returns(true);
-        properties.AddAsAdministratorAsync(Arg.Any<Property>(), userId, default).Returns(true);
+        properties.AddAsAdministratorAsync(Arg.Any<Property>(), userId, default).Returns(PropertyWriteStatus.Updated);
         var created = await service.CreateAsync(communityId, new(" Flat ", "Residential"), default);
         Assert.Null(created.Error);
         await properties.Received().AddAsAdministratorAsync(Arg.Is<Property>(item =>

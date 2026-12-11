@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye, lucideHistory } from '@ng-icons/lucide';
+import { lucidePencil, lucideHistory } from '@ng-icons/lucide';
 import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
@@ -51,7 +51,7 @@ interface Audit {
 @Component({
   selector: 'app-community-users',
   imports: [ReactiveFormsModule, NgIcon, ...UI_IMPORTS, ...LIST_IMPORTS],
-  viewProviders: [provideIcons({ lucideEye, lucideHistory })],
+  viewProviders: [provideIcons({ lucidePencil, lucideHistory })],
   templateUrl: './community-users.html',
 })
 export class CommunityUsers {

@@ -10,7 +10,10 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
     const codes = Object.values(error.error.errors ?? {}).flat();
     if (codes.includes('assessment.schedule.total'))
       return $localize`La suma dels venciments ha de coincidir al cèntim amb el total de la derrama.`;
-    if (codes.includes('assessment.installment.invalid') || codes.includes('assessment.schedule.empty'))
+    if (
+      codes.includes('assessment.installment.invalid') ||
+      codes.includes('assessment.schedule.empty')
+    )
       return $localize`Indica una data i un import positiu amb un màxim de dos decimals per venciment.`;
     if (codes.includes('allocation.name.duplicate'))
       return $localize`Ja hi ha una regla amb aquest nom en aquesta comunitat.`;
@@ -30,6 +33,8 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`Revisa el nom de la categoria. Màxim 100 caràcters.`;
     if (codes.includes('community.timeZone.invalid'))
       return $localize`La zona horària no és vàlida.`;
+    if (codes.includes('property.name.duplicate'))
+      return $localize`Ja hi ha una finca amb aquest nom en aquesta comunitat.`;
     if (codes.includes('property.name.invalid') || codes.includes('community.name.invalid')) {
       return $localize`Revisa el nom i la seva longitud.`;
     }

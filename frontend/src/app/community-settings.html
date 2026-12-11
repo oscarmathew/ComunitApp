@@ -39,10 +39,16 @@
     </button>
   }
 } @else if (view() === 'edit' && community()?.canInvite) {
-  <div class="max-w-2xl">
+  <app-form-modal
+    [open]="true"
+    title="Edita la comunitat"
+    i18n-title
+    (closed)="viewChange.emit('view')"
+  >
     @defer (on immediate) {
       <app-community-form
         [community]="community()"
+        [inModal]="true"
         (saved)="saved.emit($event)"
         (refreshRequested)="refreshRequested.emit()"
         (cancelled)="viewChange.emit('view')"
@@ -50,7 +56,7 @@
     } @placeholder {
       <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
     }
-  </div>
+  </app-form-modal>
 } @else {
   <z-card class="max-w-2xl"
     ><z-card-header
@@ -65,8 +71,18 @@
     >
     <z-card-footer class="flex flex-wrap gap-2">
       @if (community()?.canInvite) {
-        <button z-button type="button" (click)="viewChange.emit('edit')" i18n>
-          Edita la comunitat</button
+        <button
+          z-button
+          zType="ghost"
+          zSize="icon"
+          type="button"
+          (click)="viewChange.emit('edit')"
+          aria-label="Edita la comunitat"
+          i18n-aria-label
+          title="Edita la comunitat"
+          i18n-title
+        >
+          <ng-icon name="lucidePencil" size="18" aria-hidden="true" /></button
         ><button
           z-button
           zType="outline"

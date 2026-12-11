@@ -8,7 +8,7 @@
       Torna a la fitxa
     </button>
   </div>
-  @if (message()) {
+  @if (message() && mode() !== 'create' && mode() !== 'correct') {
     <z-alert zRole="status" [zDescription]="message()" />
   }
   @switch (mode()) {
@@ -199,172 +199,174 @@
       </z-card>
     }
     @default {
-      <z-card class="max-w-2xl"
-        ><z-card-header>
-          @if (mode() === 'correct') {
-            <h3 class="font-semibold" i18n>Rectifica la titularitat</h3>
-            <p class="text-sm text-muted-foreground" i18n>
-              Es conservarà el registre original i se’n crearà un de substitutiu.
-            </p>
-          } @else {
-            <h3 class="font-semibold" i18n>Afegeix un titular</h3>
-          }
+      <app-form-modal
+        [open]="true"
+        [title]="mode() === 'correct' ? correctionTitle : createTitle"
+        (closed)="closePanel()"
+        [busy]="busy()"
+      >
+        @if (mode() === 'correct') {
           <p class="text-sm text-muted-foreground" i18n>
-            Selecciona una persona de la comunitat i indica la data d’inici de la seva titularitat.
-          </p></z-card-header
-        ><z-card-content class="space-y-5">
-          <form [formGroup]="createForm" (ngSubmit)="save()" class="space-y-5">
-            <z-field
-              ><label z-field-label for="ownership-person-search" i18n>Persona titular</label
-              ><input
-                z-input
-                id="ownership-person-search"
-                [formControl]="personSearch"
-                (input)="onPersonSearch()"
-                type="search"
-                autocomplete="off"
-                maxlength="100"
-                placeholder="Escriu un nom…"
-                i18n-placeholder
-                aria-controls="ownership-person-options"
-              />
-              <p z-field-description i18n>
-                Els veïns es donen d’alta des de la secció Veïns.
-              </p></z-field
+            Es conservarà el registre original i se’n crearà un de substitutiu.
+          </p>
+        } @else {}
+        <p class="text-sm text-muted-foreground" i18n>
+          Selecciona una persona de la comunitat i indica la data d’inici de la seva titularitat.
+        </p>
+        @if (message()) {
+          <z-alert zRole="status" [zDescription]="message()" />
+        }
+        <form [formGroup]="createForm" (ngSubmit)="save()" class="space-y-5">
+          <z-field
+            ><label z-field-label for="ownership-person-search" i18n>Persona titular</label
+            ><input
+              z-input
+              id="ownership-person-search"
+              [formControl]="personSearch"
+              (input)="onPersonSearch()"
+              type="search"
+              autocomplete="off"
+              maxlength="100"
+              placeholder="Escriu un nom…"
+              i18n-placeholder
+              aria-controls="ownership-person-options"
+            />
+            <p z-field-description i18n>
+              Els veïns es donen d’alta des de la secció Veïns.
+            </p></z-field
+          >
+          @if (loadingPeople()) {
+            <p role="status" class="text-sm text-muted-foreground" i18n>Carregant persones…</p>
+          } @else {
+            <ul
+              id="ownership-person-options"
+              role="listbox"
+              class="max-h-60 divide-y overflow-y-auto rounded-md border"
             >
-            @if (loadingPeople()) {
-              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant persones…</p>
-            } @else {
-              <ul
-                id="ownership-person-options"
-                role="listbox"
-                class="max-h-60 divide-y overflow-y-auto rounded-md border"
-              >
-                @for (person of filteredPeople(); track person.id) {
-                  <li
-                    role="option"
-                    [attr.aria-selected]="createForm.controls.personId.value === person.id"
+              @for (person of filteredPeople(); track person.id) {
+                <li
+                  role="option"
+                  [attr.aria-selected]="createForm.controls.personId.value === person.id"
+                >
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="sm"
+                    type="button"
+                    class="w-full justify-start rounded-none px-3 py-2 text-left text-sm"
+                    [class.bg-muted]="createForm.controls.personId.value === person.id"
+                    [class.font-semibold]="createForm.controls.personId.value === person.id"
+                    (click)="pickPerson(person)"
                   >
-                    <button
-                      z-button
-                      zType="ghost"
-                      zSize="sm"
-                      type="button"
-                      class="w-full justify-start rounded-none px-3 py-2 text-left text-sm"
-                      [class.bg-muted]="createForm.controls.personId.value === person.id"
-                      [class.font-semibold]="createForm.controls.personId.value === person.id"
-                      (click)="pickPerson(person)"
-                    >
-                      {{ person.name }}
-                    </button>
-                  </li>
-                } @empty {
-                  <li class="px-3 py-2 text-sm text-muted-foreground" i18n>
-                    No s’han trobat persones. Afegeix-ne una a Veïns.
-                  </li>
-                }
-              </ul>
-            }
-            <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span><span i18n>Pàgina de persones</span> {{ peoplePage() }}</span>
-              <div class="flex gap-2">
-                <button
-                  z-button
-                  zType="outline"
-                  zSize="sm"
-                  type="button"
-                  [zDisabled]="loadingPeople() || peoplePage() === 1"
-                  (click)="peoplePageTo(peoplePage() - 1)"
-                  i18n
-                >
-                  Persones anteriors</button
-                ><button
-                  z-button
-                  zType="outline"
-                  zSize="sm"
-                  type="button"
-                  [zDisabled]="loadingPeople() || !peopleHasNext()"
-                  (click)="peoplePageTo(peoplePage() + 1)"
-                  i18n
-                >
-                  Més persones
-                </button>
-              </div>
-            </div>
-            <z-field
-              ><label z-field-label for="ownership-from" i18n>Data d’inici</label
-              ><input z-input id="ownership-from" formControlName="validFrom" type="date" required
-            /></z-field>
-            <z-field>
-              <label z-field-label for="ownership-until" i18n>Data final opcional (inclosa)</label>
-              <input
-                z-input
-                id="ownership-until"
-                formControlName="validTo"
-                type="date"
-                [min]="createForm.controls.validFrom.value"
-                aria-describedby="ownership-until-help"
-                [attr.aria-invalid]="createForm.controls.validTo.touched && invalidCreatePeriod"
-              />
-              <p z-field-description id="ownership-until-help" i18n>
-                Indica-la per registrar un període ja finalitzat. Deixa-la en blanc si no té data
-                final.
-              </p>
-              @if (createForm.controls.validTo.touched && invalidCreatePeriod) {
-                <z-field-error i18n
-                  >La data final no pot ser anterior a la data inicial.</z-field-error
-                >
+                    {{ person.name }}
+                  </button>
+                </li>
+              } @empty {
+                <li class="px-3 py-2 text-sm text-muted-foreground" i18n>
+                  No s’han trobat persones. Afegeix-ne una a Veïns.
+                </li>
               }
-            </z-field>
-            <div class="flex flex-wrap gap-2">
-              @if (mode() === 'correct') {
-                <z-field class="w-full"
-                  ><label z-field-label for="ownership-correction-reason" i18n
-                    >Motiu de la rectificació</label
-                  ><textarea
-                    z-textarea
-                    id="ownership-correction-reason"
-                    [formControl]="correctionReason"
-                    maxlength="1000"
-                    required
-                    aria-describedby="ownership-correction-help"
-                  ></textarea>
-                  <p z-field-description id="ownership-correction-help" i18n>
-                    Explica què s’ha de corregir. Màxim 1.000 caràcters.
-                  </p></z-field
-                >
-              }
+            </ul>
+          }
+          <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span><span i18n>Pàgina de persones</span> {{ peoplePage() }}</span>
+            <div class="flex gap-2">
               <button
                 z-button
-                type="submit"
-                [zLoading]="busy()"
-                [zDisabled]="
-                  busy() ||
-                  loadingPeople() ||
-                  createForm.invalid ||
-                  invalidCreatePeriod ||
-                  invalidCorrection
-                "
+                zType="outline"
+                zSize="sm"
+                type="button"
+                [zDisabled]="loadingPeople() || peoplePage() === 1"
+                (click)="peoplePageTo(peoplePage() - 1)"
+                i18n
               >
-                @if (mode() === 'correct') {
-                  <span i18n>Desa la rectificació</span>
-                } @else {
-                  <span i18n>Desa la titularitat</span>
-                }</button
+                Persones anteriors</button
               ><button
                 z-button
                 zType="outline"
+                zSize="sm"
                 type="button"
-                [zDisabled]="busy()"
-                (click)="closePanel()"
+                [zDisabled]="loadingPeople() || !peopleHasNext()"
+                (click)="peoplePageTo(peoplePage() + 1)"
                 i18n
               >
-                Cancel·la
+                Més persones
               </button>
             </div>
-          </form>
-        </z-card-content></z-card
-      >
+          </div>
+          <z-field
+            ><label z-field-label for="ownership-from" i18n>Data d’inici</label
+            ><input z-input id="ownership-from" formControlName="validFrom" type="date" required
+          /></z-field>
+          <z-field>
+            <label z-field-label for="ownership-until" i18n>Data final opcional (inclosa)</label>
+            <input
+              z-input
+              id="ownership-until"
+              formControlName="validTo"
+              type="date"
+              [min]="createForm.controls.validFrom.value"
+              aria-describedby="ownership-until-help"
+              [attr.aria-invalid]="createForm.controls.validTo.touched && invalidCreatePeriod"
+            />
+            <p z-field-description id="ownership-until-help" i18n>
+              Indica-la per registrar un període ja finalitzat. Deixa-la en blanc si no té data
+              final.
+            </p>
+            @if (createForm.controls.validTo.touched && invalidCreatePeriod) {
+              <z-field-error i18n
+                >La data final no pot ser anterior a la data inicial.</z-field-error
+              >
+            }
+          </z-field>
+          <div class="flex flex-wrap gap-2">
+            @if (mode() === 'correct') {
+              <z-field class="w-full"
+                ><label z-field-label for="ownership-correction-reason" i18n
+                  >Motiu de la rectificació</label
+                ><textarea
+                  z-textarea
+                  id="ownership-correction-reason"
+                  [formControl]="correctionReason"
+                  maxlength="1000"
+                  required
+                  aria-describedby="ownership-correction-help"
+                ></textarea>
+                <p z-field-description id="ownership-correction-help" i18n>
+                  Explica què s’ha de corregir. Màxim 1.000 caràcters.
+                </p></z-field
+              >
+            }
+            <button
+              z-button
+              type="submit"
+              [zLoading]="busy()"
+              [zDisabled]="
+                busy() ||
+                loadingPeople() ||
+                createForm.invalid ||
+                invalidCreatePeriod ||
+                invalidCorrection
+              "
+            >
+              @if (mode() === 'correct') {
+                <span i18n>Desa la rectificació</span>
+              } @else {
+                <span i18n>Desa la titularitat</span>
+              }</button
+            ><button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="busy()"
+              (click)="closePanel()"
+              i18n
+            >
+              Cancel·la
+            </button>
+          </div>
+        </form>
+      </app-form-modal>
     }
     @case ('history') {
       <div class="space-y-4">

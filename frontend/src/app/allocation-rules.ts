@@ -73,6 +73,8 @@ interface Preview {
   templateUrl: './allocation-rules.html',
 })
 export class AllocationRules {
+  protected readonly createTitle = $localize`Afegeix una regla de repartiment`;
+  protected readonly editTitle = $localize`Edita la regla de repartiment`;
   readonly communityId = input.required<string>();
   readonly timeZone = input('UTC');
   private readonly session = inject(SessionService);
