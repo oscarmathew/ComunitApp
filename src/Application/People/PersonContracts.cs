@@ -17,14 +17,16 @@ public sealed class PersonInputValidator : AbstractValidator<PersonInput>
     }
 }
 
+public enum PersonWriteStatus { NotFound, Updated, Conflict, DuplicateName }
+
 public interface IPersonRepository
 {
     Task<IReadOnlyList<PersonDetails>> ListAsAdministratorAsync(Guid communityId, Guid userId,
         PageQuery page, CancellationToken cancellationToken, bool includeArchived = false);
     Task<PersonDetails?> GetAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
         CancellationToken cancellationToken);
-    Task<bool> AddAsAdministratorAsync(Person person, Guid userId, CancellationToken cancellationToken);
-    Task<WriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
+    Task<PersonWriteStatus> AddAsAdministratorAsync(Person person, Guid userId, CancellationToken cancellationToken);
+    Task<PersonWriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
         PersonInput input, CancellationToken cancellationToken);
     Task<ArchiveStatus> SetArchivedAsAdministratorAsync(Guid communityId, Guid personId, Guid userId, bool archived,
         ArchiveInput input, DateTimeOffset at, CancellationToken cancellationToken);

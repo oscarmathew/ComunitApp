@@ -33,6 +33,8 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`Revisa el nom de la categoria. Màxim 100 caràcters.`;
     if (codes.includes('community.timeZone.invalid'))
       return $localize`La zona horària no és vàlida.`;
+    if (codes.includes('person.name.duplicate'))
+      return $localize`Ja hi ha un veí o veïna amb aquest nom en aquesta comunitat.`;
     if (codes.includes('property.name.duplicate'))
       return $localize`Ja hi ha una finca amb aquest nom en aquesta comunitat.`;
     if (codes.includes('property.name.invalid') || codes.includes('community.name.invalid')) {

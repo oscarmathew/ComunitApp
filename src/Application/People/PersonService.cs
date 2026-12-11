@@ -44,9 +44,13 @@ public sealed class PersonService(IPersonRepository people, ICommunityAccessPoli
         var invalid = Validation.Check<PersonDetails, PersonInput>(new PersonInputValidator(), input);
         if (invalid is not null) return invalid;
         var person = new Person(communityId, Guid.NewGuid(), input.Name, input.Email);
-        if (!await people.AddAsAdministratorAsync(person, CurrentUserId.Value, cancellationToken))
-            return Outcome<PersonDetails>.Fail(Failure.NotFound);
-        return Outcome<PersonDetails>.Success(new(person.Id, person.Name, person.Email, person.Version));
+        var status = await people.AddAsAdministratorAsync(person, CurrentUserId.Value, cancellationToken);
+        return status switch
+        {
+            PersonWriteStatus.Updated => Outcome<PersonDetails>.Success(new(person.Id, person.Name, person.Email, person.Version)),
+            PersonWriteStatus.DuplicateName => Outcome<PersonDetails>.Invalid("name", "person.name.duplicate"),
+            _ => Outcome<PersonDetails>.Fail(Failure.NotFound),
+        };
     }
 
     public async Task<Outcome<PersonDetails>> UpdateAsync(Guid communityId, Guid personId, PersonInput input,
@@ -58,9 +62,10 @@ public sealed class PersonService(IPersonRepository people, ICommunityAccessPoli
         var status = await people.UpdateAsAdministratorAsync(communityId, personId, CurrentUserId.Value, input, cancellationToken);
         return status switch
         {
-            WriteStatus.Updated => Outcome<PersonDetails>.Success(new(personId, input.Name.Trim(),
+            PersonWriteStatus.Updated => Outcome<PersonDetails>.Success(new(personId, input.Name.Trim(),
                 string.IsNullOrWhiteSpace(input.Email) ? null : input.Email.Trim(), input.Version + 1)),
-            WriteStatus.Conflict => Outcome<PersonDetails>.Fail(Failure.Conflict),
+            PersonWriteStatus.DuplicateName => Outcome<PersonDetails>.Invalid("name", "person.name.duplicate"),
+            PersonWriteStatus.Conflict => Outcome<PersonDetails>.Fail(Failure.Conflict),
             _ => Outcome<PersonDetails>.Fail(Failure.NotFound),
         };
     }

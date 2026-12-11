@@ -3,6 +3,7 @@ using ComunitApp.Application.People;
 using ComunitApp.Domain.Communities;
 using ComunitApp.Domain.People;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace ComunitApp.Infrastructure.Services;
 
@@ -48,26 +49,46 @@ public sealed class PersonRepository(CommunityDbContext db, TimeProvider? time =
             .Select(person => new PersonDetails(person.Id, person.Name, person.Email, person.Version, person.IsArchived))
             .SingleOrDefaultAsync(cancellationToken);
 
-    public async Task<bool> AddAsAdministratorAsync(Person person, Guid userId, CancellationToken cancellationToken) =>
-        await Context.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO "People" ("CommunityId", "Id", "Name", "Email", "Version")
-            SELECT {person.CommunityId}, {person.Id}, {person.Name}, {person.Email}, {person.Version}
-            WHERE comunitapp_can_administer({person.CommunityId}, {userId})
-            """, cancellationToken) != 0;
+    public async Task<PersonWriteStatus> AddAsAdministratorAsync(Person person, Guid userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var inserted = await Context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "People" ("CommunityId", "Id", "Name", "Email", "Version")
+                SELECT {person.CommunityId}, {person.Id}, {person.Name}, {person.Email}, {person.Version}
+                WHERE comunitapp_can_administer({person.CommunityId}, {userId})
+                """, cancellationToken);
+            return inserted == 0 ? PersonWriteStatus.NotFound : PersonWriteStatus.Updated;
+        }
+        catch (PostgresException exception) when (IsDuplicateName(exception))
+        {
+            return PersonWriteStatus.DuplicateName;
+        }
+    }
 
-    public async Task<WriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
+    public async Task<PersonWriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
         PersonInput input, CancellationToken cancellationToken)
     {
         var validated = new Person(communityId, personId, input.Name, input.Email);
         if (input.Version < 1 || input.Version == long.MaxValue) throw new DomainRuleException("version.invalid");
         var query = Authorized(communityId, userId).Where(person => person.Id == personId);
-        var changed = await query.Where(person => person.Version == input.Version).ExecuteUpdateAsync(update =>
-            update.SetProperty(person => person.Name, validated.Name)
-                .SetProperty(person => person.Email, validated.Email)
-                .SetProperty(person => person.Version, person => person.Version + 1), cancellationToken);
-        if (changed != 0) return WriteStatus.Updated;
-        return await query.AnyAsync(cancellationToken) ? WriteStatus.Conflict : WriteStatus.NotFound;
+        try
+        {
+            var changed = await query.Where(person => person.Version == input.Version).ExecuteUpdateAsync(update =>
+                update.SetProperty(person => person.Name, validated.Name)
+                    .SetProperty(person => person.Email, validated.Email)
+                    .SetProperty(person => person.Version, person => person.Version + 1), cancellationToken);
+            if (changed != 0) return PersonWriteStatus.Updated;
+            return await query.AnyAsync(cancellationToken) ? PersonWriteStatus.Conflict : PersonWriteStatus.NotFound;
+        }
+        catch (PostgresException exception) when (IsDuplicateName(exception))
+        {
+            return PersonWriteStatus.DuplicateName;
+        }
     }
+
+    private static bool IsDuplicateName(PostgresException exception) =>
+        exception.SqlState == PostgresErrorCodes.UniqueViolation && exception.ConstraintName == "person_name_claims_pkey";
 
     public async Task<ArchiveStatus> SetArchivedAsAdministratorAsync(Guid communityId, Guid personId, Guid userId,
         bool archived, ArchiveInput input, DateTimeOffset at, CancellationToken cancellationToken)

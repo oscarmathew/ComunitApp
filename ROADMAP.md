@@ -680,3 +680,5 @@ Despeses → Derrames → Acords registrats permet revisar el pagador i confirma
 Les finques tenen una acció de llapis que obre el mateix formulari modal que l’alta amb les dades carregades. Els editors fan servir el diàleg d’escriptori i el panell inferior en mòbil.
 
 Els noms de finca es reserven per comunitat, incloses les finques arxivades. La base de dades rebutja altes i canvis de nom amb la mateixa clau, comparada sense distingir majúscules i ignorant els espais dels extrems. Els duplicats anteriors es poden corregir reanomenant-los des de la taula. [ADR 0028](docs/adr/0028-noms-de-finca.md)
+
+Els noms dels veïns també es reserven per comunitat amb el mateix criteri, inclosos els veïns arxivats. Els duplicats anteriors es poden corregir des del modal d’edició. [ADR 0028](docs/adr/0028-noms-de-finca.md)

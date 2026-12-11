@@ -35,18 +35,18 @@ public sealed class RepositoryContractTests
         await db.SaveChangesAsync();
         var repository = new PersonRepository(db);
         var person = new Person(communityId, Guid.NewGuid(), "Fictitious owner", null);
-        Assert.True(await repository.AddAsAdministratorAsync(person, userId, default));
-        Assert.False(await repository.AddAsAdministratorAsync(
+        Assert.Equal(PersonWriteStatus.Updated, await repository.AddAsAdministratorAsync(person, userId, default));
+        Assert.Equal(PersonWriteStatus.NotFound, await repository.AddAsAdministratorAsync(
             new Person(communityId, Guid.NewGuid(), "Denied", null), memberId, default));
         Assert.Empty(await repository.ListAsAdministratorAsync(communityId, memberId, new(), default));
         Assert.Null(await repository.GetAsAdministratorAsync(otherId, person.Id, userId, default));
         Assert.Null(await repository.GetAsAdministratorAsync(communityId, person.Id, memberId, default));
         Assert.Equal(3, (await repository.ListAsAdministratorAsync(communityId, userId, new(), default)).Count);
-        Assert.Equal(WriteStatus.Updated, await repository.UpdateAsAdministratorAsync(
+        Assert.Equal(PersonWriteStatus.Updated, await repository.UpdateAsAdministratorAsync(
             communityId, person.Id, userId, new("Changed", "person@example.test", 1), default));
-        Assert.Equal(WriteStatus.Conflict, await repository.UpdateAsAdministratorAsync(
+        Assert.Equal(PersonWriteStatus.Conflict, await repository.UpdateAsAdministratorAsync(
             communityId, person.Id, userId, new("Stale", null, 1), default));
-        Assert.Equal(WriteStatus.NotFound, await repository.UpdateAsAdministratorAsync(
+        Assert.Equal(PersonWriteStatus.NotFound, await repository.UpdateAsAdministratorAsync(
             otherId, person.Id, userId, new("Cross tenant", null, 2), default));
     }
 
