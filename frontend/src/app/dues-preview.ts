@@ -28,6 +28,17 @@ interface NamedOption {
 interface RuleOption extends NamedOption {
   expenseCategoryId: string | null;
 }
+interface Settings {
+  revision: number;
+  collectionAccountId: string | null;
+  reserveAccountId: string | null;
+  rules: { categoryId: string; ruleId: string }[];
+}
+interface SimulationInput extends Omit<Settings, 'revision'> {
+  budgetStart: string;
+  budgetVersion: number;
+  dueDate: string;
+}
 interface Amounts {
   ordinary: string;
   reserve: string;
@@ -59,6 +70,8 @@ export class DuesPreview implements OnInit {
   protected readonly lines = signal<BudgetLine[]>([]);
   protected readonly selected = signal<BudgetEntry | null>(null);
   protected readonly result = signal<Preview | null>(null);
+  protected readonly settings = signal<Settings | null>(null);
+  protected readonly simulated = signal<SimulationInput | null>(null);
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
@@ -79,6 +92,7 @@ export class DuesPreview implements OnInit {
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.result.set(null);
+      this.simulated.set(null);
       this.message.set('');
     });
   }
@@ -127,20 +141,32 @@ export class DuesPreview implements OnInit {
 
   protected async selectBudget(key: string) {
     this.selected.set(null);
+    this.settings.set(null);
+    this.form.reset();
     this.lines.set([]);
     this.result.set(null);
+    this.simulated.set(null);
     this.message.set('');
     const entry = this.entries().find((row) => `${row.start}/${row.version}` === key);
     if (!entry || this.busy()) return;
     this.busy.set(true);
     try {
-      const budget = await this.session.get<{ lines: BudgetLine[] }>(`${this.base}/budgets/${key}`);
+      const [budget, settings] = await Promise.all([
+        this.session.get<{ lines: BudgetLine[] }>(`${this.base}/budgets/${key}`),
+        this.session.get<Settings>(`${this.base}/dues/settings/${key}`),
+      ]);
       if (this.destroy.destroyed) return;
       const lines = budget.lines.filter((line) => line.amount !== '0.00');
+      this.settings.set(settings);
+      const saved = new Map(settings.rules.map((row) => [row.categoryId, row.ruleId]));
       this.choices.set(
         Object.fromEntries(
           lines.map((line) => {
             const eligible = this.applicableRules(line.id);
+            if (settings.revision) {
+              const rule = eligible.find((row) => row.id === saved.get(line.id));
+              return [line.id, rule?.id ?? ''];
+            }
             const dedicated = eligible.filter((rule) => rule.expenseCategoryId === line.id);
             return [
               line.id,
@@ -153,7 +179,10 @@ export class DuesPreview implements OnInit {
           }),
         ),
       );
-      this.form.controls.reserveAccountId.reset();
+      this.form.patchValue({
+        collectionAccountId: settings.collectionAccountId ?? '',
+        reserveAccountId: settings.reserveAccountId ?? '',
+      });
       this.selected.set(entry);
       this.lines.set(lines);
     } catch {
@@ -166,6 +195,7 @@ export class DuesPreview implements OnInit {
   protected chooseRule(categoryId: string, ruleId: string) {
     this.choices.update((rows) => ({ ...rows, [categoryId]: ruleId }));
     this.result.set(null);
+    this.simulated.set(null);
     this.message.set('');
   }
 
@@ -187,19 +217,68 @@ export class DuesPreview implements OnInit {
     }
     this.busy.set(true);
     this.result.set(null);
+    this.simulated.set(null);
     this.message.set('');
     try {
-      const result = await this.session.post<Preview>(this.base + '/dues/preview', {
+      const input = {
         budgetStart: budget.start,
         budgetVersion: budget.version,
         dueDate,
         collectionAccountId,
         rules,
         reserveAccountId: budget.reserveRate === null ? null : reserveAccountId || null,
-      });
-      if (!this.destroy.destroyed) this.result.set(result);
+      };
+      const result = await this.session.post<Preview>(this.base + '/dues/preview', input);
+      if (!this.destroy.destroyed) {
+        this.simulated.set(input);
+        this.result.set(result);
+      }
     } catch (error) {
       this.message.set(apiErrorMessage(error, $localize`No s’han pogut calcular les quotes.`));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected matchesSaved() {
+    const saved = this.settings();
+    const input = this.simulated();
+    return (
+      saved &&
+      input &&
+      saved.collectionAccountId === input.collectionAccountId &&
+      saved.reserveAccountId === input.reserveAccountId &&
+      saved.rules.length === input.rules.length &&
+      input.rules.every((row) =>
+        saved.rules.some(
+          (item) => item.categoryId === row.categoryId && item.ruleId === row.ruleId,
+        ),
+      )
+    );
+  }
+
+  protected async saveSettings() {
+    const preview = this.simulated();
+    const saved = this.settings();
+    if (this.busy() || !preview || !saved || this.matchesSaved()) return;
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      const revision = await this.session.post<number>(this.base + '/dues/settings', {
+        expectedRevision: saved.revision,
+        preview,
+      });
+      if (!this.destroy.destroyed)
+        this.settings.set({
+          revision,
+          collectionAccountId: preview.collectionAccountId,
+          reserveAccountId: preview.reserveAccountId,
+          rules: preview.rules,
+        });
+    } catch (error) {
+      this.message.set(
+        apiErrorMessage(error, $localize`No s’ha pogut desar la configuració de quotes.`),
+      );
     } finally {
       this.busy.set(false);
     }

@@ -14,7 +14,17 @@ it('sends the budget version, applicable rule and distinct accounts and displays
     properties: [{ propertyId: 'p', propertyName: '1-1', amounts }],
     excluded: [],
   });
+  let revision = 0;
   const get = vi.fn(async (path: string) => {
+    if (path.includes('/dues/settings/'))
+      return revision
+        ? {
+            revision,
+            collectionAccountId: 'main',
+            reserveAccountId: 'reserve',
+            rules: [{ categoryId: 'water', ruleId: 'rule' }],
+          }
+        : { revision: 0, collectionAccountId: null, reserveAccountId: null, rules: [] };
     if (path.endsWith('/budgets'))
       return [
         {
@@ -77,4 +87,24 @@ it('sends the budget version, applicable rule and distinct accounts and displays
     reserveAccountId: 'reserve',
     rules: [{ categoryId: 'water', ruleId: 'rule' }],
   });
+  expect(post).toHaveBeenCalledTimes(1);
+  post.mockResolvedValueOnce(1);
+  element.querySelector<HTMLButtonElement>('z-card-header button')!.click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Comptes i regles desats');
+  });
+  expect(post).toHaveBeenLastCalledWith('/api/communities/c/dues/settings', {
+    expectedRevision: 0,
+    preview: post.mock.calls[0][1],
+  });
+  revision = 1;
+  fill('dues-budget', '');
+  fill('dues-budget', '2027-01-01/2');
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(element.querySelector<HTMLSelectElement>('#dues-reserve')?.value).toBe('reserve');
+  });
+  expect(element.querySelector<HTMLInputElement>('#dues-date')?.value).toBe('');
+  expect(element.querySelector('tbody')).toBeNull();
 });

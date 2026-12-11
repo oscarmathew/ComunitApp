@@ -34,6 +34,11 @@
           </select>
         </z-field>
         @if (selected(); as budget) {
+          @if (settings()?.revision) {
+            <p class="text-sm text-muted-foreground" i18n>
+              Configuració disponible · revisió {{ settings()?.revision }}
+            </p>
+          }
           <form [formGroup]="form" (ngSubmit)="calculate()">
             <fieldset [disabled]="busy()" class="grid gap-4">
               @if (!accounts().length || (budget.reserveRate !== null && accounts().length < 2)) {
@@ -143,6 +148,27 @@
             }}
             %)
           </p>
+        }
+        @if (matchesSaved()) {
+          <p role="status" class="text-sm text-muted-foreground" i18n>
+            Comptes i regles desats per a aquesta versió del pressupost.
+          </p>
+        } @else {
+          <p class="text-sm text-muted-foreground" i18n>
+            Desa els comptes i les regles per als pròxims mesos d’aquesta versió del pressupost. No
+            s’emetrà cap rebut.
+          </p>
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            class="justify-self-start"
+            [zDisabled]="busy()"
+            (click)="saveSettings()"
+            i18n
+          >
+            Desa la configuració
+          </button>
         }
       </z-card-header>
       <z-card-content>

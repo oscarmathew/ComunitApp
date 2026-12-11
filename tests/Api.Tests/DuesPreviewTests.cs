@@ -84,6 +84,31 @@ public sealed class DuesPreviewTests
         Assert.Equal(Failure.Invalid, (await service.PreviewAsync(community, input with { ReserveAccountId = foreignAccount.Id }, default)).Error);
         Assert.Equal(Failure.Invalid, (await service.PreviewAsync(community, input with { Rules = [new(light.Id, heating), new(heat.Id, common)] }, default)).Error);
 
+        var repository = new DuesSettingsRepository(db);
+        DuesSettingsService Settings(Guid user)
+        {
+            var account = new SignedIn(user);
+            return new(account, new BudgetService(account, new CommunityAccessPolicy(new CommunityRepository(db), account), budgets),
+                Service(user), repository);
+        }
+        var settings = Settings(admin);
+        Assert.Equal(0, (await settings.ReadAsync(community, start, 2, default)).Value!.Revision);
+        Assert.Equal(Failure.NotFound, (await Settings(member).SaveAsync(community, new(0, input), default)).Error);
+        Assert.Equal(Failure.NotFound, (await repository.AppendAsync(community, new(0, input), member, default)).Error);
+        Assert.Equal(Failure.Invalid, (await settings.SaveAsync(community, new(0, input with { ReserveAccountId = foreignAccount.Id }), default)).Error);
+        Assert.Equal(1, (await settings.SaveAsync(community, new(0, input), default)).Value);
+        Assert.Equal(Failure.NotFound, (await Settings(member).ReadAsync(community, start, 2, default)).Error);
+        Assert.Equal(0, (await repository.ReadAsync(other, start, 2, admin, default)).Revision);
+        var saved = (await settings.ReadAsync(community, start, 2, default)).Value!;
+        Assert.Equal(mainAccount.Id, saved.CollectionAccountId);
+        Assert.Equal(reserveAccount.Id, saved.ReserveAccountId);
+        Assert.True(saved.Rules.ToHashSet().SetEquals(input.Rules));
+        Assert.Equal(1, (await settings.SaveAsync(community, new(1, input with { DueDate = start }), default)).Value);
+        var changed = input with { Rules = [new(light.Id, common), new(heat.Id, common)] };
+        Assert.Equal(2, (await settings.SaveAsync(community, new(1, changed), default)).Value);
+        Assert.Equal(Failure.Conflict, (await settings.SaveAsync(community, new(1, input), default)).Error);
+        Assert.All((await settings.ReadAsync(community, start, 2, default)).Value!.Rules, row => Assert.Equal(common, row.RuleId));
+
         var effective = new DateOnly(2027, 3, 1);
         await budgets.SaveAsync(community, start, draft with { ExpectedVersion = 2, ReserveRate = null }, admin, default);
         await budgets.ApproveAsync(community, start, new(3, effective, effective, "Acta 2", "Revisió"), admin, default);
@@ -91,6 +116,11 @@ public sealed class DuesPreviewTests
         var updated = (await service.PreviewAsync(community, input with
             { BudgetVersion = 4, DueDate = effective, ReserveAccountId = null }, default)).Value!;
         Assert.Null(updated.ReserveAccount);
+        Assert.Equal(0, (await settings.ReadAsync(community, start, 4, default)).Value!.Revision);
+        var revised = input with { BudgetVersion = 4, DueDate = effective };
+        Assert.Equal(Failure.Invalid, (await settings.SaveAsync(community, new(0, revised), default)).Error);
+        Assert.Equal(1, (await settings.SaveAsync(community, new(0, revised with { ReserveAccountId = null }), default)).Value);
+        Assert.Equal(2, (await settings.ReadAsync(community, start, 2, default)).Value!.Revision);
         Assert.Equal(new DueAmounts("200.00", "0.00", "200.00", "0.00"), updated.Totals);
     }
 }

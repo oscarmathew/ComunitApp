@@ -690,3 +690,7 @@ El menú de comunitat dona accés a Economia amb les pestanyes Despeses, Pressup
 ## Quotes ordinàries · simulació mensual
 
 Economia → Quotes permet previsualitzar un venciment de l’exercici aprovat amb la regla de cada partida. Mostra per finca l’import ordinari, la reserva i el seu percentatge sobre el total. Quan el pressupost incorpora un fons de reserva, la simulació requereix dos comptes diferents de la comunitat. Pendents el desament de la configuració, la consolidació dels rebuts, els mandats i les remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
+
+## Quotes ordinàries · configuració per versió del pressupost
+
+Economia → Quotes permet desar els comptes i les regles després de simular i recuperar-los en seleccionar el mateix pressupost aprovat. Cada venciment requereix una data i un càlcul nous. Historial de configuració al servidor amb control de concurrència. Pendents la consolidació d’obligacions, el tractament dels imports ja consolidats en revisions, els rebuts ordinaris, mandats i remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
