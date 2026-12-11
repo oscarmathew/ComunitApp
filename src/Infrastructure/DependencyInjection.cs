@@ -41,6 +41,7 @@ public static class DependencyInjection
         services.AddScoped<ComunitApp.Application.Allocation.IAllocationRuleRepository, AllocationRuleRepository>();
         services.AddScoped<ComunitApp.Application.Budgets.IBudgetRepository, BudgetRepository>();
         services.AddScoped<ComunitApp.Application.Assessments.IReceiptRepository, ReceiptRepository>();
+        services.AddScoped<ComunitApp.Application.Assessments.IAssessmentAgreementRepository, AssessmentAgreementRepository>();
         services.AddScoped<ComunitApp.Application.Coefficients.ICoefficientPolicyRepository, CoefficientPolicyRepository>();
         services.AddScoped<ComunitApp.Application.People.IPersonRepository, PersonRepository>();
         services.AddScoped<ComunitApp.Application.People.IPersonOwnershipReader, OwnershipRepository>();

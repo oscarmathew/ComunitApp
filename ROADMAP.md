@@ -662,3 +662,7 @@ A Despeses → Derrames, l’administració pot provar una regla existent i un c
 ## Rebuts de derrames per finca
 
 Finques → Titularitats → Rebuts de derrames permet registrar manualment un venciment aprovat, revisar el pagador i emetre el rebut. La rectificació explícita conserva les versions anteriors. Pendents la consolidació automàtica del calendari de la derrama i la gestió dels cobraments.
+
+## Acords de derrames amb repartiment consolidat
+
+Despeses → Derrames permet confirmar la simulació revisada i consultar els acords registrats per data de reunió. Cada acord conserva les partides per finca i el calendari global aprovats. Pendent la generació dels venciments individuals i la vinculació amb els rebuts.

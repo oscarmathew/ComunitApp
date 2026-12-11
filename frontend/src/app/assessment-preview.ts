@@ -16,9 +16,23 @@ interface Installment {
   dueDate: string;
   amount: string;
 }
+interface AgreementSummary {
+  id: string;
+  concept: string;
+  reference: string;
+  meetingDate: string;
+  amount: string;
+}
+interface Agreement {
+  summary: AgreementSummary;
+  snapshot: Preview;
+}
 interface Preview {
+  fingerprint: string;
   allocation: {
     amount: string;
+    ruleName: string;
+    ruleVersion: number;
     shares: { propertyId: string; propertyName: string; amount: string }[];
     excluded: { propertyId: string; propertyName: string }[];
   };
@@ -58,7 +72,103 @@ export class AssessmentPreviewComponent implements OnInit {
     amount: moneyControl(),
     installments: this.installments,
   });
+  protected readonly mode = signal<'preview' | 'list' | 'detail'>('preview');
+  protected readonly selected = signal<Agreement | null>(null);
+  protected readonly agreements = signal<AgreementSummary[]>([]);
+  protected readonly page = signal(1);
+  protected readonly hasNext = signal(false);
+  protected readonly agreementForm = new FormGroup({
+    meetingDate: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    concept: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(200)],
+    }),
+    reference: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(200)],
+    }),
+  });
+  private requestId = '';
   private revision = 0;
+  private get agreementPath() {
+    return `/api/communities/${this.communityId()}/assessments/agreements`;
+  }
+  private calculation() {
+    const { ruleId, amount, installments } = this.form.getRawValue();
+    return {
+      ruleId,
+      amount: amount.replace(',', '.'),
+      installments: installments.map((row) => ({ ...row, amount: row.amount.replace(',', '.') })),
+    };
+  }
+  protected async list(page = 1) {
+    this.message.set('');
+    this.busy.set(true);
+    try {
+      const data = await this.session.get<PageWindow<AgreementSummary>>(
+        `${this.agreementPath}?page=${page}`,
+      );
+      if (this.destroy.destroyed) return;
+      this.agreements.set(data.items);
+      this.hasNext.set(data.hasNext);
+      this.page.set(page);
+      this.mode.set('list');
+    } catch {
+      this.message.set($localize`No s’han pogut carregar els acords.`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  protected async open(id: string) {
+    this.message.set('');
+    this.busy.set(true);
+    try {
+      const data = await this.session.get<Agreement>(this.agreementPath + '/' + id);
+      if (this.destroy.destroyed) return;
+      this.selected.set(data);
+      this.mode.set('detail');
+    } catch {
+      this.message.set($localize`No s’ha pogut obrir l’acord.`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+  protected async confirm() {
+    const result = this.result();
+    if (!result || this.busy()) return;
+    if (this.agreementForm.invalid) {
+      this.message.set(
+        $localize`Indica el concepte, la data de la reunió i la referència de l’acord.`,
+      );
+      return;
+    }
+    this.message.set('');
+    this.busy.set(true);
+    try {
+      const id = await this.session.post<string>(this.agreementPath, {
+        ...this.agreementForm.getRawValue(),
+        requestId: this.requestId,
+        calculation: this.calculation(),
+        fingerprint: result.fingerprint,
+      });
+      if (this.destroy.destroyed) return;
+      this.result.set(null);
+      this.agreementForm.reset();
+      await this.open(id);
+    } catch (error) {
+      if ((error as { status?: number }).status === 409) {
+        this.result.set(null);
+        this.message.set(
+          $localize`Les dades han canviat. Torna a calcular la derrama i revisa els imports.`,
+        );
+      } else
+        this.message.set(
+          $localize`No s’ha pogut registrar l’acord. Consulta els acords registrats abans de tornar-ho a provar.`,
+        );
+    } finally {
+      this.busy.set(false);
+    }
+  }
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -103,23 +213,18 @@ export class AssessmentPreviewComponent implements OnInit {
       return;
     }
     const version = this.revision;
-    const { ruleId, amount, installments } = this.form.getRawValue();
     this.busy.set(true);
     this.message.set('');
     this.result.set(null);
     try {
       const result = await this.session.post<Preview>(
         `/api/communities/${this.communityId()}/assessments/preview`,
-        {
-          ruleId,
-          amount: amount.replace(',', '.'),
-          installments: installments.map((row) => ({
-            ...row,
-            amount: row.amount.replace(',', '.'),
-          })),
-        },
+        this.calculation(),
       );
-      if (!this.destroy.destroyed && version === this.revision) this.result.set(result);
+      if (!this.destroy.destroyed && version === this.revision) {
+        this.requestId = crypto.randomUUID();
+        this.result.set(result);
+      }
     } catch (error) {
       if (!this.destroy.destroyed && version === this.revision)
         this.message.set(apiErrorMessage(error, $localize`No s’ha pogut calcular la derrama.`));

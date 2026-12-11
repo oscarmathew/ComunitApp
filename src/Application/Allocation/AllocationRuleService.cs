@@ -15,10 +15,10 @@ public sealed record AllocationRuleHistory(Guid Id, long Version, string Name, s
 public sealed record AllocationRuleInput(string Name, string Method, Guid? ExpenseCategoryId, IReadOnlyList<Guid> PropertyIds, string Reason, long Version);
 public sealed record AllocationPreviewInput(string Amount, DateTimeOffset? At);
 public sealed record AllocationPreviewParticipant(Guid PropertyId, string PropertyName, bool Archived, decimal? Coefficient);
-public sealed record AllocationPreviewData(AllocationMethod Method, IReadOnlyList<AllocationPreviewParticipant> Participants);
+public sealed record AllocationPreviewData(AllocationMethod Method, IReadOnlyList<AllocationPreviewParticipant> Participants, long RuleVersion = 0, string RuleName = "");
 public sealed record AllocationPreviewShare(Guid PropertyId, string PropertyName, string Weight, string Amount);
 public sealed record AllocationPreviewExclusion(Guid PropertyId, string PropertyName, string Reason);
-public sealed record AllocationPreview(string Amount, string Method, DateTimeOffset At, IReadOnlyList<AllocationPreviewShare> Shares, IReadOnlyList<AllocationPreviewExclusion> Excluded);
+public sealed record AllocationPreview(string Amount, string Method, DateTimeOffset At, IReadOnlyList<AllocationPreviewShare> Shares, IReadOnlyList<AllocationPreviewExclusion> Excluded, long RuleVersion = 0, string RuleName = "");
 public enum AllocationWriteStatus { NotFound, Updated, Conflict, NameInUse, ReferencesInvalid }
 
 public sealed class AllocationRuleInputValidator : AbstractValidator<AllocationRuleInput>
@@ -128,7 +128,7 @@ public sealed class AllocationRuleService(IAllocationRuleRepository rules, ICurr
         catch (DomainRuleException exception) { return Outcome<AllocationPreview>.Invalid("participants", exception.Message); }
         return Outcome<AllocationPreview>.Success(new(Format(amount), data.Method.ToString(), at,
             shares.Select(share => new AllocationPreviewShare(share.PropertyId, share.PropertyName,
-                share.Weight.ToString("0.######", CultureInfo.InvariantCulture), Format(share.Amount))).ToList(), excluded));
+                share.Weight.ToString("0.######", CultureInfo.InvariantCulture), Format(share.Amount))).ToList(), excluded, data.RuleVersion, data.RuleName));
     }
 
     private static string Format(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);

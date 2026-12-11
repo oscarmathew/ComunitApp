@@ -58,6 +58,7 @@ builder.Services.AddScoped<ComunitApp.Application.Expenses.ExpenseCategoryServic
 builder.Services.AddScoped<ComunitApp.Application.Allocation.AllocationRuleService>();
 builder.Services.AddScoped<ComunitApp.Application.Budgets.BudgetService>();
 builder.Services.AddScoped<ComunitApp.Application.Assessments.AssessmentPreviewService>();
+builder.Services.AddScoped<ComunitApp.Application.Assessments.AssessmentAgreementService>();
 builder.Services.AddScoped<ComunitApp.Application.Assessments.ReceiptService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.BankAccountService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.ExpenseReportService>();

@@ -140,6 +140,6 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
             var coefficient = coefficients.FirstOrDefault(item => item.PropertyId == property.Id);
             return new AllocationPreviewParticipant(property.Id, property.Name, archived,
                 policyId.HasValue && coefficient is not null && coefficient.PolicyRevisionId == policyId ? coefficient.Value : null);
-        }).ToList());
+        }).ToList(), rule.Version, rule.Name);
     }
 }
