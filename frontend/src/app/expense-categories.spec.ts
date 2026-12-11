@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ExpenseCategories } from './expense-categories';
@@ -15,13 +16,13 @@ async function setup() {
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
   const click = async (label: string) => {
-    [...root.querySelectorAll<HTMLButtonElement>('button')]
+    [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')]
       .find((b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === label)!
       .click();
     await fixture.whenStable();
   };
   const fill = async (id: string, value: string) => {
-    const input = root.querySelector<HTMLInputElement>(id)!;
+    const input = openFormModal()!.querySelector<HTMLInputElement>(id)!;
     input.value = value;
     input.dispatchEvent(new Event('input'));
     await fixture.whenStable();
@@ -31,10 +32,12 @@ async function setup() {
 it('lists categories in a semantic table and separates creation from the list', async () => {
   const { root, click, fill, post } = await setup();
   expect(root.querySelector('table')).not.toBeNull();
-  expect(root.querySelector('#category-name')).toBeNull();
+  expect(openFormModal()).toBeNull();
   await click('Afegeix una categoria');
-  expect(root.querySelector('table')).toBeNull();
-  expect(root.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+  expect(root.querySelector('table')).not.toBeNull();
+  expect(openFormModal()!.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(
+    true,
+  );
   await fill('#category-name', 'Electricitat');
   await fill('#category-reason', 'Alta');
   await click('Desa la categoria');
@@ -43,21 +46,21 @@ it('lists categories in a semantic table and separates creation from the list', 
     { name: 'Electricitat', description: null, reason: 'Alta', version: 0 },
     'POST',
   );
-  expect(root.querySelector('#category-name')).toBeNull();
+  expect(openFormModal()).toBeNull();
   expect(root.querySelector('table')).not.toBeNull();
 });
 it('prefills an edit and cancelling never opens a blank creation form', async () => {
   const { root, click, post } = await setup();
   await click('Edita la categoria');
-  expect(root.querySelector<HTMLInputElement>('#category-name')!.value).toBe('Aigua');
-  expect(root.querySelector('table')).toBeNull();
+  expect(openFormModal()!.querySelector<HTMLInputElement>('#category-name')!.value).toBe('Aigua');
+  expect(root.querySelector('table')).not.toBeNull();
   await click('Cancel·la');
-  expect(root.querySelector('#category-name')).toBeNull();
+  expect(openFormModal()).toBeNull();
   expect(root.querySelector('table')).not.toBeNull();
   expect(post).not.toHaveBeenCalled();
 });
 it('submits the loaded version and retains edits with an explicit duplicate-name message', async () => {
-  const { root, click, fill, post } = await setup();
+  const { click, fill, post } = await setup();
   await click('Edita la categoria');
   await fill('#category-name', 'Gas');
   await fill('#category-reason', 'Canvi');
@@ -73,8 +76,10 @@ it('submits the loaded version and retains edits with an explicit duplicate-name
     { name: 'Gas', description: 'Subministrament', reason: 'Canvi', version: 2 },
     'PUT',
   );
-  expect(root.textContent).toContain('Ja hi ha una categoria');
-  expect(root.querySelector<HTMLInputElement>('#category-name')!.value).toBe('Gas');
+  expect(openFormModal()?.querySelector('[role=alert]')?.textContent).toContain(
+    'Ja hi ha una categoria',
+  );
+  expect(openFormModal()!.querySelector<HTMLInputElement>('#category-name')!.value).toBe('Gas');
 });
 it('shows immutable name and description snapshots in read-only history', async () => {
   const { root, get, click } = await setup();
@@ -95,7 +100,7 @@ it('shows immutable name and description snapshots in read-only history', async 
     hasNext: false,
   });
   await click('Historial de la categoria');
-  expect(root.querySelector('#category-name')).toBeNull();
+  expect(openFormModal()).toBeNull();
   expect(root.textContent).toContain('Nom anterior');
   expect(root.textContent).toContain('Descripció anterior');
   expect(root.textContent).toContain('Alta inicial');
@@ -124,6 +129,6 @@ it('clears unfinished editing and discards late results after a community switch
   await click('Edita la categoria');
   fixture.componentRef.setInput('communityId', 'community-c');
   await fixture.whenStable();
-  expect(root.querySelector('#category-name')).toBeNull();
+  expect(openFormModal()).toBeNull();
   expect(get).toHaveBeenLastCalledWith(expect.stringContaining('/community-c/expense-categories'));
 });

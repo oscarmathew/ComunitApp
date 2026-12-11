@@ -1,5 +1,5 @@
 <div class="space-y-5">
-  @if (message()) {
+  @if (message() && !(mode() === 'create' || mode() === 'edit')) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
   @switch (mode() === 'history' ? 'history' : 'list') {
@@ -202,6 +202,9 @@
   i18n-description
   (closed)="cancel()"
 >
+      @if (message() && (mode() === 'create' || mode() === 'edit')) {
+        <z-alert zRole="alert" zType="destructive" class="mb-4" [zDescription]="message()" />
+      }
       <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
         <z-field
           ><label z-field-label for="category-name" i18n>Nom</label

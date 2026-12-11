@@ -1,3 +1,4 @@
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 import { TestBed } from '@angular/core/testing';
 import { People } from './people';
 import { SessionService } from './session.service';
@@ -19,7 +20,7 @@ it('creates a person without requiring an email or account', async () => {
     .find((button) => button.textContent?.includes('Afegeix una persona'))!
     .click();
   await fixture.whenStable();
-  const name = root.querySelector<HTMLInputElement>('#person-name')!;
+  const name = openFormModal()!.querySelector<HTMLInputElement>('#person-name')!;
   name.value = 'Example person';
   name.dispatchEvent(new Event('input'));
   await fixture.whenStable();
@@ -106,11 +107,11 @@ it('ignores a late archive completion after switching community', async () => {
   expect(root.textContent).toContain('Old community person');
   root.querySelector<HTMLButtonElement>('[title="Edita la persona"]')!.click();
   await fixture.whenStable();
-  const reason = root.querySelector<HTMLTextAreaElement>('#person-archive-reason')!;
+  const reason = openFormModal()!.querySelector<HTMLTextAreaElement>('#person-archive-reason')!;
   reason.value = 'Moving away';
   reason.dispatchEvent(new Event('input'));
   await fixture.whenStable();
-  [...root.querySelectorAll<HTMLButtonElement>('button')]
+  [...openFormModal()!.querySelectorAll<HTMLButtonElement>('button')]
     .find((x) => x.textContent?.trim() === 'Arxiva la persona')!
     .click();
   await fixture.whenStable();
@@ -119,6 +120,7 @@ it('ignores a late archive completion after switching community', async () => {
   finish(null);
   await Promise.resolve();
   await fixture.whenStable();
+  expect(openFormModal()).toBeNull();
   expect(root.textContent).not.toContain('Persona arxivada.');
   expect(root.textContent).not.toContain('Old community person');
 });
