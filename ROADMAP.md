@@ -650,3 +650,7 @@ La simulació és temporal. El criteri provisional aplica el percentatge al
 subtotal i arrodoneix una vegada al cèntim més proper, amb mig cèntim a l’alça.
 Cal confirmar-lo abans de desar pressupostos. Proves de precisió, activació,
 límits i imports invàlids, i comprovació amb Chromium a 390 i 1440 píxels.
+
+## Pressupost anual amb historial
+
+Despeses → Pressupost permet desar exercicis anuals, consultar versions, registrar acords i preparar revisions motivades. La composició visual i la reserva opcional es conserven en cada versió. Vegeu ADR 0026. Pendents les derrames, el vincle documental amb les actes i la comparació amb la despesa executada.

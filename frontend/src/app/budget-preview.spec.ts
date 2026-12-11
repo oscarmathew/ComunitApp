@@ -1,0 +1,82 @@
+import { TestBed } from '@angular/core/testing';
+import { BudgetPreview } from './budget-preview';
+import { SessionService } from './session.service';
+
+const entry = {
+  start: '2027-07-01',
+  end: '2028-06-30',
+  version: 2,
+  approved: true,
+  reserveRate: '5.000000',
+  meetingDate: '2027-06-10',
+  effectiveFrom: '2027-07-01',
+  agreement: 'Acta 1',
+  reason: null,
+};
+async function setup() {
+  const post = vi.fn().mockResolvedValue(3);
+  const get = vi.fn(async (path: string) => {
+    if (path.endsWith('/budgets')) return [entry];
+    if (path.includes('/expense-categories?'))
+      return { items: [{ id: 'water', name: 'Aigua' }], hasNext: false };
+    return { entry, lines: [{ id: 'water', name: 'Aigua', amount: '100.00' }] };
+  });
+  TestBed.configureTestingModule({
+    imports: [BudgetPreview],
+    providers: [{ provide: SessionService, useValue: { get, post } }],
+  });
+  const fixture = TestBed.createComponent(BudgetPreview);
+  fixture.componentRef.setInput('communityId', 'community');
+  fixture.detectChanges();
+  await fixture.whenStable();
+  const element: HTMLElement = fixture.nativeElement;
+  async function click(label: string) {
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element.textContent).toContain(label);
+    });
+    const button = Array.from(element.querySelectorAll('button')).find(
+      (b) => b.textContent.trim() === label,
+    );
+    expect(button).toBeDefined();
+    button!.click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  }
+  return { element, click, post, fixture };
+}
+describe('Annual budget workflow', () => {
+  it('opens the approved snapshot read-only and starts a separate draft revision', async () => {
+    const { element, click, post } = await setup();
+    await click('Consulta');
+    expect(element.textContent).toContain('105,00 €');
+    expect(element.querySelector('#water')).toBeNull();
+    await click('Prepara una revisió');
+    expect(element.querySelector<HTMLInputElement>('#water')?.value).toBe('100.00');
+    await click('Desa l’esborrany');
+    expect(post).toHaveBeenCalledWith(
+      '/api/communities/community/budgets/2027-07-01',
+      {
+        end: '2028-06-30',
+        expectedVersion: 2,
+        reserveRate: '5.000000',
+        lines: [{ id: 'water', amount: '100.00' }],
+      },
+      'PUT',
+    );
+  });
+  it('rejects empty exercises before saving and preserves edits after a version conflict', async () => {
+    const { element, click, post } = await setup();
+    await click('Nou exercici');
+    await click('Desa l’esborrany');
+    expect(post).not.toHaveBeenCalled();
+    const input = element.querySelector<HTMLInputElement>('#water')!;
+    input.value = '10,24';
+    input.dispatchEvent(new Event('input'));
+    post.mockRejectedValueOnce({ status: 409 });
+    await click('Desa l’esborrany');
+    expect(element.querySelector('[role=alert]')?.textContent).toContain('versió ha canviat');
+    expect(input.value).toBe('10,24');
+  });
+});

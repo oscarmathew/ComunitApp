@@ -2,15 +2,28 @@
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { CivilDatePipe } from './shared/civil-date.pipe';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { PageWindow } from './shared/table-view';
 import { SessionService } from './session.service';
 import { budgetComposition, BudgetPart } from './budget-composition';
 
+interface BudgetEntry {
+  start: string;
+  end: string;
+  version: number;
+  approved: boolean;
+  reserveRate: string | null;
+  meetingDate: string | null;
+  effectiveFrom: string | null;
+  agreement: string | null;
+  reason: string | null;
+}
+
 @Component({
   selector: 'app-budget-preview',
-  imports: [ReactiveFormsModule, ZardCheckboxComponent, ...UI_IMPORTS],
+  imports: [CivilDatePipe, ReactiveFormsModule, ZardCheckboxComponent, ...UI_IMPORTS],
   templateUrl: './budget-preview.html',
 })
 export class BudgetPreview implements OnInit {
@@ -34,14 +47,36 @@ export class BudgetPreview implements OnInit {
   protected readonly shareFormat = new Intl.NumberFormat('ca', { maximumFractionDigits: 2 });
   private readonly wholeFormat = new Intl.NumberFormat('ca');
 
+  protected readonly entries = signal<BudgetEntry[]>([]);
+  protected readonly selected = signal<BudgetEntry | null>(null);
+  protected readonly mode = signal<'list' | 'view' | 'edit'>('list');
+  protected readonly busy = signal(false);
+  protected readonly feedback = signal('');
+  protected readonly start = new FormControl('', { nonNullable: true });
+  protected readonly meeting = new FormControl('', { nonNullable: true });
+  protected readonly effective = new FormControl('', { nonNullable: true });
+  protected readonly agreement = new FormControl('', { nonNullable: true });
+  protected readonly reason = new FormControl('', { nonNullable: true });
+  protected readonly current = computed(() =>
+    this.entries().find((row) => row.start === this.selected()?.start),
+  );
+  protected readonly approved = computed(() =>
+    this.entries().find((row) => row.start === this.selected()?.start && row.approved),
+  );
+  private categories: BudgetPart[] = [];
+  private get path() {
+    return `/api/communities/${this.communityId()}/budgets`;
+  }
+
   ngOnInit() {
     void this.load();
   }
 
   protected async load() {
     this.state.set('loading');
-    const parts: BudgetPart[] = [];
     try {
+      const entries = await this.session.get<BudgetEntry[]>(this.path);
+      const parts: BudgetPart[] = [];
       for (let page = 1; ; page++) {
         const response = await this.session.get<PageWindow<{ id: string; name: string }>>(
           `/api/communities/${this.communityId()}/expense-categories?page=${page}&pageSize=100&window=true&sortBy=name`,
@@ -50,10 +85,116 @@ export class BudgetPreview implements OnInit {
         parts.push(...response.items.map((row) => ({ ...row, amount: '' })));
         if (!response.hasNext) break;
       }
-      this.parts.set(parts);
+      this.categories = parts;
+      this.entries.set(entries);
+      this.mode.set('list');
+      this.feedback.set('');
       this.state.set('ready');
     } catch {
       if (!this.destroy.destroyed) this.state.set('error');
+    }
+  }
+
+  protected edit(entry: BudgetEntry | null) {
+    this.feedback.set('');
+    this.selected.set(entry);
+    this.start.setValue(entry?.start ?? `${new Date().getFullYear()}-01-01`);
+    const existing = new Map((entry ? this.parts() : []).map((row) => [row.id, row.amount]));
+    this.parts.set(this.categories.map((row) => ({ ...row, amount: existing.get(row.id) ?? '' })));
+    this.enabled.setValue(entry?.reserveRate != null);
+    this.rate.setValue(entry?.reserveRate ?? '');
+    this.mode.set('edit');
+  }
+
+  protected async open(entry: BudgetEntry) {
+    this.busy.set(true);
+    this.feedback.set('');
+    try {
+      const data = await this.session.get<{ entry: BudgetEntry; lines: BudgetPart[] }>(
+        `${this.path}/${entry.start}/${entry.version}`,
+      );
+      if (this.destroy.destroyed) return;
+      this.selected.set(data.entry);
+      this.parts.set(data.lines);
+      this.enabled.setValue(data.entry.reserveRate !== null);
+      this.rate.setValue(data.entry.reserveRate ?? '');
+      this.meeting.reset();
+      this.effective.setValue(entry.start);
+      this.agreement.reset();
+      this.reason.reset();
+      this.mode.set('view');
+    } catch {
+      this.feedback.set($localize`No s’ha pogut obrir la versió.`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async write(approve: boolean) {
+    if (this.busy()) return;
+    this.feedback.set('');
+    const entry = this.selected();
+    const start = entry?.start ?? this.start.value;
+    const date = new Date(start + 'T00:00:00Z');
+    if (!Number.isFinite(date.getTime())) {
+      this.feedback.set($localize`Indica l’inici de l’exercici.`);
+      return;
+    }
+    const month = date.getUTCMonth();
+    date.setUTCFullYear(date.getUTCFullYear() + 1);
+    if (date.getUTCMonth() !== month) date.setUTCDate(0);
+    date.setUTCDate(date.getUTCDate() - 1);
+    const dataEnd = date.toISOString().slice(0, 10);
+    const lines = this.parts()
+      .filter((row) => row.amount !== '')
+      .map((row) => ({ id: row.id, amount: row.amount.replace(',', '.') }));
+    if (!approve && (!lines.length || this.result().error)) {
+      this.feedback.set($localize`Revisa les partides i la reserva.`);
+      return;
+    }
+    if (
+      approve &&
+      (!this.meeting.value ||
+        !this.effective.value ||
+        this.effective.value < start ||
+        this.effective.value > dataEnd ||
+        !this.agreement.value.trim() ||
+        (this.approved() && !this.reason.value.trim()))
+    ) {
+      this.feedback.set($localize`Completa les dades de l’acord.`);
+      return;
+    }
+    const expectedVersion = entry?.version ?? 0;
+    const body = approve
+      ? {
+          expectedVersion,
+          meetingDate: this.meeting.value,
+          effectiveFrom: this.effective.value,
+          agreement: this.agreement.value,
+          reason: this.reason.value || null,
+        }
+      : {
+          expectedVersion,
+          end: date.toISOString().slice(0, 10),
+          lines,
+          reserveRate: this.enabled.value ? this.rate.value.replace(',', '.') : null,
+        };
+    this.busy.set(true);
+    try {
+      await this.session.post<number>(
+        `${this.path}/${start}${approve ? '/approvals' : ''}`,
+        body,
+        approve ? 'POST' : 'PUT',
+      );
+      await this.load();
+    } catch (error) {
+      this.feedback.set(
+        (error as { status?: number }).status === 409
+          ? $localize`L’exercici se solapa o la versió ha canviat. Actualitza l’historial.`
+          : $localize`No s’ha pogut registrar el canvi. Revisa les dades i torna-ho a provar.`,
+      );
+    } finally {
+      this.busy.set(false);
     }
   }
 
