@@ -1,0 +1,84 @@
+<h2 class="text-xl font-semibold" i18n>Simulador de pressupost</h2>
+<p class="text-sm text-muted-foreground" i18n>
+  Els imports d’aquesta simulació es descarten en sortir.
+</p>
+@if (state() === 'loading') {
+  <p role="status" i18n>Carregant categories…</p>
+} @else if (state() === 'error') {
+  <p role="alert" i18n>No s’han pogut carregar les categories.</p>
+  <button z-button (click)="load()" i18n>Torna-ho a provar</button>
+} @else {
+  <div class="grid gap-5 lg:grid-cols-2">
+    <z-card
+      ><z-card-header><h3 class="font-semibold" i18n>Despesa prevista</h3></z-card-header>
+      <z-card-content class="grid gap-3">
+        @for (part of parts(); track part.id) {
+          <z-field
+            ><label z-field-label [for]="part.id">{{ part.name }} (€)</label>
+            <input
+              z-input
+              [id]="part.id"
+              inputmode="decimal"
+              placeholder="0,00"
+              [value]="part.amount"
+              (input)="change(part.id, $any($event.target).value)"
+          /></z-field>
+        } @empty {
+          <p i18n>Afegeix una categoria de despesa per preparar el pressupost.</p>
+        }
+        <z-checkbox [formControl]="enabled"><span i18n>Inclou el fons de reserva</span></z-checkbox>
+        @if (enabled.value) {
+          <z-field
+            ><label z-field-label for="reserve-rate" i18n
+              >Reserva sobre la despesa prevista (%)</label
+            >
+            <input z-input id="reserve-rate" inputmode="decimal" [formControl]="rate"
+          /></z-field>
+        }</z-card-content
+    ></z-card>
+    <z-card
+      ><z-card-header><h3 class="font-semibold" i18n>Composició del pressupost</h3></z-card-header>
+      <z-card-content>
+        @if (result(); as summary) {
+          @if (summary.error === 'amount') {
+            <p role="alert" i18n>
+              Revisa els imports. Introdueix valors positius o zero amb un màxim de dos decimals.
+            </p>
+          } @else if (summary.error === 'rate') {
+            <p role="alert" i18n>
+              Indica un percentatge entre 0 i 100 amb un màxim de sis decimals.
+            </p>
+          } @else if (summary.total !== undefined) {
+            <p class="text-3xl font-semibold tabular-nums">{{ euros(summary.total) }}</p>
+            <div class="my-4 flex h-5 overflow-hidden rounded bg-muted" aria-hidden="true">
+              @for (row of summary.rows; track row.id; let i = $index) {
+                <span
+                  [style.flex-grow]="row.percent"
+                  [style.background-color]="
+                    row.id === 'reserve' ? '#d97706' : colors[i % colors.length]
+                  "
+                ></span>
+              }
+            </div>
+            <ul class="space-y-2">
+              @for (row of summary.rows; track row.id; let i = $index) {
+                <li class="flex flex-wrap items-center gap-2">
+                  <span
+                    class="size-3 rounded-sm"
+                    aria-hidden="true"
+                    [style.background-color]="
+                      row.id === 'reserve' ? '#d97706' : colors[i % colors.length]
+                    "
+                  ></span>
+                  <span class="min-w-0 flex-1 break-words">{{ row.name }}</span><span
+                    >{{ euros(row.cents) }} · {{ shareFormat.format(row.percent) }} %</span
+                  >
+                </li>
+              }
+            </ul>
+          }
+        }
+      </z-card-content></z-card
+    >
+  </div>
+}

@@ -640,3 +640,13 @@ ordre, límits i rebuig de tota la suma davant una partida invàlida.
 La calculadora admet operands amb signe. Les regles d'entrada de partides,
 l'exercici i el tractament de la reserva corresponen al model del pressupost.
 La persistència, l'API i la pantalla de pressupostos estan pendents.
+
+## Simulador visual de pressupost
+
+Despeses → Pressupost permet simular imports per categoria de la comunitat i
+activar una reserva opcional amb percentatge editable. La barra apilada i la
+llegenda mostren imports i percentatges sobre el total amb reserva inclosa.
+La simulació és temporal. El criteri provisional aplica el percentatge al
+subtotal i arrodoneix una vegada al cèntim més proper, amb mig cèntim a l’alça.
+Cal confirmar-lo abans de desar pressupostos. Proves de precisió, activació,
+límits i imports invàlids, i comprovació amb Chromium a 390 i 1440 píxels.
