@@ -298,13 +298,14 @@ it('discards workbook metadata after replacing the file or changing community', 
   expect(post).toHaveBeenCalledTimes(1);
 });
 
-it('groups economic views under four primary tabs and keeps the selected tab on child views', async () => {
+it('groups economic views under primary tabs and keeps the selected tab on child views', async () => {
   const { root, click } = await setup();
   const tabs = root.querySelector('nav[aria-label="Pestanyes d’economia"]')!;
   const active = () => tabs.querySelector('[aria-current="page"]')?.textContent?.trim();
   expect([...tabs.querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual([
     'Despeses',
     'Pressupost',
+    'Quotes',
     'Derrames',
     'Banc',
   ]);

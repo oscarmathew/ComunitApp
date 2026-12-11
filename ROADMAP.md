@@ -685,4 +685,8 @@ Els noms dels veïns també es reserven per comunitat amb el mateix criteri, inc
 
 ## Navegació d’Economia
 
-El menú de comunitat dona accés a Economia amb quatre pestanyes: Despeses, Pressupost, Derrames i Banc. Despeses agrupa el registre, el resum i les categories. Banc agrupa extractes i comptes bancaris. Les regles de repartiment s’obren des de l’engranatge de la secció. Els enllaços antics amb `section=expenses` continuen obrint la vista corresponent.
+El menú de comunitat dona accés a Economia amb les pestanyes Despeses, Pressupost, Quotes, Derrames i Banc. Despeses agrupa el registre, el resum i les categories. Banc agrupa extractes i comptes bancaris. Les regles de repartiment s’obren des de l’engranatge de la secció. Els enllaços antics amb `section=expenses` continuen obrint la vista corresponent.
+
+## Quotes ordinàries · simulació mensual
+
+Economia → Quotes permet previsualitzar un venciment de l’exercici aprovat amb la regla de cada partida. Mostra per finca l’import ordinari, la reserva i el seu percentatge sobre el total. Quan el pressupost incorpora un fons de reserva, la simulació requereix dos comptes diferents de la comunitat. Pendents el desament de la configuració, la consolidació dels rebuts, els mandats i les remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)

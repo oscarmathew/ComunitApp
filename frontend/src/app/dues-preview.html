@@ -1,0 +1,192 @@
+<div class="space-y-4">
+  <h2 class="text-xl font-semibold" i18n>Prepara les quotes del mes</h2>
+  @if (message()) {
+    <z-alert zRole="alert" zType="destructive" [zDescription]="message()" />
+  }
+  @if (loading()) {
+    <p role="status" i18n>Carregant pressupostos, comptes i regles…</p>
+  } @else if (!entries().length) {
+    @if (message()) {
+      <button z-button zType="outline" type="button" (click)="load()" i18n>
+        Torna-ho a provar
+      </button>
+    } @else {
+      <p i18n>Registra un pressupost aprovat per poder calcular les quotes ordinàries.</p>
+    }
+  } @else {
+    <z-card>
+      <z-card-content class="space-y-4">
+        <z-field>
+          <label z-field-label for="dues-budget" i18n>Versió aprovada del pressupost</label>
+          <select
+            z-native-select
+            id="dues-budget"
+            [disabled]="busy()"
+            (change)="selectBudget($any($event.target).value)"
+          >
+            <option value="" i18n>Tria un pressupost</option>
+            @for (entry of entries(); track entry.start + '/' + entry.version) {
+              <option [value]="entry.start + '/' + entry.version">
+                {{ entry.start | civilDate }} – {{ entry.end | civilDate }} · v{{ entry.version }} ·
+                {{ entry.effectiveFrom | civilDate }}
+              </option>
+            }
+          </select>
+        </z-field>
+        @if (selected(); as budget) {
+          <form [formGroup]="form" (ngSubmit)="calculate()">
+            <fieldset [disabled]="busy()" class="grid gap-4">
+              @if (!accounts().length || (budget.reserveRate !== null && accounts().length < 2)) {
+                <p i18n>Dona d’alta els comptes necessaris a Economia → Banc → Comptes bancaris.</p>
+              }
+              <div class="grid gap-4 sm:grid-cols-2">
+                <z-field>
+                  <label z-field-label for="dues-date" i18n>Data de venciment</label>
+                  <input
+                    z-input
+                    type="date"
+                    id="dues-date"
+                    formControlName="dueDate"
+                    [min]="budget.effectiveFrom"
+                    [max]="budget.end"
+                    required
+                  />
+                </z-field>
+                <z-field>
+                  <label z-field-label for="dues-collection" i18n>Compte de cobrament</label>
+                  <select
+                    z-native-select
+                    id="dues-collection"
+                    formControlName="collectionAccountId"
+                    required
+                  >
+                    <option value="" i18n>Tria un compte</option>
+                    @for (account of accounts(); track account.id) {
+                      <option [value]="account.id">{{ account.name }}</option>
+                    }
+                  </select>
+                </z-field>
+                @if (budget.reserveRate !== null) {
+                  <z-field>
+                    <label z-field-label for="dues-reserve" i18n>Compte del fons de reserva</label>
+                    <select
+                      z-native-select
+                      id="dues-reserve"
+                      formControlName="reserveAccountId"
+                      required
+                    >
+                      <option value="" i18n>Tria un altre compte</option>
+                      @for (account of accounts(); track account.id) {
+                        <option
+                          [value]="account.id"
+                          [disabled]="account.id === form.controls.collectionAccountId.value"
+                        >
+                          {{ account.name }}
+                        </option>
+                      }
+                    </select>
+                  </z-field>
+                }
+              </div>
+              @if (!lines().length) {
+                <p i18n>El pressupost seleccionat té un total de zero euros.</p>
+              }
+              <fieldset class="grid gap-3 sm:grid-cols-2">
+                <legend class="mb-2 font-semibold" i18n>Repartiment per partida</legend>
+                @for (line of lines(); track line.id) {
+                  <z-field>
+                    <label z-field-label [for]="'dues-rule-' + line.id"
+                      >{{ line.name }} · {{ euros(line.amount) }}</label
+                    >
+                    <select
+                      z-native-select
+                      [id]="'dues-rule-' + line.id"
+                      (change)="chooseRule(line.id, $any($event.target).value)"
+                      required
+                    >
+                      <option value="" i18n>Tria una regla</option>
+                      @for (rule of applicableRules(line.id); track rule.id) {
+                        <option [value]="rule.id" [selected]="choices()[line.id] === rule.id">
+                          {{ rule.name }}
+                        </option>
+                      }
+                    </select>
+                  </z-field>
+                }
+              </fieldset>
+              <button
+                z-button
+                class="justify-self-start"
+                type="submit"
+                [zDisabled]="busy() || !lines().length"
+                i18n
+              >
+                Calcula les quotes
+              </button>
+            </fieldset>
+          </form>
+        }
+      </z-card-content>
+    </z-card>
+  }
+  @if (result(); as preview) {
+    <z-card>
+      <z-card-header>
+        <h3 class="font-semibold" i18n>
+          Simulació del venciment del {{ preview.dueDate | civilDate }}
+        </h3>
+        <p>{{ preview.collectionAccount.name }} · {{ euros(preview.totals.total) }}</p>
+        @if (preview.reserveAccount; as reserve) {
+          <p i18n>
+            Reserva · {{ reserve.name }} · {{ euros(preview.totals.reserve) }} ({{
+              preview.totals.reservePercent.replace('.', ',')
+            }}
+            %)
+          </p>
+        }
+      </z-card-header>
+      <z-card-content>
+        <div
+          class="w-full overflow-x-auto"
+          role="region"
+          aria-label="Quotes per finca"
+          i18n-aria-label
+          tabindex="0"
+        >
+          <table z-table>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Finca</th>
+                <th z-table-head class="text-right" i18n>Quota ordinària</th>
+                @if (preview.reserveAccount) {
+                  <th z-table-head class="text-right" i18n>Fons de reserva</th>
+                }
+                <th z-table-head class="text-right" i18n>Total del rebut</th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (row of preview.properties; track row.propertyId) {
+                <tr z-table-row>
+                  <td z-table-cell>{{ row.propertyName }}</td>
+                  <td z-table-cell class="text-right">{{ euros(row.amounts.ordinary) }}</td>
+                  @if (preview.reserveAccount) {
+                    <td z-table-cell class="text-right">
+                      {{ euros(row.amounts.reserve) }} ·
+                      {{ row.amounts.reservePercent.replace('.', ',') }} %
+                    </td>
+                  }
+                  <td z-table-cell class="text-right">{{ euros(row.amounts.total) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @for (row of preview.excluded; track row.propertyId) {
+          <p class="mt-2 text-sm text-muted-foreground" i18n>
+            {{ row.propertyName }} · Exclosa per arxiu
+          </p>
+        }
+      </z-card-content>
+    </z-card>
+  }
+</div>

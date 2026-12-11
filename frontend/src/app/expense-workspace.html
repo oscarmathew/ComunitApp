@@ -68,6 +68,8 @@
   @if (view() === 'expense-report') {
   } @else if (view() === 'assessments') {
     @for (id of [communityId()]; track id) { @defer (on immediate) { <app-assessment-preview [communityId]="id" /> } }
+  } @else if (view() === 'dues') {
+    @for (id of [communityId()]; track id) { @defer (on immediate) { <app-dues-preview [communityId]="id" /> } }
   } @else if (view() === 'budget') {
     @for (id of [communityId()]; track id) { @defer (on immediate) { <app-budget-preview [communityId]="id" /> } }
   } @else if (categoriesView()) {

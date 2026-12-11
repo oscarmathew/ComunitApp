@@ -8,6 +8,16 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   }
   if (error.error?.code === 'validation.failed') {
     const codes = Object.values(error.error.errors ?? {}).flat();
+    if (codes.includes('dues.budget.inactive'))
+      return $localize`Tria la versió aprovada del pressupost vigent el dia del venciment.`;
+    if (codes.includes('dues.reserve.account'))
+      return $localize`Tria un compte de reserva en EUR diferent del compte de cobrament.`;
+    if (codes.includes('dues.account.invalid'))
+      return $localize`Tria un compte de cobrament en EUR de la comunitat.`;
+    if (codes.includes('dues.rules.required') || codes.includes('dues.rule.invalid'))
+      return $localize`Revisa que cada partida tingui una regla de repartiment compatible.`;
+    if (codes.includes('dues.total.invalid'))
+      return $localize`El total ordinari de l’exercici ha de ser positiu i dins del límit de repartiment.`;
     if (codes.includes('assessment.schedule.total'))
       return $localize`La suma dels venciments ha de coincidir al cèntim amb el total de la derrama.`;
     if (

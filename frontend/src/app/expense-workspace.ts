@@ -24,6 +24,7 @@ import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
 import { ExpenseCategories } from './expense-categories';
 import { AssessmentPreviewComponent } from './assessment-preview';
+import { DuesPreview } from './dues-preview';
 import { BudgetPreview } from './budget-preview';
 import { AllocationRules } from './allocation-rules';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -92,6 +93,7 @@ interface Choice {
     AllocationRules,
     AssessmentPreviewComponent,
     BudgetPreview,
+    DuesPreview,
     ...UI_IMPORTS,
     ...LIST_IMPORTS,
   ],
@@ -201,6 +203,7 @@ export class ExpenseWorkspace {
   protected readonly economyTabs = [
     { id: 'list', label: $localize`Despeses` },
     { id: 'budget', label: $localize`Pressupost` },
+    { id: 'dues', label: $localize`Quotes` },
     { id: 'assessments', label: $localize`Derrames` },
     { id: 'imports', label: $localize`Banc` },
   ] as const;
@@ -215,7 +218,7 @@ export class ExpenseWorkspace {
   ] as const;
   protected readonly economyTab = computed(() => {
     const view = this.view();
-    if (view === 'budget' || view === 'assessments' || view === 'allocations') return view;
+    if (view === 'budget' || view === 'dues' || view === 'assessments' || view === 'allocations') return view;
     if (view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
       return 'imports';
     return 'list';
@@ -350,6 +353,7 @@ export class ExpenseWorkspace {
       'allocations',
       'assessments',
       'budget',
+      'dues',
     ];
     if (!allowed.includes(view)) {
       this.go('list', '', true);
@@ -391,7 +395,7 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (!this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'assessments')
+    } else if (!this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
       void this.reload();
   }
   protected async reload() {
