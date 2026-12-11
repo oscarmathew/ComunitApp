@@ -630,3 +630,13 @@ invitacions anònimes/autenticades i acceptació real en una comunitat fictícia
 edició amb enllaç directe, recàrrega/desat/cancel·lació, retorn des de coeficients
 i càrrecs i restricció de configuració a un membre ordinari. Sense desbordament
 global ni errors JavaScript. No s'ha modificat el pilot ni cap dada econòmica.
+
+## Pressupost de comunitat · base de càlcul
+
+El domini suma imports EUR en cèntims enters i retorna el total amb dos decimals.
+Reutilitza la validació monetària existent per partida i admet totals agregats
+superiors al límit d'una partida. Les proves cobreixen precisió, cancel·lació,
+ordre, límits i rebuig de tota la suma davant una partida invàlida.
+La calculadora admet operands amb signe. Les regles d'entrada de partides,
+l'exercici i el tractament de la reserva corresponen al model del pressupost.
+La persistència, l'API i la pantalla de pressupostos estan pendents.
