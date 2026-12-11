@@ -73,6 +73,7 @@
       Repartiments
     </button>
     <button z-button zType="outline" type="button" (click)="go('budget')" [class.bg-accent]="view() === 'budget'" [attr.aria-current]="view() === 'budget' ? 'page' : null" i18n>Pressupost</button>
+    <button z-button zType="outline" type="button" (click)="go('assessments')" [class.bg-accent]="view() === 'assessments'" [attr.aria-current]="view() === 'assessments' ? 'page' : null" i18n>Derrames</button>
   </nav>
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
@@ -87,6 +88,8 @@
     </div>
   }
   @if (view() === 'expense-report') {
+  } @else if (view() === 'assessments') {
+    @for (id of [communityId()]; track id) { @defer (on immediate) { <app-assessment-preview [communityId]="id" /> } }
   } @else if (view() === 'budget') {
     @for (id of [communityId()]; track id) { @defer (on immediate) { <app-budget-preview [communityId]="id" /> } }
   } @else if (categoriesView()) {

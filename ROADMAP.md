@@ -654,3 +654,7 @@ límits i imports invàlids, i comprovació amb Chromium a 390 i 1440 píxels.
 ## Pressupost anual amb historial
 
 Despeses → Pressupost permet desar exercicis anuals, consultar versions, registrar acords i preparar revisions motivades. La composició visual i la reserva opcional es conserven en cada versió. Vegeu ADR 0026. Pendents les derrames, el vincle documental amb les actes i la comparació amb la despesa executada.
+
+## Derrames extraordinàries · simulació
+
+A Despeses → Derrames, l’administració pot provar una regla existent i un calendari de venciments d’imports diferents. L’API valida el calendari i calcula el total per finca. Pendents el desament de l’acord, la consolidació del repartiment i la imputació dels rebuts als titulars. Vegeu l’ADR 0027.

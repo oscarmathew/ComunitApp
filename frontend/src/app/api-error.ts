@@ -8,6 +8,10 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   }
   if (error.error?.code === 'validation.failed') {
     const codes = Object.values(error.error.errors ?? {}).flat();
+    if (codes.includes('assessment.schedule.total'))
+      return $localize`La suma dels venciments ha de coincidir al cèntim amb el total de la derrama.`;
+    if (codes.includes('assessment.installment.invalid') || codes.includes('assessment.schedule.empty'))
+      return $localize`Indica una data i un import positiu amb un màxim de dos decimals per venciment.`;
     if (codes.includes('allocation.name.duplicate'))
       return $localize`Ja hi ha una regla amb aquest nom en aquesta comunitat.`;
     if (codes.includes('allocation.coefficients.incomplete'))

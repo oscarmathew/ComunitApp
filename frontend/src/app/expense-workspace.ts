@@ -23,6 +23,7 @@ import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
 import { ExpenseCategories } from './expense-categories';
+import { AssessmentPreviewComponent } from './assessment-preview';
 import { BudgetPreview } from './budget-preview';
 import { AllocationRules } from './allocation-rules';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -89,6 +90,7 @@ interface Choice {
     CivilDatePipe,
     ExpenseCategories,
     AllocationRules,
+    AssessmentPreviewComponent,
     BudgetPreview,
     ...UI_IMPORTS,
     ...LIST_IMPORTS,
@@ -317,6 +319,7 @@ export class ExpenseWorkspace {
       'category-edit',
       'category-history',
       'allocations',
+      'assessments',
       'budget',
     ];
     if (!allowed.includes(view)) {
@@ -359,7 +362,7 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (!this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget')
+    } else if (!this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'assessments')
       void this.reload();
   }
   protected async reload() {
