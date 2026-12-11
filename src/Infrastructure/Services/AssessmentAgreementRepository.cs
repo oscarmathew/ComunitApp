@@ -31,9 +31,14 @@ public sealed class AssessmentAgreementRepository(CommunityDbContext db) : BaseR
 
     public Task<List<PropertyInstallment>> InstallmentsAsync(Guid community, Guid agreement, int number, Guid actor, CancellationToken ct) =>
         Context.Database.SqlQuery<PropertyInstallment>($"""
-            SELECT property AS "PropertyId", property_name AS "PropertyName", due_date AS "DueDate", amount::text AS "Amount"
-            FROM assessment_property_installments WHERE community={community} AND agreement={agreement} AND number={number}
-                AND comunitapp_can_administer({community},{actor}) ORDER BY property_name,property
+            SELECT d.property AS "PropertyId", d.property_name AS "PropertyName", d.due_date AS "DueDate", d.amount::text AS "Amount",
+                issued.id AS "ReceiptId", latest.payer_name AS "PayerName"
+            FROM assessment_property_installments d LEFT JOIN assessment_receipts issued
+                ON issued.community=d.community AND issued.property=d.property AND issued.agreement=d.agreement AND issued.installment_number=d.number
+            LEFT JOIN LATERAL (SELECT r.payer_name FROM assessment_receipts r WHERE r.community=issued.community
+                AND r.property=issued.property AND r.id=issued.id ORDER BY r.version DESC LIMIT 1) latest ON true
+            WHERE d.community={community} AND d.agreement={agreement} AND d.number={number}
+                AND comunitapp_can_administer({community},{actor}) ORDER BY d.property_name,d.property
             """).ToListAsync(ct);
 
     public async Task<Outcome<bool>> StoreInstallmentsAsync(Guid community, Guid agreement, Guid actor,

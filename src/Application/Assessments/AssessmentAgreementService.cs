@@ -10,7 +10,7 @@ namespace ComunitApp.Application.Assessments;
 public sealed record AgreementInput(Guid RequestId, DateOnly MeetingDate, string Reference, string Concept, string Fingerprint, AssessmentPreviewInput Calculation);
 public sealed record AgreementSummary(Guid Id, DateOnly MeetingDate, string Reference, string Concept, string Amount);
 public sealed record AssessmentAgreement(AgreementSummary Summary, Guid RuleId, AssessmentPreview Snapshot, Guid Actor, DateTimeOffset RecordedAt, bool InstallmentsGenerated = false);
-public sealed record PropertyInstallment(Guid PropertyId, string PropertyName, DateOnly DueDate, string Amount);
+public sealed record PropertyInstallment(Guid PropertyId, string PropertyName, DateOnly DueDate, string Amount, Guid? ReceiptId, string? PayerName);
 public interface IAssessmentAgreementRepository
 {
     Task<Outcome<bool>> StoreInstallmentsAsync(Guid community, Guid agreement, Guid actor, IEnumerable<InstallmentAllocation> schedule, CancellationToken ct);
