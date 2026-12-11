@@ -6,9 +6,11 @@ using ComunitApp.Domain.Expenses;
 namespace ComunitApp.Application.Assessments;
 
 public sealed record ReceiptInput(string Reference, DateOnly DueDate, string Amount, Guid OwnershipId, int ExpectedVersion, string? Reason);
+public sealed record InstallmentPayerInput(Guid OwnershipId);
 public sealed record ReceiptRow(Guid Id, string Reference, DateOnly DueDate, string Amount, Guid OwnershipId, string PayerName, int Version, string? Reason);
 public interface IReceiptRepository
 {
+    Task<Outcome<ReceiptRow>> IssueInstallmentAsync(Guid community, Guid property, Guid agreement, int number, Guid ownershipId, Guid actor, CancellationToken ct);
     Task<List<OwnershipPeriod>?> OptionsAsync(Guid community, Guid property, Guid actor, DateOnly due, CancellationToken ct);
     Task<List<ReceiptRow>?> ListAsync(Guid community, Guid property, Guid actor, CancellationToken ct);
     Task<Outcome<ReceiptRow>> RecordAsync(Guid community, Guid property, Guid actor, Guid? receipt, ReceiptInput input, CancellationToken ct);
@@ -16,6 +18,13 @@ public interface IReceiptRepository
 
 public sealed class ReceiptService(ICurrentAccount account, IReceiptRepository repository) : BaseLogic(account)
 {
+    public Task<Outcome<ReceiptRow>> IssueInstallmentAsync(Guid community, Guid property, Guid agreement, int number, Guid ownershipId, CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid actor) return Task.FromResult(Outcome<ReceiptRow>.Fail(Failure.Unauthorized));
+        if (number < 1 || ownershipId == Guid.Empty) return Task.FromResult(Outcome<ReceiptRow>.Fail(Failure.Invalid));
+        return repository.IssueInstallmentAsync(community, property, agreement, number, ownershipId, actor, ct);
+    }
+
     public async Task<Outcome<List<OwnershipPeriod>>> OptionsAsync(Guid community, Guid property, DateOnly due, CancellationToken ct)
     {
         if (CurrentUserId is not Guid actor) return Outcome<List<OwnershipPeriod>>.Fail(Failure.Unauthorized);

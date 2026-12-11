@@ -2,6 +2,9 @@
 import { Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideReceipt } from '@ng-icons/lucide';
+import { InstallmentReceipt, PropertyInstallment } from './installment-receipt';
 import { SessionService } from './session.service';
 import { PageWindow } from './shared/table-view';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -22,12 +25,6 @@ interface AgreementSummary {
   reference: string;
   meetingDate: string;
   amount: string;
-}
-interface PropertyInstallment {
-  propertyId: string;
-  propertyName: string;
-  amount: string;
-  dueDate: string;
 }
 interface Agreement {
   installmentsGenerated: boolean;
@@ -61,7 +58,8 @@ function installment() {
 
 @Component({
   selector: 'app-assessment-preview',
-  imports: [ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
+  viewProviders: [provideIcons({ lucideReceipt })],
+  imports: [NgIcon, InstallmentReceipt, ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
   templateUrl: './assessment-preview.html',
 })
 export class AssessmentPreviewComponent implements OnInit {
@@ -126,6 +124,7 @@ export class AssessmentPreviewComponent implements OnInit {
       this.busy.set(false);
     }
   }
+  protected readonly reviewing = signal<PropertyInstallment | null>(null);
   protected readonly installmentNumber = signal(1);
   protected readonly propertyInstallments = signal<PropertyInstallment[]>([]);
 
@@ -134,6 +133,7 @@ export class AssessmentPreviewComponent implements OnInit {
     if (!agreement) return;
     this.busy.set(true);
     this.message.set('');
+    this.reviewing.set(null);
     this.installmentNumber.set(number);
     this.propertyInstallments.set([]);
     try {
@@ -170,6 +170,7 @@ export class AssessmentPreviewComponent implements OnInit {
     try {
       const data = await this.session.get<Agreement>(this.agreementPath + '/' + id);
       if (this.destroy.destroyed) return;
+      this.reviewing.set(null);
       this.selected.set(data);
       this.mode.set('detail');
       this.installmentNumber.set(1);

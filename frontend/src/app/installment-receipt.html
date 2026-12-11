@@ -1,0 +1,66 @@
+<h4 class="font-semibold" i18n>Revisa el rebut</h4>
+<p>
+  {{ installment().propertyName }} · {{ installment().dueDate | civilDate }} ·
+  {{ installment().amount.replace('.', ',') }} €
+</p>
+@if (message()) {
+  <p role="alert">{{ message() }}</p>
+}
+@if (state() === 'loading') {
+  <p role="status" i18n>Carregant titulars…</p>
+}
+@if (state() === 'loadError') {
+  <button z-button zType="outline" (click)="load()" i18n>Torna-ho a provar</button>
+}
+@if (state() === 'ready' || state() === 'issuing') {
+  @if (payers().length === 0) {
+    <p role="status" i18n>Revisa les titularitats de la finca abans d’emetre el rebut.</p>
+  }
+  @if (payers().length > 1) {
+    <z-field
+      ><label z-field-label for="installment-payer" i18n>Qui paga el venciment?</label>
+      <select
+        z-native-select
+        id="installment-payer"
+        [disabled]="state() === 'issuing'"
+        (change)="select($any($event.target).value)"
+      >
+        <option value="" i18n>Tria el pagador</option>
+        @for (person of payers(); track person.id; let i = $index) {
+          <option [value]="person.id">
+            {{ person.name }} ·
+            @if (i === 0) {
+              <span i18n>Sortint</span>
+            } @else {
+              <span i18n>Entrant</span>
+            }
+          </option>
+        }
+      </select></z-field
+    >
+  }
+  @if (selected(); as person) {
+    <p i18n>Pagador del rebut íntegre: {{ person.name }}</p>
+  }
+  @if (payers().length) {
+    <button
+      z-button
+      type="button"
+      [zDisabled]="state() !== 'ready' || !selected()"
+      (click)="confirm()"
+      i18n
+    >
+      Confirma l’emissió
+    </button>
+  }
+}
+<button
+  z-button
+  type="button"
+  zType="outline"
+  [zDisabled]="state() === 'issuing'"
+  (click)="back.emit()"
+  i18n
+>
+  Torna al venciment
+</button>

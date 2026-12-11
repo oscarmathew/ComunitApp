@@ -191,6 +191,15 @@
           <button z-button [zDisabled]="busy()" (click)="generateInstallments()" i18n>
             Genera els venciments per finca
           </button>
+        } @else if (reviewing(); as row) {
+          <app-installment-receipt
+            [communityId]="communityId()"
+            [agreementId]="agreement.summary.id"
+            [number]="installmentNumber()"
+            [installment]="row"
+            (back)="showInstallment(installmentNumber())"
+            (issued)="showInstallment(installmentNumber())"
+          />
         } @else {
           <z-field
             ><label z-field-label for="individual-due" i18n>Venciment de la comunitat</label>
@@ -215,6 +224,7 @@
                 <tr z-table-row>
                   <th z-table-head i18n>Finca</th>
                   <th z-table-head i18n>Import del venciment</th>
+                  <th z-table-head i18n>Rebut</th>
                 </tr>
               </thead>
               <tbody z-table-body>
@@ -222,6 +232,26 @@
                   <tr z-table-row>
                     <td z-table-cell>{{ row.propertyName }}</td>
                     <td z-table-cell>{{ row.amount.replace('.', ',') }} €</td>
+                    <td z-table-cell>
+                      @if (row.receiptId) {
+                        <span i18n>Emès · {{ row.payerName }}</span>
+                      } @else if (row.amount === '0.00') {
+                        <span i18n>Sense import</span>
+                      } @else {
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="sm"
+                          (click)="reviewing.set(row)"
+                          aria-label="Revisa i emet"
+                          i18n-aria-label
+                          title="Revisa i emet"
+                          i18n-title
+                        >
+                          <ng-icon name="lucideReceipt" aria-hidden="true" />
+                        </button>
+                      }
+                    </td>
                   </tr>
                 }
               </tbody>

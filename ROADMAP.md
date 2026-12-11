@@ -670,3 +670,7 @@ Despeses → Derrames permet confirmar la simulació revisada i consultar els ac
 ## Venciments individuals de derrames
 
 Al detall d’un acord registrat es pot generar i consultar el repartiment per finca de cada venciment. El calendari és immutable i els imports quadren al cèntim tant per venciment com per finca. Queda pendent vincular el venciment individual amb l’emissió del rebut i la tria del pagador.
+
+## Emissió de rebuts des d’un venciment individual
+
+Despeses → Derrames → Acords registrats permet revisar el pagador i confirmar l’emissió per finca des d’un calendari generat. La pantalla mostra els rebuts emesos i el pagador vigent. Els imports zero queden fora de l’emissió. El seguiment del cobrament continua pendent.

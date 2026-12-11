@@ -20,10 +20,10 @@ public sealed class ReceiptRepository(CommunityDbContext db) : BaseRepository<Pr
         var before = DateOnly.FromDayNumber(Math.Max(0, first.DayNumber - 1));
         var last = new DateOnly(due.Year, due.Month, DateTime.DaysInMonth(due.Year, due.Month));
         var periods = await (from o in Context.Ownerships.AsNoTracking()
-            join p in Context.People on new { o.CommunityId, Id = o.PersonId } equals new { p.CommunityId, p.Id }
-            where o.CommunityId == community && o.PropertyId == property && !o.IsSuperseded &&
-                o.ValidFrom <= last && (o.ValidTo == null || o.ValidTo >= before) && Context.CanAdminister(community, actor)
-            select new OwnershipPeriod(o.Id, o.PersonId, p.Name, o.ValidFrom, o.ValidTo)).ToListAsync(ct);
+                             join p in Context.People on new { o.CommunityId, Id = o.PersonId } equals new { p.CommunityId, p.Id }
+                             where o.CommunityId == community && o.PropertyId == property && !o.IsSuperseded &&
+                                 o.ValidFrom <= last && (o.ValidTo == null || o.ValidTo >= before) && Context.CanAdminister(community, actor)
+                             select new OwnershipPeriod(o.Id, o.PersonId, p.Name, o.ValidFrom, o.ValidTo)).ToListAsync(ct);
         return ReceiptPayers.Eligible(due, periods).ToList();
     }
 
@@ -37,7 +37,27 @@ public sealed class ReceiptRepository(CommunityDbContext db) : BaseRepository<Pr
         await Allowed(community, property, actor, ct) ? await Rows(community, property, actor)
             .OrderByDescending(r => r.DueDate).ThenBy(r => r.Id).ThenByDescending(r => r.Version).ToListAsync(ct) : null;
 
-    public async Task<Outcome<ReceiptRow>> RecordAsync(Guid community, Guid property, Guid actor, Guid? receipt, ReceiptInput input, CancellationToken ct)
+    private sealed record ApprovedDue(string Reference, DateOnly DueDate, string Amount);
+
+    public async Task<Outcome<ReceiptRow>> IssueInstallmentAsync(Guid community, Guid property, Guid agreement, int number, Guid ownershipId, Guid actor, CancellationToken ct)
+    {
+        var due = await Context.Database.SqlQuery<ApprovedDue>($"""
+            SELECT a.reference AS "Reference", d.due_date AS "DueDate", d.amount::text AS "Amount"
+            FROM assessment_property_installments d JOIN assessment_agreements a ON a.community=d.community AND a.id=d.agreement
+            WHERE d.community={community} AND d.property={property} AND d.agreement={agreement} AND d.number={number}
+                AND comunitapp_can_administer({community},{actor})
+            """).SingleOrDefaultAsync(ct);
+        if (due is null) return Outcome<ReceiptRow>.Fail(Failure.NotFound);
+        if (!EuroMoney.TryParse(due.Amount, out _)) return Outcome<ReceiptRow>.Invalid("amount", "assessment.installment.zero");
+        var input = new ReceiptInput(due.Reference, due.DueDate, due.Amount, ownershipId, 0, null);
+        return await WriteAsync(community, property, actor, null, input, agreement, number, ct);
+    }
+
+    public Task<Outcome<ReceiptRow>> RecordAsync(Guid community, Guid property, Guid actor, Guid? receipt, ReceiptInput input, CancellationToken ct) =>
+        WriteAsync(community, property, actor, receipt, input, null, null, ct);
+
+    private async Task<Outcome<ReceiptRow>> WriteAsync(Guid community, Guid property, Guid actor, Guid? receipt, ReceiptInput input,
+        Guid? agreement, int? number, CancellationToken ct)
     {
         try
         {
@@ -58,9 +78,20 @@ public sealed class ReceiptRepository(CommunityDbContext db) : BaseRepository<Pr
                 if (old.Version != input.ExpectedVersion || old.Reference != reference || old.DueDate != input.DueDate ||
                     old.Amount != EuroMoney.Text(amount) || old.OwnershipId == payer.Id) return Outcome<ReceiptRow>.Fail(Failure.Conflict);
             }
+            else
+            {
+                // A manual receipt may predate the generated schedule. Never silently link or reissue it.
+                var manual = agreement is null;
+                var overlaps = await Context.Database.SqlQuery<bool>($"""
+                    SELECT EXISTS(SELECT 1 FROM assessment_receipts WHERE community={community} AND property={property}
+                        AND version=1 AND due_date={input.DueDate} AND lower(trim(reference))=lower({reference})
+                        AND (agreement IS NULL OR {manual})) AS "Value"
+                    """).SingleAsync(ct);
+                if (overlaps) return Outcome<ReceiptRow>.Fail(Failure.Conflict);
+            }
             var count = await Context.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO assessment_receipts (community,property,id,version,reference,due_date,amount,ownership,payer_name,actor,reason)
-                SELECT {community},{property},{id},{version},{reference},{input.DueDate},{amount},{payer.Id},{payer.Name},{actor},{reason}
+                INSERT INTO assessment_receipts (community,property,id,version,reference,due_date,amount,ownership,payer_name,actor,reason,agreement,installment_number)
+                SELECT {community},{property},{id},{version},{reference},{input.DueDate},{amount},{payer.Id},{payer.Name},{actor},{reason},{agreement},{number}
                 WHERE comunitapp_can_administer({community},{actor})
                 """, ct);
             if (count != 1) return Outcome<ReceiptRow>.Fail(Failure.NotFound);

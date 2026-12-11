@@ -5,6 +5,8 @@ using ComunitApp.Application.Communities;
 using ComunitApp.Application.Identity;
 using ComunitApp.Domain.Allocation;
 using ComunitApp.Domain.Communities;
+using ComunitApp.Domain.Ownerships;
+using ComunitApp.Domain.People;
 using ComunitApp.Infrastructure.Identity;
 using ComunitApp.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
@@ -81,6 +83,19 @@ public sealed class AssessmentAgreementTests
         Assert.Equal("40.01", Assert.Single((await service.InstallmentAsync(community, input.RequestId, 2, default)).Value!).Amount);
         Assert.Equal(Failure.NotFound, (await service.InstallmentAsync(community, input.RequestId, 3, default)).Error);
         Assert.Equal(Failure.NotFound, (await Service(member).InstallmentAsync(community, input.RequestId, 1, default)).Error);
+        var additional = Guid.NewGuid();
+        db.Properties.Add(new Property(community, additional, "2-1", PropertyKind.Residential));
+        await db.SaveChangesAsync();
+        Assert.Equal(AllocationWriteStatus.Updated, await rules.AppendAsAdministratorAsync(
+            new(community, rule, Guid.NewGuid(), 3, "Dues finques", AllocationMethod.Equal, null, [property, additional], "Acord", admin, DateTimeOffset.UtcNow),
+            2, admin, default));
+        var may = new DateOnly(2027, 5, 1);
+        var small = new AssessmentPreviewInput(rule, "0.03", [new(may, "0.01"), new(may, "0.02")]);
+        var smallSnapshot = (await preview.PreviewAsync(community, small, default)).Value!;
+        var sameDayAgreement = Guid.NewGuid();
+        Assert.Null((await service.ConfirmAsync(community, input with { RequestId = sameDayAgreement, Calculation = small, Fingerprint = smallSnapshot.Fingerprint }, default)).Error);
+        Assert.Null((await service.GenerateAsync(community, sameDayAgreement, default)).Error);
+        await VerifyLinkedReceipts(fixture, service, community, property, input.RequestId, admin, member, other, sameDayAgreement, additional);
         var mutation = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
             $"DELETE FROM assessment_property_installments WHERE agreement={input.RequestId}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, mutation.SqlState);
@@ -88,4 +103,48 @@ public sealed class AssessmentAgreementTests
             $"DELETE FROM assessment_agreements WHERE community={community}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, denied.SqlState);
     }
+    private static async Task VerifyLinkedReceipts(ContractDatabase fixture, AssessmentAgreementService service, Guid community,
+        Guid property, Guid agreement, Guid admin, Guid member, Guid other, Guid sameDayAgreement, Guid zeroProperty)
+    {
+        await using var db = fixture.Context();
+        var buyer = new Person(community, Guid.NewGuid(), "Entrant", null);
+        var seller = new Person(community, Guid.NewGuid(), "Sortint", null);
+        db.People.AddRange(buyer, seller);
+        var old = new Ownership(community, Guid.NewGuid(), property, seller.Id, new(2025, 1, 1), admin, DateTimeOffset.UtcNow);
+        old.End(new(2027, 3, 14), admin, DateTimeOffset.UtcNow);
+        var next = new Ownership(community, Guid.NewGuid(), property, buyer.Id, new(2027, 3, 15), admin, DateTimeOffset.UtcNow);
+        db.Ownerships.AddRange(old, next);
+        await db.SaveChangesAsync();
+        var receipts = new ReceiptRepository(db);
+        Assert.Equal(Failure.NotFound, (await receipts.IssueInstallmentAsync(community, property, agreement, 1, old.Id, member, default)).Error);
+        Assert.Equal(Failure.NotFound, (await receipts.IssueInstallmentAsync(other, property, agreement, 1, old.Id, admin, default)).Error);
+        Assert.Equal(Failure.Conflict, (await receipts.IssueInstallmentAsync(community, property, agreement, 1, Guid.NewGuid(), admin, default)).Error);
+        async Task<Outcome<ReceiptRow>> Issue()
+        {
+            await using var connection = fixture.Context();
+            return await new ReceiptRepository(connection).IssueInstallmentAsync(community, property, agreement, 1, old.Id, admin, default);
+        }
+        var issued = await Task.WhenAll(Issue(), Issue());
+        var receipt = Assert.Single(issued, r => r.Error is null).Value!;
+        Assert.Single(issued, r => r.Error == Failure.Conflict);
+        Assert.Equal(("Acta 1", new DateOnly(2027, 3, 1), "60.00", "Sortint"), (receipt.Reference, receipt.DueDate, receipt.Amount, receipt.PayerName));
+        var march = new ReceiptInput(receipt.Reference, receipt.DueDate, receipt.Amount, next.Id, 0, null);
+        Assert.Equal(Failure.Conflict, (await receipts.RecordAsync(community, property, admin, null, march, default)).Error);
+        Assert.Null((await receipts.RecordAsync(community, property, admin, receipt.Id, march with { ExpectedVersion = 1, Reason = "Acord de venda" }, default)).Error);
+        var status = Assert.Single((await service.InstallmentAsync(community, agreement, 1, default)).Value!);
+        Assert.Equal(receipt.Id, status.ReceiptId);
+        Assert.Equal("Entrant", status.PayerName);
+        // A shared date and reference may identify two different approved installments.
+        var firstMay = await receipts.IssueInstallmentAsync(community, property, sameDayAgreement, 1, next.Id, admin, default);
+        var secondMay = await receipts.IssueInstallmentAsync(community, property, sameDayAgreement, 2, next.Id, admin, default);
+        Assert.Null(firstMay.Error);
+        Assert.Null(secondMay.Error);
+        Assert.NotEqual(firstMay.Value!.Id, secondMay.Value!.Id);
+        Assert.Equal(Failure.Invalid, (await receipts.IssueInstallmentAsync(community, zeroProperty, sameDayAgreement, 1, next.Id, admin, default)).Error);
+        var april = march with { DueDate = new(2027, 4, 1), Amount = "40.01" };
+        Assert.Null((await receipts.RecordAsync(community, property, admin, null, april, default)).Error);
+        Assert.Equal(Failure.Conflict, (await receipts.IssueInstallmentAsync(community, property, agreement, 2, next.Id, admin, default)).Error);
+        Assert.Null(Assert.Single((await service.InstallmentAsync(community, agreement, 2, default)).Value!).ReceiptId);
+    }
+
 }

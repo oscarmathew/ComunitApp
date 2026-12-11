@@ -16,6 +16,10 @@ public sealed class AssessmentReceiptController(ReceiptService service, IAntifor
     [HttpPost]
     public Task<IResult> IssueAsync(Guid community, Guid property, ReceiptInput input, CancellationToken ct) =>
         ExecuteWriteAsync(() => service.RecordAsync(community, property, null, input, ct));
+    [HttpPost("agreements/{agreement:guid}/installments/{number:int:min(1)}")]
+    public Task<IResult> IssueInstallmentAsync(Guid community, Guid property, Guid agreement, int number, InstallmentPayerInput input, CancellationToken ct) =>
+        ExecuteWriteAsync(() => service.IssueInstallmentAsync(community, property, agreement, number, input.OwnershipId, ct));
+
     [HttpPost("{receipt:guid}/corrections")]
     public Task<IResult> CorrectAsync(Guid community, Guid property, Guid receipt, ReceiptInput input, CancellationToken ct) =>
         ExecuteWriteAsync(() => service.RecordAsync(community, property, receipt, input, ct));

@@ -27,3 +27,9 @@ La consulta d’un acord llegeix la instantània immutable registrada amb l’au
 Des del detall d’un acord, l’administrador pot generar una vegada el calendari individual. El càlcul parteix exclusivament dels totals per finca i dels venciments globals de la instantània aprovada. Segueix la data civil de venciment i, en cas d’empat, l’ordre registrat. Cada venciment es reparteix en proporció al saldo pendent de cada finca aplicant el mètode dels residus més grans i els desempats de l’ADR 0025. A continuació es dedueix la quota assignada de cada saldo. Al darrer venciment, el repartiment coincideix amb els saldos pendents. S’hi conserven els imports zero per poder verificar el desglossament complet.
 
 L’operació atòmica conserva l’autor, l’instant UTC, el número de venciment i els imports EUR per finca. Una petició repetida recupera el mateix pla. Els acords anteriors a la funcionalitat segueixen el mateix procediment. Els rebuts i els cobraments tenen el seu propi cicle.
+
+## Emissió des del calendari individual
+
+La clau d’origen és la comunitat, l’acord, el número de venciment i la finca. En emetre, el client només indica la titularitat seleccionada. El servidor llegeix la referència, la data i l’import del calendari immutable i torna a comprovar les titularitats elegibles. L’emissió requereix un import positiu i una confirmació explícita. Una restricció única impedeix dues emissions del mateix origen.
+
+L’enllaç es conserva a la primera versió del rebut. La consulta del calendari mostra el pagador de la versió més recent, incloses les rectificacions fetes a la finca. Els rebuts manuals previs mantenen l’historial. Una coincidència de finca, referència i data entre els dos circuits impedeix l’emissió duplicada. Les referències manuals diferents s’han de revisar a l’historial de la finca.
