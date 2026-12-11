@@ -1,0 +1,94 @@
+@if (view() === 'board' && community()?.canInvite) {
+  @defer (on immediate) {
+    <app-community-board
+      [communityId]="community()!.id"
+      [timeZone]="community()!.timeZoneId"
+      (back)="viewChange.emit('view')"
+    />
+  } @placeholder {
+    <p role="status" i18n>Carregant càrrecs…</p>
+  }
+} @else if (view() === 'coefficient-review' && community()?.canInvite) {
+  @defer (on immediate) {
+    <app-coefficient-review
+      [communityId]="community()!.id"
+      [timeZone]="community()!.timeZoneId || 'UTC'"
+      (back)="viewChange.emit('view')"
+    />
+  } @placeholder {
+    <p role="status" i18n>Carregant revisió…</p>
+  }
+} @else if (view() === 'coefficient-policy' && community()?.canInvite) {
+  @defer (on immediate) {
+    <app-coefficient-policy
+      [communityId]="community()!.id"
+      [timeZone]="community()!.timeZoneId"
+      (back)="viewChange.emit('view')"
+    />
+  } @placeholder {
+    <p role="status" i18n>Carregant configuració…</p>
+  } @error {
+    <z-alert zDescription="No s’ha pogut carregar la configuració." i18n-zDescription /><button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="viewChange.emit('view')"
+      i18n
+    >
+      Torna a configuració
+    </button>
+  }
+} @else if (view() === 'edit' && community()?.canInvite) {
+  <div class="max-w-2xl">
+    @defer (on immediate) {
+      <app-community-form
+        [community]="community()"
+        (saved)="saved.emit($event)"
+        (refreshRequested)="refreshRequested.emit()"
+        (cancelled)="viewChange.emit('view')"
+      />
+    } @placeholder {
+      <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+    }
+  </div>
+} @else {
+  <z-card class="max-w-2xl"
+    ><z-card-header
+      ><h2 class="font-semibold">
+        {{ community()?.name || noCommunityLabel }}
+      </h2></z-card-header
+    >
+    <z-card-content
+      ><p class="text-sm text-muted-foreground">
+        {{ community()?.timeZoneId }}
+      </p></z-card-content
+    >
+    <z-card-footer class="flex flex-wrap gap-2">
+      @if (community()?.canInvite) {
+        <button z-button type="button" (click)="viewChange.emit('edit')" i18n>
+          Edita la comunitat</button
+        ><button
+          z-button
+          zType="outline"
+          type="button"
+          (click)="viewChange.emit('coefficient-review')"
+          i18n
+        >
+          Gestió de coeficients
+        </button>
+        <button z-button zType="outline" type="button" (click)="viewChange.emit('board')" i18n>
+          Càrrecs de junta
+        </button>
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          (click)="viewChange.emit('coefficient-policy')"
+          i18n
+        >
+          Model de coeficients
+        </button>
+      }
+    </z-card-footer>
+  </z-card>
+}

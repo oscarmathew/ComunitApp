@@ -611,3 +611,22 @@ retorn natiu i recàrrega, cerca, paginació, densitat i normalització dels coe
 actuals. Sense desbordament global ni errors JavaScript. Proves en comunitats
 fictícies dedicades, sense crear despeses. Previsualització migrada amb backup
 previ i sense modificar el pilot. Quotes, rebuts i consolidacions continuen pendents.
+
+
+## Càrrega inicial de la UI · 11 de desembre de 2026
+
+- [x] Separar la configuració de comunitat del shell en una composició diferida, conservant els modes i la navegació existents.
+- [x] Diferir l'editor i les invitacions, esperant el resultat de restaurar la sessió abans de mostrar la invitació anònima.
+- [x] Permetre al compilador eliminar factories de variants estàtiques no utilitzades, amb adaptacions traçables del codi oficial.
+- [x] Comprovar el graf estàtic i les peticions reals: configuració, editor i invitacions fora del paquet inicial; gestió carregada en obrir-la.
+
+Bundle inicial de producció: de 512,05 a 496,01 kB (16,04 kB menys),
+transferència estimada 127,15 kB. Sense advertiment de mida i sense modificar
+els límits de 500 kB/1 MB. Cap dependència nova ni canvi de backend o de negoci.
+
+Validació local: 95 proves Angular superades, build de producció correcte i
+extracció de 972 missatges i18n. Chromium a 1440/390 px: inici de sessió,
+invitacions anònimes/autenticades i acceptació real en una comunitat fictícia,
+edició amb enllaç directe, recàrrega/desat/cancel·lació, retorn des de coeficients
+i càrrecs i restricció de configuració a un membre ordinari. Sense desbordament
+global ni errors JavaScript. No s'ha modificat el pilot ni cap dada econòmica.

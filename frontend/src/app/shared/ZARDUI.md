@@ -165,3 +165,23 @@ ListControls al darrer th i TablePager al peu aporten densitat, ordenació remot
 paginació i refresh. Accions Calculator/Pencil/History amb nom accessible.
 Modes separats, subpanells a l'historial del navegador i respostes tardanes
 invalidades en canviar de comunitat o destruir la vista. Sense dependències noves.
+
+
+## Càrrega inicial · 11 de desembre de 2026
+
+El shell difereix Invitations i CommunitySettings; l'editor CommunityForm es
+carrega quan s'obre. CommunitySettings agrupa les vistes existents de configuració
+amb inputs/outputs, i el shell conserva la sessió, la comunitat i la navegació.
+La invitació anònima espera que acabi la restauració de sessió per evitar
+carregar-la quan el compte ja està autenticat.
+
+Adaptació de compilació als fitxers de variants de card, alert, field i
+input-group: anotacions `/* @__PURE__ */` a les factories `cva` de dades
+estàtiques, i a les composicions literals `mergeClasses` d'input-group. Permeten
+eliminar les definicions no referenciades del paquet; es conserven les classes,
+variants i comportament oficials. No aplicar aquesta anotació a operacions amb
+efectes observables ni copiar-la automàticament a futures factories diferents.
+
+Verificats els formularis, invitacions, desat/cancel·lació, rutes i retorn enrere,
+amb captures a 1440/390 px i inspecció de les peticions dels chunks de producció.
+No s'han afegit dependències ni s'ha modificat el pressupost de mida d'Angular.

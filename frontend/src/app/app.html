@@ -287,7 +287,11 @@
             @if (selectedCommunity(); as selected) {
               @if (selected.canInvite) {
                 @defer (on immediate) {
-                  <app-people [communityId]="selected.id" [timeZone]="selected.timeZoneId" [canEdit]="true" />
+                  <app-people
+                    [communityId]="selected.id"
+                    [timeZone]="selected.timeZoneId"
+                    [canEdit]="true"
+                  />
                 } @placeholder {
                   <p role="status" i18n>Carregant persones…</p>
                 } @error {
@@ -333,108 +337,16 @@
             }
           }
           @case ('settings') {
-            @if (communityMode() === 'board' && selectedCommunity()?.canInvite) {
-              @defer (on immediate) {
-                <app-community-board
-                  [communityId]="selectedCommunity()!.id"
-                  [timeZone]="selectedCommunity()!.timeZoneId"
-                  (back)="settingsView('view')"
-                />
-              } @placeholder {
-                <p role="status" i18n>Carregant càrrecs…</p>
-              }
-            } @else if (
-              communityMode() === 'coefficient-review' && selectedCommunity()?.canInvite
-            ) {
-              @defer (on immediate) {
-                <app-coefficient-review
-                  [communityId]="selectedCommunity()!.id"
-                  [timeZone]="selectedCommunity()!.timeZoneId || 'UTC'"
-                  (back)="settingsView('view')"
-                />
-              } @placeholder {
-                <p role="status" i18n>Carregant revisió…</p>
-              }
-            } @else if (
-              communityMode() === 'coefficient-policy' && selectedCommunity()?.canInvite
-            ) {
-              @defer (on immediate) {
-                <app-coefficient-policy
-                  [communityId]="selectedCommunity()!.id"
-                  [timeZone]="selectedCommunity()!.timeZoneId"
-                  (back)="settingsView('view')"
-                />
-              } @placeholder {
-                <p role="status" i18n>Carregant configuració…</p>
-              } @error {
-                <z-alert
-                  zDescription="No s’ha pogut carregar la configuració."
-                  i18n-zDescription
-                /><button
-                  z-button
-                  zType="outline"
-                  type="button"
-                  (click)="settingsView('view')"
-                  i18n
-                >
-                  Torna a configuració
-                </button>
-              }
-            } @else if (communityMode() === 'edit' && selectedCommunity()?.canInvite) {
-              <div class="max-w-2xl">
-                <app-community-form
-                  [community]="selectedCommunity()"
-                  (saved)="communitySaved($event)"
-                  (refreshRequested)="restore()"
-                  (cancelled)="settingsView('view')"
-                />
-              </div>
-            } @else {
-              <z-card class="max-w-2xl"
-                ><z-card-header
-                  ><h2 class="font-semibold">
-                    {{ communityName() || noCommunityLabel }}
-                  </h2></z-card-header
-                >
-                <z-card-content
-                  ><p class="text-sm text-muted-foreground">
-                    {{ selectedCommunity()?.timeZoneId }}
-                  </p></z-card-content
-                >
-                <z-card-footer class="flex flex-wrap gap-2">
-                  @if (selectedCommunity()?.canInvite) {
-                    <button z-button type="button" (click)="settingsView('edit')" i18n>
-                      Edita la comunitat</button
-                    ><button
-                      z-button
-                      zType="outline"
-                      type="button"
-                      (click)="settingsView('coefficient-review')"
-                      i18n
-                    >
-                      Gestió de coeficients
-                    </button>
-                    <button
-                      z-button
-                      zType="outline"
-                      type="button"
-                      (click)="settingsView('board')"
-                      i18n
-                    >
-                      Càrrecs de junta
-                    </button>
-                    <button
-                      z-button
-                      zType="outline"
-                      type="button"
-                      (click)="settingsView('coefficient-policy')"
-                      i18n
-                    >
-                      Model de coeficients
-                    </button>
-                  }
-                </z-card-footer>
-              </z-card>
+            @defer (on immediate) {
+              <app-community-settings
+                [community]="selectedCommunity()"
+                [view]="communityMode()"
+                (viewChange)="settingsView($event)"
+                (saved)="communitySaved($event)"
+                (refreshRequested)="restore()"
+              />
+            } @placeholder {
+              <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
             }
           }
           @case ('users') {
@@ -450,7 +362,11 @@
             }
           }
           @case ('invitations') {
-            <app-invitations [signedIn]="true" (accepted)="restore()" />
+            @defer (on immediate) {
+              <app-invitations [signedIn]="true" (accepted)="restore()" />
+            } @placeholder {
+              <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+            }
           }
         }
       </main>
@@ -551,7 +467,11 @@
             </p></z-card-footer
           >
         </z-card>
-        <app-invitations />
+        @defer (when !busy()) {
+          <app-invitations />
+        } @placeholder {
+          <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+        }
       </div>
     </section>
   </main>

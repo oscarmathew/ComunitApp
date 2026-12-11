@@ -1,18 +1,18 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 
-export const fieldSetVariants = cva(
+export const fieldSetVariants = /* @__PURE__ */ cva(
   'flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3',
 );
 
-export const fieldLegendVariants = cva(
+export const fieldLegendVariants = /* @__PURE__ */ cva(
   'mb-1.5 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base',
 );
 
-export const fieldGroupVariants = cva(
+export const fieldGroupVariants = /* @__PURE__ */ cva(
   'group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4',
 );
 
-export const fieldVariants = cva('group/field flex w-full gap-2 data-[invalid=true]:text-destructive', {
+export const fieldVariants = /* @__PURE__ */ cva('group/field flex w-full gap-2 data-[invalid=true]:text-destructive', {
   variants: {
     zOrientation: {
       vertical: 'flex-col *:w-full [&>.sr-only]:w-auto',
@@ -27,9 +27,9 @@ export const fieldVariants = cva('group/field flex w-full gap-2 data-[invalid=tr
   },
 });
 
-export const fieldContentVariants = cva('group/field-content flex flex-1 flex-col gap-0.5 leading-snug');
+export const fieldContentVariants = /* @__PURE__ */ cva('group/field-content flex flex-1 flex-col gap-0.5 leading-snug');
 
-export const fieldLabelVariants = cva([
+export const fieldLabelVariants = /* @__PURE__ */ cva([
   'group/field-label peer/field-label flex w-fit gap-2 text-sm/snug font-medium',
   'group-data-[disabled=true]/field:opacity-50',
   'has-data-checked:border-primary/30 has-data-checked:bg-primary/5',
@@ -38,11 +38,11 @@ export const fieldLabelVariants = cva([
   'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
 ]);
 
-export const fieldTitleVariants = cva(
+export const fieldTitleVariants = /* @__PURE__ */ cva(
   'flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50',
 );
 
-export const fieldDescriptionVariants = cva([
+export const fieldDescriptionVariants = /* @__PURE__ */ cva([
   'text-start text-sm/normal font-normal text-muted-foreground',
   'group-has-data-horizontal/field:text-balance',
   '[[data-variant=legend]+&]:-mt-1.5',
@@ -50,11 +50,11 @@ export const fieldDescriptionVariants = cva([
   '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary',
 ]);
 
-export const fieldSeparatorVariants = cva(
+export const fieldSeparatorVariants = /* @__PURE__ */ cva(
   'relative -my-2 flex h-5 items-center text-sm group-data-[variant=outline]/field-group:-mb-2',
 );
 
-export const fieldErrorVariants = cva('text-sm font-normal text-destructive');
+export const fieldErrorVariants = /* @__PURE__ */ cva('text-sm font-normal text-destructive');
 
 export type ZardFieldOrientationVariants = NonNullable<VariantProps<typeof fieldVariants>['zOrientation']>;
 export type ZardFieldLegendVariants = 'legend' | 'label';

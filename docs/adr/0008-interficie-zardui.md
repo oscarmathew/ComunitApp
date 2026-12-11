@@ -94,3 +94,17 @@ es mostra amb el permís local existent, fora del catàleg global i de la
 mateixa pantalla de configuració. No concedeix permisos nous.
 La capçalera i el disparador d'opcions es conserven durant les recàrregues;
 la regió de taula exposa aria-busy sense perdre el menú i el focus.
+
+
+## Càrrega inicial i límits dels mòduls
+
+El shell conserva identitat, selecció de comunitat i navegació. Les pantalles de
+configuració es componen dins de CommunitySettings i es carreguen de manera
+diferida, igual que l'editor de comunitat i les invitacions. La restauració de
+sessió acaba abans de decidir si cal mostrar la invitació anònima.
+Els inputs, outputs, permisos i rutes mantenen el contracte existent.
+
+La mida es comprova sobre el build de producció i el seu graf d'imports estàtics,
+i les peticions del navegador confirmen la càrrega quan s'obre cada vista.
+Les adaptacions de compilació del codi oficial es documenten a ZARDUI.md;
+no es substitueixen components ni s'augmenta el pressupost per ocultar avisos.

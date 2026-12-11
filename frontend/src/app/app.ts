@@ -1,13 +1,10 @@
+import { CommunitySettings } from './community-settings';
 import { CommunityUsers } from './community-users';
 /// <reference types="@angular/localize" />
-import { CoefficientReview } from './coefficient-review';
 import { GlobalCommunities } from './global-communities';
 import { ExpenseWorkspace } from './expense-workspace';
-import { CommunityBoard } from './community-board';
-import { CoefficientPolicy } from './coefficient-policy';
 import { People } from './people';
 import { Properties } from './properties';
-import { CommunityForm } from './community-form';
 import { Invitations } from './invitations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionService, CommunitySummary } from './session.service';
@@ -50,13 +47,10 @@ import { AppNavigation, Section } from './app-navigation';
     NgIcon,
     ...UI_IMPORTS,
     Invitations,
+    CommunitySettings,
     CommunityUsers,
-    CommunityForm,
     Properties,
     People,
-    CoefficientPolicy,
-    CommunityBoard,
-    CoefficientReview,
     ExpenseWorkspace,
     GlobalCommunities,
   ],
