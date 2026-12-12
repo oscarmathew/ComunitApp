@@ -22,7 +22,11 @@ public sealed record DuesPreview(DateOnly DueDate, string? ReserveRate, AccountD
 public sealed class DuesPreviewService(ICurrentAccount account, BudgetService budgets, AllocationRuleService allocation,
     IBankAccountRepository accounts, TimeProvider clock) : BaseLogic(account)
 {
-    public async Task<Outcome<DuesPreview>> PreviewAsync(Guid community, DuesPreviewInput input, CancellationToken ct)
+    public Task<Outcome<DuesPreview>> PreviewAsync(Guid community, DuesPreviewInput input, CancellationToken ct) =>
+        PreviewAsync(community, input, [], ct);
+
+    internal async Task<Outcome<DuesPreview>> PreviewAsync(Guid community, DuesPreviewInput input,
+        IReadOnlyList<DuePeriodAmounts> consolidated, CancellationToken ct)
     {
         if (CurrentUserId is not Guid actor) return Outcome<DuesPreview>.Fail(Failure.Unauthorized);
         var result = await budgets.ReadAsync(community, input.BudgetStart, input.BudgetVersion, ct);
@@ -76,11 +80,11 @@ public sealed class DuesPreviewService(ICurrentAccount account, BudgetService bu
             foreach (var item in preview.Excluded) excluded[item.PropertyId] = item;
         }
 
-        var month = Enumerable.Range(0, 12).Last(index => entry.Start.AddMonths(index) <= input.DueDate);
+        var month = MonthlyDues.Period(entry.Start, input.DueDate);
         var rate = entry.ReserveRate is null ? 0 : decimal.Parse(entry.ReserveRate, CultureInfo.InvariantCulture);
         var ordered = balances.Values.OrderBy(row => row.PropertyName, StringComparer.Ordinal).ThenBy(row => row.PropertyId).ToList();
         IReadOnlyList<DueShare> rows;
-        try { rows = MonthlyDues.Calculate(entry.Start, month, ordered, rate); }
+        try { rows = MonthlyDues.Calculate(entry.Start, month, ordered, rate, consolidated, MonthlyDues.Period(entry.Start, effective)); }
         catch (DomainRuleException error) { return Outcome<DuesPreview>.Invalid("budget", error.Message); }
         var totals = new DueShare(Guid.Empty, "", rows.Sum(row => row.Ordinary), rows.Sum(row => row.Reserve));
         return Outcome<DuesPreview>.Success(new(input.DueDate, entry.ReserveRate, collection, reserve, Amounts(totals),
@@ -88,7 +92,7 @@ public sealed class DuesPreviewService(ICurrentAccount account, BudgetService bu
             excluded.Values.OrderBy(row => row.PropertyName, StringComparer.Ordinal).ThenBy(row => row.PropertyId).ToList()));
     }
 
-    private static DueAmounts Amounts(DueShare row) =>
+    internal static DueAmounts Amounts(DueShare row) =>
         new(EuroMoney.Text(row.Ordinary), EuroMoney.Text(row.Reserve), EuroMoney.Text(row.Total),
             row.ReservePercent.ToString("0.00", CultureInfo.InvariantCulture));
 }

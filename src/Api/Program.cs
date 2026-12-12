@@ -61,6 +61,7 @@ builder.Services.AddScoped<ComunitApp.Application.Allocation.AllocationRuleServi
 builder.Services.AddScoped<ComunitApp.Application.Budgets.BudgetService>();
 builder.Services.AddScoped<ComunitApp.Application.Dues.DuesPreviewService>();
 builder.Services.AddScoped<ComunitApp.Application.Dues.DuesSettingsService>();
+builder.Services.AddScoped<ComunitApp.Application.Dues.MonthlyDuesService>();
 builder.Services.AddScoped<ComunitApp.Application.Assessments.AssessmentPreviewService>();
 builder.Services.AddScoped<ComunitApp.Application.Assessments.AssessmentAgreementService>();
 builder.Services.AddScoped<ComunitApp.Application.Assessments.ReceiptService>();

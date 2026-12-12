@@ -3,6 +3,9 @@
   @if (message()) {
     <z-alert zRole="alert" zType="destructive" [zDescription]="message()" />
   }
+  @if (status()) {
+    <p role="status" class="text-sm">{{ status() }}</p>
+  }
   @if (loading()) {
     <p role="status" i18n>Carregant pressupostos, comptes i regles…</p>
   } @else if (!entries().length) {
@@ -134,7 +137,35 @@
       </z-card-content>
     </z-card>
   }
-  @if (result(); as preview) {
+  @if (months().length) {
+    <z-field>
+      <label z-field-label for="due-month-history" i18n>Venciments consolidats</label>
+      <select
+        z-native-select
+        id="due-month-history"
+        [disabled]="busy()"
+        [value]="detail()?.entry?.id ?? ''"
+        (change)="openMonth($any($event.target).value)"
+      >
+        <option value="" i18n>Tria un venciment</option>
+        @for (month of months(); track month.id) {
+          <option [value]="month.id">
+            {{ month.dueDate | civilDate }} · v{{ month.budgetVersion }}
+          </option>
+        }
+      </select>
+    </z-field>
+  }
+  @if (review(); as pending) {
+    <app-due-month
+      [review]="pending"
+      [busy]="busy()"
+      (confirm)="confirmMonth($event)"
+      (close)="review.set(null)"
+    />
+  } @else if (detail(); as selectedMonth) {
+    <app-due-month [detail]="selectedMonth" (close)="detail.set(null)" />
+  } @else if (result(); as preview) {
     <z-card>
       <z-card-header>
         <h3 class="font-semibold" i18n>
@@ -149,10 +180,31 @@
             %)
           </p>
         }
-        @if (matchesSaved()) {
+        @if (recordedMonth(); as recorded) {
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy()"
+            (click)="openMonth(recorded.id)"
+            i18n
+          >
+            Mostra el venciment consolidat
+          </button>
+        } @else if (matchesSaved()) {
           <p role="status" class="text-sm text-muted-foreground" i18n>
             Comptes i regles desats per a aquesta versió del pressupost.
           </p>
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy()"
+            (click)="reviewMonth()"
+            i18n
+          >
+            Revisa els pagadors
+          </button>
         } @else {
           <p class="text-sm text-muted-foreground" i18n>
             Desa els comptes i les regles per als pròxims mesos d’aquesta versió del pressupost. No

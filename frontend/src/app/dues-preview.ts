@@ -7,6 +7,15 @@ import { UI_IMPORTS } from './shared/ui-imports';
 import { PageWindow } from './shared/table-view';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
+import {
+  Amounts,
+  DueMonth,
+  DueMonthDetails,
+  DueMonthEntry,
+  DueMonthReview,
+  DuePayerChoice,
+  PropertyDue,
+} from './due-month';
 
 interface BudgetEntry {
   start: string;
@@ -39,25 +48,19 @@ interface SimulationInput extends Omit<Settings, 'revision'> {
   budgetVersion: number;
   dueDate: string;
 }
-interface Amounts {
-  ordinary: string;
-  reserve: string;
-  total: string;
-  reservePercent: string;
-}
 interface Preview {
   dueDate: string;
   reserveRate: string | null;
   collectionAccount: NamedOption;
   reserveAccount: NamedOption | null;
   totals: Amounts;
-  properties: { propertyId: string; propertyName: string; amounts: Amounts }[];
+  properties: PropertyDue[];
   excluded: { propertyId: string; propertyName: string }[];
 }
 
 @Component({
   selector: 'app-dues-preview',
-  imports: [ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, CivilDatePipe, DueMonth, ...UI_IMPORTS],
   templateUrl: './dues-preview.html',
 })
 export class DuesPreview implements OnInit {
@@ -72,6 +75,10 @@ export class DuesPreview implements OnInit {
   protected readonly result = signal<Preview | null>(null);
   protected readonly settings = signal<Settings | null>(null);
   protected readonly simulated = signal<SimulationInput | null>(null);
+  protected readonly months = signal<DueMonthEntry[]>([]);
+  protected readonly review = signal<DueMonthReview | null>(null);
+  protected readonly detail = signal<DueMonthDetails | null>(null);
+  protected readonly status = signal('');
   protected readonly loading = signal(true);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
@@ -93,6 +100,8 @@ export class DuesPreview implements OnInit {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.result.set(null);
       this.simulated.set(null);
+      this.review.set(null);
+      this.status.set('');
       this.message.set('');
     });
   }
@@ -117,15 +126,17 @@ export class DuesPreview implements OnInit {
     this.loading.set(true);
     this.message.set('');
     try {
-      const [entries, accounts, rules] = await Promise.all([
+      const [entries, accounts, rules, months] = await Promise.all([
         this.session.get<BudgetEntry[]>(this.base + '/budgets'),
         this.options<NamedOption>('bank-accounts'),
         this.options<RuleOption>('allocation-rules'),
+        this.session.get<DueMonthEntry[]>(this.base + '/dues/months'),
       ]);
       if (this.destroy.destroyed) return;
       this.entries.set(entries.filter((entry) => entry.approved));
       this.accounts.set(accounts);
       this.rules.set(rules);
+      this.months.set(months);
     } catch {
       this.message.set($localize`No s’han pogut carregar les dades de quotes.`);
     } finally {
@@ -193,6 +204,7 @@ export class DuesPreview implements OnInit {
   }
 
   protected chooseRule(categoryId: string, ruleId: string) {
+    this.review.set(null);
     this.choices.update((rows) => ({ ...rows, [categoryId]: ruleId }));
     this.result.set(null);
     this.simulated.set(null);
@@ -216,6 +228,8 @@ export class DuesPreview implements OnInit {
       return;
     }
     this.busy.set(true);
+    this.review.set(null);
+    this.detail.set(null);
     this.result.set(null);
     this.simulated.set(null);
     this.message.set('');
@@ -279,6 +293,92 @@ export class DuesPreview implements OnInit {
       this.message.set(
         apiErrorMessage(error, $localize`No s’ha pogut desar la configuració de quotes.`),
       );
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected recordedMonth() {
+    const input = this.simulated();
+    return (
+      input && this.months().find((row) => row.dueDate.slice(0, 7) === input.dueDate.slice(0, 7))
+    );
+  }
+
+  protected async reviewMonth() {
+    const input = this.simulated();
+    if (this.busy() || !this.matchesSaved() || !input) return;
+    const { budgetStart, budgetVersion, dueDate } = input;
+    this.busy.set(true);
+    this.message.set('');
+    this.status.set('');
+    try {
+      const review = await this.session.post<DueMonthReview>(this.base + '/dues/months/review', {
+        budgetStart,
+        budgetVersion,
+        dueDate,
+      });
+      if (!this.destroy.destroyed) {
+        this.detail.set(null);
+        this.review.set(review);
+      }
+    } catch (error) {
+      this.message.set(apiErrorMessage(error, $localize`No s’ha pogut preparar la consolidació.`));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async confirmMonth(payers: DuePayerChoice[]) {
+    const input = this.simulated();
+    const review = this.review();
+    if (this.busy() || !input || !review) return;
+    const { budgetStart, budgetVersion, dueDate } = input;
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      const id = await this.session.post<string>(this.base + '/dues/months', {
+        month: { budgetStart, budgetVersion, dueDate },
+        reviewToken: review.reviewToken,
+        payers,
+      });
+      if (this.destroy.destroyed) return;
+      this.review.set(null);
+      this.result.set(null);
+      this.simulated.set(null);
+      this.status.set($localize`Quotes del mes consolidades.`);
+      const detail = await this.session.get<DueMonthDetails>(this.base + '/dues/months/' + id);
+      if (!this.destroy.destroyed) {
+        this.detail.set(detail);
+        this.months.update((rows) =>
+          [detail.entry, ...rows.filter((row) => row.id !== id)].sort((a, b) =>
+            b.dueDate.localeCompare(a.dueDate),
+          ),
+        );
+      }
+    } catch (error) {
+      const fallback = this.review()
+        ? $localize`No s’han pogut consolidar les quotes.`
+        : $localize`No s’ha pogut carregar el detall. Recarrega la pàgina per consultar-lo.`;
+      this.message.set(apiErrorMessage(error, fallback));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected async openMonth(id: string) {
+    if (this.busy()) return;
+    this.detail.set(null);
+    this.review.set(null);
+    if (!id) return;
+    this.busy.set(true);
+    this.message.set('');
+    this.status.set('');
+    try {
+      const detail = await this.session.get<DueMonthDetails>(this.base + '/dues/months/' + id);
+      if (!this.destroy.destroyed) this.detail.set(detail);
+    } catch {
+      this.message.set($localize`No s’ha pogut carregar el venciment consolidat.`);
     } finally {
       this.busy.set(false);
     }

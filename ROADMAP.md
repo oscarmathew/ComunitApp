@@ -694,3 +694,7 @@ Economia → Quotes permet previsualitzar un venciment de l’exercici aprovat a
 ## Quotes ordinàries · configuració per versió del pressupost
 
 Economia → Quotes permet desar els comptes i les regles després de simular i recuperar-los en seleccionar el mateix pressupost aprovat. Cada venciment requereix una data i un càlcul nous. Historial de configuració al servidor amb control de concurrència. Pendents la consolidació d’obligacions, el tractament dels imports ja consolidats en revisions, els rebuts ordinaris, mandats i remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
+
+## Quotes ordinàries · consolidació mensual
+
+Economia → Quotes permet revisar els pagadors, confirmar una única consolidació mensual per comunitat i consultar-ne el detall. La revisió del pressupost preserva allò consolidat i reparteix el saldo pendent per finca. Les situacions amb excés consolidat requereixen una rectificació. Pendents les rectificacions des de la interfície, l’emissió de rebuts ordinaris, els mandats i les remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)

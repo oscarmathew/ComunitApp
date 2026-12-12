@@ -11,6 +11,8 @@ public sealed record ReceiptRow(Guid Id, string Reference, DateOnly DueDate, str
 public interface IReceiptRepository
 {
     Task<Outcome<ReceiptRow>> IssueInstallmentAsync(Guid community, Guid property, Guid agreement, int number, Guid ownershipId, Guid actor, CancellationToken ct);
+    Task<Dictionary<Guid, List<OwnershipPeriod>>> OptionsForPropertiesAsync(Guid community,
+        IReadOnlyList<Guid> properties, Guid actor, DateOnly due, CancellationToken ct);
     Task<List<OwnershipPeriod>?> OptionsAsync(Guid community, Guid property, Guid actor, DateOnly due, CancellationToken ct);
     Task<List<ReceiptRow>?> ListAsync(Guid community, Guid property, Guid actor, CancellationToken ct);
     Task<Outcome<ReceiptRow>> RecordAsync(Guid community, Guid property, Guid actor, Guid? receipt, ReceiptInput input, CancellationToken ct);
