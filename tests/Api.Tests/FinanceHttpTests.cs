@@ -58,14 +58,26 @@ public sealed class FinanceHttpTests
         Assert.Equal(2, profile.GetProperty("mapping").GetProperty("amountColumn").GetInt32());
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/bank-accounts/{account}/statement-profiles/{profileInput.requestId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(client, root + $"/bank-accounts/{Guid.NewGuid()}/statement-profiles", profileInput)).StatusCode);
-        async Task<JsonElement> Upload() { using var content = new MultipartFormDataContent(); content.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("Date;Concept;Amount\n08/12/2026;Aigua;-12,30\n")), "file", "fictional.csv"); content.Add(new StringContent("EUR"), "currency"); content.Add(new StringContent("true"), "currencyConfirmed"); content.Add(new StringContent("{\"delimiter\":\";\",\"dateFormat\":\"dd/MM/yyyy\",\"decimalSeparator\":\",\",\"dateColumn\":0,\"descriptionColumn\":1,\"amountColumn\":2}"), "mapping"); using var request = new HttpRequestMessage(HttpMethod.Post, root + $"/bank-accounts/{account}/statements") { Content = content }; await Csrf(client, request); var response = await client.SendAsync(request); response.EnsureSuccessStatusCode(); return await response.Content.ReadFromJsonAsync<JsonElement>(); }
+        async Task<JsonElement> Upload() { using var content = new MultipartFormDataContent(); content.Add(new ByteArrayContent(Encoding.UTF8.GetBytes("Date;Concept;Amount\n08/12/2026;Aigua;-12,30\n09/12/2026;Transfer;12,30\n09/12/2026;Transfer;12,30\n")), "file", "fictional.csv"); content.Add(new StringContent("EUR"), "currency"); content.Add(new StringContent("true"), "currencyConfirmed"); content.Add(new StringContent("{\"delimiter\":\";\",\"dateFormat\":\"dd/MM/yyyy\",\"decimalSeparator\":\",\",\"dateColumn\":0,\"descriptionColumn\":1,\"amountColumn\":2}"), "mapping"); using var request = new HttpRequestMessage(HttpMethod.Post, root + $"/bank-accounts/{account}/statements") { Content = content }; await Csrf(client, request); var response = await client.SendAsync(request); response.EnsureSuccessStatusCode(); return await response.Content.ReadFromJsonAsync<JsonElement>(); }
         var upload = await Upload(); var batch = upload.GetProperty("batchId").GetGuid(); var again = await Upload(); Assert.True(again.GetProperty("existing").GetBoolean()); Assert.Equal(batch, again.GetProperty("batchId").GetGuid());
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         var rows = await client.GetFromJsonAsync<JsonElement>(root + $"/statements/{batch}/rows"); var row = rows.GetProperty("items")[0]; Assert.True(row.GetProperty("possibleMatch").GetBoolean()); var rowId = row.GetProperty("id").GetGuid();
+        var income = rows.GetProperty("items")[1];
+        Assert.True(income.GetProperty("canMatchReceipts").GetBoolean());
+        Assert.False(row.GetProperty("canMatchReceipts").GetBoolean());
+        var creditPath = root + $"/statements/{batch}/rows/{income.GetProperty("id").GetGuid()}";
+        var detail = await client.GetFromJsonAsync<JsonElement>(creditPath);
+        Assert.True(detail.GetProperty("possibleMatch").GetBoolean());
+        Assert.Equal(1, detail.GetProperty("similarRows").GetArrayLength());
+        var matches = creditPath + "/collections/candidates";
+        Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>(matches)).GetProperty("items").GetArrayLength());
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(matches + "?page=0")).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.GetAsync(root + $"/statements/{batch}/rows/{rowId}/collections/candidates")).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Create", categoryId = category, acknowledgePossibleDuplicate = false })).StatusCode);
         var linked = await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Link", expenseId = expense }); linked.EnsureSuccessStatusCode(); Assert.Equal("Linked", (await linked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(reportPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(matches)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/expense-report/export")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/expense-report")).StatusCode);
  Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(profilesRoot)).StatusCode);

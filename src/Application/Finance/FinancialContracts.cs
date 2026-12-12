@@ -14,7 +14,7 @@ public sealed record SimilarStatement(Guid BatchId, Guid RowId, string Status, G
 public sealed record StatementCategorySuggestion(Guid Id, string Name, string Source);
 public sealed record RowReview(Guid Id, int RowNumber, DateOnly? Date, DateOnly? ValueDate, string Description, string? Amount, string? Reference,
     string[] Errors, string Status, Guid? ExpenseId, long Version, string? Note, IReadOnlyList<ExpenseDetails> Candidates,
-    IReadOnlyList<SimilarStatement> SimilarRows, bool MoreCandidates, bool PossibleMatch, StatementCategorySuggestion? CategorySuggestion = null, string? Emitter = null);
+    IReadOnlyList<SimilarStatement> SimilarRows, bool MoreCandidates, bool PossibleMatch, StatementCategorySuggestion? CategorySuggestion = null, string? Emitter = null, bool CanMatchReceipts = false);
 public sealed record ReviewInput(long Version, string Action, Guid? CategoryId, Guid? ExpenseId, bool AcknowledgePossibleDuplicate, string? Note, bool RememberCategory = false);
 public enum FinancialWriteStatus { Written, Existing, NotFound, Conflict, DuplicateName }
 public sealed record FinancialWrite<T>(FinancialWriteStatus Status, T? Value = default);

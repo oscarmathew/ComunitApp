@@ -1,3 +1,4 @@
+using ComunitApp.Application.Finance;
 using ComunitApp.Application.Allocation;
 using ComunitApp.Application.Budgets;
 using ComunitApp.Application.Common;
@@ -159,6 +160,18 @@ public sealed class MonthlyDuesTests
         Assert.All(issues, outcome => Assert.True(outcome.Error == Failure.Conflict || Assert.Single(outcome.Value!.Properties).Receipt == receipt));
         Assert.Equal(receipt, Assert.Single((await dues.IssueReceiptsAsync(community, saleMonth.Id, default)).Value!.Properties).Receipt);
         Assert.Equal(receipt, Assert.Single((await dues.ReadAsync(community, saleMonth.Id, default)).Value!.Properties).Receipt);
+        var collections = new CollectionRepository(db);
+        var credit = await CollectionFixtures.ImportAsync(db, bank, "110.00");
+        var wrongAmount = await CollectionFixtures.ImportAsync(db, bank, "109.99");
+        var wrongAccount = await CollectionFixtures.ImportAsync(db, reserve, "110.00");
+        var candidate = Assert.Single((await collections.CandidatesAsync(credit, admin, new(), default)).Value!.Items);
+        Assert.Equal(receipt.Id, candidate.Id);
+        Assert.Equal("Ordinary", candidate.Kind);
+        Assert.Empty((await collections.CandidatesAsync(wrongAmount, admin, new(), default)).Value!.Items);
+        Assert.Empty((await collections.CandidatesAsync(wrongAccount, admin, new(), default)).Value!.Items);
+        Assert.Equal(Failure.NotFound, (await collections.CandidatesAsync(credit, member, new(), default)).Error);
+        Assert.Equal(Failure.NotFound, (await collections.CandidatesAsync(credit with { Community = other }, admin, new(), default)).Error);
+        Assert.Equal(Failure.NotFound, (await collections.CandidatesAsync(credit with { Batch = wrongAmount.Batch }, admin, new(), default)).Error);
         var protectedReceipt = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM ordinary_receipts WHERE community={community} AND id={receipt.Id}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, protectedReceipt.SqlState);

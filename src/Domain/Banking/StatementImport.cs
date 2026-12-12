@@ -66,6 +66,8 @@ public sealed class StatementImportRow
     public Guid? ReviewedByUserId { get; private set; }
     public DateTimeOffset? ReviewedAt { get; private set; }
     public string? ReviewNote { get; private set; }
+    public decimal? PendingCredit() => Status == "Pending" && ErrorCodes.Length == 0 && Date.HasValue &&
+        EuroMoney.TryParse(SignedAmount, out var amount) ? amount : null;
     public bool CanIncorporateExpense => ErrorCodes.Length == 0 && Date.HasValue && EuroMoney.TryParse(SignedAmount, out var signed, true) && signed < 0;
     public bool CanCreateExpense(bool hasPossibleMatches, bool acknowledged) => CanIncorporateExpense && (!hasPossibleMatches || acknowledged);
     public Expense CreateExpense(Guid category, Guid actor, DateTimeOffset at)

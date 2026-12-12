@@ -716,3 +716,9 @@ L’historial unívoc ofereix una proposta que l’administrador pot aplicar. La
 confirmació i les comprovacions de duplicats continuen governant l’alta.
 El resum de despeses agrupa el període per categoria i es pot imprimir o
 desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/0030-categories-extracte-i-resum-assemblea.md)
+
+## Extractes · revisió d’ingressos
+
+- [x] Cercar rebuts de quota i derrama pel mateix import en revisar un ingrés
+  i avisar de possibles reimportacions ([ADR 0032](docs/adr/0032-coincidencies-ingressos.md)).
+- [ ] Confirmar la conciliació, consultar l’estat de cobrament i desfer un vincle amb traçabilitat.

@@ -44,8 +44,8 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var amounts=rows.Where(r=>r.Row.ErrorCodes.Length==0).Select(r=>EuroMoney.TryParse(r.Row.SignedAmount,out var value,true)&&value<0?-value:0).Where(v=>v>0).Distinct().ToArray();
         var found=await FinancialPersistence.Expenses(Context,community,user).Where(e=>amounts.Contains(e.Amount)).Select(e=>e.Amount).Distinct().ToListAsync(ct);
         return rows.Select(item=>{
-            var r=item.Row;var match=r.ErrorCodes.Length==0&&EuroMoney.TryParse(r.SignedAmount,out var signed,true)&&signed<0&&(found.Contains(-signed)||item.Similar);
-            return new RowReview(r.Id,r.RowNumber,r.Date,r.ValueDate,r.Description,r.SignedAmount,r.Reference,r.ErrorCodes.Length==0?[]:r.ErrorCodes.Split(';'),r.Status,r.ExpenseId,r.Version,r.ReviewNote,[],[],false,match,Emitter:r.Emitter);
+            var r=item.Row;var match=r.ErrorCodes.Length==0&&EuroMoney.TryParse(r.SignedAmount,out var signed,true)&&(item.Similar || (signed < 0 && found.Contains(-signed)));
+            return new RowReview(r.Id,r.RowNumber,r.Date,r.ValueDate,r.Description,r.SignedAmount,r.Reference,r.ErrorCodes.Length==0?[]:r.ErrorCodes.Split(';'),r.Status,r.ExpenseId,r.Version,r.ReviewNote,[],[],false,match,Emitter:r.Emitter, CanMatchReceipts:r.PendingCredit() is not null);
         }).ToArray();
     }
 
@@ -98,6 +98,9 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
             var expenses=FinancialPersistence.Expenses(Context,row.CommunityId,user).Where(e=>e.Amount == -amount)
                 .OrderByDescending(e=>e.Date==row.Date).ThenByDescending(e=>e.Date).ThenBy(e=>e.Id).Take(11);
             var found=await FinancialPersistence.DetailsAsync(Context,expenses,ct);candidates=found.Take(10).ToArray();more=found.Count>10;
+        }
+        if (row.CanIncorporateExpense || row.PendingCredit() is not null)
+        {
             var account=await Authorized(row.CommunityId,user).Where(b=>b.Id==row.BatchId).Select(b=>b.AccountId).SingleOrDefaultAsync(ct);
             similar=await (from other in Context.StatementRows.AsNoTracking()
                 join b in Authorized(row.CommunityId,user) on new{other.CommunityId,Id=other.BatchId} equals new{b.CommunityId,b.Id}
@@ -108,7 +111,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var suggestion = row.Status == "Pending" && row.CanIncorporateExpense
             ? await SuggestCategoryAsync(row, user, ct) : null;
         return new(row.Id,row.RowNumber,row.Date,row.ValueDate,row.Description,row.SignedAmount,row.Reference,
-            row.ErrorCodes.Length==0?[]:row.ErrorCodes.Split(';'),row.Status,row.ExpenseId,row.Version,row.ReviewNote,candidates,similar.Take(10).ToArray(),more||similar.Length>10,candidates.Length>0||similar.Length>0,suggestion,row.Emitter);
+            row.ErrorCodes.Length==0?[]:row.ErrorCodes.Split(';'),row.Status,row.ExpenseId,row.Version,row.ReviewNote,candidates,similar.Take(10).ToArray(),more||similar.Length>10,candidates.Length>0||similar.Length>0,suggestion,row.Emitter,row.PendingCredit() is not null);
     }
     public async Task<FinancialWrite<RowReview>> ReviewAsync(Guid community,Guid batch,Guid rowId,Guid user,ReviewInput input,DateTimeOffset at,CancellationToken ct)
     {

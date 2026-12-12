@@ -1,3 +1,4 @@
+import { ReceiptMatches } from './receipt-matches';
 import { ExpenseReport } from './expense-report';
 import { StatementImportProfiles } from './statement-import-profiles';
 import { StatementMapping } from './statement-mapping';
@@ -76,6 +77,7 @@ interface Review {
   similarRows: { batchId: string; rowId: string; status: string; expenseId: string | null }[];
   moreCandidates: boolean;
   possibleMatch: boolean;
+  canMatchReceipts?: boolean;
   categorySuggestion?: { id: string; name: string; source: 'Rule' | 'History' } | null;
 }
 interface Choice {
@@ -87,6 +89,7 @@ interface Choice {
   imports: [
     NgTemplateOutlet,
     ExpenseReport,
+    ReceiptMatches,
     StatementImportProfiles,
     ZardCheckboxComponent,
     ReactiveFormsModule,
@@ -324,7 +327,7 @@ export class ExpenseWorkspace {
   private key() {
     return `${this.context}|${this.view()}|${this.record()}|${this.panel()}`;
   }
-  private base() {
+  protected base() {
     return '/api/communities/' + this.communityId();
   }
   protected go(view: string, record = '', replace = false) {

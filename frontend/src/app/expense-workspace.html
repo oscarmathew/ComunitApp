@@ -524,6 +524,14 @@
               }
             </ul>
           }
+          @if (item.canMatchReceipts) {
+            @if (item.similarRows.length) {
+              <z-alert zDescription="Possible ingrés duplicat. Hi ha un altre moviment al mateix compte amb data, import, concepte i referència iguals." i18n-zDescription />
+            }
+            @defer (on immediate) {
+              <app-receipt-matches [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/collections'" />
+            }
+          }
           @if (item.status !== 'Pending') {
             @if (item.expenseId) {
               <p class="text-sm" i18n>
@@ -544,7 +552,7 @@
               <p class="break-words text-sm">{{ item.note }}</p>
             }
           } @else {
-            @if (item.possibleMatch) {
+            @if (!item.canMatchReceipts && item.possibleMatch) {
               <z-alert
                 zDescription="Hi ha possibles coincidències. Compara import, data i concepte abans de crear una despesa nova."
                 i18n-zDescription
@@ -581,13 +589,13 @@
                 </ul>
               </section>
             }
-            @if (item.similarRows.length) {
+            @if (!item.canMatchReceipts && item.similarRows.length) {
               <p class="text-sm text-muted-foreground" i18n>
                 Hi ha files del mateix compte amb data, import, concepte i referència iguals. Poden
                 ser reimportacions o càrrecs legítims repetits.
               </p>
             }
-            @if (item.moreCandidates) {
+            @if (!item.canMatchReceipts && item.moreCandidates) {
               <p class="text-sm text-muted-foreground" i18n>
                 Hi ha més coincidències. Utilitza la cerca per trobar la despesa correcta.
               </p>

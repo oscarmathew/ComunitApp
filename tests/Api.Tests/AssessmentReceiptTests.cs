@@ -1,3 +1,5 @@
+using ComunitApp.Domain.Banking;
+using ComunitApp.Infrastructure.Finance;
 using ComunitApp.Application.Assessments;
 using ComunitApp.Application.Common;
 using ComunitApp.Domain.Communities;
@@ -56,6 +58,16 @@ public sealed class AssessmentReceiptTests
         Assert.All(history!,r=>Assert.Equal("100.00",r.Amount));
         Assert.Equal(Failure.Conflict,(await repository.RecordAsync(community,property,admin,null,input with {DueDate=new(2028,4,1),OwnershipId=old.Id},default)).Error);
         Assert.Equal(Failure.NotFound,(await repository.RecordAsync(community,property,member,null,input,default)).Error);
+        var bank = new BankAccount(community, Guid.NewGuid(), "Compte", admin, now);
+        db.BankAccounts.Add(bank);
+        await db.SaveChangesAsync();
+        var credit = await CollectionFixtures.ImportAsync(db, bank, "100.00");
+        var collections = new CollectionRepository(db);
+        var candidate = Assert.Single((await collections.CandidatesAsync(credit, admin, new(Search: "SORTINT"), default)).Value!.Items);
+        Assert.Equal("Assessment", candidate.Kind);
+        Assert.Equal(2, candidate.Version);
+        Assert.Equal(issued.Id, candidate.Id);
+        Assert.Empty((await collections.CandidatesAsync(credit, admin, new(Search: "Entrant"), default)).Value!.Items);
         var immutable = await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM assessment_receipts WHERE id={issued.Id}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation,immutable.SqlState);
     }

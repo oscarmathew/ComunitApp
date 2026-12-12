@@ -1,0 +1,56 @@
+<section class="space-y-3 border-t pt-4" aria-labelledby="matches-heading">
+  <h4 id="matches-heading" class="font-semibold" i18n>Rebuts del mateix import</h4>
+  <form class="flex items-end gap-2" (submit)="$event.preventDefault(); filter()">
+    <z-field class="min-w-0 flex-1">
+      <label z-field-label for="receipt-search" i18n>Finca, pagador o referència</label>
+      <input z-input type="search" id="receipt-search" maxlength="100" [formControl]="search" />
+    </z-field>
+    <button z-button zType="outline" type="submit" i18n>Cerca</button>
+  </form>
+  @if (failed()) {
+    <p role="alert" i18n>No s’han pogut consultar els rebuts. Torna a carregar la fila.</p>
+  } @else if (results(); as data) {
+    @for (item of data.items; track item.kind + item.propertyId + item.id) {
+      <div class="space-y-1 break-words rounded-lg border p-3 text-sm">
+        <p class="font-medium">{{ item.propertyName }} · {{ item.payerName }}</p>
+        <p class="text-muted-foreground">
+          @if (item.kind === 'Ordinary') {
+            <span i18n>Quota ordinària</span>
+          } @else {
+            <span i18n>Derrama</span> · {{ item.reference }}
+          }
+          · {{ item.dueDate | civilDate }} · {{ item.amount.replace('.', ',') }} €
+        </p>
+      </div>
+    } @empty {
+      <p role="status" class="text-sm text-muted-foreground" i18n>
+        Cap rebut coincideix amb la cerca.
+      </p>
+    }
+    @if (data.page > 1 || data.hasNext) {
+      <div class="flex items-center justify-between">
+        <button
+          z-button
+          zType="outline"
+          [zDisabled]="data.page === 1"
+          (click)="load(data.page - 1)"
+          i18n
+        >
+          Anterior
+        </button>
+        <span i18n>Pàgina {{ data.page }}</span>
+        <button
+          z-button
+          zType="outline"
+          [zDisabled]="!data.hasNext"
+          (click)="load(data.page + 1)"
+          i18n
+        >
+          Següent
+        </button>
+      </div>
+    }
+  } @else {
+    <p role="status" i18n>Cercant rebuts…</p>
+  }
+</section>
