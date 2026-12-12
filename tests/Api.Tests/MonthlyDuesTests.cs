@@ -1,0 +1,149 @@
+using ComunitApp.Application.Allocation;
+using ComunitApp.Application.Budgets;
+using ComunitApp.Application.Common;
+using ComunitApp.Application.Communities;
+using ComunitApp.Application.Dues;
+using ComunitApp.Application.Identity;
+using ComunitApp.Domain.Allocation;
+using ComunitApp.Domain.Banking;
+using ComunitApp.Domain.Communities;
+using ComunitApp.Domain.Expenses;
+using ComunitApp.Domain.Ownerships;
+using ComunitApp.Domain.People;
+using ComunitApp.Infrastructure;
+using ComunitApp.Infrastructure.Finance;
+using ComunitApp.Infrastructure.Identity;
+using ComunitApp.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Xunit;
+
+namespace ComunitApp.Api.Tests;
+
+public sealed class MonthlyDuesTests
+{
+    private sealed class SignedIn(Guid id) : ICurrentAccount
+    {
+        public Guid? UserId => id;
+        public bool IsAuthenticated => true;
+        public Task<Account?> GetAsync(CancellationToken ct) => Task.FromResult<Account?>(new(id, false));
+    }
+
+    [PostgresFact]
+    public async Task ConsolidationPreservesReviewedPayerAndReforecastsAfterApprovalWithoutDuplicatePeriods()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var community = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var admin = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        var home = new Property(community, Guid.NewGuid(), "1-1", PropertyKind.Residential);
+        var category = new ExpenseCategory(community, Guid.NewGuid(), "Aigua", null);
+        var bank = new BankAccount(community, Guid.NewGuid(), "Cobrament", admin, now);
+        var reserve = new BankAccount(community, Guid.NewGuid(), "Reserva", admin, now);
+        var seller = new Person(community, Guid.NewGuid(), "Sortint", null);
+        var buyer = new Person(community, Guid.NewGuid(), "Entrant", null);
+        var start = new DateOnly(2027, 1, 1);
+        var old = new Ownership(community, Guid.NewGuid(), home.Id, seller.Id, start, admin, now);
+        old.End(new(2027, 3, 14), admin, now);
+        var next = new Ownership(community, Guid.NewGuid(), home.Id, buyer.Id, new(2027, 3, 15), admin, now);
+
+        db.Users.AddRange(new ApplicationUser { Id = admin }, new ApplicationUser { Id = member });
+        db.Communities.AddRange(new Community(community, "A", "UTC"), new Community(other, "B", "UTC"));
+        db.CommunityMemberships.AddRange(MembershipFixtures.Create(db, community, admin, true),
+            MembershipFixtures.Create(db, community, member), MembershipFixtures.Create(db, other, admin, true));
+        db.Properties.Add(home);
+        db.ExpenseCategories.Add(category);
+        db.People.AddRange(seller, buyer);
+        db.Ownerships.AddRange(old, next);
+        db.BankAccounts.AddRange(bank, reserve);
+        await db.SaveChangesAsync();
+
+        MonthlyDuesService Service(CommunityDbContext context, Guid user)
+        {
+            var account = new SignedIn(user);
+            return new(account, new MonthlyDuesRepository(context), new DuesSettingsRepository(context),
+                Calculator(context, account), new ReceiptRepository(context), TimeProvider.System);
+        }
+
+        DuesPreviewService Calculator(CommunityDbContext context, ICurrentAccount account) =>
+            new(account, new BudgetService(account, new CommunityAccessPolicy(new CommunityRepository(context), account), new BudgetRepository(context)),
+                new AllocationRuleService(new AllocationRuleRepository(context), account, TimeProvider.System), new BankAccountRepository(context), TimeProvider.System);
+
+        var rule = Guid.NewGuid();
+        Assert.Equal(AllocationWriteStatus.Updated, await new AllocationRuleRepository(db).AppendAsAdministratorAsync(
+            new(community, rule, Guid.NewGuid(), 1, "Totes", AllocationMethod.Equal, null, [home.Id], "Acord", admin, now),
+            0, admin, default));
+        var budgets = new BudgetRepository(db);
+        var draft = new DraftBudget(new(2027, 12, 31), 0, "10.000000", [new(category.Id, "1200.00")]);
+        await budgets.SaveAsync(community, start, draft, admin, default);
+        await budgets.ApproveAsync(community, start, new(1, start, start, "Acta 1", null), admin, default);
+        var input = new DuesPreviewInput(start, 2, new(2027, 1, 5), bank.Id, reserve.Id, [new(category.Id, rule)]);
+
+        var dues = Service(db, admin);
+        var month = new DueMonthInput(start, 2, input.DueDate);
+        Assert.Equal(Failure.Invalid, (await dues.ReviewAsync(community, month, default)).Error);
+        Assert.Equal(Failure.NotFound, (await Service(db, member).ReviewAsync(community, month, default)).Error);
+
+        var adminAccount = new SignedIn(admin);
+        var settings = new DuesSettingsService(adminAccount,
+            new BudgetService(adminAccount, new CommunityAccessPolicy(new CommunityRepository(db), adminAccount), budgets),
+            Calculator(db, adminAccount), new DuesSettingsRepository(db));
+        Assert.Equal(1, (await settings.SaveAsync(community, new(0, input), default)).Value);
+
+        for (var index = 1; index <= 6; index++)
+        {
+            month = month with { DueDate = new(2027, index, 5) };
+            var review = Assert.IsType<DueMonthReview>((await dues.ReviewAsync(community, month, default)).Value);
+            Assert.Equal("110.00", review.Preview.Totals.Total);
+            var confirmation = new ConfirmDueMonth(month, review.ReviewToken, []);
+            if (index == 3)
+            {
+                Assert.Equal(new[] { old.Id, next.Id }, Assert.Single(review.Properties).Payers.Select(payer => payer.Id));
+                Assert.Equal(Failure.Invalid, (await dues.ConfirmAsync(community, confirmation, default)).Error);
+                Assert.Equal(Failure.Invalid, (await dues.ConfirmAsync(community,
+                    confirmation with { Payers = [new(home.Id, Guid.NewGuid())] }, default)).Error);
+                confirmation = confirmation with { Payers = [new(home.Id, next.Id)] };
+            }
+            Assert.Equal(Failure.Conflict, (await dues.ConfirmAsync(community,
+                confirmation with { ReviewToken = new string('A', 64) }, default)).Error);
+
+            async Task<Outcome<Guid>> Confirm()
+            {
+                await using var concurrent = fixture.Context();
+                return await Service(concurrent, admin).ConfirmAsync(community, confirmation, default);
+            }
+            var attempts = index == 3 ? await Task.WhenAll(Confirm(), Confirm()) : [await Confirm()];
+            var success = attempts.First(attempt => attempt.Error is null).Value;
+            Assert.All(attempts, attempt => Assert.True(attempt.Error == Failure.Conflict || attempt.Value == success));
+            Assert.Equal(success, (await dues.ConfirmAsync(community, confirmation, default)).Value);
+            Assert.Equal(Failure.Conflict, (await dues.ReviewAsync(community, month with { DueDate = month.DueDate.AddDays(1) }, default)).Error);
+            Assert.Equal(Failure.NotFound, (await Service(db, member).ReadAsync(community, success, default)).Error);
+            Assert.Equal(Failure.NotFound, (await dues.ReadAsync(other, success, default)).Error);
+            var detail = (await dues.ReadAsync(community, success, default)).Value!;
+            Assert.Equal(index < 3 ? seller.Name : buyer.Name, Assert.Single(detail.Properties).PayerName);
+        }
+
+        var effective = new DateOnly(2027, 7, 1);
+        await budgets.SaveAsync(community, start, draft with { ExpectedVersion = 2, Lines = [new(category.Id, "1320.00")] }, admin, default);
+        await budgets.ApproveAsync(community, start, new(3, effective, effective, "Acta 2", "Revisió"), admin, default);
+        var revised = input with { BudgetVersion = 4, DueDate = effective.AddDays(4) };
+        Assert.Equal(1, (await settings.SaveAsync(community, new(0, revised), default)).Value);
+
+        var july = new DueMonthInput(start, 4, revised.DueDate);
+        var adjusted = Assert.IsType<DueMonthReview>((await dues.ReviewAsync(community, july, default)).Value);
+        Assert.Equal(new DueAmounts("120.00", "12.00", "132.00", "9.09"), adjusted.Preview.Totals);
+        Assert.Null((await dues.ConfirmAsync(community, new(july, adjusted.ReviewToken, []), default)).Error);
+        var history = (await dues.ListAsync(community, default)).Value!;
+        Assert.Equal(7, history.Count);
+        Assert.Equal(4, history[0].BudgetVersion);
+        Assert.All(history.Skip(1), row => Assert.Equal(2, row.BudgetVersion));
+        Assert.Equal("110.00", Assert.Single((await dues.ReadAsync(community, history[^1].Id, default)).Value!.Properties).Due.Amounts.Total);
+
+        var immutable = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM monthly_dues_properties WHERE community={community}"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, immutable.SqlState);
+    }
+}

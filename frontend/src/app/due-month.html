@@ -1,0 +1,154 @@
+<z-card class="min-w-0 max-w-full">
+  <z-card-header>
+    @if (review(); as pending) {
+      <h3 class="font-semibold" i18n>
+        Revisa el venciment del {{ pending.preview.dueDate | civilDate }}
+      </h3>
+      <p>
+        {{ pending.preview.collectionAccount.name }} · {{ euros(pending.preview.totals.total) }}
+      </p>
+      @if (pending.preview.reserveAccount; as reserve) {
+        <p i18n>Reserva · {{ reserve.name }} · {{ euros(pending.preview.totals.reserve) }}</p>
+      }
+      <p class="text-sm text-muted-foreground" i18n>
+        La confirmació fixa el repartiment i els pagadors. L’emissió dels rebuts es farà en un pas
+        separat.
+      </p>
+    } @else if (detail(); as saved) {
+      <h3 class="font-semibold" i18n>
+        Venciment consolidat del {{ saved.entry.dueDate | civilDate }}
+      </h3>
+      <p>{{ saved.entry.collectionName }}</p>
+      @if (saved.entry.reserveName; as reserveName) {
+        <p i18n>Compte de reserva · {{ reserveName }}</p>
+      }
+      <p class="text-sm text-muted-foreground" i18n>
+        Exercici iniciat el {{ saved.entry.budgetStart | civilDate }} · pressupost v{{
+          saved.entry.budgetVersion
+        }}
+      </p>
+    }
+  </z-card-header>
+  <z-card-content class="min-w-0 space-y-4">
+    <div
+      class="w-full overflow-x-auto"
+      role="region"
+      aria-label="Imports i pagadors per finca"
+      i18n-aria-label
+      tabindex="0"
+    >
+      <table z-table>
+        <thead z-table-header>
+          <tr z-table-row>
+            <th z-table-head i18n>Finca</th>
+            <th z-table-head i18n>Pagador</th>
+            <th z-table-head class="text-right" i18n>Total</th>
+            <th z-table-head class="text-right" i18n>Quota ordinària</th>
+            <th z-table-head class="text-right" i18n>Reserva</th>
+          </tr>
+        </thead>
+        <tbody z-table-body>
+          @if (review(); as pending) {
+            @for (row of pending.properties; track row.due.propertyId) {
+              <tr z-table-row>
+                <td z-table-cell>{{ row.due.propertyName }}</td>
+                <td z-table-cell>
+                  @if (row.payers.length > 1) {
+                    <z-field class="w-52">
+                      <label
+                        z-field-label
+                        class="sr-only"
+                        [for]="'due-payer-' + row.due.propertyId"
+                        i18n
+                        >Pagador de {{ row.due.propertyName }}</label
+                      >
+                      <select
+                        z-native-select
+                        [id]="'due-payer-' + row.due.propertyId"
+                        [disabled]="busy()"
+                        required
+                        [value]="selections()[row.due.propertyId] ?? ''"
+                        (change)="selectPayer(row.due.propertyId, $any($event.target).value)"
+                      >
+                        <option value="" i18n>Tria el pagador</option>
+                        @for (payer of row.payers; track payer.id) {
+                          <option [value]="payer.id">
+                            {{ payer.name }} · {{ payer.from | civilDate }}
+                            @if (payer.to) {
+                              – {{ payer.to | civilDate }}
+                            }
+                          </option>
+                        }
+                      </select>
+                    </z-field>
+                  } @else if (row.payers.length === 1) {
+                    {{ row.payers[0].name }}
+                  } @else if (row.due.amounts.total !== '0.00') {
+                    <span class="text-destructive" i18n>Revisa les titularitats</span>
+                  } @else {
+                    <span class="text-muted-foreground" i18n>Sense import</span>
+                  }
+                </td>
+                <ng-container
+                  [ngTemplateOutlet]="amounts"
+                  [ngTemplateOutletContext]="{ $implicit: row.due }"
+                />
+              </tr>
+            }
+          } @else if (detail(); as saved) {
+            @for (row of saved.properties; track row.due.propertyId) {
+              <tr z-table-row>
+                <td z-table-cell>{{ row.due.propertyName }}</td>
+                <td z-table-cell>
+                  @if (row.payerName) {
+                    {{ row.payerName }}
+                  } @else {
+                    <span class="text-muted-foreground" i18n>Sense import</span>
+                  }
+                </td>
+                <ng-container
+                  [ngTemplateOutlet]="amounts"
+                  [ngTemplateOutletContext]="{ $implicit: row.due }"
+                />
+              </tr>
+            }
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      @if (review()) {
+        <button
+          z-button
+          type="button"
+          [zDisabled]="busy() || !!incomplete()"
+          (click)="confirmMonth()"
+          i18n
+        >
+          Confirma la consolidació
+        </button>
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          [zDisabled]="busy()"
+          (click)="close.emit()"
+          i18n
+        >
+          Cancel·la
+        </button>
+      } @else {
+        <button z-button zType="outline" type="button" (click)="close.emit()" i18n>
+          Tanca el detall
+        </button>
+      }
+    </div>
+  </z-card-content>
+</z-card>
+<ng-template #amounts let-due>
+  <td z-table-cell class="text-right">{{ euros(due.amounts.total) }}</td>
+  <td z-table-cell class="text-right">{{ euros(due.amounts.ordinary) }}</td>
+  <td z-table-cell class="text-right whitespace-nowrap">
+    {{ euros(due.amounts.reserve) }} · {{ due.amounts.reservePercent.replace('.', ',') }} %
+  </td>
+</ng-template>

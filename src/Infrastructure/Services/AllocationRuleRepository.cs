@@ -117,7 +117,9 @@ public sealed class AllocationRuleRepository(CommunityDbContext db)
 
     public async Task<AllocationPreviewData?> PreviewDataAsAdministratorAsync(Guid communityId, Guid ruleId, DateTimeOffset at, Guid userId, CancellationToken cancellationToken)
     {
-        await using var snapshot = await Context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
+        await using var snapshot = Context.Database.CurrentTransaction is null
+            ? await Context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken)
+            : null;
         var rule = await GetAsAdministratorAsync(communityId, ruleId, userId, cancellationToken);
         if (rule is null) return null;
         var ids = rule.PropertyIds.ToList();

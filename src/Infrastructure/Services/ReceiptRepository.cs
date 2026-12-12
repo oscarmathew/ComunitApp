@@ -16,15 +16,25 @@ public sealed class ReceiptRepository(CommunityDbContext db) : BaseRepository<Pr
     public async Task<List<OwnershipPeriod>?> OptionsAsync(Guid community, Guid property, Guid actor, DateOnly due, CancellationToken ct)
     {
         if (!await Allowed(community, property, actor, ct)) return null;
+        var options = await OptionsForPropertiesAsync(community, [property], actor, due, ct);
+        return options.GetValueOrDefault(property) ?? [];
+    }
+
+    public async Task<Dictionary<Guid, List<OwnershipPeriod>>> OptionsForPropertiesAsync(Guid community,
+        IReadOnlyList<Guid> properties, Guid actor, DateOnly due, CancellationToken ct)
+    {
+        if (properties.Count == 0) return [];
         var first = new DateOnly(due.Year, due.Month, 1);
         var before = DateOnly.FromDayNumber(Math.Max(0, first.DayNumber - 1));
         var last = new DateOnly(due.Year, due.Month, DateTime.DaysInMonth(due.Year, due.Month));
         var periods = await (from o in Context.Ownerships.AsNoTracking()
                              join p in Context.People on new { o.CommunityId, Id = o.PersonId } equals new { p.CommunityId, p.Id }
-                             where o.CommunityId == community && o.PropertyId == property && !o.IsSuperseded &&
+                             where o.CommunityId == community && properties.Contains(o.PropertyId) && !o.IsSuperseded &&
                                  o.ValidFrom <= last && (o.ValidTo == null || o.ValidTo >= before) && Context.CanAdminister(community, actor)
-                             select new OwnershipPeriod(o.Id, o.PersonId, p.Name, o.ValidFrom, o.ValidTo)).ToListAsync(ct);
-        return ReceiptPayers.Eligible(due, periods).ToList();
+                             select new { o.PropertyId, Period = new OwnershipPeriod(o.Id, o.PersonId, p.Name, o.ValidFrom, o.ValidTo) })
+            .ToListAsync(ct);
+        return periods.GroupBy(row => row.PropertyId).ToDictionary(group => group.Key,
+            group => ReceiptPayers.Eligible(due, group.Select(row => row.Period).ToList()).ToList());
     }
 
     private IQueryable<ReceiptRow> Rows(Guid community, Guid property, Guid actor) => Context.Database.SqlQuery<ReceiptRow>($"""

@@ -2,20 +2,35 @@ import { TestBed } from '@angular/core/testing';
 import { DuesPreview } from './dues-preview';
 import { SessionService } from './session.service';
 
-it('sends the budget version, applicable rule and distinct accounts and displays the effective reserve percentage', async () => {
+it('saves the configuration, requires a payer for a transfer, and opens the consolidated month', async () => {
   const account = { id: 'main', name: 'Cobrament' };
   const reserve = { id: 'reserve', name: 'Reserva' };
   const amounts = { ordinary: '100.00', reserve: '10.00', total: '110.00', reservePercent: '9.09' };
-  const post = vi.fn().mockResolvedValue({
+  const preview = {
     dueDate: '2027-01-05',
     collectionAccount: account,
     reserveAccount: reserve,
     totals: amounts,
     properties: [{ propertyId: 'p', propertyName: '1-1', amounts }],
     excluded: [],
-  });
+  };
+  const post = vi.fn().mockResolvedValue(preview);
+  const entry = {
+    id: 'closed',
+    dueDate: '2027-01-05',
+    budgetStart: '2027-01-01',
+    budgetVersion: 2,
+    collectionName: 'Cobrament',
+    reserveName: 'Reserva',
+  };
   let revision = 0;
   const get = vi.fn(async (path: string) => {
+    if (path.endsWith('/dues/months')) return [];
+    if (path.endsWith('/dues/months/closed'))
+      return {
+        entry,
+        properties: [{ due: preview.properties[0], payerName: 'Entrant' }],
+      };
     if (path.includes('/dues/settings/'))
       return revision
         ? {
@@ -107,4 +122,49 @@ it('sends the budget version, applicable rule and distinct accounts and displays
   });
   expect(element.querySelector<HTMLInputElement>('#dues-date')?.value).toBe('');
   expect(element.querySelector('tbody')).toBeNull();
+
+  function button(label: string) {
+    return Array.from(element.querySelectorAll('button')).find(
+      (node) => node.textContent?.trim() === label,
+    )!;
+  }
+
+  fill('dues-date', '2027-01-05');
+  element.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(button('Revisa els pagadors')).toBeTruthy();
+  });
+  post.mockResolvedValueOnce({
+    preview,
+    reviewToken: 'token',
+    properties: [
+      {
+        due: preview.properties[0],
+        payers: [
+          { id: 'seller', name: 'Sortint', from: '2020-01-01', to: '2027-01-14' },
+          { id: 'buyer', name: 'Entrant', from: '2027-01-15', to: null },
+        ],
+      },
+    ],
+  });
+  button('Revisa els pagadors').click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(button('Confirma la consolidació')?.disabled).toBe(true);
+  });
+  fill('due-payer-p', 'buyer');
+  expect(button('Confirma la consolidació').disabled).toBe(false);
+  post.mockResolvedValueOnce('closed');
+  button('Confirma la consolidació').click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Venciment consolidat');
+    expect(element.querySelector('tbody')?.textContent).toContain('Entrant');
+  });
+  expect(post).toHaveBeenLastCalledWith('/api/communities/c/dues/months', {
+    month: { budgetStart: '2027-01-01', budgetVersion: 2, dueDate: '2027-01-05' },
+    reviewToken: 'token',
+    payers: [{ propertyId: 'p', ownershipId: 'buyer' }],
+  });
 });

@@ -8,6 +8,17 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   }
   if (error.error?.code === 'validation.failed') {
     const codes = Object.values(error.error.errors ?? {}).flat();
+    if (codes.includes('dues.revision.overallocated'))
+      return $localize`L’import ja consolidat supera el pressupost revisat en alguna finca o en el seu fons de reserva. Cal revisar els imports abans de consolidar més quotes.`;
+    if (codes.includes('dues.revision.periods'))
+      return $localize`Per recalcular el saldo, cal completar els períodes anteriors pendents de l’exercici. Consulta els venciments consolidats.`;
+    if (codes.includes('dues.payers.required'))
+      return $localize`Revisa i confirma el pagador de cada finca amb import pendent.`;
+    if (codes.includes('dues.settings.required'))
+      return $localize`Desa els comptes i les regles abans de revisar els pagadors.`;
+    if (codes.includes('dues.month.consolidated'))
+      return $localize`Aquest període ja està consolidat. Obre’l des de Venciments consolidats.`;
+    if (codes.includes('dues.month.zero')) return $localize`La quota del període és de zero euros.`;
     if (codes.includes('dues.budget.inactive'))
       return $localize`Tria la versió aprovada del pressupost vigent el dia del venciment.`;
     if (codes.includes('dues.reserve.account'))
