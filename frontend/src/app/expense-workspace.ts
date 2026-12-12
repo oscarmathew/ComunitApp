@@ -14,6 +14,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -28,6 +29,7 @@ import { DuesPreview } from './dues-preview';
 import { BudgetPreview } from './budget-preview';
 import { AllocationRules } from './allocation-rules';
 import { UI_IMPORTS } from './shared/ui-imports';
+import { ZardTabGroupComponent, ZardTabsImports } from './shared/tabs';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { PageWindow, TableView } from './shared/table-view';
 import { CivilDatePipe } from './shared/civil-date.pipe';
@@ -95,6 +97,7 @@ interface Choice {
     BudgetPreview,
     DuesPreview,
     ...UI_IMPORTS,
+    ...ZardTabsImports,
     ...LIST_IMPORTS,
   ],
   viewProviders: [provideIcons({ lucideEye, lucideSettings })],
@@ -261,7 +264,17 @@ export class ExpenseWorkspace {
   private appliedSearch = '';
   private requestId = '';
   private resumedBatch = '';
+  private readonly economyTabGroup = viewChild<ZardTabGroupComponent>('economyTabGroup');
+  protected selectEconomyTab(index: number) {
+    const id = this.economyTabs[index]?.id;
+    if (id && id !== this.economyTab()) this.go(id);
+  }
   constructor() {
+    effect(() => {
+      const index = this.economyTabs.findIndex(tab => tab.id === this.economyTab());
+      const group = this.economyTabGroup();
+      if (group && index >= 0) untracked(() => group.selectTabByIndex(index));
+    });
     inject(DestroyRef).onDestroy(() => {
       this.request++;
       this.lookupRequest++;

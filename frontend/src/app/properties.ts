@@ -2,7 +2,7 @@
 import { DestroyRef } from '@angular/core';
 import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye, lucidePencil } from '@ng-icons/lucide';
+import { lucideEye, lucidePencil, lucidePlus } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -23,7 +23,7 @@ interface PropertyDetails {
 }
 
 @Component({
-  viewProviders: [provideIcons({ lucideEye, lucidePencil })],
+  viewProviders: [provideIcons({ lucideEye, lucidePencil, lucidePlus })],
   selector: 'app-properties',
   imports: [
     ZardCheckboxComponent,

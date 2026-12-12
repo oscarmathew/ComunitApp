@@ -39,59 +39,69 @@
 } @else {
   <div class="space-y-4">
     <header
-      class="flex items-center justify-between gap-3"
+      class="flex flex-wrap items-end justify-between gap-3"
       aria-label="Accions de finques"
       i18n-aria-label
     >
-      @if (canEdit() && !editorOpen()) {
-        <button z-button type="button" [zDisabled]="busy()" (click)="create()">
-          {{ createLabel }}
+      <form
+        [formGroup]="searchForm"
+        role="search"
+        (ngSubmit)="applySearch()"
+        class="flex min-w-0 flex-1 flex-wrap items-end gap-2"
+      >
+        <z-field class="min-w-0 max-w-sm flex-1"
+          ><label z-field-label for="properties-search" class="sr-only" i18n>Cerca per nom</label
+          ><input
+            z-input
+            id="properties-search"
+            type="search"
+            formControlName="search"
+            maxlength="100"
+            placeholder="Cerca per nom…"
+            i18n-placeholder
+        /></z-field>
+        <button z-button zType="outline" type="submit" [zDisabled]="loading() || busy()" i18n>
+          Cerca
+        </button>
+        <z-checkbox
+          [formControl]="archiveFilter"
+          [zDisabled]="loading() || busy()"
+          (checkChange)="toggleIncludeArchived($event)"
+          ><span i18n>Mostra arxivades</span></z-checkbox
+        >
+      </form>
+      @if (canEdit()) {
+        <button
+          z-button
+          type="button"
+          zSize="icon"
+          class="ml-auto"
+          [zDisabled]="busy()"
+          (click)="create()"
+          [attr.aria-label]="createLabel"
+          [title]="createLabel"
+        >
+          <ng-icon name="lucidePlus" size="18" aria-hidden="true" />
         </button>
       }
     </header>
     <div class="grid items-start gap-6">
-      <z-card class="min-w-0">
-        <z-card-content>
-          <form
-            [formGroup]="searchForm"
-            role="search"
-            (ngSubmit)="applySearch()"
-            class="mb-5 flex flex-wrap items-end gap-2"
-          >
-            <z-field class="min-w-0 flex-1"
-              ><label z-field-label for="properties-search" i18n>Cerca per nom</label
-              ><input
-                z-input
-                id="properties-search"
-                type="search"
-                formControlName="search"
-                maxlength="100"
-            /></z-field>
-            <button z-button zType="outline" type="submit" [zDisabled]="loading() || busy()" i18n>
-              Cerca
-            </button>
-            <z-checkbox
-              [formControl]="archiveFilter"
-              [zDisabled]="loading() || busy()"
-              (checkChange)="toggleIncludeArchived($event)"
-              ><span i18n>Mostra arxivades</span></z-checkbox
-            >
-          </form>
-
+      <z-card class="min-w-0 gap-0 py-0">
+        <z-card-content class="px-0">
           @if (loading()) {
             <p role="status" class="py-10 text-center text-sm text-muted-foreground" i18n>
               Carregant…
             </p>
           }
           <div
-            class="w-full max-w-full overflow-x-auto rounded-lg border"
+            class="w-full max-w-full overflow-x-auto"
             role="region"
             [attr.aria-busy]="loading()"
             tabindex="0"
             aria-label="Taula de finques"
             i18n-aria-label
           >
-            <table z-table class="min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
+            <table z-table class="w-full min-w-[40rem]" [zSize]="table.preferences.tableDensity()">
               <caption class="sr-only" i18n>
                 Relació de finques de la comunitat
               </caption>

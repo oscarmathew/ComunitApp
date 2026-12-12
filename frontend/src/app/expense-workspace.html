@@ -1,24 +1,17 @@
 <div class="min-w-0 space-y-5">
-  <div class="flex min-w-0 items-center gap-2 border-b border-border">
-    <nav
-      class="flex min-w-0 flex-1 items-stretch overflow-x-auto"
+  <div class="flex min-w-0 items-center gap-2">
+    <z-tab-group
+      #economyTabGroup
+      zVariant="line"
+      class="min-w-0 flex-1 overflow-x-auto"
       aria-label="Pestanyes d’economia"
       i18n-aria-label
+      (zTabChange)="go(economyTabs[$event.index].id)"
     >
       @for (tab of economyTabs; track tab.id) {
-        <button
-          z-button
-          zType="ghost"
-          type="button"
-          class="shrink-0 rounded-none border-b-2 border-transparent px-3 sm:px-5 data-[active=true]:border-primary data-[active=true]:font-semibold"
-          [attr.data-active]="economyTab() === tab.id"
-          [attr.aria-current]="economyTab() === tab.id ? 'page' : null"
-          (click)="go(tab.id)"
-        >
-          {{ tab.label }}
-        </button>
+        <z-tab [label]="tab.label" />
       }
-    </nav>
+    </z-tab-group>
     <button
       z-button
       zType="ghost"
