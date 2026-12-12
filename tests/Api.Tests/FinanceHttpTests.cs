@@ -69,6 +69,14 @@ public sealed class FinanceHttpTests
         var detail = await client.GetFromJsonAsync<JsonElement>(creditPath);
         Assert.True(detail.GetProperty("possibleMatch").GetBoolean());
         Assert.Equal(1, detail.GetProperty("similarRows").GetArrayLength());
+        var debitPath = root + $"/statements/{batch}/rows/{rowId}/returns";
+        var bankReturn = new { requestId = Guid.NewGuid(), allocation = Guid.NewGuid(), reason = "Retorn" };
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(debitPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(debitPath, bankReturn)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, debitPath, bankReturn with { reason = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post(client, debitPath, bankReturn)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(creditPath + "/returns")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(root + "/outstanding-receipts?page=0")).StatusCode);
         var allocationPath = creditPath + "/collections";
         var line = new { id = Guid.NewGuid(), propertyId = Guid.NewGuid(), kind = "Ordinary", version = 1, amount = "0.01", remaining = "0.01" };
         var allocation = new { requestId = Guid.NewGuid(), revision = 0, lines = new[] { line } };
@@ -88,6 +96,8 @@ public sealed class FinanceHttpTests
         using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(reportPath)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, allocationPath, allocation)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, reversalPath, new { reason = "Error" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/outstanding-receipts")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, debitPath, bankReturn)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(matches)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/expense-report/export")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/expense-report")).StatusCode);

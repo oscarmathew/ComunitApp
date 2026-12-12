@@ -47,12 +47,13 @@ public sealed class CollectionRepository(CommunityDbContext db) : BaseRepository
         var history = await Context.Database.SqlQuery<PaymentHistory>($"""
             SELECT p.id AS "Id", r.property_name AS "PropertyName", COALESCE(a.payer_name,r.payer_name) AS "PayerName",
                 r.due_date AS "DueDate", r.reference AS "Reference", p.amount::numeric(28,2)::text AS "Amount",
-                p.recorded_at AS "RecordedAt", v.reason AS "Reason", v.recorded_at AS "ReversedAt"
+                p.recorded_at AS "RecordedAt", v.reason AS "Reason", v.recorded_at AS "ReversedAt", t.reason AS "ReturnReason"
             FROM payment_allocations p JOIN issued_receipts r ON r.community=p.community AND r.property=p.property
                 AND r.id=COALESCE(p.ordinary,p.assessment) AND (r.kind='Ordinary')=(p.ordinary IS NOT NULL)
             LEFT JOIN assessment_receipts a ON a.community=p.community AND a.property=p.property
                 AND a.id=p.assessment AND a.version=p.assessment_version
             LEFT JOIN payment_reversals v ON v.community=p.community AND v.allocation=p.id
+            LEFT JOIN current_returns t ON t.community=p.community AND t.allocation=p.id
             WHERE p.community={credit.Community} AND p.source_row={credit.Row}
                 AND comunitapp_can_administer({credit.Community},{actor})
             ORDER BY p.recorded_at DESC,p.id
@@ -138,6 +139,7 @@ public sealed class CollectionRepository(CommunityDbContext db) : BaseRepository
             SELECT community,id,{reason},{actor} FROM payment_allocations
             WHERE community={credit.Community} AND source_row={credit.Row} AND id={allocation}
                 AND comunitapp_can_administer({credit.Community},{actor})
+                AND NOT EXISTS (SELECT 1 FROM current_returns WHERE community={credit.Community} AND allocation={allocation})
             ON CONFLICT DO NOTHING
             """, ct);
         if (count == 0)

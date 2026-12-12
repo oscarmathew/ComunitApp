@@ -7,6 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace ComunitApp.Infrastructure.Finance;
 public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<StatementBatch>(db), IStatementRepository
 {
+    private IQueryable<Guid> ReturnedRows(Guid community) => Context.Database.SqlQuery<Guid>($"""
+        SELECT debit AS "Value" FROM current_returns WHERE community={community}
+        """);
+
     private IQueryable<Guid> PaidRows(Guid community, bool complete) => Context.Database.SqlQuery<Guid>($"""
         SELECT source_row AS "Value" FROM credit_totals WHERE community={community} AND complete={complete}
         """);
@@ -15,12 +19,13 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
     private IQueryable<BatchDetails> Details(Guid community, Guid user, Guid? id = null, PageQuery? page = null)
     {
         var query = Authorized(community,user);
+        var returned = ReturnedRows(community);
         var paid = PaidRows(community, true);
         if(id.HasValue)query=query.Where(b=>b.Id==id.Value);
         if(page is not null)query=query.OrderByDescending(b=>b.CreatedAt).ThenBy(b=>b.Id).Skip(page.Offset).Take(page.Limit);
         return from b in query join a in Context.BankAccounts.AsNoTracking() on new{b.CommunityId,Id=b.AccountId} equals new{a.CommunityId,a.Id}
             select new BatchDetails(b.Id,b.AccountId,a.Name,b.CreatedAt,Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id),
-                Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.Status=="Pending"&&!paid.Contains(r.Id)),Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.ErrorCodes!=""));
+                Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.Status=="Pending"&&!paid.Contains(r.Id)&&!returned.Contains(r.Id)),Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.ErrorCodes!=""));
     }
     public async Task<IReadOnlyList<BatchDetails>> ListAsync(Guid community,Guid user,PageQuery page,CancellationToken ct)=>await Details(community,user,page:page).ToListAsync(ct);
     public Task<BatchDetails?> GetAsync(Guid community,Guid batch,Guid user,CancellationToken ct)=>Details(community,user,batch).SingleOrDefaultAsync(ct);
@@ -43,16 +48,17 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
     public async Task<IReadOnlyList<RowReview>> RowsAsync(Guid community,Guid batch,Guid user,PageQuery page,CancellationToken ct)
     {
         var account=await Authorized(community,user).Where(b=>b.Id==batch).Select(b=>b.AccountId).SingleOrDefaultAsync(ct);
+        var returned = ReturnedRows(community);
         var paid = PaidRows(community,true);
         var partial = PaidRows(community,false);
         var rows=await AuthorizedRows(community,batch,user).OrderBy(r=>r.RowNumber).Skip(page.Offset).Take(page.Limit)
-            .Select(r=>new { Row=r, Paid=paid.Contains(r.Id), Partial=partial.Contains(r.Id), Similar=Context.StatementRows.Any(o=>o.CommunityId==community&&o.Id!=r.Id&&o.ErrorCodes==""&&o.Date==r.Date&&o.SignedAmount==r.SignedAmount&&o.Description==r.Description&&o.Reference==r.Reference&&
+            .Select(r=>new { Row=r, Returned=returned.Contains(r.Id), Paid=paid.Contains(r.Id), Partial=partial.Contains(r.Id), Similar=Context.StatementRows.Any(o=>o.CommunityId==community&&o.Id!=r.Id&&o.ErrorCodes==""&&o.Date==r.Date&&o.SignedAmount==r.SignedAmount&&o.Description==r.Description&&o.Reference==r.Reference&&
                 Context.StatementBatches.Any(b=>b.CommunityId==community&&b.Id==o.BatchId&&b.AccountId==account)) }).ToListAsync(ct);
         var amounts=rows.Where(r=>r.Row.ErrorCodes.Length==0).Select(r=>EuroMoney.TryParse(r.Row.SignedAmount,out var value,true)&&value<0?-value:0).Where(v=>v>0).Distinct().ToArray();
         var found=await FinancialPersistence.Expenses(Context,community,user).Where(e=>amounts.Contains(e.Amount)).Select(e=>e.Amount).Distinct().ToListAsync(ct);
         return rows.Select(item=>{
             var r=item.Row;var match=r.ErrorCodes.Length==0&&EuroMoney.TryParse(r.SignedAmount,out var signed,true)&&(item.Similar || (signed < 0 && found.Contains(-signed)));
-            return new RowReview(r.Id,r.RowNumber,r.Date,r.ValueDate,r.Description,r.SignedAmount,r.Reference,r.ErrorCodes.Length==0?[]:r.ErrorCodes.Split(';'),item.Paid ? "Collected" : item.Partial ? "Partial" : r.Status,r.ExpenseId,r.Version,r.ReviewNote,[],[],false,match,Emitter:r.Emitter, CanMatchReceipts:r.PendingCredit() is not null);
+            return new RowReview(r.Id,r.RowNumber,r.Date,r.ValueDate,r.Description,r.SignedAmount,r.Reference,r.ErrorCodes.Length==0?[]:r.ErrorCodes.Split(';'),item.Returned ? "Returned" : item.Paid ? "Collected" : item.Partial ? "Partial" : r.Status,r.ExpenseId,r.Version,r.ReviewNote,[],[],false,match,Emitter:r.Emitter, CanMatchReceipts:r.PendingCredit() is not null);
         }).ToArray();
     }
 
@@ -118,6 +124,8 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var suggestion = row.Status == "Pending" && row.CanIncorporateExpense
             ? await SuggestCategoryAsync(row, user, ct) : null;
         var status = row.Status;
+        if (row.CanIncorporateExpense && await ReturnedRows(row.CommunityId).ContainsAsync(row.Id, ct))
+            status = "Returned";
         if (row.PendingCredit() is not null)
         {
             if (await PaidRows(row.CommunityId, complete:true).ContainsAsync(row.Id, ct)) status = "Collected";
@@ -133,6 +141,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         await using var tx=await Context.Database.BeginTransactionAsync(ct);await FinancialPersistence.LockAsync(Context,community,ct);
         var row=await Context.StatementRows.AsNoTracking().SingleOrDefaultAsync(r=>r.CommunityId==community&&r.BatchId==batch&&r.Id==rowId&&Authorized(community,user).Any(b=>b.Id==batch),ct);
         if(row is null)return new(FinancialWriteStatus.NotFound);
+        if (await ReturnedRows(community).ContainsAsync(rowId, ct)) return new(FinancialWriteStatus.Conflict);
         if (await Context.Database.SqlQuery<bool>($"""
             SELECT EXISTS(SELECT 1 FROM active_payments WHERE community={community} AND source_row={rowId}) AS "Value"
             """).SingleAsync(ct)) return new(FinancialWriteStatus.Conflict);

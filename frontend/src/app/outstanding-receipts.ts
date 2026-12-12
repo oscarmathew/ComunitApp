@@ -1,0 +1,74 @@
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideRefreshCw } from '@ng-icons/lucide';
+import { SessionService } from './session.service';
+import { PageWindow } from './shared/table-view';
+import { CivilDatePipe } from './shared/civil-date.pipe';
+import { UI_IMPORTS } from './shared/ui-imports';
+
+interface Outstanding {
+  id: string;
+  property: string;
+  propertyName: string;
+  kind: string;
+  payerName: string;
+  dueDate: string;
+  reference: string | null;
+  amount: string;
+  remaining: string;
+  returned: boolean;
+  overdue: boolean;
+}
+
+@Component({
+  selector: 'app-outstanding-receipts',
+  imports: [ReactiveFormsModule, CivilDatePipe, NgIcon, ...UI_IMPORTS],
+  viewProviders: [provideIcons({ lucideRefreshCw })],
+  templateUrl: './outstanding-receipts.html',
+})
+export class OutstandingReceipts {
+  readonly communityId = input.required<string>();
+  private readonly session = inject(SessionService);
+  protected readonly search = new FormControl('', { nonNullable: true });
+  protected readonly data = signal<PageWindow<Outstanding> | null>(null);
+  protected readonly failed = signal(false);
+  protected readonly ordinary = $localize`Quota ordinària`;
+  private term = '';
+  private request = 0;
+
+  constructor() {
+    effect(() => {
+      const community = this.communityId();
+      untracked(() => {
+        this.search.reset();
+        this.term = '';
+        void this.load(1, community);
+      });
+    });
+  }
+
+  protected filter() {
+    this.term = this.search.value.trim();
+    void this.load(1);
+  }
+
+  protected async load(page: number, community = this.communityId()) {
+    const request = ++this.request;
+    this.failed.set(false);
+    this.data.set(null);
+    try {
+      const result = await this.session.get<PageWindow<Outstanding>>(
+        '/api/communities/' +
+          community +
+          '/outstanding-receipts?page=' +
+          page +
+          '&search=' +
+          encodeURIComponent(this.term),
+      );
+      if (request === this.request && community === this.communityId()) this.data.set(result);
+    } catch {
+      if (request === this.request) this.failed.set(true);
+    }
+  }
+}

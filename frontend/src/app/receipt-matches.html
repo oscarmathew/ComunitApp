@@ -22,7 +22,9 @@
             <p class="text-xs text-muted-foreground" i18n>
               Registrada el {{ instant(entry.recordedAt) }}
             </p>
-            @if (entry.reason) {
+            @if (entry.returnReason) {
+              <p i18n>Devolució bancària · {{ entry.returnReason }}</p>
+            } @else if (entry.reason) {
               <p i18n>Desfeta el {{ instant(entry.reversedAt!) }} · {{ entry.reason }}</p>
             } @else if (reversing() === entry.id) {
               <z-field

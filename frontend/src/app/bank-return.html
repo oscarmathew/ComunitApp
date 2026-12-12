@@ -1,0 +1,141 @@
+<section aria-labelledby="return-heading" class="space-y-3 border-t pt-4">
+  <h4 id="return-heading" class="font-semibold" i18n>Devolució bancària</h4>
+  @if (error()) {
+    <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+  }
+  @if (data(); as review) {
+    <fieldset class="min-w-0 space-y-3" [disabled]="busy()">
+      @for (entry of review.history; track entry.id) {
+        <div class="space-y-1 break-words rounded-lg border p-3 text-sm">
+          <p>
+            {{ entry.propertyName }} · {{ entry.payerName }} · {{ entry.reference || ordinary }}
+          </p>
+          <p i18n>
+            Venciment {{ entry.dueDate | civilDate }} · Cobrament {{ entry.paidOn | civilDate }}
+          </p>
+          <p i18n>Motiu · {{ entry.reason }}</p>
+          @if (entry.feeAmount) {
+            <p i18n>
+              Comissió · {{ entry.feeDescription }} · {{ entry.feeAmount.replace('.', ',') }} €
+            </p>
+          }
+          @if (entry.cancellation) {
+            <p i18n>Anul·lada · {{ entry.cancellation }}</p>
+          } @else if (!cancelling()) {
+            <button type="button" z-button zType="outline" (click)="cancelling.set(true)" i18n>
+              Anul·la la devolució
+            </button>
+          }
+        </div>
+      }
+      @if (!review.history.length || review.history[0].cancellation) {
+        <p class="text-sm text-muted-foreground" i18n>
+          Tria un cobrament del mateix compte i import. El rebut tornarà a tenir aquest import
+          pendent.
+        </p>
+        <z-field>
+          <label z-field-label for="return-payment" i18n>Cobrament retornat</label>
+          <select
+            z-native-select
+            id="return-payment"
+            [value]="selected()?.allocation || ''"
+            (change)="choosePayment($event)"
+          >
+            <option value="" i18n>Selecciona el cobrament</option>
+            @for (item of review.options; track item.allocation) {
+              <option [value]="item.allocation">
+                {{ item.propertyName }} · {{ item.payerName }} · {{ item.reference || ordinary }} ·
+                {{ item.dueDate | civilDate }} · {{ item.paidOn | civilDate }} ·
+                {{ item.description }}
+              </option>
+            }
+          </select>
+        </z-field>
+        @if (selected(); as item) {
+          <p class="break-words text-sm">
+            {{ item.propertyName }} · {{ item.payerName }} · {{ item.reference || ordinary }} ·
+            {{ item.dueDate | civilDate }}
+          </p>
+        } @else if (!review.options.length) {
+          <p class="text-sm" i18n>No hi ha cobraments compatibles en aquesta pàgina.</p>
+        }
+        <z-field>
+          <label z-field-label for="return-fee" i18n>Despesa de comissió (opcional)</label>
+          <select
+            z-native-select
+            id="return-fee"
+            [value]="fee()?.id || ''"
+            (change)="chooseFee($event)"
+          >
+            <option value="" i18n>Sense comissió vinculada</option>
+            @for (item of review.fees; track item.id) {
+              <option [value]="item.id">
+                {{ item.date | civilDate }} · {{ item.description }} ·
+                {{ item.amount.replace('.', ',') }} €
+              </option>
+            }
+          </select>
+        </z-field>
+        @if (fee(); as item) {
+          <p class="text-sm" i18n>
+            Comissió vinculada · {{ item.description }} · {{ item.amount.replace('.', ',') }} €
+          </p>
+        }
+        <p class="text-sm text-muted-foreground" i18n>
+          Si hi ha comissió, registra primer el càrrec separat com a despesa. Vincular-la no
+          incrementa el deute de la finca.
+        </p>
+        @if (page > 1 || review.moreOptions || review.moreFees) {
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <button z-button zType="outline" [zDisabled]="page === 1" (click)="load(page - 1)" i18n>
+              Anterior
+            </button>
+            <span i18n>Pàgina {{ page }}</span>
+            <button
+              z-button
+              zType="outline"
+              [zDisabled]="!review.moreOptions && !review.moreFees"
+              (click)="load(page + 1)"
+              i18n
+            >
+              Següent
+            </button>
+          </div>
+        }
+        @if (review.duplicate) {
+          <z-checkbox [formControl]="acknowledged" zId="return-duplicate"
+            ><span i18n>He comprovat que el càrrec no està duplicat</span></z-checkbox
+          >
+        }
+      }
+      @if (selected() || cancelling()) {
+        <z-field>
+          <label z-field-label for="return-reason" i18n>Motiu de l’operació</label>
+          <input z-input id="return-reason" [formControl]="reason" maxlength="1000" />
+        </z-field>
+        @if (cancelling()) {
+          <p class="text-sm" i18n>
+            Es restaurarà el cobrament original. La despesa de comissió es conservarà.
+          </p>
+          <button z-button zType="outline" (click)="cancelling.set(false); reason.reset()" i18n>
+            Enrere
+          </button>
+          <button z-button [zDisabled]="!reason.value.trim()" (click)="submit()" i18n>
+            Confirma l’anul·lació
+          </button>
+        } @else {
+          <button
+            z-button
+            [zDisabled]="!reason.value.trim() || (review.duplicate && !acknowledged.value)"
+            (click)="submit()"
+            i18n
+          >
+            Confirma la devolució
+          </button>
+        }
+      }
+    </fieldset>
+  } @else if (!error()) {
+    <p role="status" i18n>Carregant cobraments…</p>
+  }
+</section>

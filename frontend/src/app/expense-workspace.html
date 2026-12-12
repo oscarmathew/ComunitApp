@@ -68,6 +68,8 @@
     </div>
   }
   @if (view() === 'expense-report') {
+  } @else if (view() === 'outstanding') {
+    @defer (on immediate) { <app-outstanding-receipts [communityId]="communityId()" /> }
   } @else if (view() === 'assessments') {
     @for (id of [communityId()]; track id) { @defer (on immediate) { <app-assessment-preview [communityId]="id" /> } }
   } @else if (view() === 'dues') {
@@ -612,6 +614,7 @@
                 >
                   <option value="" i18n>Deixa pendent de revisar</option>
                   @if (canCreateRow()) {
+                    <option value="Return" i18n>Registra una devolució bancària</option>
                     <option value="Create" i18n>Crea una despesa</option>
                     <option value="Link" i18n>Vincula una despesa existent</option>
                   }
@@ -682,6 +685,7 @@
                   </p>
                 }
               }
+              @if (reviewForm.controls.action.value !== 'Return') {
               <z-field
                 ><label z-field-label for="review-note" i18n>Nota de revisió (opcional)</label
                 ><textarea
@@ -710,7 +714,13 @@
                   Deixa pendent i torna
                 </button>
               </div>
+              }
             </form>
+          }
+          @if (item.status === 'Returned' || (item.status === 'Pending' && reviewForm.controls.action.value === 'Return')) {
+            @defer (on immediate) {
+              <app-bank-return [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/returns'" (changed)="reload()" />
+            }
           }
         </z-card-content></z-card
       >

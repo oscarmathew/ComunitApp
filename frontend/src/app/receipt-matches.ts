@@ -32,6 +32,7 @@ interface Allocation {
   recordedAt: string;
   reason: string | null;
   reversedAt: string | null;
+  returnReason: string | null;
 }
 
 interface Review extends PageWindow<Candidate> {

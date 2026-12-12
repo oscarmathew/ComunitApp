@@ -72,6 +72,7 @@ builder.Services.AddScoped<ComunitApp.Application.Finance.StatementProfileServic
 builder.Services.AddScoped<ComunitApp.Application.Finance.ExpenseService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.StatementImportService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.CollectionService>();
+builder.Services.AddScoped<ComunitApp.Application.Finance.BankReturnService>();
 builder.Services.AddScoped<ComunitApp.Application.People.PersonOwnershipService>();
 builder.Services.AddScoped<ComunitApp.Application.Ownerships.OwnershipService>();
 builder.Services.AddScoped<ComunitApp.Application.Identity.SessionService>();

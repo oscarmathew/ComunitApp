@@ -736,3 +736,11 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 - [x] Cercar rebuts de quota i derrama pel mateix import en revisar un ingrés
   i avisar de possibles reimportacions ([ADR 0032](docs/adr/0032-coincidencies-ingressos.md)).
 - [x] Conciliació manual parcial i agrupada d’ingressos, estat de cobrament i anul·lació individual amb motiu ([ADR 0033](docs/adr/0033-cobraments-parcials-i-agrupats.md)).
+
+## Economia · devolucions bancàries i impagats
+
+- [x] Vincular un càrrec a una assignació de cobrament, reobrir el saldo del rebut i conservar l’ingrés conciliat.
+- [x] Associar una comissió registrada com a despesa separada del mateix compte.
+- [x] Consultar rebuts vençuts o retornats amb saldo pendent i cercar per finca o pagador.
+- [x] Anul·lar amb motiu i control de saldo i versió ([ADR 0035](docs/adr/0035-devolucions-bancaries.md)).
+- [ ] Càrrecs amb comissió inclosa, devolucions agrupades i devolució parcial d’una assignació.

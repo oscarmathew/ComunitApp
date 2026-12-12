@@ -23,6 +23,11 @@ namespace ComunitApp.Api.Tests;
 
 public sealed class MonthlyDuesTests
 {
+    private sealed class AsOf(int day) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2027, 3, day, 0, 0, 0, TimeSpan.Zero);
+    }
+
     private sealed class SignedIn(Guid id) : ICurrentAccount
     {
         public Guid? UserId => id;
@@ -185,10 +190,59 @@ public sealed class MonthlyDuesTests
         var partial = (await collections.CandidatesAsync(credit, admin, new(), default)).Value!;
         Assert.Equal("9.99", partial.Available);
         Assert.Equal("9.99", Assert.Single(partial.Items).Remaining);
+        var todayOnly = new BankReturnRepository(db, new AsOf(5));
+        Assert.Empty((await todayOnly.OutstandingAsync(community, admin, new(), default)).Value!.Items);
+        var tomorrow = new BankReturnRepository(db, new AsOf(6));
+        var overdue = Assert.Single((await tomorrow.OutstandingAsync(community, admin, new(Search: "1-1"), default)).Value!.Items);
+        Assert.True(overdue.Overdue);
+        Assert.False(overdue.Returned);
+        Assert.Equal("9.99", overdue.Remaining);
         var rest = new PaymentInput(Guid.NewGuid(), 0, [payment.Lines[0] with { Amount = "9.99", Remaining = "9.99" }]);
         Assert.Null((await collections.AllocateAsync(wrongAmount, admin, rest, default)).Error);
         Assert.Equal("0.00", Assert.Single((await dues.ReadAsync(community, saleMonth.Id, default)).Value!.Properties).Receipt!.Remaining);
         var link = Assert.Single(partial.History).Id;
+        var returns = new BankReturnRepository(db, new AsOf(5));
+        var debit = await CollectionFixtures.ImportAsync(db, bank, "-100.01", "Retorn");
+        var key = new DebitKey(community, debit.Batch, debit.Row);
+        var fee = await CollectionFixtures.ImportAsync(db, bank, "-3.50", "Comissió");
+        var expense = await statements.ReviewAsync(community, fee.Batch, fee.Row, admin,
+            new(1, "Create", category.Id, null, false, null), DateTimeOffset.UtcNow, default);
+        var request = new ReturnInput(Guid.NewGuid(), link, "Rebut retornat", expense.Value!.ExpenseId, false);
+        var reviewDebit = (await returns.ReviewAsync(key, admin, new(), default)).Value!;
+        Assert.Equal(link, Assert.Single(reviewDebit.Options).Allocation);
+        Assert.Equal("3.50", Assert.Single(reviewDebit.Fees).Amount);
+        Assert.Equal(Failure.NotFound, (await returns.RegisterAsync(key, member, request, default)).Error);
+        Assert.Equal(Failure.NotFound, (await returns.RegisterAsync(key with { Community = other }, admin, request, default)).Error);
+        Assert.Equal(Failure.Conflict, (await returns.RegisterAsync(key, admin, request with { Fee = Guid.NewGuid() }, default)).Error);
+        Assert.Equal(Failure.Conflict, (await returns.RegisterAsync(key, admin, request with { Allocation = Guid.NewGuid() }, default)).Error);
+        Assert.Null((await returns.RegisterAsync(key, admin, request, default)).Error);
+        Assert.Null((await returns.RegisterAsync(key, admin, request, default)).Error);
+        Assert.Equal(Failure.Conflict, (await returns.RegisterAsync(key, admin, request with { RequestId = Guid.NewGuid() }, default)).Error);
+        Assert.Equal("Returned", (await statements.RowAsync(community, debit.Batch, debit.Row, admin, default))!.Status);
+        Assert.Equal(0, (await statements.GetAsync(community, debit.Batch, admin, default))!.PendingCount);
+        Assert.Equal(FinancialWriteStatus.Conflict, (await statements.ReviewAsync(community, debit.Batch, debit.Row, admin,
+            new(1, "Ignore", null, null, false, null), DateTimeOffset.UtcNow, default)).Status);
+        Assert.Equal(Failure.Conflict, (await collections.ReverseAsync(credit, admin, link, "Error", default)).Error);
+        Assert.Equal("9.99", (await collections.CandidatesAsync(credit, admin, new(), default)).Value!.Available);
+        var unpaid = Assert.Single((await returns.OutstandingAsync(community, admin, new(), default)).Value!.Items);
+        Assert.True(unpaid.Returned);
+        Assert.False(unpaid.Overdue);
+        var replacement = await CollectionFixtures.ImportAsync(db, bank, "100.01", "Nou cobrament");
+        var replacementInput = new PaymentInput(Guid.NewGuid(), 0, [payment.Lines[0] with { Remaining = "100.01" }]);
+        Assert.Null((await collections.AllocateAsync(replacement, admin, replacementInput, default)).Error);
+        Assert.Empty((await returns.OutstandingAsync(community, admin, new(), default)).Value!.Items);
+        Assert.Equal(Failure.Conflict, (await returns.CancelAsync(key, admin, request.RequestId, "Error", default)).Error);
+        var replacementId = Assert.Single((await collections.CandidatesAsync(replacement, admin, new(), default)).Value!.History).Id;
+        Assert.Null((await collections.ReverseAsync(replacement, admin, replacementId, "Correcció", default)).Error);
+        Assert.Equal("100.01", unpaid.Remaining);
+        Assert.Equal(Failure.NotFound, (await returns.OutstandingAsync(community, member, new(), default)).Error);
+        Assert.Equal("3.50", Assert.Single((await returns.ReviewAsync(key, admin, new(), default)).Value!.History).FeeAmount);
+        Assert.Equal(Failure.NotFound, (await returns.CancelAsync(key, member, request.RequestId, "Error", default)).Error);
+        Assert.Null((await returns.CancelAsync(key, admin, request.RequestId, "Error", default)).Error);
+        Assert.Null((await returns.CancelAsync(key, admin, request.RequestId, "Error", default)).Error);
+        Assert.Empty((await returns.OutstandingAsync(community, admin, new(), default)).Value!.Items);
+        Assert.Equal(1, await db.Expenses.CountAsync(e => e.CommunityId == community));
+
         Assert.Equal(Failure.NotFound, (await collections.ReverseAsync(credit, member, link, "Error", default)).Error);
         Assert.Null((await collections.ReverseAsync(credit, admin, link, "Error", default)).Error);
         Assert.Null((await collections.ReverseAsync(credit, admin, link, "Error", default)).Error);

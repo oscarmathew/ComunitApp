@@ -11,7 +11,7 @@ public sealed record PaymentLine(Guid Id, Guid PropertyId, string Kind, int Vers
 public sealed record PaymentInput(Guid RequestId, int Revision, PaymentLine[] Lines, bool AcknowledgeDuplicate = false);
 public sealed record ReversalInput(string Reason);
 public sealed record PaymentHistory(Guid Id, string PropertyName, string PayerName, DateOnly DueDate,
-    string? Reference, string Amount, DateTimeOffset RecordedAt, string? Reason, DateTimeOffset? ReversedAt);
+    string? Reference, string Amount, DateTimeOffset RecordedAt, string? Reason, DateTimeOffset? ReversedAt, string? ReturnReason);
 public sealed record CreditReview(IReadOnlyList<ReceiptCandidate> Items, int Page, int PageSize, bool HasNext,
     string Available, int Revision, IReadOnlyList<PaymentHistory> History, bool PossibleDuplicate);
 

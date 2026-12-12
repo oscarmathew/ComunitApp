@@ -1,0 +1,103 @@
+<z-card
+  ><z-card-content class="min-w-0 space-y-4">
+    <p class="text-sm text-muted-foreground" i18n>
+      Rebuts amb saldo pendent que han vençut abans d’avui o tenen una devolució registrada.
+    </p>
+    <form class="flex items-end gap-2" (submit)="$event.preventDefault(); filter()">
+      <z-field class="min-w-0 flex-1"
+        ><label z-field-label for="unpaid-filter" i18n>Finca o pagador</label>
+        <input z-input id="unpaid-filter" type="search" maxlength="100" [formControl]="search" />
+      </z-field>
+      <button z-button zType="outline" type="submit" i18n>Cerca</button>
+    </form>
+    @if (data(); as result) {
+      <div
+        class="overflow-x-auto"
+        role="region"
+        aria-label="Rebuts impagats"
+        i18n-aria-label
+        tabindex="0"
+      >
+        <table z-table>
+          <thead z-table-header>
+            <tr z-table-row>
+              <th z-table-head i18n>Finca i pagador</th>
+              <th z-table-head i18n>Pendent</th>
+              <th z-table-head i18n>Estat</th>
+              <th z-table-head i18n>Venciment</th>
+              <th z-table-head i18n>Rebut</th>
+              <th z-table-head i18n>Import original</th>
+            </tr>
+          </thead>
+          <tbody z-table-body>
+            @for (r of result.items; track r.kind + r.property + r.id) {
+              <tr z-table-row>
+                <td z-table-cell>
+                  <p class="font-medium">{{ r.propertyName }}</p>
+                  {{ r.payerName }}
+                </td>
+                <td z-table-cell class="whitespace-nowrap font-medium tabular-nums">
+                  {{ r.remaining.replace('.', ',') }} €
+                </td>
+                <td z-table-cell>
+                  @if (r.returned) {
+                    <z-badge zType="outline" i18n>Retornat</z-badge>
+                  }
+                  @if (r.overdue) {
+                    <z-badge zType="secondary" i18n>Vençut</z-badge>
+                  }
+                </td>
+                <td z-table-cell>{{ r.dueDate | civilDate }}</td>
+                <td z-table-cell>{{ r.reference || ordinary }}</td>
+                <td z-table-cell class="whitespace-nowrap tabular-nums">
+                  {{ r.amount.replace('.', ',') }} €
+                </td>
+              </tr>
+            } @empty {
+              <tr z-table-row>
+                <td z-table-cell colspan="6" i18n>Cap rebut impagat amb aquests filtres.</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          z-button
+          zType="ghost"
+          zSize="icon"
+          aria-label="Recarrega"
+          i18n-aria-label
+          (click)="load(result.page)"
+        >
+          <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+        </button>
+        <button
+          z-button
+          zType="outline"
+          zSize="sm"
+          [zDisabled]="result.page === 1"
+          (click)="load(result.page - 1)"
+          i18n
+        >
+          Anterior
+        </button>
+        <span class="text-sm" i18n>Pàgina {{ result.page }}</span>
+        <button
+          z-button
+          zType="outline"
+          zSize="sm"
+          [zDisabled]="!result.hasNext"
+          (click)="load(result.page + 1)"
+          i18n
+        >
+          Següent
+        </button>
+      </div>
+    } @else if (failed()) {
+      <p role="alert" i18n>No s’han pogut carregar els impagats. Torna a cercar.</p>
+    } @else {
+      <p role="status" i18n>Carregant impagats…</p>
+    }
+  </z-card-content></z-card
+>

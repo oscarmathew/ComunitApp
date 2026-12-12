@@ -1,3 +1,5 @@
+import { BankReturn } from './bank-return';
+import { OutstandingReceipts } from './outstanding-receipts';
 import { ReceiptMatches } from './receipt-matches';
 import { ExpenseReport } from './expense-report';
 import { StatementImportProfiles } from './statement-import-profiles';
@@ -90,6 +92,8 @@ interface Choice {
     NgTemplateOutlet,
     ExpenseReport,
     ReceiptMatches,
+    BankReturn,
+    OutstandingReceipts,
     StatementImportProfiles,
     ZardCheckboxComponent,
     ReactiveFormsModule,
@@ -218,6 +222,7 @@ export class ExpenseWorkspace {
   ] as const;
   protected readonly bankViews = [
     { id: 'imports', label: $localize`Extractes` },
+    { id: 'outstanding', label: $localize`Impagats` },
     { id: 'accounts', label: $localize`Comptes bancaris` },
   ] as const;
   protected readonly expenseViews = [
@@ -228,12 +233,13 @@ export class ExpenseWorkspace {
   protected readonly economyTab = computed(() => {
     const view = this.view();
     if (view === 'budget' || view === 'dues' || view === 'assessments' || view === 'allocations') return view;
-    if (view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
+    if (view === 'outstanding' || view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
       return 'imports';
     return 'list';
   });
   protected readonly subview = computed(() => {
     const view = this.view();
+    if (view === 'outstanding') return view;
     if (this.categoriesView()) return 'categories';
     if (view === 'accounts' || view === 'account-create') return 'accounts';
     if (this.economyTab() === 'imports') return 'imports';
@@ -360,6 +366,7 @@ export class ExpenseWorkspace {
       'accounts',
       'account-create',
       'imports',
+      'outstanding',
       'import-upload',
       'import-review',
       'categories',
@@ -411,7 +418,7 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (!this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
+    } else if (view !== 'outstanding' && !this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
       void this.reload();
   }
   protected async reload() {
@@ -766,7 +773,7 @@ export class ExpenseWorkspace {
     return (
       !r ||
       r.status !== 'Pending' ||
-      this.reviewForm.invalid ||
+      f.action === 'Return' || this.reviewForm.invalid ||
       ((f.action === 'Create' || f.action === 'Link') && !this.canCreateRow()) ||
       (f.action === 'Create' && (!f.categoryId || (r.possibleMatch && !f.acknowledge))) ||
       (f.action === 'Link' && !f.expenseId)
@@ -817,6 +824,7 @@ export class ExpenseWorkspace {
     return (
       {
         Pending: $localize`Pendent de revisar`,
+        Returned: $localize`Devolució registrada`,
         Partial: $localize`Ingrés parcialment assignat`,
         Collected: $localize`Ingrés conciliat`,
         Created: $localize`Despesa creada`,
