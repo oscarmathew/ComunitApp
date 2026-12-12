@@ -4,6 +4,7 @@ public sealed class ArchiveAudit
 {
     public const string PropertyTarget = "Property";
     public const string PersonTarget = "Person";
+    public const string ContactTarget = "Contact";
     public const string Archived = "Archived";
     public const string Restored = "Restored";
 
@@ -13,7 +14,7 @@ public sealed class ArchiveAudit
         Guid actor, DateTimeOffset at, string reason)
     {
         if (community == Guid.Empty || target == Guid.Empty || actor == Guid.Empty || version < 1 ||
-            targetKind is not (PropertyTarget or PersonTarget) || action is not (Archived or Restored) ||
+            targetKind is not (PropertyTarget or PersonTarget or ContactTarget) || action is not (Archived or Restored) ||
             at == default || at.Offset != TimeSpan.Zero || !ValidReason(reason))
             throw new DomainRuleException("archive.audit.invalid");
         Id = Guid.NewGuid(); CommunityId = community; TargetKind = targetKind; TargetId = target;

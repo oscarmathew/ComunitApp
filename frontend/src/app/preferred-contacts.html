@@ -1,0 +1,31 @@
+@if (failed() || contacts().length > 0) {
+  <z-card>
+    <z-card-header>
+      <h2 class="font-semibold" i18n>Contactes preferits</h2>
+    </z-card-header>
+    <z-card-content>
+      @if (failed()) {
+        <p class="text-sm text-muted-foreground" i18n>No s'han pogut carregar els contactes preferits.</p>
+      } @else {
+        <ul class="divide-y" aria-label="Contactes preferits" i18n-aria-label>
+          @for (contact of contacts(); track contact.id) {
+            <li class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div class="min-w-0">
+                <p class="font-medium">{{ contact.trade }}</p>
+                <p class="text-sm text-muted-foreground">{{ contact.name }}</p>
+              </div>
+              <p class="text-sm">
+                @if (contact.phone) {
+                  <a [href]="'tel:' + contact.phone" class="underline">{{ contact.phone }}</a>
+                }
+                @if (contact.email) {
+                  <a [href]="'mailto:' + contact.email" class="ml-3 underline">{{ contact.email }}</a>
+                }
+              </p>
+            </li>
+          }
+        </ul>
+      }
+    </z-card-content>
+  </z-card>
+}

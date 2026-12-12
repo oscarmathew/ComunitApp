@@ -4,6 +4,8 @@ import { CommunityUsers } from './community-users';
 import { GlobalCommunities } from './global-communities';
 import { ExpenseWorkspace } from './expense-workspace';
 import { People } from './people';
+import { Contacts } from './contacts';
+import { PreferredContacts } from './preferred-contacts';
 import { Properties } from './properties';
 import { Invitations } from './invitations';
 import { PasswordRecovery } from './password-recovery';
@@ -35,6 +37,7 @@ import {
   lucideSettings,
   lucideWallet,
   lucideUserPlus,
+  lucideContact,
 } from '@ng-icons/lucide';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { UiPreferencesStore } from './ui-preferences.store';
@@ -55,6 +58,8 @@ import { AppNavigation, Section } from './app-navigation';
     CommunityUsers,
     Properties,
     People,
+    Contacts,
+    PreferredContacts,
     ExpenseWorkspace,
     GlobalCommunities,
   ],
@@ -72,6 +77,7 @@ import { AppNavigation, Section } from './app-navigation';
       lucideSettings,
       lucideWallet,
       lucideUserPlus,
+      lucideContact,
     }),
   ],
   templateUrl: './app.html',
@@ -140,6 +146,13 @@ export class App {
         label: $localize`Veïns`,
         icon: 'lucideUsers',
         description: $localize`Fitxes dels veïns, finques i accés digital opcional.`,
+      });
+    if (this.selectedCommunity())
+      items.push({
+        id: 'contacts',
+        label: $localize`Contactes`,
+        icon: 'lucideContact',
+        description: $localize`Professionals i serveis de confiança de la comunitat.`,
       });
     if (this.selectedCommunity()?.canInvite)
       items.push({

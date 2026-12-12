@@ -7,6 +7,7 @@ export type Section =
   | 'overview'
   | 'properties'
   | 'people'
+  | 'contacts'
   | 'settings'
   | 'invitations'
   | 'economy'
@@ -23,6 +24,7 @@ const sections: Section[] = [
   'overview',
   'properties',
   'people',
+  'contacts',
   'settings',
   'invitations',
   'users',

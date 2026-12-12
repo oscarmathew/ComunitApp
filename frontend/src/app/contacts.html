@@ -1,0 +1,130 @@
+<div class="space-y-4">
+  @if (message()) {
+    <z-alert [zDescription]="message()" role="status" />
+  }
+  @if (editorOpen()) {
+    <z-card>
+      <form [formGroup]="form" (ngSubmit)="save()" class="space-y-4" aria-labelledby="contact-editor-title">
+        <h2 id="contact-editor-title" class="text-lg font-semibold">
+          @if (editing()) {
+            <ng-container i18n>Edita el contacte</ng-container>
+          } @else {
+            <ng-container i18n>Afegeix un contacte</ng-container>
+          }
+        </h2>
+        <z-field
+          ><label z-field-label for="contact-name" i18n>Nom o empresa</label
+          ><input z-input id="contact-name" formControlName="name" maxlength="200" required
+        /></z-field>
+        <z-field
+          ><label z-field-label for="contact-trade" i18n>Ofici</label
+          ><input
+            z-input
+            id="contact-trade"
+            formControlName="trade"
+            maxlength="100"
+            placeholder="Lampista, electricista, ascensors…"
+            i18n-placeholder
+            required
+        /></z-field>
+        <z-field
+          ><label z-field-label for="contact-phone" i18n>Telèfon</label
+          ><input z-input id="contact-phone" type="tel" formControlName="phone" maxlength="30"
+        /></z-field>
+        <z-field
+          ><label z-field-label for="contact-email" i18n>Correu electrònic</label
+          ><input z-input id="contact-email" type="email" formControlName="email" maxlength="256"
+        /></z-field>
+        <z-field
+          ><label z-field-label for="contact-notes" i18n>Notes</label
+          ><textarea z-input id="contact-notes" formControlName="notes" maxlength="2000" rows="3"></textarea
+        ></z-field>
+        <div class="flex flex-wrap gap-2">
+          <button z-button type="submit" [disabled]="busy()" i18n>Desa</button>
+          <button z-button zType="outline" type="button" (click)="close()" i18n>Cancel·la</button>
+        </div>
+      </form>
+      @if (editing(); as contact) {
+        <div class="mt-6 space-y-3 border-t pt-4">
+          <z-field
+            ><label z-field-label for="contact-archive-reason" i18n>Motiu de l'arxiu o la restauració</label
+            ><input z-input id="contact-archive-reason" [formControl]="archiveReason" maxlength="1000"
+          /></z-field>
+          @if (contact.isArchived) {
+            <button z-button zType="outline" type="button" [disabled]="busy()" (click)="setArchived(false)" i18n>
+              Restaura
+            </button>
+          } @else {
+            <button z-button zType="destructive" type="button" [disabled]="busy()" (click)="setArchived(true)" i18n>
+              Arxiva
+            </button>
+          }
+        </div>
+      }
+    </z-card>
+  } @else {
+    <header class="flex flex-wrap items-end justify-between gap-3">
+      <form (ngSubmit)="reload()" role="search" class="flex flex-wrap items-end gap-2">
+        <z-field
+          ><label z-field-label for="contacts-search" class="sr-only" i18n>Cerca per nom o ofici</label
+          ><input
+            z-input
+            id="contacts-search"
+            type="search"
+            [formControl]="search"
+            maxlength="100"
+            placeholder="Cerca per nom o ofici…"
+            i18n-placeholder
+        /></z-field>
+        <button z-button zType="outline" type="submit" i18n>Cerca</button>
+        <label class="flex items-center gap-2 text-sm"
+          ><input type="checkbox" [formControl]="includeArchived" (change)="reload()" />
+          <span i18n>Mostra arxivats</span></label
+        >
+      </form>
+      @if (canEdit()) {
+        <button z-button type="button" (click)="create()" i18n>Afegeix un contacte</button>
+      }
+    </header>
+    @if (loading()) {
+      <p role="status" i18n>Carregant contactes…</p>
+    } @else if (contacts().length === 0) {
+      <p class="text-sm text-muted-foreground" i18n>Encara no hi ha contactes.</p>
+    } @else {
+      <ul class="divide-y rounded-md border" aria-label="Contactes" i18n-aria-label>
+        @for (contact of contacts(); track contact.id) {
+          <li class="flex flex-wrap items-center justify-between gap-2 p-3">
+            <div class="min-w-0">
+              <p class="font-medium">
+                {{ contact.name }}
+                @if (contact.isPreferred) {
+                  <z-badge i18n>Preferit</z-badge>
+                }
+                @if (contact.isArchived) {
+                  <z-badge zType="secondary" i18n>Arxivat</z-badge>
+                }
+              </p>
+              <p class="text-sm text-muted-foreground">{{ contact.trade }}</p>
+              <p class="text-sm">
+                @if (contact.phone) {
+                  <a [href]="'tel:' + contact.phone" class="underline">{{ contact.phone }}</a>
+                }
+                @if (contact.email) {
+                  <a [href]="'mailto:' + contact.email" class="ml-3 underline">{{ contact.email }}</a>
+                }
+              </p>
+            </div>
+            @if (canEdit()) {
+              <div class="flex gap-2">
+                @if (!contact.isArchived) {
+                  <button z-button zType="ghost" type="button" [disabled]="busy()" (click)="togglePreferred(contact)">{{ contact.isPreferred ? unmarkLabel : markLabel }}</button>
+                }
+                <button z-button zType="outline" type="button" (click)="edit(contact)" i18n>Edita</button>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

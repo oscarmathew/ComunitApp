@@ -52,6 +52,8 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
 
     public DbSet<Property> Properties => Set<Property>();
 
+    public DbSet<Contact> Contacts => Set<Contact>();
+
     public string Unaccent(string value) => throw new InvalidOperationException("Database-only function.");
 
     public bool CanAdminister(Guid communityId, Guid userId) => throw new InvalidOperationException("Database-only function.");
@@ -311,6 +313,29 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
                 "CK_Properties_Kind", "\"Kind\" IN ('Residential', 'Commercial')"));
         });
 
+        builder.Entity<Contact>(contact =>
+        {
+            contact.HasKey(item => new { item.CommunityId, item.Id });
+            contact.Property(item => item.Name).HasMaxLength(200);
+            contact.Property(item => item.Trade).HasMaxLength(100);
+            contact.Property(item => item.Phone).HasMaxLength(30);
+            contact.Property(item => item.Email).HasMaxLength(256);
+            contact.Property(item => item.Notes).HasMaxLength(2000);
+            contact.Property(item => item.IsArchived).HasDefaultValue(false);
+            contact.Property(item => item.Version).HasDefaultValue(1L).IsConcurrencyToken();
+            contact.Property(item => item.IsPreferred).HasDefaultValue(false);
+            contact.HasIndex(item => new { item.CommunityId, item.Trade }).IsUnique()
+                .HasFilter("\"IsPreferred\"").HasDatabaseName("IX_Contacts_PreferredPerTrade");
+            contact.HasIndex(item => new { item.CommunityId, item.Trade, item.Name, item.Id });
+            contact.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId)
+                .OnDelete(DeleteBehavior.Restrict);
+            contact.ToTable("Contacts", table =>
+            {
+                table.HasCheckConstraint("CK_Contacts_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 200");
+                table.HasCheckConstraint("CK_Contacts_Trade", "length(btrim(\"Trade\")) BETWEEN 1 AND 100");
+            });
+        });
+
         builder.Entity<Community>(community =>
         {
             community.Property(item => item.Name).HasMaxLength(200);
@@ -359,7 +384,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             {
                 table.HasCheckConstraint("CK_ArchiveAudits_Version", "\"Version\" > 0");
                 table.HasCheckConstraint("CK_ArchiveAudits_Reason", "length(btrim(\"Reason\")) BETWEEN 1 AND 1000");
-                table.HasCheckConstraint("CK_ArchiveAudits_Target", "\"TargetKind\" IN ('Property','Person')");
+                table.HasCheckConstraint("CK_ArchiveAudits_Target", "\"TargetKind\" IN ('Property','Person','Contact')");
                 table.HasCheckConstraint("CK_ArchiveAudits_Action", "\"Action\" IN ('Archived','Restored')");
             });
         });

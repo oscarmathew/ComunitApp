@@ -52,6 +52,7 @@ builder.Services.AddScoped<ComunitApp.Application.Communities.CommunityService>(
 builder.Services.AddScoped<ComunitApp.Application.Communities.ICommunityAccessPolicy,
     ComunitApp.Application.Communities.CommunityAccessPolicy>();
 builder.Services.AddScoped<ComunitApp.Application.Properties.PropertyService>();
+builder.Services.AddScoped<ComunitApp.Application.Contacts.ContactService>();
 builder.Services.AddScoped<ComunitApp.Application.People.PersonService>();
 builder.Services.AddScoped<ComunitApp.Application.Coefficients.CoefficientPolicyService>();
 builder.Services.AddScoped<ComunitApp.Application.Coefficients.PropertyCoefficientService>();

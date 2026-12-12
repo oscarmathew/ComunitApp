@@ -232,6 +232,11 @@
                 }
               </z-card-content>
             </z-card>
+            @if (selectedCommunity(); as selected) {
+              @defer (on idle) {
+                <app-preferred-contacts [communityId]="selected.id" />
+              }
+            }
             <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               @for (item of communityNavigation(); track item.id) {
                 @if (item.id !== 'overview' && item.id !== 'settings') {
@@ -306,6 +311,15 @@
                     i18n-zDescription
                   />
                 }
+              }
+            }
+          }
+          @case ('contacts') {
+            @if (selectedCommunity(); as selected) {
+              @defer (on immediate) {
+                <app-contacts [communityId]="selected.id" [canEdit]="selected.canInvite" />
+              } @placeholder {
+                <p role="status" i18n>Carregant contactes…</p>
               }
             }
           }
