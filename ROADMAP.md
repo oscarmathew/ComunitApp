@@ -2,6 +2,20 @@
 
 La fase 0 està implementada, verificada localment i aprovada el 3 de desembre de 2026.
 
+## Etapes estratègiques i criteris de pas
+
+Orientació del 12 de desembre de 2026. Es mantenen les fases tècniques i el registre d’increments de sota. Les etapes E1–E7 agrupen resultats de producte i no autoritzen implementacions. Vegeu [visió](PROJECT.md) i [ADR 0034](docs/adr/0034-evolucio-saas-ia.md).
+
+| Etapa | Correspondència | Evidència per avançar |
+|---|---|---|
+| E1 · Nucli pilot | Fases 0–4 | Completar el circuit de comptabilitat, documents privats i incidències amb permisos provats entre comunitats i persones. Assajar amb dades fictícies. |
+| E2 · Producció i validació | Fase 5 | Verificar desplegament automatitzat, reversió, restauració externa, alertes, MFA i revisió RGPD. Autoritzar les dades reals i validar el circuit amb la comunitat abans de comprometre IA. |
+| E3 · Consulta documental | Fase 6 | Prova local de només lectura amb documents ficticis. Comparar cerca textual i híbrida en català i castellà. Exigir cites verificables, abstenció sense evidència i cap filtració als tests. |
+| E4 · Accions assistides | Fase 6 | Provar cerca de duplicats i alta confirmada d’incidències. Repetir peticions sense duplicar-les i rebutjar permisos revocats. |
+| E5 · Correu | Fase 6 | Avaluar classificació, urgències, notificacions internes i esborranys sobre una mostra revisada. Derivar ambigüitats a una persona i mantenir l’enviament extern desactivat. |
+| E6 · Gestories de Valls | Fase 6 | Abans d’obrir accessos, provar delegació i revocació entre dues gestories i diverses comunitats. Mesurar estalvi net, errors i voluntat de pagament. |
+| E7 · SaaS | Després del pilot comercial | Validar marge per subscripció incloent suport i inferència. Ampliar territori i capacitat segons demanda i càrrega mesurades. |
+
 ## Fase 0 — Fonaments (primera tasca per a Codex)
 - [x] Inspeccionar repositori i versions disponibles; confirmar compatibilitat Angular/ZardUI.
 - [x] Crear solució .NET amb Domain, Application, Infrastructure, Api i tests; frontend Angular standalone amb Signals i ZardUI.

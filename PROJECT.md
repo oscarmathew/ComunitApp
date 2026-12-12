@@ -2,6 +2,20 @@
 
 **Visió:** La gestió de la teva comunitat, fàcil i transparent. Plataforma web per autogestió de comunitats de propietaris, amb futur portal del propietari i app mòbil. Primer pilot: Carrer del Teatre 8, Valls. Producte genèric multicomunitat des del principi.
 
+## Del pilot al servei comercial
+
+El president de la comunitat pilot assumirà inicialment desenvolupament, desplegaments i manteniment. Primer validarem l’autogestió a Valls. Després contrastarem amb gestories i administradors de finques locals si l’automatització estalvia prou hores per justificar una subscripció. L’expansió territorial dependrà de la demanda i del cost de suport. Caldrà validar les particularitats de la propietat horitzontal catalana i mantenir separades les regles de cada comunitat. Català i castellà han de tenir cobertura equivalent en els fluxos comercials, incloses les respostes assistides.
+
+### Assistència integrada als fluxos futurs
+
+- **Veïnat.** Consultar estatuts, reglament, convivència, actes i acords amb fonts. Veure convocatòries i rebuts propis. Descriure una incidència, adjuntar fotos, revisar possibles duplicats, confirmar l’alta i consultar-ne l’estat. Preparar sol·licituds a l’administrador.
+- **Presidència.** Recuperar antecedents, preparar reunions, ordres del dia i esborranys d’acta, comparar pressupostos, resumir incidències pendents i redactar comunicacions. Assenyalar possibles contradiccions amb estatuts i acords per revisar-les.
+- **Gestoria.** Classificar correus i documents, suggerir comunitat i persona, destacar urgències i consultes estatutàries, proposar incidències i preparar respostes amb articles, acords i discrepàncies. Extreure camps de factures i pressupostos, resumir diàriament correus i tasques i consultar en llenguatge natural les comunitats assignades.
+
+Abans del pilot comercial, cronometrar una mostra de tasques manuals per tipus i idioma. Repetir amb assistència comptant verificació, correccions i errors. Comparar hores netes estalviades per comunitat i mes, urgències omeses, cost i disposició a pagar. L’usuari ha de poder completar la feina si la IA falla.
+
+Vegeu el [full de ruta](ROADMAP.md) i els [criteris tècnics i decisions obertes](docs/adr/0034-evolucio-saas-ia.md).
+
 ## Perfils i domini
 Una persona pot ser propietària de diverses finques i pertànyer a diverses comunitats. Una finca pot tenir diversos titulars. Un propietari no necessita tenir un usuari de l'aplicació. Cal conservar l'històric de titularitats, coeficients, càrrecs i regles amb vigència temporal. Distingir propietat, drets de vot, representació i permisos informàtics.
 
