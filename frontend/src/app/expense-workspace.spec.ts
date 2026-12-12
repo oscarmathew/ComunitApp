@@ -301,7 +301,10 @@ it('discards workbook metadata after replacing the file or changing community', 
 it('groups economic views under primary tabs and keeps the selected tab on child views', async () => {
   const { root, click } = await setup();
   const tabs = root.querySelector('nav[aria-label="Pestanyes d’economia"]')!;
-  const active = () => tabs.querySelector('[aria-current="page"]')?.textContent?.trim();
+  const selected = () =>
+    tabs.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
+  const active = () => selected()?.textContent?.trim();
+  const panel = () => root.querySelector('[role="tabpanel"]');
   expect([...tabs.querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual([
     'Despeses',
     'Pressupost',
@@ -310,6 +313,8 @@ it('groups economic views under primary tabs and keeps the selected tab on child
     'Banc',
   ]);
   expect(active()).toBe('Despeses');
+  expect(panel()?.id).toBe(selected()?.getAttribute('aria-controls'));
+  expect(panel()?.getAttribute('aria-labelledby')).toBe(selected()?.id);
   await click('Categories');
   expect(active()).toBe('Despeses');
   expect(root.querySelector('app-expense-categories')).not.toBeNull();
@@ -319,7 +324,11 @@ it('groups economic views under primary tabs and keeps the selected tab on child
   expect(active()).toBe('Banc');
   await click('Afegeix un compte');
   expect(active()).toBe('Banc');
+  await click('Banc');
+  expect(root.querySelector('#bank-account-name')).toBeNull();
+  expect(active()).toBe('Banc');
   await click('Regles de repartiment');
   expect(active()).toBeUndefined();
+  expect(panel()).toBeNull();
   expect(root.querySelector('app-allocation-rules')).not.toBeNull();
 });

@@ -12,7 +12,7 @@ public sealed record DueMonthReview(DuesPreview Preview, IReadOnlyList<DueProper
 public sealed record DueMonthEntry(Guid Id, DateOnly BudgetStart, int BudgetVersion, int Period, DateOnly DueDate,
     int SettingsRevision, string CollectionName, string? ReserveName, DateTimeOffset RecordedAt);
 public sealed record DuePropertyEntry(Guid PropertyId, string PropertyName, decimal Ordinary, decimal Reserve,
-    Guid? OwnershipId, string? PayerName);
+    Guid? OwnershipId, string? PayerName, Guid? ReceiptId = null, DateTimeOffset? IssuedAt = null);
 public sealed record ConsolidatedDueMonth(DueMonthEntry Entry, IReadOnlyList<DuePropertyEntry> Properties);
 public sealed record ExistingDueMonth(Guid Id, string RequestHash);
 
@@ -22,11 +22,13 @@ public interface IMonthlyDuesRepository
         Func<Task<Outcome<T>>> operation, CancellationToken ct);
     Task<List<DueMonthEntry>> ListAsync(Guid community, Guid actor, CancellationToken ct);
     Task<ConsolidatedDueMonth?> ReadAsync(Guid community, Guid id, Guid actor, CancellationToken ct);
+    Task<int> IssueReceiptsAsync(Guid community, Guid id, Guid actor, CancellationToken ct);
     Task<ExistingDueMonth?> FindAsync(Guid community, DateOnly start, int period, DateOnly due, Guid actor, CancellationToken ct);
     Task<List<DuePeriodAmounts>> AmountsAsync(Guid community, DateOnly start, Guid actor, CancellationToken ct);
     Task<bool> InsertAsync(Guid community, DueMonthEntry entry, string requestHash,
         IReadOnlyList<DuePropertyEntry> properties, Guid actor, CancellationToken ct);
 }
 
-public sealed record DuePropertyDetail(PropertyDue Due, string? PayerName);
+public sealed record OrdinaryReceipt(Guid Id, DateTimeOffset IssuedAt);
+public sealed record DuePropertyDetail(PropertyDue Due, string? PayerName, OrdinaryReceipt? Receipt);
 public sealed record DueMonthDetails(DueMonthEntry Entry, IReadOnlyList<DuePropertyDetail> Properties);

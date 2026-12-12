@@ -142,6 +142,59 @@ public sealed class MonthlyDuesTests
         Assert.All(history.Skip(1), row => Assert.Equal(2, row.BudgetVersion));
         Assert.Equal("110.00", Assert.Single((await dues.ReadAsync(community, history[^1].Id, default)).Value!.Properties).Due.Amounts.Total);
 
+        var saleMonth = history.Single(row => row.DueDate.Month == 3);
+        Assert.Null(Assert.Single((await dues.ReadAsync(community, saleMonth.Id, default)).Value!.Properties).Receipt);
+        Assert.Equal(Failure.NotFound, (await Service(db, member).IssueReceiptsAsync(community, saleMonth.Id, default)).Error);
+        Assert.Equal(Failure.NotFound, (await dues.IssueReceiptsAsync(other, saleMonth.Id, default)).Error);
+        async Task<Outcome<DueMonthDetails>> Issue()
+        {
+            await using var concurrent = fixture.Context();
+            return await Service(concurrent, admin).IssueReceiptsAsync(community, saleMonth.Id, default);
+        }
+        var issues = await Task.WhenAll(Issue(), Issue());
+        var issued = Assert.Single(issues.First(result => result.Error is null).Value!.Properties);
+        var receipt = Assert.IsType<OrdinaryReceipt>(issued.Receipt);
+        Assert.Equal("Entrant", issued.PayerName);
+        Assert.Equal(new DueAmounts("100.00", "10.00", "110.00", "9.09"), issued.Due.Amounts);
+        Assert.All(issues, outcome => Assert.True(outcome.Error == Failure.Conflict || Assert.Single(outcome.Value!.Properties).Receipt == receipt));
+        Assert.Equal(receipt, Assert.Single((await dues.IssueReceiptsAsync(community, saleMonth.Id, default)).Value!.Properties).Receipt);
+        Assert.Equal(receipt, Assert.Single((await dues.ReadAsync(community, saleMonth.Id, default)).Value!.Properties).Receipt);
+        var protectedReceipt = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM ordinary_receipts WHERE community={community} AND id={receipt.Id}"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, protectedReceipt.SqlState);
+
+        var second = new Property(community, Guid.NewGuid(), "2-1", PropertyKind.Residential);
+        db.Properties.Add(second);
+        await db.SaveChangesAsync();
+        var tinyRule = Guid.NewGuid();
+        Assert.Equal(AllocationWriteStatus.Updated, await new AllocationRuleRepository(db).AppendAsAdministratorAsync(
+            new(community, tinyRule, Guid.NewGuid(), 1, "Dues finques", AllocationMethod.Equal, null, [home.Id, second.Id], "Acord", admin, now),
+            0, admin, default));
+        var nextYear = new DateOnly(2028, 1, 1);
+        await budgets.SaveAsync(community, nextYear, new(new(2028, 12, 31), 0, null, [new(category.Id, "0.01")]), admin, default);
+        await budgets.ApproveAsync(community, nextYear, new(1, nextYear, nextYear, "Acta 3", null), admin, default);
+        var tiny = new DuesPreviewInput(nextYear, 2, nextYear, bank.Id, null, [new(category.Id, tinyRule)]);
+        Assert.Equal(1, (await settings.SaveAsync(community, new(0, tiny), default)).Value);
+
+        async Task<Guid> Consolidate(DateOnly date)
+        {
+            var choice = new DueMonthInput(nextYear, 2, date);
+            var proposed = (await dues.ReviewAsync(community, choice, default)).Value!;
+            return (await dues.ConfirmAsync(community, new(choice, proposed.ReviewToken, []), default)).Value;
+        }
+
+        var tinyMonth = await Consolidate(nextYear);
+        var tinyIssued = (await dues.IssueReceiptsAsync(community, tinyMonth, default)).Value!;
+        Assert.Single(tinyIssued.Properties, row => row.Receipt is not null);
+        Assert.Null(tinyIssued.Properties.Single(row => row.Due.PropertyId == second.Id).Receipt);
+        var zero = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO ordinary_receipts (community,batch,property,actor) VALUES ({community},{tinyMonth},{second.Id},{admin})
+            """));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, zero.SqlState);
+
+        var zeroMonth = await Consolidate(nextYear.AddMonths(1));
+        Assert.Equal(Failure.Invalid, (await dues.IssueReceiptsAsync(community, zeroMonth, default)).Error);
+
         var immutable = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM monthly_dues_properties WHERE community={community}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, immutable.SqlState);

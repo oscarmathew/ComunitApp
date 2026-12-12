@@ -698,3 +698,11 @@ Economia → Quotes permet desar els comptes i les regles després de simular i 
 ## Quotes ordinàries · consolidació mensual
 
 Economia → Quotes permet revisar els pagadors, confirmar una única consolidació mensual per comunitat i consultar-ne el detall. La revisió del pressupost preserva allò consolidat i reparteix el saldo pendent per finca. Les situacions amb excés consolidat requereixen una rectificació. Pendents les rectificacions des de la interfície, l’emissió de rebuts ordinaris, els mandats i les remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
+
+## Rebuts ordinaris · emissió mensual
+
+A Economia → Quotes → Venciments consolidats es pot confirmar l’emissió
+dels rebuts de les finques amb import positiu i consultar-ne l’estat.
+Es conserven el desglossament de reserva i el pagador de la consolidació.
+L’emissió és atòmica i idempotent. Les rectificacions, els mandats,
+els lots SEPA i la conciliació continuen pendents. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)

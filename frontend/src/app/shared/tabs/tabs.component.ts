@@ -57,6 +57,7 @@ export class ZardTabComponent {
       [class]="navClasses()"
       role="tablist"
       [attr.aria-orientation]="zOrientation()"
+      [attr.aria-label]="zLabel()"
       [attr.data-variant]="zVariant()"
     >
       @for (tab of tabs(); track $index; let index = $index) {
@@ -66,8 +67,8 @@ export class ZardTabComponent {
           [attr.id]="tabId(index)"
           [attr.aria-selected]="activeTabIndex() === index"
           [attr.data-active]="activeTabIndex() === index ? '' : null"
-          [attr.tabindex]="activeTabIndex() === index ? 0 : -1"
-          [attr.aria-controls]="panelId(index)"
+          [attr.tabindex]="focusableTabIndex() === index ? 0 : -1"
+          [attr.aria-controls]="zExternalPanel() ? externalPanelId() : panelId(index)"
           [disabled]="zDisabled() || tab.zDisabled()"
           (click)="setActiveTab(index)"
           (keydown)="onKeydown($event)"
@@ -81,20 +82,22 @@ export class ZardTabComponent {
       }
     </nav>
 
-    <div class="flex-1">
-      @for (tab of tabs(); track $index; let index = $index) {
-        <div
-          role="tabpanel"
-          [attr.id]="panelId(index)"
-          [attr.aria-labelledby]="tabId(index)"
-          [attr.tabindex]="0"
-          [hidden]="activeTabIndex() !== index"
-          class="focus-visible:ring-primary/50 outline-none focus-visible:ring-2"
-        >
-          <ng-container [ngTemplateOutlet]="tab.contentTemplate()" />
-        </div>
-      }
-    </div>
+    @if (!zExternalPanel()) {
+      <div class="flex-1">
+        @for (tab of tabs(); track $index; let index = $index) {
+          <div
+            role="tabpanel"
+            [attr.id]="panelId(index)"
+            [attr.aria-labelledby]="tabId(index)"
+            [attr.tabindex]="0"
+            [hidden]="activeTabIndex() !== index"
+            class="focus-visible:ring-primary/50 outline-none focus-visible:ring-2"
+          >
+            <ng-container [ngTemplateOutlet]="tab.contentTemplate()" />
+          </div>
+        }
+      </div>
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
@@ -115,7 +118,17 @@ export class ZardTabGroupComponent {
   private readonly tabComponents = contentChildren(ZardTabComponent, { descendants: true });
 
   protected readonly tabs = computed(() => this.tabComponents());
-  protected readonly activeTabIndex = signal<number>(0);
+  private readonly internalIndex = signal(0);
+  protected readonly activeTabIndex = computed(() => this.zSelectedIndex() ?? this.internalIndex());
+  protected readonly focusableTabIndex = computed(() =>
+    this.activeTabIndex() >= 0
+      ? this.activeTabIndex()
+      : this.tabs().findIndex((tab) => !tab.zDisabled()),
+  );
+  readonly activeTabId = computed(() =>
+    this.activeTabIndex() >= 0 ? this.tabId(this.activeTabIndex()) : null,
+  );
+  readonly externalPanelId = computed(() => `${this.uniqueId.id()}-panel`);
 
   protected tabId(index: number): string {
     return `${this.uniqueId.id()}-tab-${index}`;
@@ -137,6 +150,9 @@ export class ZardTabGroupComponent {
     tab: ZardTabComponent;
   }>();
 
+  readonly zLabel = input<string>();
+  readonly zExternalPanel = input(false, { transform: booleanAttribute });
+  readonly zSelectedIndex = input<number>();
   readonly zVariant = input<ZardTabVariants['zVariant']>('default');
   readonly zOrientation = input<ZardTabVariants['zOrientation']>('horizontal');
   readonly zDisabled = input(false, { transform: booleanAttribute });
@@ -152,7 +168,7 @@ export class ZardTabGroupComponent {
       });
     }
 
-    this.activeTabIndex.set(index);
+    this.internalIndex.set(index);
     const activeTabComponent = this.tabs()[index];
     if (activeTabComponent) {
       this.zTabChange.emit({
@@ -184,7 +200,9 @@ export class ZardTabGroupComponent {
     event.preventDefault();
     this.setActiveTab(target);
     const buttons =
-      (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>(':scope > button') ?? [];
+      (event.currentTarget as HTMLElement).parentElement?.querySelectorAll<HTMLButtonElement>(
+        ':scope > button',
+      ) ?? [];
     buttons[target]?.focus();
   }
 
@@ -193,7 +211,7 @@ export class ZardTabGroupComponent {
     if (this.zDisabled()) {
       return undefined;
     }
-    const enabled = tabs.map((_, index) => index).filter(index => !tabs[index].zDisabled());
+    const enabled = tabs.map((_, index) => index).filter((index) => !tabs[index].zDisabled());
     if (enabled.length === 0) {
       return undefined;
     }

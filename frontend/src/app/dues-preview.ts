@@ -366,6 +366,26 @@ export class DuesPreview implements OnInit {
     }
   }
 
+  protected async issueReceipts(id: string) {
+    if (this.busy() || this.detail()?.entry.id !== id) return;
+    this.busy.set(true);
+    this.message.set('');
+    this.status.set('');
+    try {
+      const detail = await this.session.post<DueMonthDetails>(
+        this.base + '/dues/months/' + id + '/receipts',
+        {},
+      );
+      if (!this.destroy.destroyed) this.detail.set(detail);
+    } catch (error) {
+      this.message.set(
+        apiErrorMessage(error, $localize`No s’han pogut emetre els rebuts ordinaris.`),
+      );
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async openMonth(id: string) {
     if (this.busy()) return;
     this.detail.set(null);

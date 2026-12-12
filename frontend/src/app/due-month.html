@@ -45,6 +45,9 @@
             <th z-table-head class="text-right" i18n>Total</th>
             <th z-table-head class="text-right" i18n>Quota ordinària</th>
             <th z-table-head class="text-right" i18n>Reserva</th>
+            @if (detail()) {
+              <th z-table-head i18n>Rebut</th>
+            }
           </tr>
         </thead>
         <tbody z-table-body>
@@ -110,12 +113,33 @@
                   [ngTemplateOutlet]="amounts"
                   [ngTemplateOutletContext]="{ $implicit: row.due }"
                 />
+                <td z-table-cell>
+                  @if (row.receipt) {
+                    <z-badge zType="secondary" i18n>Emès</z-badge>
+                  } @else if (row.due.amounts.total !== '0.00') {
+                    <span class="text-muted-foreground" i18n>Pendent d’emetre</span>
+                  } @else {
+                    <span class="text-muted-foreground" i18n>Sense rebut</span>
+                  }
+                </td>
               </tr>
             }
           }
         </tbody>
       </table>
     </div>
+    @if (detail(); as saved) {
+      @if (pendingReceipts() && confirmingIssue() === saved.entry.id) {
+        <p class="text-sm" i18n>
+          S’emetrà un rebut per cada finca amb quota positiva pendent d’emetre, amb els imports i
+          els pagadors consolidats.
+        </p>
+      } @else if (issuedReceipts()) {
+        <p role="status" class="text-sm text-muted-foreground" i18n>
+          Rebuts emesos: {{ issuedReceipts() }}
+        </p>
+      }
+    }
     <div class="flex flex-wrap gap-2">
       @if (review()) {
         <button
@@ -137,10 +161,50 @@
         >
           Cancel·la
         </button>
-      } @else {
-        <button z-button zType="outline" type="button" (click)="close.emit()" i18n>
-          Tanca el detall
-        </button>
+      } @else if (detail(); as saved) {
+        @if (pendingReceipts() && confirmingIssue() === saved.entry.id) {
+          <button
+            z-button
+            type="button"
+            [zDisabled]="busy()"
+            (click)="confirmIssue(saved.entry.id)"
+            i18n
+          >
+            Confirma l’emissió
+          </button>
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy()"
+            (click)="confirmingIssue.set(null)"
+            i18n
+          >
+            Cancel·la
+          </button>
+        } @else {
+          @if (pendingReceipts()) {
+            <button
+              z-button
+              type="button"
+              [zDisabled]="busy()"
+              (click)="confirmingIssue.set(saved.entry.id)"
+              i18n
+            >
+              Emet els rebuts
+            </button>
+          }
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy()"
+            (click)="close.emit()"
+            i18n
+          >
+            Tanca el detall
+          </button>
+        }
       }
     </div>
   </z-card-content>

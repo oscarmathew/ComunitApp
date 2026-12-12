@@ -18,10 +18,30 @@ public sealed class MonthlyDuesService(ICurrentAccount account, IMonthlyDuesRepo
 
     public Task<Outcome<DueMonthDetails>> ReadAsync(Guid community, Guid id, CancellationToken ct) =>
         WithinSnapshotAsync(community, false, async actor => await repository.ReadAsync(community, id, actor, ct) is { } result
-            ? Outcome<DueMonthDetails>.Success(new(result.Entry, result.Properties.Select(row =>
-                new DuePropertyDetail(new(row.PropertyId, row.PropertyName, DuesPreviewService.Amounts(
-                    new(row.PropertyId, row.PropertyName, row.Ordinary, row.Reserve))), row.PayerName)).ToList()))
+            ? Outcome<DueMonthDetails>.Success(Details(result))
             : Outcome<DueMonthDetails>.Fail(Failure.NotFound), ct);
+
+    public Task<Outcome<DueMonthDetails>> IssueReceiptsAsync(Guid community, Guid id, CancellationToken ct) =>
+        WithinSnapshotAsync(community, true, async actor =>
+        {
+            var month = await repository.ReadAsync(community, id, actor, ct);
+            if (month is null) return Outcome<DueMonthDetails>.Fail(Failure.NotFound);
+            var payable = month.Properties.Where(row => row.Ordinary + row.Reserve > 0).ToList();
+            if (payable.Count == 0) return Outcome<DueMonthDetails>.Invalid("month", "dues.month.zero");
+            var pending = payable.Count(row => row.ReceiptId is null);
+            if (pending == 0) return Outcome<DueMonthDetails>.Success(Details(month));
+
+            if (await repository.IssueReceiptsAsync(community, id, actor, ct) != pending)
+                return Outcome<DueMonthDetails>.Fail(Failure.Conflict);
+            var issued = await repository.ReadAsync(community, id, actor, ct);
+            return issued is null ? Outcome<DueMonthDetails>.Fail(Failure.NotFound)
+                : Outcome<DueMonthDetails>.Success(Details(issued));
+        }, ct);
+
+    private static DueMonthDetails Details(ConsolidatedDueMonth month) => new(month.Entry, month.Properties.Select(row =>
+        new DuePropertyDetail(new(row.PropertyId, row.PropertyName, DuesPreviewService.Amounts(
+            new(row.PropertyId, row.PropertyName, row.Ordinary, row.Reserve))), row.PayerName,
+            row is { ReceiptId: Guid id, IssuedAt: DateTimeOffset issuedAt } ? new(id, issuedAt) : null)).ToList());
 
     public Task<Outcome<DuesPreview>> PreviewAsync(Guid community, DuesPreviewInput input, CancellationToken ct) =>
         WithinSnapshotAsync(community, false, async actor =>

@@ -42,7 +42,11 @@ export interface DueMonthEntry {
 
 export interface DueMonthDetails {
   entry: DueMonthEntry;
-  properties: { due: PropertyDue; payerName: string | null }[];
+  properties: {
+    due: PropertyDue;
+    payerName: string | null;
+    receipt: { id: string; issuedAt: string } | null;
+  }[];
 }
 
 export interface DuePayerChoice {
@@ -62,6 +66,16 @@ export class DueMonth {
   readonly busy = input(false);
   readonly confirm = output<DuePayerChoice[]>();
   readonly close = output<void>();
+  readonly issue = output<string>();
+  protected readonly confirmingIssue = signal<string | null>(null);
+  protected readonly pendingReceipts = computed(
+    () =>
+      this.detail()?.properties.filter((row) => row.due.amounts.total !== '0.00' && !row.receipt)
+        .length ?? 0,
+  );
+  protected readonly issuedReceipts = computed(
+    () => this.detail()?.properties.filter((row) => row.receipt).length ?? 0,
+  );
   protected readonly selections = signal<Record<string, string | undefined>>({});
   protected readonly incomplete = computed(() =>
     this.review()?.properties.some(
@@ -85,6 +99,11 @@ export class DueMonth {
         payers.push({ propertyId: row.due.propertyId, ownershipId });
     }
     this.confirm.emit(payers);
+  }
+
+  protected confirmIssue(id: string) {
+    if (this.busy() || this.confirmingIssue() !== id || !this.pendingReceipts()) return;
+    this.issue.emit(id);
   }
 
   protected euros(amount: string) {

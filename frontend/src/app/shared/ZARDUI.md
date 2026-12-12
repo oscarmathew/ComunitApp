@@ -185,3 +185,11 @@ efectes observables ni copiar-la automàticament a futures factories diferents.
 Verificats els formularis, invitacions, desat/cancel·lació, rutes i retorn enrere,
 amb captures a 1440/390 px i inspecció de les peticions dels chunks de producció.
 No s'han afegit dependències ni s'ha modificat el pressupost de mida d'Angular.
+
+## Pestanyes d’Economia
+
+Tabs prové de ZardUI v1.9.0 (MIT), amb imports locals. Economia manté la
+selecció a l’URL. Les adaptacions incorporen un índex controlat, un nom
+accessible al tablist i un mode de contingut extern per vincular les pestanyes
+a la vista real sense recrear-la en cada canvi. L’engranatge obre una vista
+separada i deixa les pestanyes sense selecció. Es conserva la navegació amb teclat.

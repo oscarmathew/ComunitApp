@@ -164,7 +164,12 @@
       (close)="review.set(null)"
     />
   } @else if (detail(); as selectedMonth) {
-    <app-due-month [detail]="selectedMonth" (close)="detail.set(null)" />
+    <app-due-month
+      [detail]="selectedMonth"
+      [busy]="busy()"
+      (issue)="issueReceipts($event)"
+      (close)="detail.set(null)"
+    />
   } @else if (result(); as preview) {
     <z-card>
       <z-card-header>

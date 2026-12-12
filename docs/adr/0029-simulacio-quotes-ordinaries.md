@@ -19,3 +19,13 @@ A Economia → Quotes, l’administrador revisa els imports i els pagadors sobre
 La confirmació torna a llegir i calcular la proposta dins d’una transacció serialitzable. Verifica una empremta de la proposta revisada i desa l’exercici, la versió aprovada, la revisió de la configuració, la data, l’actor i una instantània dels imports, els noms i la titularitat seleccionada. PostgreSQL impedeix duplicats per període fiscal i per mes civil de la comunitat. Una repetició idèntica recupera l’identificador consolidat. L’històric és immutable.
 
 Quan els venciments consolidats difereixen del càlcul amb el pressupost i les regles actuals, es resten els seus imports del total anual per finca i component. El saldo ordinari i el de reserva es reparteixen entre els períodes pendents d’acord amb el mateix criteri de cèntims. Si la revisió puja de 100 a 120 euros de juliol a desembre després de sis quotes de 100 euros, el nou import anual per a la finca és de 1.320 euros. Els períodes anteriors a la vigència de la revisió que estiguin pendents s’han de completar amb el pressupost aplicable abans de recalcular el saldo. Si hi ha un excés consolidat en algun component, cal una rectificació explícita. L’edició de quotes mensuals com a import fix amb vigència i les rectificacions queden pendents.
+
+## Emissió de rebuts ordinaris
+
+L’administrador confirma l’emissió des del detall del venciment consolidat.
+Una transacció emet un rebut per finca amb import positiu. El rebut té un
+identificador propi i registra l’actor i l’instant UTC. La clau composta
+el vincula a la fila immutable que conté el pagador, l’import ordinari i la
+reserva. Les reiteracions recuperen els rebuts emesos i la base de dades
+impedeix duplicats o rebuts d’import zero. El seguiment del cobrament,
+les rectificacions i la remesa són operacions posteriors.

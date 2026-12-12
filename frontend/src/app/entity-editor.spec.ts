@@ -59,7 +59,7 @@ for (const { component, field, record, createLabel, path } of [
     const root: HTMLElement = fixture.nativeElement;
     const button = (text: string) =>
       [...root.querySelectorAll<HTMLButtonElement>('button')].find(
-        (item) => item.textContent?.trim() === text,
+        (item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === text,
       );
     expect(openFormModal()).toBeNull();
     expect(button(createLabel)).toBeDefined();

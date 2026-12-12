@@ -70,7 +70,7 @@
           ><span i18n>Mostra arxivades</span></z-checkbox
         >
       </form>
-      @if (canEdit()) {
+      @if (canEdit() && !editorOpen()) {
         <button
           z-button
           type="button"

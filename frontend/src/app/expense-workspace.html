@@ -1,12 +1,13 @@
-<div class="min-w-0 space-y-5">
+<div class="min-w-0">
   <div class="flex min-w-0 items-center gap-2">
     <z-tab-group
       #economyTabGroup
       zVariant="line"
       class="min-w-0 flex-1 overflow-x-auto"
-      aria-label="Pestanyes d’economia"
-      i18n-aria-label
-      (zTabChange)="go(economyTabs[$event.index].id)"
+      zExternalPanel
+      [zLabel]="economyTabLabel"
+      [zSelectedIndex]="economyTabIndex()"
+      (zTabChange)="selectEconomyTab($event.index)"
     >
       @for (tab of economyTabs; track tab.id) {
         <z-tab [label]="tab.label" />
@@ -29,6 +30,14 @@
       <ng-icon name="lucideSettings" size="18" aria-hidden="true" />
     </button>
   </div>
+</div>
+<div
+  class="mt-5 min-w-0 space-y-5"
+  [id]="economyTabGroup.externalPanelId()"
+  [attr.role]="economyTabIndex() === -1 ? null : 'tabpanel'"
+  [attr.tabindex]="economyTabIndex() === -1 ? null : 0"
+  [attr.aria-labelledby]="economyTabGroup.activeTabId()"
+>
   @if (economyTab() === 'list' || economyTab() === 'imports') {
     <nav class="flex flex-wrap gap-2" aria-label="Vistes de la pestanya" i18n-aria-label>
       @for (entry of economyTab() === 'list' ? expenseViews : bankViews; track entry.id) {

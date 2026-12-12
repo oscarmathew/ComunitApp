@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { DuesPreview } from './dues-preview';
 import { SessionService } from './session.service';
 
-it('saves the configuration, requires a payer for a transfer, and opens the consolidated month', async () => {
+it('saves the configuration, confirms the payer and issues receipts only after explicit confirmation', async () => {
   const account = { id: 'main', name: 'Cobrament' };
   const reserve = { id: 'reserve', name: 'Reserva' };
   const amounts = { ordinary: '100.00', reserve: '10.00', total: '110.00', reservePercent: '9.09' };
@@ -29,7 +29,7 @@ it('saves the configuration, requires a payer for a transfer, and opens the cons
     if (path.endsWith('/dues/months/closed'))
       return {
         entry,
-        properties: [{ due: preview.properties[0], payerName: 'Entrant' }],
+        properties: [{ due: preview.properties[0], payerName: 'Entrant', receipt: null }],
       };
     if (path.includes('/dues/settings/'))
       return revision
@@ -167,4 +167,32 @@ it('saves the configuration, requires a payer for a transfer, and opens the cons
     reviewToken: 'token',
     payers: [{ propertyId: 'p', ownershipId: 'buyer' }],
   });
+
+  expect(element.textContent).toContain('Pendent d’emetre');
+  const before = post.mock.calls.length;
+  button('Emet els rebuts').click();
+  fixture.detectChanges();
+  expect(post).toHaveBeenCalledTimes(before);
+  button('Cancel·la').click();
+  fixture.detectChanges();
+  expect(post).toHaveBeenCalledTimes(before);
+  button('Emet els rebuts').click();
+  fixture.detectChanges();
+  post.mockResolvedValueOnce({
+    entry,
+    properties: [
+      {
+        due: preview.properties[0],
+        payerName: 'Entrant',
+        receipt: { id: 'receipt', issuedAt: '2027-01-03T11:25:00Z' },
+      },
+    ],
+  });
+  button('Confirma l’emissió').click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(element.querySelector('z-badge')?.textContent?.trim()).toBe('Emès');
+  });
+  expect(button('Emet els rebuts')).toBeUndefined();
+  expect(post).toHaveBeenLastCalledWith('/api/communities/c/dues/months/closed/receipts', {});
 });

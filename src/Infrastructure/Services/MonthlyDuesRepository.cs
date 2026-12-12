@@ -53,13 +53,24 @@ public sealed class MonthlyDuesRepository(CommunityDbContext db) : BaseRepositor
         var entry = await Entries(community, actor).SingleOrDefaultAsync(row => row.Id == id, ct);
         if (entry is null) return null;
         var properties = await Context.Database.SqlQuery<DuePropertyEntry>($"""
-            SELECT property AS "PropertyId", property_name AS "PropertyName", ordinary AS "Ordinary",
-                reserve AS "Reserve", ownership AS "OwnershipId", payer_name AS "PayerName"
-            FROM monthly_dues_properties WHERE community={community} AND batch={id}
-                AND comunitapp_can_administer({community},{actor}) ORDER BY property_name, property
+            SELECT d.property AS "PropertyId", d.property_name AS "PropertyName", d.ordinary AS "Ordinary",
+                d.reserve AS "Reserve", d.ownership AS "OwnershipId", d.payer_name AS "PayerName",
+                r.id AS "ReceiptId", r.issued_at AS "IssuedAt"
+            FROM monthly_dues_properties d LEFT JOIN ordinary_receipts r USING (community,batch,property)
+            WHERE d.community={community} AND d.batch={id} AND comunitapp_can_administer({community},{actor})
+            ORDER BY d.property_name, d.property
             """).ToListAsync(ct);
         return new(entry, properties);
     }
+
+    public Task<int> IssueReceiptsAsync(Guid community, Guid id, Guid actor, CancellationToken ct) =>
+        Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO ordinary_receipts (community,batch,property,actor)
+            SELECT community,batch,property,{actor} FROM monthly_dues_properties
+            WHERE community={community} AND batch={id} AND ordinary + reserve > 0
+                AND comunitapp_can_administer({community},{actor})
+            ON CONFLICT (community,batch,property) DO NOTHING
+            """, ct);
 
     public async Task<ExistingDueMonth?> FindAsync(Guid community, DateOnly start, int period, DateOnly due, Guid actor, CancellationToken ct)
     {

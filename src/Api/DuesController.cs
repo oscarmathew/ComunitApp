@@ -25,6 +25,10 @@ public sealed class DuesController(MonthlyDuesService service, DuesSettingsServi
     public async Task<IResult> MonthAsync(Guid communityId, Guid id, CancellationToken ct) =>
         Respond(await service.ReadAsync(communityId, id, ct));
 
+    [HttpPost("months/{id:guid}/receipts")]
+    public Task<IResult> IssueReceiptsAsync(Guid communityId, Guid id, CancellationToken ct) =>
+        ExecuteWriteAsync(() => service.IssueReceiptsAsync(communityId, id, ct));
+
     [HttpPost("months/review")]
     public Task<IResult> ReviewAsync(Guid communityId, DueMonthInput input, CancellationToken ct) =>
         ExecuteWriteAsync(() => service.ReviewAsync(communityId, input, ct));
