@@ -10,25 +10,15 @@ namespace ComunitApp.Infrastructure.Finance;
 public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clock)
     : BaseRepository<StatementImportRow>(db), IBankReturnRepository
 {
-    private sealed record Debit(Guid Community, Guid Id, Guid Account, DateOnly Date, decimal Amount, bool Duplicate);
-
-    private async Task<Debit?> FindAsync(DebitKey key, Guid actor, CancellationToken ct)
+    private async Task<FinancialPersistence.Debit?> FindAsync(DebitKey key, Guid actor, CancellationToken ct)
     {
-        var item = await (from s in ReadOnlyQuery
-            join b in Context.StatementBatches on new { s.CommunityId, Id = s.BatchId } equals new { b.CommunityId, b.Id }
-            where s.CommunityId == key.Community && s.BatchId == key.Batch && s.Id == key.Row &&
-                s.Status == "Pending" && Context.CanAdminister(key.Community, actor)
-            select new { Row = s, b.AccountId, Duplicate = Context.StatementRows.Any(o =>
-                o.CommunityId == key.Community && o.Id != s.Id && o.Date == s.Date && o.Description == s.Description &&
-                o.ErrorCodes == "" && o.Reference == s.Reference && o.SignedAmount == s.SignedAmount &&
-                Context.StatementBatches.Any(x => x.CommunityId == key.Community && x.Id == o.BatchId && x.AccountId == b.AccountId)) })
-            .SingleOrDefaultAsync(ct);
-        if (item is null || !item.Row.CanIncorporateExpense ||
-            !EuroMoney.TryParse(item.Row.SignedAmount, out var signed, true)) return null;
-        return new(key.Community, key.Row, item.AccountId, item.Row.Date!.Value, -signed, item.Duplicate);
+        var debit = await FinancialPersistence.DebitAsync(Context, key, actor, ct);
+        if (debit is null || debit.LinkedExpense.HasValue ||
+            await FinancialPersistence.SettledDebits(Context, key.Community).ContainsAsync(key.Row, ct)) return null;
+        return debit;
     }
 
-    private IQueryable<ReturnOption> Options(Debit d, Guid actor) => Context.Database.SqlQuery<ReturnOption>($"""
+    private IQueryable<ReturnOption> Options(FinancialPersistence.Debit d, Guid actor) => Context.Database.SqlQuery<ReturnOption>($"""
         SELECT p.id AS "Allocation",r.property_name AS "PropertyName",r.payer_name AS "PayerName",
             r.due_date AS "DueDate",r.reference AS "Reference",s."Date" AS "PaidOn",s."Description" AS "Description"
         FROM active_payments p JOIN issued_receipts r ON r.community=p.community AND r.property=p.property
@@ -40,7 +30,7 @@ public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clo
             AND NOT EXISTS (SELECT 1 FROM current_returns t WHERE t.community=p.community AND t.allocation=p.id)
         """);
 
-    private IQueryable<FeeOption> Fees(Debit d, Guid actor) => Context.Database.SqlQuery<FeeOption>($"""
+    private IQueryable<FeeOption> Fees(FinancialPersistence.Debit d, Guid actor) => Context.Database.SqlQuery<FeeOption>($"""
         SELECT e."Id", e."Description", e."Date", e."Amount"::text AS "Amount"
         FROM "Expenses" e WHERE e."CommunityId"={d.Community} AND comunitapp_can_administer({d.Community},{actor})
             AND EXISTS (SELECT 1 FROM "StatementRows" s JOIN "StatementBatches" b

@@ -71,6 +71,11 @@ async function setup() {
     if (url.includes('/bank-accounts?'))
       return { items: [{ id: 'account-a', name: 'Compte', currency: 'EUR' }], hasNext: false };
     if (url.endsWith('/expenses/expense-new')) return expense;
+    if (url.includes('/rows/row-a/expense-payments?'))
+      return {
+        available: '12.30', revision: 0, duplicate: false, linkedExpense: 'row-a',
+        history: [], options: { items: [], page: 1, hasNext: false },
+      };
     if (url.endsWith('/statements/batch-a/rows/row-a'))
       return { ...row, categorySuggestion: { id: 'category-a', name: 'Aigua', source: 'Rule' } };
     if (url.endsWith('/statements/batch-a')) return batch;
@@ -180,7 +185,9 @@ it('preparing and inspecting a CSV never posts an expense and duplicate creation
     }),
   );
   expect(root.textContent).toContain('La despesa ja està registrada');
-  expect(root.querySelector('form')).toBeNull();
+  expect(root.querySelector('#statement-action')).toBeNull();
+  await vi.waitFor(() => expect(root.textContent).toContain('Disponible per assignar'));
+  expect(post).toHaveBeenCalledTimes(2);
 });
 it('clears selected bank files and lookup choices on a community change', async () => {
   const { fixture, root, post, click } = await setup();

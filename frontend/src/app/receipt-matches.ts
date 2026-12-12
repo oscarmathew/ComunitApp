@@ -9,7 +9,7 @@ import { ZardCheckboxComponent } from './shared/checkbox';
 import { HttpErrorResponse } from '@angular/common/http';
 import { UI_IMPORTS } from './shared/ui-imports';
 
-interface Candidate {
+interface Receipt {
   id: string;
   propertyId: string;
   version: number;
@@ -22,7 +22,7 @@ interface Candidate {
   remaining: string;
 }
 
-interface Allocation {
+interface ReceiptEntry {
   id: string;
   propertyName: string;
   payerName: string;
@@ -35,11 +35,41 @@ interface Allocation {
   returnReason: string | null;
 }
 
+interface Expense {
+  id: string;
+  description: string;
+  category: string;
+  date: string;
+  remaining: string;
+}
+
+export interface ExpensePayment {
+  id: string;
+  description: string;
+  date: string;
+  account: string;
+  amount: string;
+  recordedAt: string;
+  reason: string | null;
+  reversedAt: string | null;
+}
+
+type Candidate = Receipt | Expense;
+interface ExpenseReview {
+  options: PageWindow<Expense>;
+  duplicate: boolean;
+  linkedExpense: string | null;
+  history: ExpensePayment[];
+  available: string;
+  revision: number;
+}
+
 interface Review extends PageWindow<Candidate> {
   available: string;
   revision: number;
   possibleDuplicate: boolean;
-  history: Allocation[];
+  history: (ReceiptEntry | ExpensePayment)[];
+  linkedExpense?: string | null;
 }
 
 function cents(value: string) {
@@ -58,6 +88,7 @@ function euros(value: bigint) {
   templateUrl: './receipt-matches.html',
 })
 export class ReceiptMatches {
+  readonly outgoing = input(false);
   readonly endpoint = input.required<string>();
   readonly timeZone = input('UTC');
   private readonly locale = inject(LOCALE_ID);
@@ -106,11 +137,12 @@ export class ReceiptMatches {
     this.requestKey = '';
   }
 
+  protected key(item: Candidate) {
+    return 'kind' in item ? item.kind + item.propertyId + item.id : item.id;
+  }
+
   protected selected(item: Candidate) {
-    return this.lines().some(
-      (l) =>
-        l.item.kind === item.kind && l.item.id === item.id && l.item.propertyId === item.propertyId,
-    );
+    return this.lines().some((l) => this.key(l.item) === this.key(item));
   }
 
   protected balance() {
@@ -148,10 +180,9 @@ export class ReceiptMatches {
     )
       return;
     const lines = this.lines().map(({ item, amount }) => ({
-      id: item.id,
-      propertyId: item.propertyId,
-      version: item.version,
-      kind: item.kind,
+      ...('kind' in item
+        ? { id: item.id, propertyId: item.propertyId, version: item.version, kind: item.kind }
+        : { expense: item.id }),
       remaining: item.remaining,
       amount: euros(cents(amount.value)).replace(',', '.'),
     }));
@@ -181,7 +212,13 @@ export class ReceiptMatches {
       this.term = '';
       this.changed.emit();
       await this.load(1);
-      this.message.set(path ? $localize`Assignació desfeta.` : $localize`Cobrament registrat.`);
+      this.message.set(
+        path
+          ? $localize`Assignació desfeta.`
+          : this.outgoing()
+            ? $localize`Pagament registrat.`
+            : $localize`Cobrament registrat.`,
+      );
     } catch (error) {
       if (endpoint !== this.endpoint()) return;
       if (error instanceof HttpErrorResponse && error.status === 409) {
@@ -207,13 +244,20 @@ export class ReceiptMatches {
     this.results.set(null);
     this.failed.set(false);
     try {
-      const result = await this.session.get<Review>(
-        endpoint + '/candidates?page=' + page + '&search=' + encodeURIComponent(this.term),
-      );
+      const query = '?page=' + page + '&search=' + encodeURIComponent(this.term);
+      let result: Review;
+      if (this.outgoing()) {
+        const { options, duplicate, ...state } = await this.session.get<ExpenseReview>(
+          endpoint + query,
+        );
+        result = { ...options, ...state, possibleDuplicate: duplicate };
+      } else {
+        result = await this.session.get<Review>(endpoint + '/candidates' + query);
+      }
       if (request !== this.request || endpoint !== this.endpoint()) return;
       if (this.revision >= 0 && this.revision !== result.revision) {
         this.reset();
-        this.message.set($localize`L’ingrés ha canviat. Revisa el nou saldo.`);
+        this.message.set($localize`El moviment ha canviat. Revisa el nou saldo.`);
       }
       this.revision = result.revision;
       this.results.set(result);

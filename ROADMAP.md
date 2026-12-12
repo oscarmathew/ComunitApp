@@ -744,3 +744,9 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 - [x] Consultar rebuts vençuts o retornats amb saldo pendent i cercar per finca o pagador.
 - [x] Anul·lar amb motiu i control de saldo i versió ([ADR 0035](docs/adr/0035-devolucions-bancaries.md)).
 - [ ] Càrrecs amb comissió inclosa, devolucions agrupades i devolució parcial d’una assignació.
+
+## Economia · conciliació de pagaments de despeses
+
+- [x] Assignar un càrrec a una o diverses despeses i pagar una despesa en diversos terminis.
+- [x] Consultar el pendent i l’historial, amb anul·lació individual motivada i protecció contra doble ús del càrrec ([ADR 0036](docs/adr/0036-pagaments-despeses.md)).
+- [ ] Tresoreria i saldos per compte a partir dels extractes.

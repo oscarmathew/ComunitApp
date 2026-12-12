@@ -219,9 +219,26 @@
               <dd>{{ instant(e.createdAt) }}</dd>
             </div>
           </dl>
-          <p class="text-sm text-muted-foreground" i18n>
-            Aquest registre no acredita un pagament ni una conciliació bancària.
-          </p></z-card-content
+          @if (e.remaining) {
+            <section class="space-y-3 border-t pt-4">
+              <h4 class="font-semibold" i18n>Pagaments</h4>
+              @if (e.remaining === '0.00') {
+                <z-badge i18n>Pagada</z-badge>
+              } @else {
+                @if (e.remaining !== e.amount) { <z-badge zType="outline" i18n>Parcialment pagada</z-badge> }
+                <p i18n>Pendent de pagament · {{ amount(e.remaining) }} EUR</p>
+              }
+              @for (payment of e.payments; track payment.id) {
+                <div class="rounded-lg border p-3 text-sm break-words">
+                  <p>{{ payment.date | civilDate }} · {{ payment.account }} · {{ amount(payment.amount) }} EUR</p>
+                  <p class="text-muted-foreground" i18n>Registrat el {{ instant(payment.recordedAt) }}</p>
+                  @if (payment.reversedAt) {
+                    <p i18n>Anul·lat el {{ instant(payment.reversedAt) }} · {{ payment.reason }}</p>
+                  }
+                </div>
+              }
+            </section>
+          }</z-card-content
         ></z-card
       >
     }
@@ -537,8 +554,7 @@
           @if (item.status !== 'Pending') {
             @if (item.expenseId) {
               <p class="text-sm" i18n>
-                La despesa ja està registrada. Aquest vincle no marca cap pagament ni concilia
-                imports.
+                La despesa ja està registrada. El vincle per si sol no confirma el pagament.
               </p>
               <button
                 z-button
@@ -614,6 +630,7 @@
                 >
                   <option value="" i18n>Deixa pendent de revisar</option>
                   @if (canCreateRow()) {
+                    <option value="Pay" i18n>Concilia pagaments de despeses</option>
                     <option value="Return" i18n>Registra una devolució bancària</option>
                     <option value="Create" i18n>Crea una despesa</option>
                     <option value="Link" i18n>Vincula una despesa existent</option>
@@ -685,7 +702,7 @@
                   </p>
                 }
               }
-              @if (reviewForm.controls.action.value !== 'Return') {
+              @if (reviewForm.controls.action.value !== 'Return' && reviewForm.controls.action.value !== 'Pay') {
               <z-field
                 ><label z-field-label for="review-note" i18n>Nota de revisió (opcional)</label
                 ><textarea
@@ -716,6 +733,11 @@
               </div>
               }
             </form>
+          }
+          @if (['Created','Linked','Paid','PartPaid'].includes(item.status) || (item.status === 'Pending' && reviewForm.controls.action.value === 'Pay')) {
+            @defer (on immediate) {
+              <app-receipt-matches [outgoing]="true" [timeZone]="timeZone()" (changed)="reload()" [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/expense-payments'" />
+            }
           }
           @if (item.status === 'Returned' || (item.status === 'Pending' && reviewForm.controls.action.value === 'Return')) {
             @defer (on immediate) {
@@ -849,6 +871,11 @@
                     <td z-table-cell>{{ e.categoryName }}</td>
                     <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
                       {{ amount(e.amount) }}
+                      @if (e.remaining === '0.00') {
+                        <div class="text-xs" i18n>Pagada</div>
+                      } @else if (e.remaining) {
+                        <div class="text-xs text-muted-foreground" i18n>Pendent {{ amount(e.remaining) }} €</div>
+                      }
                     </td>
                     <td z-table-cell class="text-right">
                       <button

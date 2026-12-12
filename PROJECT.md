@@ -62,7 +62,12 @@ cap d'aquestes accions marca pagaments ni altera saldos.
 Perfils de columnes reutilitzables per compte implementats (ADR 0018), amb
 aplicació explícita i nova confirmació EUR per fitxer. Excel requereix triar el
 full i valida dates/imports sense arrodoniment; les fórmules queden marcades
-per revisar. Rectificacions i conciliació monetària continuen pendents. Els comptes actuals són etiquetes en EUR, sense IBAN ni saldo.
+per revisar. Les rectificacions de despeses continuen pendents. Els comptes
+actuals són etiquetes en EUR, sense IBAN ni saldo.
+
+La conciliació manual permet assignar ingressos a rebuts i càrrecs a
+despeses, amb pagaments parcials i agrupats, historial i anul·lació amb motiu
+(ADR 0033 i 0036). Les devolucions es gestionen per separat (ADR 0035).
 
 ## Consulta de despeses registrades
 

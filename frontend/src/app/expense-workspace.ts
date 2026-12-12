@@ -1,6 +1,6 @@
 import { BankReturn } from './bank-return';
 import { OutstandingReceipts } from './outstanding-receipts';
-import { ReceiptMatches } from './receipt-matches';
+import { ReceiptMatches, type ExpensePayment } from './receipt-matches';
 import { ExpenseReport } from './expense-report';
 import { StatementImportProfiles } from './statement-import-profiles';
 import { StatementMapping } from './statement-mapping';
@@ -37,6 +37,8 @@ import { PageWindow, TableView } from './shared/table-view';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { communityClock } from './shared/community-clock';
 interface Expense {
+  remaining: string;
+  payments?: ExpensePayment[];
   id: string;
   categoryId: string;
   categoryName: string;
@@ -773,7 +775,7 @@ export class ExpenseWorkspace {
     return (
       !r ||
       r.status !== 'Pending' ||
-      f.action === 'Return' || this.reviewForm.invalid ||
+      f.action === 'Pay' || f.action === 'Return' || this.reviewForm.invalid ||
       ((f.action === 'Create' || f.action === 'Link') && !this.canCreateRow()) ||
       (f.action === 'Create' && (!f.categoryId || (r.possibleMatch && !f.acknowledge))) ||
       (f.action === 'Link' && !f.expenseId)
@@ -824,6 +826,8 @@ export class ExpenseWorkspace {
     return (
       {
         Pending: $localize`Pendent de revisar`,
+        Paid: $localize`Pagament conciliat`,
+        PartPaid: $localize`Càrrec parcialment assignat`,
         Returned: $localize`Devolució registrada`,
         Partial: $localize`Ingrés parcialment assignat`,
         Collected: $localize`Ingrés conciliat`,

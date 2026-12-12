@@ -6,7 +6,7 @@ namespace ComunitApp.Application.Finance;
 public sealed record AccountDetails(Guid Id, string Name, string Currency);
 public sealed record AccountInput(Guid RequestId, string Name, string Currency = "EUR");
 public sealed record ExpenseDetails(Guid Id, Guid CategoryId, string CategoryName, DateOnly Date, string Description, string Amount,
-    string Currency, string Origin, DateTimeOffset CreatedAt);
+    string Currency, string Origin, DateTimeOffset CreatedAt, string? Remaining = null, IReadOnlyList<ExpensePaymentEntry>? Payments = null);
 public sealed record ExpenseInput(Guid RequestId, Guid CategoryId, DateOnly Date, string Description, string Amount, string Currency = "EUR");
 public sealed record BatchDetails(Guid Id, Guid AccountId, string AccountName, DateTimeOffset CreatedAt, int RowCount, int PendingCount, int InvalidCount);
 public sealed record UploadResult(Guid BatchId, bool Existing);

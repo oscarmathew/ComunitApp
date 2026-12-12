@@ -38,6 +38,75 @@ public sealed class FinanceRepositoryTests
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
     [PostgresFact]
+    public async Task ExpenseSettlementIsAtomicScopedAndReversible()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var service = Service(db, s);
+        var expenses = new ExpenseRepository(db);
+        var repo = new ExpensePaymentRepository(db);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        foreach (var id in new[] { first, second })
+            await expenses.CreateAsync(new(s.Community, id, s.Category, new(2026, 12, 1),
+                "Aigua", "10.00", s.User, Now, "Manual"), default);
+        const string body = "2026-12-08;Agrupat;-15;R1;EUR\n2026-12-09;Final;-5;R2;EUR\n2026-12-10;Credit;5;R3;EUR\n";
+        var batch = (await service.UploadAsync(s.Community, s.Account, Csv(body), Mapping, default)).Value!.BatchId;
+        var rows = (await service.RowsAsync(s.Community, batch, new(), default)).Value!.Items;
+        var key = new DebitKey(s.Community, batch, rows[0].Id);
+        var input = new ExpensePaymentInput(Guid.NewGuid(), 0, [new(first, "10.00", "10.00"), new(second, "5.00", "10.00")], false);
+        Assert.Equal(Failure.NotFound, (await repo.PayAsync(key, s.Member, input, default)).Error);
+        Assert.Equal(Failure.NotFound, (await repo.PayAsync(key with { Community = s.Other }, s.User, input, default)).Error);
+        Assert.Equal(Failure.NotFound, (await repo.PayAsync(key with { Row = rows[2].Id }, s.User, input, default)).Error);
+        foreach (var bad in new[] { input.Lines[1] with { Amount = "5.01" }, input.Lines[1] with { Expense = Guid.NewGuid() },
+            input.Lines[1] with { Remaining = "8.00" }, input.Lines[0] })
+            Assert.Equal(Failure.Conflict, (await repo.PayAsync(key, s.User, input with { Lines = [input.Lines[0], bad] }, default)).Error);
+        Assert.Empty((await repo.ReadAsync(key, s.User, new(), default)).Value!.History);
+        async Task<Outcome<Guid>> Pay()
+        {
+            await using var context = fixture.Context();
+            return await new ExpensePaymentRepository(context).PayAsync(key, s.User, input with { RequestId = Guid.NewGuid() }, default);
+        }
+        var attempts = await Task.WhenAll(Pay(), Pay());
+        var winner = Assert.Single(attempts, a => a.Error is null);
+        Assert.Single(attempts, a => a.Error == Failure.Conflict);
+        Assert.Null((await repo.PayAsync(key, s.User, input with { RequestId = winner.Value }, default)).Error);
+        var paid = (await repo.ReadAsync(key, s.User, new(), default)).Value!;
+        Assert.Equal("0.00", paid.Available);
+        Assert.Equal(2, paid.History.Count);
+        Assert.Equal("Paid", (await service.RowAsync(s.Community, batch, key.Row, default)).Value!.Status);
+        Assert.Equal("0.00", (await expenses.GetAsync(s.Community, first, s.User, default))!.Remaining);
+        Assert.Equal("5.00", (await expenses.GetAsync(s.Community, second, s.User, default))!.Remaining);
+        Assert.Equal(Failure.Conflict, (await service.ReviewAsync(s.Community, batch, key.Row, new(1, "Ignore", null, null, false, null), default)).Error);
+        Assert.Equal(Failure.NotFound, (await new BankReturnRepository(db, TimeProvider.System).ReviewAsync(key, s.User, new(), default)).Error);
+        var last = key with { Row = rows[1].Id };
+        Assert.Null((await service.ReviewAsync(s.Community, batch, last.Row, new(1, "Link", null, second, false, null), default)).Error);
+        Assert.Equal("5.00", (await expenses.GetAsync(s.Community, second, s.User, default))!.Remaining);
+        Assert.Null((await repo.PayAsync(last, s.User, new(Guid.NewGuid(), 0, [new(second, "5", "5.00")], false), default)).Error);
+        Assert.Equal("0.00", (await expenses.GetAsync(s.Community, second, s.User, default))!.Remaining);
+        var payment = paid.History.Single(h => h.Expense == second);
+        Assert.Equal(Failure.NotFound, (await repo.ReverseAsync(key, s.Member, payment.Id, "Error", default)).Error);
+        Assert.Equal(Failure.Conflict, (await repo.ReverseAsync(last, s.User, payment.Id, "Error", default)).Error);
+        Assert.Null((await repo.ReverseAsync(key, s.User, payment.Id, "Error", default)).Error);
+        Assert.Null((await repo.ReverseAsync(key, s.User, payment.Id, "Error", default)).Error);
+        var reopened = (await expenses.GetAsync(s.Community, second, s.User, default))!;
+        Assert.Equal("5.00", reopened.Remaining);
+        Assert.Single(reopened.Payments!, h => h.Reason == "Error");
+        Assert.Equal("PartPaid", (await service.RowAsync(s.Community, batch, key.Row, default)).Value!.Status);
+        Assert.Equal("5.00", (await repo.ReadAsync(key, s.User, new(), default)).Value!.Available);
+        var duplicateBatch = (await service.UploadAsync(s.Community, s.Account,
+            Csv("2026-12-09;Final;-5;R2;EUR\n"), Mapping, default)).Value!.BatchId;
+        var duplicate = (await service.RowsAsync(s.Community, duplicateBatch, new(), default)).Value!.Items.Single();
+        var duplicateKey = new DebitKey(s.Community, duplicateBatch, duplicate.Id);
+        var retry = new ExpensePaymentInput(Guid.NewGuid(), 0, [new(second, "5.00", "5.00")], false);
+        Assert.True((await repo.ReadAsync(duplicateKey, s.User, new(), default)).Value!.Duplicate);
+        Assert.Equal(Failure.Conflict, (await repo.PayAsync(duplicateKey, s.User, retry, default)).Error);
+        Assert.Null((await repo.PayAsync(duplicateKey, s.User, retry with { AcknowledgeDuplicate = true }, default)).Error);
+        Assert.Equal(Failure.Conflict, (await repo.PayAsync(key, s.User, retry with { RequestId = Guid.NewGuid(), Revision = 3 }, default)).Error);
+        Assert.Equal(2, await db.Expenses.CountAsync());
+    }
+    [PostgresFact]
     public async Task UploadOnlyStagesAndReviewDistinguishesDuplicatesExistingExpensesAndIncome()
     {
         await using var fixture = await ContractDatabase.CreateAsync(); await using var db = fixture.Context(); var s = await Seed(db); var service = Service(db, s); var expenses = new ExpenseRepository(db);

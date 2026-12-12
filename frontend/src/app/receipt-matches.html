@@ -1,5 +1,5 @@
 <section class="space-y-3 border-t pt-4" aria-labelledby="matches-heading">
-  <h4 id="matches-heading" class="font-semibold" i18n>Conciliació de l’ingrés</h4>
+  <h4 id="matches-heading" class="font-semibold" i18n>{outgoing(), select, true {Conciliació del càrrec} other {Conciliació de l’ingrés}}</h4>
   @if (message()) {
     <p role="status" class="text-sm">{{ message() }}</p>
   }
@@ -13,16 +13,16 @@
         @for (entry of data.history; track entry.id) {
           <div class="space-y-2 break-words rounded-lg border p-3 text-sm">
             <p>
-              {{ entry.propertyName }} · {{ entry.payerName }} ·
+              @if ('description' in entry) { {{ entry.description }} } @else { {{ entry.propertyName }} · {{ entry.payerName }} } ·
               {{ entry.amount.replace('.', ',') }} €
             </p>
             <p class="text-muted-foreground">
-              {{ entry.reference || ordinary }} · {{ entry.dueDate | civilDate }}
+              @if ('account' in entry) { {{ entry.account }} · {{ entry.date | civilDate }} } @else { {{ entry.reference || ordinary }} · {{ entry.dueDate | civilDate }} }
             </p>
             <p class="text-xs text-muted-foreground" i18n>
               Registrada el {{ instant(entry.recordedAt) }}
             </p>
-            @if (entry.returnReason) {
+            @if ('returnReason' in entry && entry.returnReason) {
               <p i18n>Devolució bancària · {{ entry.returnReason }}</p>
             } @else if (entry.reason) {
               <p i18n>Desfeta el {{ instant(entry.reversedAt!) }} · {{ entry.reason }}</p>
@@ -52,12 +52,12 @@
       }
       @if (lines().length) {
         <div class="space-y-3 rounded-lg bg-muted p-3">
-          <h5 class="font-medium" i18n>Repartiment de l’ingrés</h5>
+          <h5 class="font-medium" i18n>{outgoing(), select, true {Repartiment del càrrec} other {Repartiment de l’ingrés}}</h5>
           @for (line of lines(); track line; let i = $index) {
             <z-field>
               <label z-field-label [for]="'allocation-' + i"
-                >{{ line.item.propertyName }} · {{ line.item.payerName }} ·
-                {{ line.item.reference || ordinary }} · {{ line.item.dueDate | civilDate }}</label
+                >@if ('description' in line.item) { {{ line.item.description }} · {{ line.item.date | civilDate }} } @else { {{ line.item.propertyName }} · {{ line.item.payerName }} ·
+                {{ line.item.reference || ordinary }} · {{ line.item.dueDate | civilDate }} }</label
               >
               <div class="flex gap-2">
                 <input
@@ -70,21 +70,21 @@
                 <button z-button zType="outline" (click)="remove(i)" i18n>Treu</button>
               </div>
               <span class="text-xs" i18n
-                >Pendent del rebut · {{ line.item.remaining.replace('.', ',') }} €</span
+                >{outgoing(), select, true {Pendent de la despesa} other {Pendent del rebut}} · {{ line.item.remaining.replace('.', ',') }} €</span
               >
             </z-field>
           }
           @if (balance() === null) {
             <p role="alert" class="text-sm text-destructive" i18n>
               Introdueix imports positius amb un màxim de dos decimals, sense superar el pendent de
-              cada rebut ni el disponible.
+              cada assignació ni el disponible.
             </p>
           } @else {
             <p class="text-sm" i18n>Quedaran per assignar {{ balance() }} €</p>
           }
           @if (data.possibleDuplicate) {
             <z-checkbox [formControl]="acknowledge" zId="duplicate-payment"
-              ><span i18n>He comprovat que l’ingrés no està duplicat</span></z-checkbox
+              ><span i18n>{outgoing(), select, true {He comprovat que el càrrec no està duplicat} other {He comprovat que l’ingrés no està duplicat}}</span></z-checkbox
             >
           }
           <button
@@ -93,7 +93,7 @@
             (click)="confirm()"
             i18n
           >
-            Confirma el cobrament
+            {outgoing(), select, true {Confirma el pagament} other {Confirma el cobrament}}
           </button>
         </div>
       }
@@ -101,16 +101,23 @@
     @if (results()?.available !== '0.00' && !reversing()) {
       <form class="flex items-end gap-2" (submit)="$event.preventDefault(); filter()">
         <z-field class="min-w-0 flex-1">
-          <label z-field-label for="receipt-search" i18n>Finca, pagador o referència</label>
+          <label z-field-label for="receipt-search" i18n>{outgoing(), select, true {Concepte o categoria} other {Finca, pagador o referència}}</label>
           <input z-input type="search" id="receipt-search" maxlength="100" [formControl]="search" />
         </z-field>
         <button z-button zType="outline" type="submit" i18n>Cerca</button>
       </form>
       @if (failed()) {
-        <p role="alert" i18n>No s’han pogut consultar els rebuts. Torna a carregar la fila.</p>
+        <p role="alert" i18n>No s’han pogut consultar les assignacions. Torna a carregar la fila.</p>
       } @else if (results(); as data) {
-        @for (item of data.items; track item.kind + item.propertyId + item.id) {
+        @if (data.linkedExpense) {
+          <p class="text-sm text-muted-foreground" i18n>Aquest càrrec només es pot assignar a la despesa vinculada.</p>
+        }
+        @for (item of data.items; track key(item)) {
           <div class="space-y-1 break-words rounded-lg border p-3 text-sm">
+            @if ('description' in item) {
+              <p class="font-medium">{{ item.description }}</p>
+              <p class="text-muted-foreground" i18n>{{ item.category }} · {{ item.date | civilDate }} · Pendent {{ item.remaining.replace('.', ',') }} €</p>
+            } @else {
             <p class="font-medium">{{ item.propertyName }} · {{ item.payerName }}</p>
             <p class="text-muted-foreground">
               @if (item.kind === 'Ordinary') {
@@ -124,6 +131,7 @@
                 {{ item.amount.replace('.', ',') }} €</span
               >
             </p>
+            }
             <button
               z-button
               zType="outline"
@@ -138,7 +146,7 @@
           </div>
         } @empty {
           <p role="status" class="text-sm text-muted-foreground" i18n>
-            Cap rebut coincideix amb la cerca.
+            {outgoing(), select, true {Cap despesa pendent coincideix amb la cerca.} other {Cap rebut coincideix amb la cerca.}}
           </p>
         }
         @if (data.page > 1 || data.hasNext) {
@@ -165,7 +173,7 @@
           </div>
         }
       } @else {
-        <p role="status" i18n>Cercant rebuts…</p>
+        <p role="status" i18n>{outgoing(), select, true {Cercant despeses…} other {Cercant rebuts…}}</p>
       }
     }
   </fieldset>
