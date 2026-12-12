@@ -7,7 +7,7 @@ namespace ComunitApp.Application.Assessments;
 
 public sealed record ReceiptInput(string Reference, DateOnly DueDate, string Amount, Guid OwnershipId, int ExpectedVersion, string? Reason);
 public sealed record InstallmentPayerInput(Guid OwnershipId);
-public sealed record ReceiptRow(Guid Id, string Reference, DateOnly DueDate, string Amount, Guid OwnershipId, string PayerName, int Version, string? Reason);
+public sealed record ReceiptRow(Guid Id, string Reference, DateOnly DueDate, string Amount, Guid OwnershipId, string PayerName, int Version, string? Reason, string? Remaining = null);
 public interface IReceiptRepository
 {
     Task<Outcome<ReceiptRow>> IssueInstallmentAsync(Guid community, Guid property, Guid agreement, int number, Guid ownershipId, Guid actor, CancellationToken ct);

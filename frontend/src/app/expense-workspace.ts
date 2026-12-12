@@ -817,6 +817,8 @@ export class ExpenseWorkspace {
     return (
       {
         Pending: $localize`Pendent de revisar`,
+        Partial: $localize`Ingrés parcialment assignat`,
+        Collected: $localize`Ingrés conciliat`,
         Created: $localize`Despesa creada`,
         Linked: $localize`Despesa vinculada`,
         Ignored: $localize`Ignorat`,

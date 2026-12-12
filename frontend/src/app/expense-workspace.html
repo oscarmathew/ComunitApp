@@ -529,7 +529,7 @@
               <z-alert zDescription="Possible ingrés duplicat. Hi ha un altre moviment al mateix compte amb data, import, concepte i referència iguals." i18n-zDescription />
             }
             @defer (on immediate) {
-              <app-receipt-matches [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/collections'" />
+              <app-receipt-matches [timeZone]="timeZone()" (changed)="reload()" [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/collections'" />
             }
           }
           @if (item.status !== 'Pending') {

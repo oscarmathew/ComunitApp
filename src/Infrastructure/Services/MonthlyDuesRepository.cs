@@ -55,8 +55,9 @@ public sealed class MonthlyDuesRepository(CommunityDbContext db) : BaseRepositor
         var properties = await Context.Database.SqlQuery<DuePropertyEntry>($"""
             SELECT d.property AS "PropertyId", d.property_name AS "PropertyName", d.ordinary AS "Ordinary",
                 d.reserve AS "Reserve", d.ownership AS "OwnershipId", d.payer_name AS "PayerName",
-                r.id AS "ReceiptId", r.issued_at AS "IssuedAt"
+                r.id AS "ReceiptId", r.issued_at AS "IssuedAt", balance.remaining::text AS "Remaining"
             FROM monthly_dues_properties d LEFT JOIN ordinary_receipts r USING (community,batch,property)
+            LEFT JOIN receipt_balances balance ON balance.community=r.community AND balance.id=r.id AND balance.kind='Ordinary'
             WHERE d.community={community} AND d.batch={id} AND comunitapp_can_administer({community},{actor})
             ORDER BY d.property_name, d.property
             """).ToListAsync(ct);

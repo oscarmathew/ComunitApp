@@ -721,4 +721,4 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 
 - [x] Cercar rebuts de quota i derrama pel mateix import en revisar un ingrés
   i avisar de possibles reimportacions ([ADR 0032](docs/adr/0032-coincidencies-ingressos.md)).
-- [ ] Confirmar la conciliació, consultar l’estat de cobrament i desfer un vincle amb traçabilitat.
+- [x] Conciliació manual parcial i agrupada d’ingressos, estat de cobrament i anul·lació individual amb motiu ([ADR 0033](docs/adr/0033-cobraments-parcials-i-agrupats.md)).

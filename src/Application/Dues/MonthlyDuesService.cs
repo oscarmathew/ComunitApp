@@ -41,7 +41,7 @@ public sealed class MonthlyDuesService(ICurrentAccount account, IMonthlyDuesRepo
     private static DueMonthDetails Details(ConsolidatedDueMonth month) => new(month.Entry, month.Properties.Select(row =>
         new DuePropertyDetail(new(row.PropertyId, row.PropertyName, DuesPreviewService.Amounts(
             new(row.PropertyId, row.PropertyName, row.Ordinary, row.Reserve))), row.PayerName,
-            row is { ReceiptId: Guid id, IssuedAt: DateTimeOffset issuedAt } ? new(id, issuedAt) : null)).ToList());
+            row is { ReceiptId: Guid id, IssuedAt: DateTimeOffset issuedAt } ? new(id, issuedAt, row.Remaining) : null)).ToList());
 
     public Task<Outcome<DuesPreview>> PreviewAsync(Guid community, DuesPreviewInput input, CancellationToken ct) =>
         WithinSnapshotAsync(community, false, async actor =>

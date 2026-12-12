@@ -23,6 +23,7 @@ interface Receipt {
   payerName: string;
   version: number;
   reason: string | null;
+  remaining?: string;
 }
 @Component({
   selector: 'app-assessment-receipts',

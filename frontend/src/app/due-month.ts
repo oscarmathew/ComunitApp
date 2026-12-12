@@ -45,7 +45,7 @@ export interface DueMonthDetails {
   properties: {
     due: PropertyDue;
     payerName: string | null;
-    receipt: { id: string; issuedAt: string } | null;
+    receipt: { id: string; issuedAt: string; remaining?: string } | null;
   }[];
 }
 

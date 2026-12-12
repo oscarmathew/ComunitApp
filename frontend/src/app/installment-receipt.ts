@@ -15,6 +15,7 @@ export interface PropertyInstallment {
   amount: string;
   dueDate: string;
   receiptId: string | null;
+  remaining?: string;
   payerName: string | null;
 }
 @Component({

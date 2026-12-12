@@ -25,7 +25,16 @@
               <td z-table-cell>{{ row.amount.replace('.', ',') }} €</td>
               <td z-table-cell>
                 v{{ row.version }} {{ row.reason }}
-                @if (i === 0 || rows()[i - 1].id !== row.id) {
+                  @if (row.remaining; as remaining) {
+                    @if (remaining === '0.00') {
+                      <p class="text-xs font-medium" i18n>Cobrat</p>
+                    } @else if (remaining !== row.amount) {
+                      <p class="text-xs font-medium" i18n>Parcial · falten {{ remaining.replace('.', ',') }} €</p>
+                    } @else {
+                      <p class="text-xs text-muted-foreground" i18n>Pendent de cobrament</p>
+                    }
+                  }
+                @if ((!row.remaining || row.remaining === row.amount) && (i === 0 || rows()[i - 1].id !== row.id)) {
                   <button
                     z-button
                     zType="ghost"

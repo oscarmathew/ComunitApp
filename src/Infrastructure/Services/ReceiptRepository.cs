@@ -39,8 +39,10 @@ public sealed class ReceiptRepository(CommunityDbContext db) : BaseRepository<Pr
 
     private IQueryable<ReceiptRow> Rows(Guid community, Guid property, Guid actor) => Context.Database.SqlQuery<ReceiptRow>($"""
         SELECT id AS "Id", reference AS "Reference", due_date AS "DueDate", amount::text AS "Amount",
-            ownership AS "OwnershipId", payer_name AS "PayerName", version AS "Version", reason AS "Reason"
-        FROM assessment_receipts WHERE community={community} AND property={property} AND comunitapp_can_administer({community},{actor})
+            ownership AS "OwnershipId", payer_name AS "PayerName", version AS "Version", reason AS "Reason",
+            (SELECT b.remaining::text FROM receipt_balances b WHERE b.kind='Assessment' AND b.community=a.community
+                AND b.property=a.property AND b.id=a.id AND b.version=a.version) AS "Remaining"
+        FROM assessment_receipts a WHERE community={community} AND property={property} AND comunitapp_can_administer({community},{actor})
         """);
 
     public async Task<List<ReceiptRow>?> ListAsync(Guid community, Guid property, Guid actor, CancellationToken ct) =>
@@ -72,6 +74,7 @@ public sealed class ReceiptRepository(CommunityDbContext db) : BaseRepository<Pr
         try
         {
             await using var tx = await Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct);
+            await ComunitApp.Infrastructure.Finance.FinancialPersistence.LockAsync(Context, community, ct);
             var options = await OptionsAsync(community, property, actor, input.DueDate, ct);
             if (options is null) return Outcome<ReceiptRow>.Fail(Failure.NotFound);
             var payer = options.SingleOrDefault(p => p.Id == input.OwnershipId);
@@ -85,7 +88,7 @@ public sealed class ReceiptRepository(CommunityDbContext db) : BaseRepository<Pr
             {
                 var old = await Rows(community, property, actor).Where(r => r.Id == id).OrderByDescending(r => r.Version).FirstOrDefaultAsync(ct);
                 if (old is null) return Outcome<ReceiptRow>.Fail(Failure.NotFound);
-                if (old.Version != input.ExpectedVersion || old.Reference != reference || old.DueDate != input.DueDate ||
+                if (old.Remaining != old.Amount || old.Version != input.ExpectedVersion || old.Reference != reference || old.DueDate != input.DueDate ||
                     old.Amount != EuroMoney.Text(amount) || old.OwnershipId == payer.Id) return Outcome<ReceiptRow>.Fail(Failure.Conflict);
             }
             else

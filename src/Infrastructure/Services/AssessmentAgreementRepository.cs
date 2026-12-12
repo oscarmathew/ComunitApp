@@ -32,9 +32,11 @@ public sealed class AssessmentAgreementRepository(CommunityDbContext db) : BaseR
     public Task<List<PropertyInstallment>> InstallmentsAsync(Guid community, Guid agreement, int number, Guid actor, CancellationToken ct) =>
         Context.Database.SqlQuery<PropertyInstallment>($"""
             SELECT d.property AS "PropertyId", d.property_name AS "PropertyName", d.due_date AS "DueDate", d.amount::text AS "Amount",
-                issued.id AS "ReceiptId", latest.payer_name AS "PayerName"
+                issued.id AS "ReceiptId", latest.payer_name AS "PayerName", balance.remaining::text AS "Remaining"
             FROM assessment_property_installments d LEFT JOIN assessment_receipts issued
                 ON issued.community=d.community AND issued.property=d.property AND issued.agreement=d.agreement AND issued.installment_number=d.number
+            LEFT JOIN receipt_balances balance ON balance.community=issued.community AND balance.property=issued.property
+                AND balance.id=issued.id AND balance.kind='Assessment'
             LEFT JOIN LATERAL (SELECT r.payer_name FROM assessment_receipts r WHERE r.community=issued.community
                 AND r.property=issued.property AND r.id=issued.id ORDER BY r.version DESC LIMIT 1) latest ON true
             WHERE d.community={community} AND d.agreement={agreement} AND d.number={number}

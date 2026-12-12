@@ -167,11 +167,32 @@ public sealed class MonthlyDuesTests
         var candidate = Assert.Single((await collections.CandidatesAsync(credit, admin, new(), default)).Value!.Items);
         Assert.Equal(receipt.Id, candidate.Id);
         Assert.Equal("Ordinary", candidate.Kind);
-        Assert.Empty((await collections.CandidatesAsync(wrongAmount, admin, new(), default)).Value!.Items);
+        Assert.Single((await collections.CandidatesAsync(wrongAmount, admin, new(), default)).Value!.Items);
         Assert.Empty((await collections.CandidatesAsync(wrongAccount, admin, new(), default)).Value!.Items);
         Assert.Equal(Failure.NotFound, (await collections.CandidatesAsync(credit, member, new(), default)).Error);
         Assert.Equal(Failure.NotFound, (await collections.CandidatesAsync(credit with { Community = other }, admin, new(), default)).Error);
         Assert.Equal(Failure.NotFound, (await collections.CandidatesAsync(credit with { Batch = wrongAmount.Batch }, admin, new(), default)).Error);
+        var payment = new PaymentInput(Guid.NewGuid(), 0, [new(receipt.Id, home.Id, "Ordinary", 1, "100.01", "110.00")]);
+        Assert.Equal(Failure.NotFound, (await collections.AllocateAsync(credit, member, payment, default)).Error);
+        Assert.Equal(Failure.NotFound, (await collections.AllocateAsync(credit with { Community = other }, admin, payment, default)).Error);
+        Assert.Equal(Failure.Conflict, (await collections.AllocateAsync(wrongAccount, admin, payment, default)).Error);
+        Assert.Null((await collections.AllocateAsync(credit, admin, payment, default)).Error);
+        Assert.Null((await collections.AllocateAsync(credit, admin, payment, default)).Error);
+        var statements = new StatementRepository(db);
+        Assert.Equal("Partial", (await statements.RowAsync(community, credit.Batch, credit.Row, admin, default))!.Status);
+        Assert.Equal(FinancialWriteStatus.Conflict, (await statements.ReviewAsync(community, credit.Batch, credit.Row,
+            admin, new(1, "Ignore", null, null, false, null), now, default)).Status);
+        var partial = (await collections.CandidatesAsync(credit, admin, new(), default)).Value!;
+        Assert.Equal("9.99", partial.Available);
+        Assert.Equal("9.99", Assert.Single(partial.Items).Remaining);
+        var rest = new PaymentInput(Guid.NewGuid(), 0, [payment.Lines[0] with { Amount = "9.99", Remaining = "9.99" }]);
+        Assert.Null((await collections.AllocateAsync(wrongAmount, admin, rest, default)).Error);
+        Assert.Equal("0.00", Assert.Single((await dues.ReadAsync(community, saleMonth.Id, default)).Value!.Properties).Receipt!.Remaining);
+        var link = Assert.Single(partial.History).Id;
+        Assert.Equal(Failure.NotFound, (await collections.ReverseAsync(credit, member, link, "Error", default)).Error);
+        Assert.Null((await collections.ReverseAsync(credit, admin, link, "Error", default)).Error);
+        Assert.Null((await collections.ReverseAsync(credit, admin, link, "Error", default)).Error);
+        Assert.Equal("Error", Assert.Single((await collections.CandidatesAsync(credit, admin, new(), default)).Value!.History).Reason);
         var protectedReceipt = await Assert.ThrowsAsync<PostgresException>(() =>
             db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM ordinary_receipts WHERE community={community} AND id={receipt.Id}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation, protectedReceipt.SqlState);

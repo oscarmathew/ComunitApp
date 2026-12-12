@@ -69,6 +69,15 @@ public sealed class FinanceHttpTests
         var detail = await client.GetFromJsonAsync<JsonElement>(creditPath);
         Assert.True(detail.GetProperty("possibleMatch").GetBoolean());
         Assert.Equal(1, detail.GetProperty("similarRows").GetArrayLength());
+        var allocationPath = creditPath + "/collections";
+        var line = new { id = Guid.NewGuid(), propertyId = Guid.NewGuid(), kind = "Ordinary", version = 1, amount = "0.01", remaining = "0.01" };
+        var allocation = new { requestId = Guid.NewGuid(), revision = 0, lines = new[] { line } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(allocationPath, allocation)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, allocationPath, allocation with { lines = new[] { line, line } })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, allocationPath, allocation with { lines = new[] { line with { amount = "0.001" } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post(client, allocationPath, allocation)).StatusCode);
+        var reversalPath = allocationPath + $"/{Guid.NewGuid()}/reversals";
+        Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, reversalPath, new { reason = " " })).StatusCode);
         var matches = creditPath + "/collections/candidates";
         Assert.Equal(0, (await client.GetFromJsonAsync<JsonElement>(matches)).GetProperty("items").GetArrayLength());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(matches + "?page=0")).StatusCode);
@@ -77,6 +86,8 @@ public sealed class FinanceHttpTests
         var linked = await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Link", expenseId = expense }); linked.EnsureSuccessStatusCode(); Assert.Equal("Linked", (await linked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(reportPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, allocationPath, allocation)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, reversalPath, new { reason = "Error" })).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(matches)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/expense-report/export")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/expense-report")).StatusCode);

@@ -1,3 +1,4 @@
+using ComunitApp.Application.Finance;
 using ComunitApp.Domain.Banking;
 using ComunitApp.Infrastructure.Finance;
 using ComunitApp.Application.Assessments;
@@ -68,6 +69,55 @@ public sealed class AssessmentReceiptTests
         Assert.Equal(2, candidate.Version);
         Assert.Equal(issued.Id, candidate.Id);
         Assert.Empty((await collections.CandidatesAsync(credit, admin, new(Search: "Entrant"), default)).Value!.Items);
+        var second = (await repository.RecordAsync(community, property, admin, null,
+            input with { Reference = "Acta 2", Amount = "40" }, default)).Value!;
+        var split = new PaymentInput(Guid.NewGuid(), 0, [
+            new(issued.Id, property, "Assessment", 2, "60.00", "100.00"),
+            new(second.Id, property, "Assessment", 1, "40.00", "40.00")]);
+        foreach (var invalid in new[] {
+            split.Lines[0] with { Amount = "60.01" },
+            split.Lines[0] with { Id = Guid.NewGuid() },
+            split.Lines[0] with { Version = 1 },
+            split.Lines[0] with { PropertyId = Guid.NewGuid() },
+            split.Lines[0] with { Remaining = "60.00" },
+            split.Lines[1] })
+        {
+            Assert.Equal(Failure.Conflict, (await collections.AllocateAsync(credit, admin,
+                split with { Lines = [split.Lines[1], invalid] }, default)).Error);
+        }
+        Assert.Empty((await collections.CandidatesAsync(credit, admin, new(), default)).Value!.History);
+        async Task<Outcome<Guid>> Confirm()
+        {
+            await using var connection = fixture.Context();
+            return await new CollectionRepository(connection).AllocateAsync(credit, admin,
+                split with { RequestId = Guid.NewGuid() }, default);
+        }
+        var results = await Task.WhenAll(Confirm(), Confirm());
+        var winner = Assert.Single(results, r => r.Error is null);
+        Assert.Single(results, r => r.Error == Failure.Conflict);
+        var retry = split with { RequestId = winner.Value };
+        Assert.Null((await collections.AllocateAsync(credit, admin, retry, default)).Error);
+        Assert.Equal(Failure.Conflict, (await collections.AllocateAsync(credit, admin,
+            retry with { Lines = [split.Lines[0]] }, default)).Error);
+        var paid = (await collections.CandidatesAsync(credit, admin, new(), default)).Value!;
+        Assert.Equal("0.00", paid.Available);
+        Assert.Equal(2, paid.History.Count);
+        Assert.Equal("40.00", Assert.Single(paid.Items).Remaining);
+        var statements = new StatementRepository(db);
+        Assert.Equal(0, (await statements.GetAsync(community, credit.Batch, admin, default))!.PendingCount);
+        Assert.Equal("Collected", Assert.Single(await statements.RowsAsync(community, credit.Batch, admin, new(), default)).Status);
+        var item = paid.History.Single(h => h.Amount == "40.00");
+        Assert.Null((await collections.ReverseAsync(credit, admin, item.Id, "Correcció", default)).Error);
+        Assert.Equal(1, (await statements.GetAsync(community, credit.Batch, admin, default))!.PendingCount);
+        var reopened = (await collections.CandidatesAsync(credit, admin, new(), default)).Value!;
+        Assert.Equal("40.00", reopened.Available);
+        Assert.Equal(2, reopened.Items.Count);
+        Assert.Single(reopened.History, h => h.Reason is null);
+        Assert.Equal(Failure.Conflict, (await collections.AllocateAsync(credit, admin,
+            split with { Lines = [split.Lines[1]] }, default)).Error);
+        var immutablePayment = await Assert.ThrowsAsync<PostgresException>(() =>
+            db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM payment_allocations WHERE community={community} AND id={item.Id}"));
+        Assert.Equal(PostgresErrorCodes.CheckViolation, immutablePayment.SqlState);
         var immutable = await Assert.ThrowsAsync<PostgresException>(()=>db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM assessment_receipts WHERE id={issued.Id}"));
         Assert.Equal(PostgresErrorCodes.CheckViolation,immutable.SqlState);
     }

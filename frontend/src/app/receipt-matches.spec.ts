@@ -11,12 +11,14 @@ const candidate = {
   reference: 'Façana',
   dueDate: '2027-03-01',
   amount: '110.00',
+  remaining: '110.00',
+  version: 1,
 };
 
-async function setup(get: ReturnType<typeof vi.fn>) {
+async function setup(get: ReturnType<typeof vi.fn>, post = vi.fn()) {
   TestBed.configureTestingModule({
     imports: [ReceiptMatches],
-    providers: [{ provide: SessionService, useValue: { get } }],
+    providers: [{ provide: SessionService, useValue: { get, post } }],
   });
   const fixture = TestBed.createComponent(ReceiptMatches);
   fixture.componentRef.setInput('endpoint', '/one');
@@ -25,7 +27,16 @@ async function setup(get: ReturnType<typeof vi.fn>) {
 }
 
 it('shows exact euros and keeps the filter across pages', async () => {
-  const get = vi.fn().mockResolvedValue({ items: [candidate], page: 1, hasNext: true });
+  const get = vi
+    .fn()
+    .mockResolvedValue({
+      history: [],
+      available: '150.00',
+      revision: 0,
+      items: [candidate],
+      page: 1,
+      hasNext: true,
+    });
   const { fixture, root } = await setup(get);
   expect(root.textContent).toContain('Façana');
   expect(root.textContent).toContain('110,00 €');
@@ -35,7 +46,14 @@ it('shows exact euros and keeps the filter across pages', async () => {
   root.querySelector('button')!.click();
   await fixture.whenStable();
   expect(get).toHaveBeenLastCalledWith('/one/candidates?page=1&search=A%20%26%20B');
-  get.mockResolvedValue({ items: [], page: 2, hasNext: false });
+  get.mockResolvedValue({
+    history: [],
+    available: '150.00',
+    revision: 0,
+    items: [],
+    page: 2,
+    hasNext: false,
+  });
   Array.from(root.querySelectorAll('button'))
     .find((b) => b.textContent?.trim() === 'Següent')!
     .click();
@@ -51,8 +69,60 @@ it('discards late results after switching community and surfaces failed reads', 
   const { fixture, root } = await setup(get);
   fixture.componentRef.setInput('endpoint', '/two');
   await fixture.whenStable();
-  resolve({ items: [candidate], page: 1, hasNext: false });
+  resolve({
+    history: [],
+    available: '150.00',
+    revision: 0,
+    items: [candidate],
+    page: 1,
+    hasNext: false,
+  });
   await fixture.whenStable();
   expect(root.querySelector('[role=alert]')).toBeTruthy();
   expect(root.textContent).not.toContain('Façana');
+});
+
+it('splits a credit, rejects excess precision and only posts after confirmation', async () => {
+  const post = vi.fn().mockResolvedValue('ok');
+  const get = vi
+    .fn()
+    .mockResolvedValue({
+      history: [],
+      available: '150.00',
+      revision: 0,
+      items: [candidate, { ...candidate, id: 'b', propertyName: '2-1' }],
+      page: 1,
+      hasNext: false,
+    });
+  const { fixture, root } = await setup(get, post);
+  const buttons = (text: string) =>
+    Array.from(root.querySelectorAll('button')).filter((b) => b.textContent?.trim() === text);
+  buttons('Afegeix al repartiment')[0].click();
+  await fixture.whenStable();
+  buttons('Afegeix al repartiment')[1].click();
+  await fixture.whenStable();
+  const amount = root.querySelector<HTMLInputElement>('#allocation-1')!;
+  expect(amount.value).toBe('40,00');
+  for (const value of ['40,01', '39.999', '0', '-1']) {
+    amount.value = value;
+    amount.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+    expect(root.querySelector('[role=alert]')).toBeTruthy();
+  }
+  expect(post).not.toHaveBeenCalled();
+  amount.value = '39,99';
+  amount.dispatchEvent(new Event('input'));
+  await fixture.whenStable();
+  expect(root.textContent).toContain('0,01 €');
+  buttons('Confirma el cobrament')[0].click();
+  await fixture.whenStable();
+  expect(post).toHaveBeenCalledWith(
+    '/one',
+    expect.objectContaining({
+      lines: [
+        expect.objectContaining({ id: 'a', amount: '110.00' }),
+        expect.objectContaining({ id: 'b', amount: '39.99' }),
+      ],
+    }),
+  );
 });

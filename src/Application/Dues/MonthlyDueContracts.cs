@@ -12,7 +12,7 @@ public sealed record DueMonthReview(DuesPreview Preview, IReadOnlyList<DueProper
 public sealed record DueMonthEntry(Guid Id, DateOnly BudgetStart, int BudgetVersion, int Period, DateOnly DueDate,
     int SettingsRevision, string CollectionName, string? ReserveName, DateTimeOffset RecordedAt);
 public sealed record DuePropertyEntry(Guid PropertyId, string PropertyName, decimal Ordinary, decimal Reserve,
-    Guid? OwnershipId, string? PayerName, Guid? ReceiptId = null, DateTimeOffset? IssuedAt = null);
+    Guid? OwnershipId, string? PayerName, Guid? ReceiptId = null, DateTimeOffset? IssuedAt = null, string? Remaining = null);
 public sealed record ConsolidatedDueMonth(DueMonthEntry Entry, IReadOnlyList<DuePropertyEntry> Properties);
 public sealed record ExistingDueMonth(Guid Id, string RequestHash);
 
@@ -29,6 +29,6 @@ public interface IMonthlyDuesRepository
         IReadOnlyList<DuePropertyEntry> properties, Guid actor, CancellationToken ct);
 }
 
-public sealed record OrdinaryReceipt(Guid Id, DateTimeOffset IssuedAt);
+public sealed record OrdinaryReceipt(Guid Id, DateTimeOffset IssuedAt, string? Remaining = null);
 public sealed record DuePropertyDetail(PropertyDue Due, string? PayerName, OrdinaryReceipt? Receipt);
 public sealed record DueMonthDetails(DueMonthEntry Entry, IReadOnlyList<DuePropertyDetail> Properties);
