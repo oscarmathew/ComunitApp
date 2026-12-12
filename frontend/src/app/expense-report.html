@@ -6,20 +6,36 @@
         Consulta els imports registrats per període i exporta els resultats.
       </p>
     </div>
-    <button
-      z-button
-      zType="outline"
-      zSize="icon"
-      type="button"
-      (click)="download()"
-      [zDisabled]="loading() || downloading() || !report() || filters.dirty"
-      aria-label="Descarrega el CSV"
-      i18n-aria-label
-      title="Descarrega el CSV"
-      i18n-title
-    >
-      <ng-icon name="lucideDownload" size="18" aria-hidden="true" />
-    </button>
+    <div class="flex shrink-0 gap-2">
+      <button
+        z-button
+        zType="outline"
+        zSize="icon"
+        type="button"
+        (click)="print()"
+        [zDisabled]="loading() || !report() || filters.dirty"
+        aria-label="Imprimeix el resum per a l’assemblea"
+        i18n-aria-label
+        title="Imprimeix el resum per a l’assemblea"
+        i18n-title
+      >
+        <ng-icon name="lucidePrinter" size="18" aria-hidden="true" />
+      </button>
+      <button
+        z-button
+        zType="outline"
+        zSize="icon"
+        type="button"
+        (click)="download()"
+        [zDisabled]="loading() || downloading() || !report() || filters.dirty"
+        aria-label="Descarrega el CSV"
+        i18n-aria-label
+        title="Descarrega el CSV"
+        i18n-title
+      >
+        <ng-icon name="lucideDownload" size="18" aria-hidden="true" />
+      </button>
+    </div>
   </header>
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
@@ -84,17 +100,60 @@
         </p>
       </form>
       @if (report(); as data) {
-        <div
-          class="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-t pt-4"
-          role="status"
+        <section
+          [class.assembly-report]="active()"
+          aria-labelledby="expense-assembly-heading"
+          class="mb-5 space-y-3 border-t pt-4"
         >
-          <p class="text-sm">
-            <span i18n>Despeses trobades:</span> <strong class="ml-1">{{ data.count }}</strong>
-          </p>
-          <p class="min-w-0 break-all text-xl font-semibold tabular-nums">
-            {{ amount(data.total) }} EUR
-          </p>
-        </div>
+          <h3 id="expense-assembly-heading" class="font-semibold" i18n>Resum per a l’assemblea</h3>
+          <p class="wrap-break-word font-medium">{{ data.communityName }}</p>
+          @if (applied.from && applied.to) {
+            <p i18n>Del {{ applied.from | civilDate }} al {{ applied.to | civilDate }}</p>
+          } @else if (applied.from) {
+            <p i18n>Des del {{ applied.from | civilDate }}</p>
+          } @else if (applied.to) {
+            <p i18n>Fins al {{ applied.to | civilDate }}</p>
+          } @else {
+            <p i18n>Tot el registre</p>
+          }
+          @if (applied.search) {
+            <p class="wrap-break-word" i18n>Concepte filtrat · {{ applied.search }}</p>
+          }
+          <div class="w-full overflow-x-auto">
+            <table z-table>
+              <caption class="sr-only" i18n>
+                Despeses registrades per categoria
+              </caption>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head scope="col" i18n>Categoria</th>
+                  <th z-table-head scope="col" class="text-right" i18n>Despeses</th>
+                  <th z-table-head scope="col" class="text-right" i18n>Import (EUR)</th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (category of data.categories; track category.id) {
+                  <tr z-table-row>
+                    <th z-table-cell scope="row" class="text-left font-medium">
+                      {{ category.name }}
+                    </th>
+                    <td z-table-cell class="text-right">{{ category.count }}</td>
+                    <td z-table-cell class="text-right tabular-nums">
+                      {{ amount(category.total) }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr z-table-row class="font-semibold">
+                  <th z-table-cell scope="row" class="text-left" i18n>Total registrat</th>
+                  <td z-table-cell class="text-right">{{ data.count }}</td>
+                  <td z-table-cell class="text-right tabular-nums">{{ amount(data.total) }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
       }
       @if (loading()) {
         <p class="py-4 text-sm text-muted-foreground" role="status" i18n>Carregant…</p>

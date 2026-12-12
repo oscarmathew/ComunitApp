@@ -27,13 +27,22 @@ public sealed class ExpenseReportReader(CommunityDbContext db) : BaseRepository<
     public async Task<ExpenseReport?> ReadAsync(Guid community, Guid user, ExpenseReportQuery query, CancellationToken ct)
     {
         await using var transaction = await Context.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
-        if (!await CanReadAsync(community, user, ct)) return null;
+        var communityName = await Context.Communities.Where(c => c.Id == community && Context.CanAdminister(community, user))
+            .Select(c => c.Name).SingleOrDefaultAsync(ct);
+        if (communityName is null) return null;
         var rows = Filter(community, user, query);
         // Cast SUM(numeric) to text inside PostgreSQL: an aggregate can exceed .NET decimal.
         var totals = await rows.GroupBy(_ => 1).Select(group => new { Count = group.LongCount(), Total = group.Sum(e => e.Amount).ToString() }).SingleOrDefaultAsync(ct);
+        var categories = await (from row in rows
+            join category in Context.ExpenseCategories.AsNoTracking()
+                on new { row.CommunityId, Id = row.CategoryId } equals new { category.CommunityId, category.Id }
+            group row by new { category.Id, category.Name } into categoryRows
+            orderby categoryRows.Key.Name, categoryRows.Key.Id
+            select new ExpenseCategoryTotal(categoryRows.Key.Id, categoryRows.Key.Name, categoryRows.LongCount(),
+                categoryRows.Sum(e => e.Amount).ToString())).ToListAsync(ct);
         var details = await FinancialPersistence.DetailsAsync(Context, Order(rows, query).Skip(query.Paging.Offset).Take(query.Paging.Limit), ct);
         await transaction.CommitAsync(ct);
-        return new(totals?.Count ?? 0, totals?.Total ?? "0.00", "EUR", PageWindow<ExpenseDetails>.From(details, query.Page, query.PageSize));
+        return new(totals?.Count ?? 0, totals?.Total ?? "0.00", "EUR", PageWindow<ExpenseDetails>.From(details, query.Page, query.PageSize), communityName, categories);
     }
     public async Task<IReadOnlyList<ExpenseDetails>?> ReadExportAsync(Guid community, Guid user, ExpenseReportQuery query, int maximumRows, CancellationToken ct)
     {

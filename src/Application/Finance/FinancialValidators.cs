@@ -28,6 +28,7 @@ public sealed class ReviewInputValidator : AbstractValidator<ReviewInput>
         RuleFor(x=>x.Action).Must(action=>action is "Create" or "Link" or "Ignore").WithErrorCode("statement.review.invalid");
         RuleFor(x=>x.CategoryId).Must(id=>id.HasValue&&id!=Guid.Empty).When(x=>x.Action=="Create").WithErrorCode("expense.category.invalid");
         RuleFor(x=>x.ExpenseId).Must(id=>id.HasValue&&id!=Guid.Empty).When(x=>x.Action=="Link").WithErrorCode("expense.id.invalid");
+        RuleFor(x => x.RememberCategory).Equal(false).When(x => x.Action != "Create").WithErrorCode("statement.category.rule.invalid");
         RuleFor(x=>x.Note).Must(note=>note is null||note.Trim().Length<=1000).WithErrorCode("statement.note.invalid");
     }
 }

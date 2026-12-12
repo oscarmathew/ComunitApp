@@ -706,3 +706,12 @@ dels rebuts de les finques amb import positiu i consultar-ne l’estat.
 Es conserven el desglossament de reserva i el pagador de la consolidació.
 L’emissió és atòmica i idempotent. Les rectificacions, els mandats,
 els lots SEPA i la conciliació continuen pendents. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
+
+## Extractes · propostes de categoria i resum d’assemblea
+
+Durant la revisió d’un càrrec es pot recordar la categoria de l’emissor
+o del concepte bancari. Les regles desades preseleccionen la categoria en preparar una alta.
+L’historial unívoc ofereix una proposta que l’administrador pot aplicar. La
+confirmació i les comprovacions de duplicats continuen governant l’alta.
+El resum de despeses agrupa el període per categoria i es pot imprimir o
+desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/0030-categories-extracte-i-resum-assemblea.md)

@@ -11,7 +11,7 @@ import {
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideDownload, lucideEye } from '@ng-icons/lucide';
+import { lucideDownload, lucideEye, lucidePrinter } from '@ng-icons/lucide';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -30,11 +30,13 @@ interface Report {
   total: string;
   currency: string;
   rows: PageWindow<ReportRow>;
+  communityName: string;
+  categories: { id: string; name: string; count: number; total: string }[];
 }
 @Component({
   selector: 'app-expense-report',
   imports: [ReactiveFormsModule, NgIcon, CivilDatePipe, ...UI_IMPORTS, ...LIST_IMPORTS],
-  viewProviders: [provideIcons({ lucideDownload, lucideEye })],
+  viewProviders: [provideIcons({ lucideDownload, lucideEye, lucidePrinter })],
   templateUrl: './expense-report.html',
 })
 export class ExpenseReport {
@@ -66,7 +68,7 @@ export class ExpenseReport {
     },
   );
   private readonly session = inject(SessionService);
-  private applied = { from: '', to: '', search: '' };
+  protected applied = { from: '', to: '', search: '' };
   private context = '';
   private request = 0;
   private downloadRequest = 0;
@@ -203,6 +205,10 @@ export class ExpenseReport {
         this.downloading.set(false);
     }
   }
+  protected print() {
+    if (this.active() && this.report() && !this.filters.dirty) window.print();
+  }
+
   protected amount(value: string) {
     const [whole, cents = ''] = value.split('.');
     return whole + ',' + cents.padEnd(2, '0');

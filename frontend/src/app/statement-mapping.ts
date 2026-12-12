@@ -10,6 +10,7 @@ export interface StatementMapping {
   referenceColumn: number | null;
   valueDateColumn: number | null;
   currencyColumn: number | null;
+  emitterColumn?: number | null;
   outflowsAreNegative: boolean;
   hasHeader: boolean;
 }
@@ -23,6 +24,7 @@ export function validStatementMapping(m: StatementMapping): boolean {
     m.referenceColumn,
     m.valueDateColumn,
     m.currencyColumn,
+    m.emitterColumn ?? null,
   ].filter((c): c is number => c !== null);
   return (
     [';', ',', '\t'].includes(m.delimiter) &&

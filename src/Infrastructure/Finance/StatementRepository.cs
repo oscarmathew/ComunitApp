@@ -45,7 +45,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var found=await FinancialPersistence.Expenses(Context,community,user).Where(e=>amounts.Contains(e.Amount)).Select(e=>e.Amount).Distinct().ToListAsync(ct);
         return rows.Select(item=>{
             var r=item.Row;var match=r.ErrorCodes.Length==0&&EuroMoney.TryParse(r.SignedAmount,out var signed,true)&&signed<0&&(found.Contains(-signed)||item.Similar);
-            return new RowReview(r.Id,r.RowNumber,r.Date,r.ValueDate,r.Description,r.SignedAmount,r.Reference,r.ErrorCodes.Length==0?[]:r.ErrorCodes.Split(';'),r.Status,r.ExpenseId,r.Version,r.ReviewNote,[],[],false,match);
+            return new RowReview(r.Id,r.RowNumber,r.Date,r.ValueDate,r.Description,r.SignedAmount,r.Reference,r.ErrorCodes.Length==0?[]:r.ErrorCodes.Split(';'),r.Status,r.ExpenseId,r.Version,r.ReviewNote,[],[],false,match,Emitter:r.Emitter);
         }).ToArray();
     }
 
@@ -53,6 +53,43 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
     {
         var record=await AuthorizedRows(community,batch,user).SingleOrDefaultAsync(r=>r.Id==row,ct);return record is null?null:await ReviewDetailsAsync(record,user,ct);
     }
+    private async Task<StatementCategorySuggestion?> SuggestCategoryAsync(StatementImportRow row, Guid user, CancellationToken ct)
+    {
+        var community = row.CommunityId;
+        var byEmitter = row.Emitter is not null;
+        var key = row.Emitter ?? row.Description;
+        var suggestions = await Context.Database.SqlQuery<StatementCategorySuggestion>($"""
+            WITH preferred AS (
+                SELECT category FROM statement_category_rules
+                WHERE community={community} AND by_emitter={byEmitter} AND concept_key=comunitapp_statement_concept_key({key})
+                    AND comunitapp_can_administer({community},{user})
+                ORDER BY sequence DESC LIMIT 1
+            ), history AS (
+                SELECT DISTINCT e."CategoryId" AS category FROM "StatementRows" s
+                JOIN "Expenses" e ON e."CommunityId"=s."CommunityId" AND e."Id"=s."ExpenseId"
+                WHERE s."CommunityId"={community} AND s."Status" IN ('Created','Linked')
+                    AND (s."Emitter" IS NOT NULL)={byEmitter}
+                    AND comunitapp_statement_concept_key(COALESCE(s."Emitter",s."Description"))=comunitapp_statement_concept_key({key})
+                    AND comunitapp_can_administer({community},{user}) AND NOT EXISTS (SELECT 1 FROM preferred)
+                LIMIT 2
+            )
+            SELECT c."Id" AS "Id", c."Name" AS "Name", matches.source AS "Source"
+            FROM (SELECT category, 'Rule' AS source FROM preferred UNION ALL SELECT category, 'History' FROM history) matches
+            JOIN "ExpenseCategories" c ON c."CommunityId"={community} AND c."Id"=matches.category
+            """).ToListAsync(ct);
+        return suggestions.Count == 1 ? suggestions[0] : null;
+    }
+
+    private Task<int> RememberCategoryAsync(Guid community, Guid row, Guid category, Guid user, DateTimeOffset at, CancellationToken ct) =>
+        Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO statement_category_rules (community,source_row,by_emitter,concept_key,category,actor,recorded_at)
+            SELECT s."CommunityId", s."Id", s."Emitter" IS NOT NULL,
+                comunitapp_statement_concept_key(COALESCE(s."Emitter",s."Description")), e."CategoryId", {user}, {at}
+            FROM "StatementRows" s JOIN "Expenses" e ON e."CommunityId"=s."CommunityId" AND e."Id"=s."ExpenseId"
+            WHERE s."CommunityId"={community} AND s."Id"={row} AND s."Status"='Created' AND e."CategoryId"={category}
+                AND comunitapp_can_administer({community},{user})
+            """, ct);
+
     private async Task<RowReview> ReviewDetailsAsync(StatementImportRow row,Guid user,CancellationToken ct)
     {
         var candidates=Array.Empty<ExpenseDetails>();var similar=Array.Empty<SimilarStatement>();var more=false;
@@ -68,12 +105,15 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
                 orderby b.CreatedAt,other.RowNumber
                 select new SimilarStatement(other.BatchId,other.Id,other.Status,other.ExpenseId)).Take(11).ToArrayAsync(ct);
         }
+        var suggestion = row.Status == "Pending" && row.CanIncorporateExpense
+            ? await SuggestCategoryAsync(row, user, ct) : null;
         return new(row.Id,row.RowNumber,row.Date,row.ValueDate,row.Description,row.SignedAmount,row.Reference,
-            row.ErrorCodes.Length==0?[]:row.ErrorCodes.Split(';'),row.Status,row.ExpenseId,row.Version,row.ReviewNote,candidates,similar.Take(10).ToArray(),more||similar.Length>10,candidates.Length>0||similar.Length>0);
+            row.ErrorCodes.Length==0?[]:row.ErrorCodes.Split(';'),row.Status,row.ExpenseId,row.Version,row.ReviewNote,candidates,similar.Take(10).ToArray(),more||similar.Length>10,candidates.Length>0||similar.Length>0,suggestion,row.Emitter);
     }
     public async Task<FinancialWrite<RowReview>> ReviewAsync(Guid community,Guid batch,Guid rowId,Guid user,ReviewInput input,DateTimeOffset at,CancellationToken ct)
     {
-        if(input.Action is not ("Create" or "Link" or "Ignore")||input.Version<1||input.Note?.Trim().Length>1000)return new(FinancialWriteStatus.Conflict);
+        if(input.Action is not ("Create" or "Link" or "Ignore")||input.Version<1||input.Note?.Trim().Length>1000||
+            (input.RememberCategory && input.Action != "Create"))return new(FinancialWriteStatus.Conflict);
         await using var tx=await Context.Database.BeginTransactionAsync(ct);await FinancialPersistence.LockAsync(Context,community,ct);
         var row=await Context.StatementRows.AsNoTracking().SingleOrDefaultAsync(r=>r.CommunityId==community&&r.BatchId==batch&&r.Id==rowId&&Authorized(community,user).Any(b=>b.Id==batch),ct);
         if(row is null)return new(FinancialWriteStatus.NotFound);
@@ -82,7 +122,16 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         {
             var expected=input.Action switch{"Create"=>"Created","Link"=>"Linked","Ignore"=>"Ignored",_=>""};
             var same=row.Status==expected&&row.ReviewNote==note&&(input.Action!="Link"||row.ExpenseId==input.ExpenseId);
-            if(same&&input.Action=="Create")same=await Context.Expenses.AnyAsync(e=>e.CommunityId==community&&e.Id==row.ExpenseId&&e.CategoryId==input.CategoryId,ct);
+            if (same && input.Action == "Create")
+            {
+                var remembered = await Context.Database.SqlQuery<bool>($"""
+                    SELECT EXISTS(SELECT 1 FROM statement_category_rules WHERE community={community} AND source_row={row.Id})
+                    AS "Value"
+                    """).SingleAsync(ct);
+                same = remembered == input.RememberCategory &&
+                    await Context.Expenses.AnyAsync(e => e.CommunityId == community && e.Id == row.ExpenseId &&
+                        e.CategoryId == input.CategoryId, ct);
+            }
             return same?new(FinancialWriteStatus.Existing,await ReviewDetailsAsync(row,user,ct)):new(FinancialWriteStatus.Conflict);
         }
         var createdAt=await Authorized(community,user).Where(b=>b.Id==batch).Select(b=>b.CreatedAt).SingleAsync(ct);
@@ -112,6 +161,9 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
             AND comunitapp_can_administer({community}, {user})
             """,ct);
         if(written==0)return new(FinancialWriteStatus.Conflict);
+        if (input.RememberCategory &&
+            await RememberCategoryAsync(community, row.Id, input.CategoryId!.Value, user, at, ct) != 1)
+            return new(FinancialWriteStatus.Conflict);
         await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,await ReviewDetailsAsync(row,user,ct));
     }
 }

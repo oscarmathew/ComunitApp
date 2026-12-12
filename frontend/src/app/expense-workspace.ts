@@ -66,6 +66,7 @@ interface Review {
   description: string;
   amount: string | null;
   reference: string | null;
+  emitter?: string | null;
   errors: string[];
   status: string;
   expenseId: string | null;
@@ -75,6 +76,7 @@ interface Review {
   similarRows: { batchId: string; rowId: string; status: string; expenseId: string | null }[];
   moreCandidates: boolean;
   possibleMatch: boolean;
+  categorySuggestion?: { id: string; name: string; source: 'Rule' | 'History' } | null;
 }
 interface Choice {
   id: string;
@@ -174,6 +176,7 @@ export class ExpenseWorkspace {
     debit: new FormControl(3, { nonNullable: true }),
     credit: new FormControl(4, { nonNullable: true }),
     reference: new FormControl<number | null>(null),
+    emitter: new FormControl<number | null>(null),
     valueDate: new FormControl<number | null>(null),
     currency: new FormControl<number | null>(null),
     negative: new FormControl(true, { nonNullable: true }),
@@ -185,6 +188,7 @@ export class ExpenseWorkspace {
     categoryId: new FormControl('', { nonNullable: true }),
     expenseId: new FormControl('', { nonNullable: true }),
     acknowledge: new FormControl(false, { nonNullable: true }),
+    rememberCategory: new FormControl(false, { nonNullable: true }),
     note: new FormControl('', { nonNullable: true, validators: Validators.maxLength(1000) }),
   });
   protected readonly selectedFile = signal<File | null>(null);
@@ -302,6 +306,7 @@ export class ExpenseWorkspace {
             debit: 3,
             credit: 4,
             reference: null,
+            emitter: null,
             valueDate: null,
             currency: null,
             negative: true,
@@ -459,6 +464,7 @@ export class ExpenseWorkspace {
             categoryId: '',
             expenseId: '',
             acknowledge: false,
+            rememberCategory: false,
             note: '',
           });
           this.lookupRows.set([]);
@@ -496,7 +502,7 @@ export class ExpenseWorkspace {
     this.page.set(page);
     void this.reload();
   }
-  protected async lookup(kind: 'categories' | 'accounts' | 'expenses', page = 1) {
+  protected async lookup(kind: 'categories' | 'accounts' | 'expenses', page = 1, useSavedCategory = false) {
     if (kind === 'categories') {
       if (this.view() === 'expense-create') this.expenseForm.controls.categoryId.reset();
       else this.reviewForm.controls.categoryId.reset();
@@ -529,6 +535,8 @@ export class ExpenseWorkspace {
         })),
       );
       this.lookupNext.set(data.hasNext);
+      if (useSavedCategory && this.row()?.categorySuggestion?.source === 'Rule')
+        this.applyCategorySuggestion();
     } catch (e) {
       if (request === this.lookupRequest && key === this.key())
         this.message.set(apiErrorMessage(e, $localize`No s'han pogut carregar les opcions.`));
@@ -549,10 +557,22 @@ export class ExpenseWorkspace {
     this.reviewForm.controls.categoryId.reset();
     this.reviewForm.controls.expenseId.reset();
     this.reviewForm.controls.acknowledge.setValue(false);
+    this.reviewForm.controls.rememberCategory.reset();
     const action = this.reviewForm.controls.action.value;
-    if (action === 'Create') void this.lookup('categories');
+    if (action === 'Create') void this.lookup('categories', 1, true);
     if (action === 'Link') void this.lookup('expenses');
   }
+  protected reviewCategoryOptions() {
+    const rows = this.lookupRows();
+    const proposal = this.row()?.categorySuggestion;
+    return proposal && !rows.some(row => row.id === proposal.id) ? [proposal, ...rows] : rows;
+  }
+
+  protected applyCategorySuggestion() {
+    const proposal = this.row()?.categorySuggestion;
+    if (proposal) this.reviewForm.controls.categoryId.setValue(proposal.id);
+  }
+
   protected async saveExpense() {
     if (this.busy() || this.expenseForm.invalid) return;
     const key = this.key();
@@ -677,6 +697,7 @@ export class ExpenseWorkspace {
       referenceColumn: column(m.reference),
       valueDateColumn: column(m.valueDate),
       currencyColumn: column(m.currency),
+      ...(m.emitter === null ? {} : { emitterColumn: m.emitter - 1 }),
       outflowsAreNegative: m.negative,
       hasHeader: m.header,
     };
@@ -696,6 +717,7 @@ export class ExpenseWorkspace {
       reference: column(m.referenceColumn),
       valueDate: column(m.valueDateColumn),
       currency: column(m.currencyColumn),
+      emitter: column(m.emitterColumn ?? null),
       negative: m.outflowsAreNegative,
       header: m.hasHeader,
       eur: false,
@@ -764,6 +786,7 @@ export class ExpenseWorkspace {
           expenseId: f.action === 'Link' ? f.expenseId : null,
           acknowledgePossibleDuplicate: f.acknowledge,
           note: f.note || null,
+          ...(f.action === 'Create' && f.rememberCategory ? { rememberCategory: true } : {}),
         },
       );
       if (key === this.key()) this.row.set(result);
@@ -810,6 +833,7 @@ export class ExpenseWorkspace {
         'statement.columns.missing': $localize`Falten columnes`,
         'statement.description.invalid': $localize`Concepte buit o massa llarg`,
         'statement.reference.invalid': $localize`Referència massa llarga`,
+        'statement.emitter.invalid': $localize`Emissor massa llarg`,
       }[code] ?? $localize`Fila no vàlida; revisa la correspondència de columnes.`
     );
   }

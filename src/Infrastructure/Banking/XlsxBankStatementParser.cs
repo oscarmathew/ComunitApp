@@ -121,7 +121,7 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
         if (reader.LocalName != "worksheet" || !XlsxStatementPackage.SpreadsheetNamespace(ns)) throw XlsxStatementPackage.Invalid();
         var records = new List<StatementRecord>(); var lastRow = 0; var rowElements = 0; var cells = 0; var inData = false; var dataSeen = false;
         var mapped = new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn, mapping.DebitColumn, mapping.CreditColumn,
-            mapping.ReferenceColumn, mapping.ValueDateColumn, mapping.CurrencyColumn }.Where(c => c.HasValue).Select(c => c!.Value).ToHashSet();
+            mapping.ReferenceColumn, mapping.ValueDateColumn, mapping.CurrencyColumn, mapping.EmitterColumn }.Where(c => c.HasValue).Select(c => c!.Value).ToHashSet();
         while (await reader.ReadAsync())
         {
             ct.ThrowIfCancellationRequested();

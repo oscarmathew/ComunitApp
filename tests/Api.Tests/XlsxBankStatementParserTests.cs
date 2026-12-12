@@ -29,6 +29,19 @@ public sealed class XlsxBankStatementParserTests
         Assert.Equal("statement.xlsx.sheet.invalid", (await Assert.ThrowsAsync<StatementParseException>(() => Parse(bytes, sheet: "3"))).Code);
     }
     [Fact]
+    public async Task OptionalEmitterUsesMappedCellsAndRejectsFormulas()
+    {
+        var row = Row(2, Cell("A2", "08/12/2026"), Cell("B2", "Factura 712"), Cell("C2", "-12.30", null),
+            Cell("E2", "EUR"), Cell("F2", "Companyia Exemple"));
+        var parsed = await Parse(Create(Header + row), Mapping with { EmitterColumn = 5 });
+        Assert.Equal("Companyia Exemple", Assert.Single(parsed.Rows).Emitter);
+        Assert.Empty(parsed.Rows[0].Errors);
+        row = row.Replace(Cell("F2", "Companyia Exemple"), "<c r=\"F2\"><f>1+2</f><v>3</v></c>");
+        parsed = await Parse(Create(Header + row), Mapping with { EmitterColumn = 5 });
+        Assert.Contains("statement.cell.formula", Assert.Single(parsed.Rows).Errors);
+    }
+
+    [Fact]
     public async Task ChartTabsAreNotOfferedAsBankStatementWorksheets()
     {
         var bytes = Create(Header + Data(), Header + Data(), change: entries =>

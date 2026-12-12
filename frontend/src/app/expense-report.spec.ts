@@ -5,6 +5,8 @@ const response = {
   count: 2,
   total: '12.31',
   currency: 'EUR',
+  communityName: 'Comunitat de prova',
+  categories: [{ id: 'services', name: 'Serveis', count: 2, total: '12.31' }],
   rows: {
     page: 1,
     pageSize: 50,
@@ -58,10 +60,21 @@ it('keeps inclusive dates and totals for the full filtered set when paging and e
   expect(get).toHaveBeenLastCalledWith(
     expect.stringContaining('from=2026-12-01&to=2026-12-31&search=Aigua'),
   );
-  expect(root.textContent).toContain('12,31 EUR');
+  expect(root.textContent).toContain('12,31');
   await click('Següent');
   expect(get).toHaveBeenLastCalledWith(expect.stringContaining('page=2&'));
-  expect(root.textContent).toContain('12,31 EUR');
+  expect(root.textContent).toContain('12,31');
+  const assembly = root.querySelector('.assembly-report')!;
+  expect(assembly.textContent).toContain('Comunitat de prova');
+  expect(assembly.textContent).toContain('Del 01/12/2026 al 31/12/2026');
+  expect(assembly.textContent).toContain('Serveis');
+  const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+  try {
+    await click('Imprimeix el resum per a l’assemblea');
+    expect(print).toHaveBeenCalledOnce();
+  } finally {
+    print.mockRestore();
+  }
   await click('Visualitza la despesa');
   expect(view).toHaveBeenCalledExactlyOnceWith('expense-a');
 });
@@ -114,5 +127,5 @@ it('renders exact aggregates larger than JavaScript numeric precision without nu
   get.mockResolvedValueOnce({ ...response, total: '99999999999999999999999999990.00' });
   await click('Actualitza la taula');
   await fixture.whenStable();
-  expect(root.textContent).toContain('99999999999999999999999999990,00 EUR');
+  expect(root.textContent).toContain('99999999999999999999999999990,00');
 });

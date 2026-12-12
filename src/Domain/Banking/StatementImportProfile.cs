@@ -9,10 +9,10 @@ public sealed record CsvStatementLayout
     public CsvStatementLayout(char delimiter, string dateFormat, char decimalSeparator, int dateColumn,
         int descriptionColumn, int? amountColumn, int? debitColumn = null, int? creditColumn = null,
         int? valueDateColumn = null, int? referenceColumn = null, bool outflowsAreNegative = true,
-        bool hasHeader = true, int? currencyColumn = null)
+        bool hasHeader = true, int? currencyColumn = null, int? emitterColumn = null)
     {
         var columns = new int?[] { dateColumn, descriptionColumn, amountColumn, debitColumn,
-            creditColumn, valueDateColumn, referenceColumn, currencyColumn }
+            creditColumn, valueDateColumn, referenceColumn, currencyColumn, emitterColumn }
             .Where(column => column.HasValue).Select(column => column!.Value).ToArray();
         if (delimiter is not (';' or ',' or '\t') || decimalSeparator is not ('.' or ',') ||
             dateFormat is not ("yyyy-MM-dd" or "dd/MM/yyyy" or "MM/dd/yyyy" or "dd-MM-yyyy") ||
@@ -23,7 +23,7 @@ public sealed record CsvStatementLayout
         DateColumn = dateColumn; DescriptionColumn = descriptionColumn; AmountColumn = amountColumn;
         DebitColumn = debitColumn; CreditColumn = creditColumn; ValueDateColumn = valueDateColumn;
         ReferenceColumn = referenceColumn; OutflowsAreNegative = outflowsAreNegative;
-        HasHeader = hasHeader; CurrencyColumn = currencyColumn;
+        HasHeader = hasHeader; CurrencyColumn = currencyColumn; EmitterColumn = emitterColumn;
     }
     public char Delimiter { get; }
     public string DateFormat { get; }
@@ -38,6 +38,7 @@ public sealed record CsvStatementLayout
     public bool OutflowsAreNegative { get; }
     public bool HasHeader { get; }
     public int? CurrencyColumn { get; }
+    public int? EmitterColumn { get; }
 }
 
 public sealed class StatementImportProfile

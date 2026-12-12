@@ -1,3 +1,4 @@
+using System.Text.Json;
 using ComunitApp.Application.Banking;
 using ComunitApp.Application.Common;
 using ComunitApp.Application.Finance;
@@ -26,12 +27,14 @@ public sealed class StatementProfileTests
     public void LayoutChecksAllOptionalColumnsAndBothAmountModes()
     {
         Assert.False((Valid with { ReferenceColumn = 0 }).IsValid());
+        Assert.False((Valid with { EmitterColumn = 0 }).IsValid());
+        Assert.DoesNotContain("EmitterColumn", JsonSerializer.Serialize(Valid));
         Assert.False((Valid with { DebitColumn = 3 }).IsValid());
         Assert.False((Valid with { AmountColumn = null, DebitColumn = 2 }).IsValid());
         Assert.False((Valid with { DateFormat = "d/M/yyyy" }).IsValid());
         Assert.False((Valid with { DecimalSeparator = '|' }).IsValid());
         Assert.False((Valid with { Delimiter = '|' }).IsValid());
-        var separate = Valid with { AmountColumn = null, DebitColumn = 2, CreditColumn = 3, CurrencyColumn = 4, ValueDateColumn = 5, ReferenceColumn = 6, HasHeader = false, OutflowsAreNegative = false };
+        var separate = Valid with { AmountColumn = null, DebitColumn = 2, CreditColumn = 3, CurrencyColumn = 4, ValueDateColumn = 5, ReferenceColumn = 6, EmitterColumn = 7, HasHeader = false, OutflowsAreNegative = false };
         Assert.True(separate.IsValid());
         Assert.Equal(separate, StatementMapping.FromLayout(separate.ToLayout()));
         Assert.Equal(separate.ToLayout(), separate.ToLayout());

@@ -108,3 +108,41 @@
     display: none !important;
   }
 }
+
+@media print {
+  html:has(.assembly-report),
+  body:has(.assembly-report) {
+    background: white;
+    color: black;
+  }
+
+  body:has(.assembly-report) *:not(:has(.assembly-report), .assembly-report, .assembly-report *) {
+    display: none !important;
+  }
+
+  body :has(.assembly-report) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  .assembly-report {
+    color: black;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .assembly-report tr {
+    break-inside: avoid;
+  }
+}

@@ -42,12 +42,12 @@ public sealed class StatementImportRow
 {
     private StatementImportRow() { }
     public StatementImportRow(Guid communityId, Guid batchId, Guid id, int number, DateOnly? date, DateOnly? valueDate,
-        string description, string? signedAmount, string? reference, IEnumerable<string> errors)
+        string description, string? signedAmount, string? reference, IEnumerable<string> errors, string? emitter = null)
     {
-        if (communityId == Guid.Empty || batchId == Guid.Empty || id == Guid.Empty || number < 1 || description.Length > 4000 || signedAmount?.Length > 32 || reference?.Length > 4000)
+        if (communityId == Guid.Empty || batchId == Guid.Empty || id == Guid.Empty || number < 1 || description.Length > 4000 || signedAmount?.Length > 32 || reference?.Length > 4000 || emitter?.Length > 200)
             throw new DomainRuleException("statement.row.invalid");
         CommunityId = communityId; BatchId = batchId; Id = id; RowNumber = number; Date = date; ValueDate = valueDate;
-        Description = description; SignedAmount = signedAmount; Reference = reference; ErrorCodes = string.Join(';', errors);
+        Description = description; SignedAmount = signedAmount; Reference = reference; Emitter = string.IsNullOrWhiteSpace(emitter) ? null : emitter.Trim(); ErrorCodes = string.Join(';', errors);
     }
     public Guid CommunityId { get; private set; }
     public Guid BatchId { get; private set; }
@@ -58,6 +58,7 @@ public sealed class StatementImportRow
     public string Description { get; private set; } = "";
     public string? SignedAmount { get; private set; }
     public string? Reference { get; private set; }
+    public string? Emitter { get; private set; }
     public string ErrorCodes { get; private set; } = "";
     public string Status { get; private set; } = "Pending";
     public Guid? ExpenseId { get; private set; }

@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using ComunitApp.Domain.Banking;
 using ComunitApp.Domain.Communities;
 
@@ -5,11 +6,12 @@ namespace ComunitApp.Application.Banking;
 
 public sealed record StatementMapping(char Delimiter, string DateFormat, char DecimalSeparator, int DateColumn,
     int DescriptionColumn, int? AmountColumn, int? DebitColumn = null, int? CreditColumn = null,
-    int? ValueDateColumn = null, int? ReferenceColumn = null, bool OutflowsAreNegative = true, bool HasHeader = true, int? CurrencyColumn = null)
+    int? ValueDateColumn = null, int? ReferenceColumn = null, bool OutflowsAreNegative = true, bool HasHeader = true, int? CurrencyColumn = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EmitterColumn = null)
 {
     public CsvStatementLayout ToLayout() => new(Delimiter, DateFormat, DecimalSeparator, DateColumn,
         DescriptionColumn, AmountColumn, DebitColumn, CreditColumn, ValueDateColumn, ReferenceColumn,
-        OutflowsAreNegative, HasHeader, CurrencyColumn);
+        OutflowsAreNegative, HasHeader, CurrencyColumn, EmitterColumn);
     public bool IsValid()
     {
         try { _ = ToLayout(); return true; }
@@ -18,10 +20,10 @@ public sealed record StatementMapping(char Delimiter, string DateFormat, char De
     public static StatementMapping FromLayout(CsvStatementLayout layout) => new(layout.Delimiter,
         layout.DateFormat, layout.DecimalSeparator, layout.DateColumn, layout.DescriptionColumn,
         layout.AmountColumn, layout.DebitColumn, layout.CreditColumn, layout.ValueDateColumn,
-        layout.ReferenceColumn, layout.OutflowsAreNegative, layout.HasHeader, layout.CurrencyColumn);
+        layout.ReferenceColumn, layout.OutflowsAreNegative, layout.HasHeader, layout.CurrencyColumn, layout.EmitterColumn);
 }
 public sealed record StatementRow(int RowNumber, DateOnly? Date, DateOnly? ValueDate, string Description,
-    string? Amount, string? Reference, IReadOnlyList<string> Errors, string? Currency = null);
+    string? Amount, string? Reference, IReadOnlyList<string> Errors, string? Currency = null, string? Emitter = null);
 public sealed record StatementPreview(IReadOnlyList<string> Headers, IReadOnlyList<StatementRow> Rows, string ContentHash);
 public sealed class StatementParseException(string code) : Exception(code)
 {

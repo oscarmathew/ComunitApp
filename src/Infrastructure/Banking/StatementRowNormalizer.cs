@@ -13,7 +13,7 @@ internal static class StatementRowNormalizer
         var headers = mapping.HasHeader ? records[0].Fields : [];
         var expectedColumns = sparse ? records.Max(record => record.Fields.Length) : records[0].Fields.Length;
         var mappedColumns = new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn,
-            mapping.DebitColumn, mapping.CreditColumn, mapping.ValueDateColumn, mapping.ReferenceColumn, mapping.CurrencyColumn }
+            mapping.DebitColumn, mapping.CreditColumn, mapping.ValueDateColumn, mapping.ReferenceColumn, mapping.CurrencyColumn, mapping.EmitterColumn }
             .Where(column => column.HasValue).Select(column => column!.Value).ToArray();
         if (mappedColumns.Any(column => column >= expectedColumns)) throw new StatementParseException("statement.mapping.columnsMissing");
         var start = mapping.HasHeader ? 1 : 0;
@@ -56,8 +56,10 @@ internal static class StatementRowNormalizer
             if (!amount.HasValue) errors.Add("statement.amount.invalid");
             var reference = Field(mapping.ReferenceColumn);
             if (reference.Length > 200) errors.Add("statement.reference.invalid");
+            var emitter = Field(mapping.EmitterColumn);
+            if (emitter.Length > 200) errors.Add("statement.emitter.invalid");
             rows.Add(new(records[index].Number, date, valueDate, description, amount?.ToString("0.############################", CultureInfo.InvariantCulture),
-                reference.Length == 0 ? null : reference, errors.Distinct().ToArray(), mapping.CurrencyColumn.HasValue ? Field(mapping.CurrencyColumn) : null));
+                reference.Length == 0 ? null : reference, errors.Distinct().ToArray(), mapping.CurrencyColumn.HasValue ? Field(mapping.CurrencyColumn) : null, emitter.Length is > 0 and <= 200 ? emitter : null));
         }
         return new(headers, rows, hash);
     }

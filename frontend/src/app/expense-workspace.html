@@ -441,6 +441,10 @@
                 max="100"
                 formControlName="currency"
             /></z-field>
+            <z-field>
+              <label z-field-label for="csv-emitter-col" i18n>Emissor (opcional)</label>
+              <input z-input id="csv-emitter-col" type="number" min="1" max="100" formControlName="emitter" />
+            </z-field>
           </div>
           <z-checkbox formControlName="header" zId="finance-header"
             ><span i18n>La primera fila és la capçalera</span></z-checkbox
@@ -504,6 +508,9 @@
             ><span>{{ item.date | civilDate }}</span
             ><z-badge zType="outline">{{ status(item.status) }}</z-badge>
           </div>
+          @if (item.emitter) {
+            <p class="break-words text-sm" i18n>Emissor · {{ item.emitter }}</p>
+          }
           @if (item.reference) {
             <p class="break-all text-sm"><span i18n>Referència:</span> {{ item.reference }}</p>
           }
@@ -614,11 +621,35 @@
                       >Categoria de la nova despesa</label
                     ><select z-native-select id="review-category" formControlName="categoryId">
                       <option value="" i18n>Selecciona una categoria</option>
-                      @for (o of lookupRows(); track o.id) {
+                      @for (o of reviewCategoryOptions(); track o.id) {
                         <option [value]="o.id">{{ o.name }}</option>
                       }
                     </select></z-field
                   >
+                  @if (item.categorySuggestion; as proposal) {
+                    <div class="flex flex-wrap items-center gap-2">
+                      @if (proposal.source === 'Rule') {
+                        <p class="text-sm text-muted-foreground" i18n>
+                          Categoria desada · {{ proposal.name }}
+                        </p>
+                      } @else {
+                        <p class="text-sm text-muted-foreground" i18n>
+                          Proposta segons l’historial · {{ proposal.name }}
+                        </p>
+                      }
+                      @if (reviewForm.controls.categoryId.value !== proposal.id) {
+                        <button z-button zType="outline" zSize="sm" type="button" [zDisabled]="busy() || lookupLoading()"
+                          (click)="applyCategorySuggestion()" i18n>Aplica la proposta</button>
+                      }
+                    </div>
+                  }
+                  <z-checkbox formControlName="rememberCategory" zId="remember-statement-category">
+                    @if (item.emitter) {
+                      <span i18n>Recorda aquesta categoria per a l’emissor {{ item.emitter }}</span>
+                    } @else {
+                      <span i18n>Recorda aquesta categoria per al mateix concepte bancari</span>
+                    }
+                  </z-checkbox>
                   @if (item.possibleMatch) {
                     <z-checkbox formControlName="acknowledge" zId="finance-acknowledge"
                       ><span i18n

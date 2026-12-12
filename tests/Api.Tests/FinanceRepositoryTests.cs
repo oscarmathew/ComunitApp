@@ -63,6 +63,82 @@ public sealed class FinanceRepositoryTests
         Assert.Empty(await new ExpenseRepository(db).ListAsync(s.Community, s.Member, new(), default));
     }
     [PostgresFact]
+    public async Task SuggestsConsistentHistoryAndOnlyRemembersAnExplicitlyConfirmedCategory()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var setup = await Seed(db);
+        var otherCategory = new ExpenseCategory(setup.Community, Guid.NewGuid(), "Manteniment", null);
+        db.ExpenseCategories.Add(otherCategory);
+        await db.SaveChangesAsync();
+        var service = Service(db, setup);
+        var uploaded = (await service.UploadAsync(setup.Community, setup.Account, Csv(
+            "2026-12-01;Companyia Exemple;-12;A;EUR\n" +
+            "2026-12-02;COMPANYIA   EXEMPLE;-13;B;EUR\n" +
+            "2026-12-03;Companyia exemple;-14;C;EUR\n" +
+            "2026-12-04;Companyia Exemple;-15;D;EUR\n" +
+            "2026-12-05;Companyia Exemple;16;E;EUR\n" +
+            "2026-12-06;Companyia Exemple Reemborsament;-17;F;EUR\n" +
+            "2026-12-07;Companyia Exemple;-18;G;EUR\n"), Mapping, default)).Value!;
+        var rows = (await service.RowsAsync(setup.Community, uploaded.BatchId, new(), default)).Value!.Items;
+        Task<Outcome<RowReview>> Read(int index) =>
+            service.RowAsync(setup.Community, uploaded.BatchId, rows[index].Id, default);
+        Task<Outcome<RowReview>> Create(int index, Guid category, bool remember = false) =>
+            service.ReviewAsync(setup.Community, uploaded.BatchId, rows[index].Id,
+                new(1, "Create", category, null, false, null, remember), default);
+
+        Assert.Null((await Read(0)).Value!.CategorySuggestion);
+        Assert.Null((await Create(0, setup.Category)).Error);
+        Assert.Equal(new StatementCategorySuggestion(setup.Category, "Aigua", "History"), (await Read(1)).Value!.CategorySuggestion);
+        Assert.Null((await Create(1, otherCategory.Id)).Error);
+        Assert.Null((await Read(2)).Value!.CategorySuggestion);
+        Assert.Equal(Failure.NotFound, (await Create(2, setup.ForeignCategory, true)).Error);
+        Assert.Null((await Create(2, otherCategory.Id, true)).Error);
+        Assert.Null((await Create(2, otherCategory.Id, true)).Error);
+        Assert.Equal(Failure.Conflict, (await Create(2, otherCategory.Id)).Error);
+        Assert.Equal(new StatementCategorySuggestion(otherCategory.Id, "Manteniment", "Rule"), (await Read(3)).Value!.CategorySuggestion);
+        Assert.Null((await Read(4)).Value!.CategorySuggestion);
+        Assert.Null((await Read(5)).Value!.CategorySuggestion);
+        Assert.Equal(3, await db.Expenses.CountAsync());
+        Assert.Equal("Pending", (await Read(3)).Value!.Status);
+
+        var repository = new StatementRepository(db);
+        Assert.Null(await repository.RowAsync(setup.Community, uploaded.BatchId, rows[3].Id, setup.Member, default));
+        Assert.Null(await repository.RowAsync(setup.Other, uploaded.BatchId, rows[3].Id, setup.User, default));
+
+        Assert.Null((await Create(3, setup.Category, true)).Error);
+        Assert.Equal(new StatementCategorySuggestion(setup.Category, "Aigua", "Rule"), (await Read(6)).Value!.CategorySuggestion);
+        Assert.Equal(2, await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM statement_category_rules WHERE community={setup.Community}
+            """).SingleAsync());
+    }
+
+    [PostgresFact]
+    public async Task MappedEmitterRecognizesChangingInvoiceDescriptionsAndKeepsConceptRulesSeparate()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var setup = await Seed(db);
+        var service = Service(db, setup);
+        using var csv = new MemoryStream(Encoding.UTF8.GetBytes(
+            "Data;Concepte;Import;Referencia;Moneda;Emissor\n" +
+            "2026-12-01;Factura 712;-21;A;EUR;Companyia Exemple\n" +
+            "2026-12-02;Factura 801;-22;B;EUR;COMPANYIA   EXEMPLE\n" +
+            "2026-12-03;Factura 712;-23;C;EUR;Altres serveis\n" +
+            "2026-12-04;Companyia Exemple;-24;D;EUR;\n"));
+        var batch = (await service.UploadAsync(setup.Community, setup.Account, csv, Mapping with { EmitterColumn = 5 }, default)).Value!;
+        var rows = (await service.RowsAsync(setup.Community, batch.BatchId, new(), default)).Value!.Items;
+        Assert.Equal("Companyia Exemple", rows[0].Emitter);
+        Assert.Null((await service.ReviewAsync(setup.Community, batch.BatchId, rows[0].Id,
+            new(1, "Create", setup.Category, null, false, null, true), default)).Error);
+        var second = (await service.RowAsync(setup.Community, batch.BatchId, rows[1].Id, default)).Value!;
+        Assert.Equal(new StatementCategorySuggestion(setup.Category, "Aigua", "Rule"), second.CategorySuggestion);
+        Assert.Equal("Pending", second.Status);
+        foreach (var row in rows.Skip(2))
+            Assert.Null((await service.RowAsync(setup.Community, batch.BatchId, row.Id, default)).Value!.CategorySuggestion);
+    }
+
+    [PostgresFact]
     public async Task ExpenseAndAccountWritesAreScopedIdempotentAndKeepLegitimateEqualCharges()
     {
         await using var fixture = await ContractDatabase.CreateAsync(); await using var db = fixture.Context(); var s = await Seed(db); var repo = new ExpenseRepository(db); var accounts = new BankAccountRepository(db);

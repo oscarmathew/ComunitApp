@@ -111,7 +111,7 @@ public sealed class StatementImportService(IStatementRepository repository, IBan
             if (row.Amount is not null && !EuroMoney.TryParse(row.Amount, out _, true)) errors.Add("statement.amount.invalid");
             if (mapping.CurrencyColumn.HasValue && !string.Equals(row.Currency, "EUR", StringComparison.OrdinalIgnoreCase)) errors.Add("statement.currency.invalid");
             return new StatementImportRow(community, batch.Id, Guid.NewGuid(), row.RowNumber, row.Date, row.ValueDate,
-                row.Description, row.Amount, row.Reference, errors.Distinct());
+                row.Description, row.Amount, row.Reference, errors.Distinct(), row.Emitter);
         }).ToArray();
         var result = await repository.StoreAsync(batch, rows, ct);
         return result.Status is FinancialWriteStatus.Written or FinancialWriteStatus.Existing ? Outcome<UploadResult>.Success(result.Value!) : Outcome<UploadResult>.Fail(Failure.NotFound);

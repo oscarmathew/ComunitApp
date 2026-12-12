@@ -61,6 +61,7 @@ async function setup() {
           referenceColumn: 4,
           valueDateColumn: 5,
           currencyColumn: 6,
+          emitterColumn: 7,
           outflowsAreNegative: false,
           hasHeader: false,
         },
@@ -70,7 +71,8 @@ async function setup() {
     if (url.includes('/bank-accounts?'))
       return { items: [{ id: 'account-a', name: 'Compte', currency: 'EUR' }], hasNext: false };
     if (url.endsWith('/expenses/expense-new')) return expense;
-    if (url.endsWith('/statements/batch-a/rows/row-a')) return row;
+    if (url.endsWith('/statements/batch-a/rows/row-a'))
+      return { ...row, categorySuggestion: { id: 'category-a', name: 'Aigua', source: 'Rule' } };
     if (url.endsWith('/statements/batch-a')) return batch;
     if (url.includes('/statements/batch-a/rows?')) return { items: [row], hasNext: false };
     return { items: [], hasNext: false };
@@ -157,7 +159,11 @@ it('preparing and inspecting a CSV never posts an expense and duplicate creation
   await vi.waitFor(() => expect(root.querySelector('#statement-action')).not.toBeNull());
   expect(post).toHaveBeenCalledTimes(1);
   await fill('#statement-action', 'Create');
-  await fill('#review-category', 'category-a');
+  expect(root.querySelector<HTMLSelectElement>('#review-category')!.value).toBe('category-a');
+  expect(root.textContent).toContain('Categoria desada');
+  expect(post).toHaveBeenCalledTimes(1);
+  root.querySelector<HTMLInputElement>('#remember-statement-category')!.click();
+  await fixture.whenStable();
   expect(root.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
   root.querySelector<HTMLInputElement>('#finance-acknowledge')!.click();
   await fixture.whenStable();
@@ -170,6 +176,7 @@ it('preparing and inspecting a CSV never posts an expense and duplicate creation
       action: 'Create',
       categoryId: 'category-a',
       acknowledgePossibleDuplicate: true,
+      rememberCategory: true,
     }),
   );
   expect(root.textContent).toContain('La despesa ja està registrada');
@@ -207,6 +214,7 @@ it('applying a saved profile fills all columns, requires EUR confirmation again 
   expect(root.querySelector<HTMLSelectElement>('#csv-layout')!.value).toBe('separate');
   expect(root.querySelector<HTMLInputElement>('#csv-date-col')!.value).toBe('2');
   expect(root.querySelector<HTMLInputElement>('#csv-currency-col')!.value).toBe('7');
+  expect(root.querySelector<HTMLInputElement>('#csv-emitter-col')!.value).toBe('8');
   expect(root.querySelector<HTMLInputElement>('#finance-header')!.checked).toBe(false);
   root.querySelector<HTMLInputElement>('#finance-eur')!.click();
   await fixture.whenStable();
@@ -223,6 +231,7 @@ it('applying a saved profile fills all columns, requires EUR confirmation again 
       referenceColumn: 4,
       valueDateColumn: 5,
       currencyColumn: 6,
+      emitterColumn: 7,
       hasHeader: false,
       outflowsAreNegative: false,
     }),

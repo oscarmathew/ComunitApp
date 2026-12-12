@@ -298,6 +298,10 @@ namespace ComunitApp.Infrastructure.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("character varying(4000)");
 
+                    b.Property<string>("Emitter")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
                     b.Property<string>("ErrorCodes")
                         .IsRequired()
                         .HasMaxLength(600)

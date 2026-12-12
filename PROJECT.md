@@ -253,3 +253,11 @@ persones es poden arxivar/restaurar amb motiu i auditoria, sense esborrar histò
 (ADR 0023). Els globals poden configurar una comunitat nova des de la UI sense
 persona pròpia fictícia (ADR 0024); només ells nomenen administradors locals.
 Cerca de persones en viu, sense accents/majúscules i amb paginació al servidor.
+
+## Extractes com a font bancària · 12 de desembre de 2026
+
+El pilot treballarà amb extractes CSV i Excel. Les categories desades per
+emissor o concepte bancari es poden reomplir en preparar una despesa. Quan l’historial
+és unívoc es pot mostrar una proposta. L’administrador confirma la incorporació.
+El resum per període ha de servir de document per a l’assemblea ordinària,
+amb els imports registrats agrupats per categoria.
