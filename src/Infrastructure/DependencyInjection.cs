@@ -35,6 +35,15 @@ public static class DependencyInjection
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentAccount, CurrentAccount>();
         services.AddScoped<IAccountSessions, AccountSessions>();
+        services.AddScoped<ITwoFactorAccounts, TwoFactorAccounts>();
+        services.Configure<Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationOptions>(
+            IdentityConstants.TwoFactorUserIdScheme, options =>
+            {
+                options.Cookie.SecurePolicy = Microsoft.AspNetCore.Http.CookieSecurePolicy.Always;
+                options.Cookie.HttpOnly = true;
+                options.Cookie.SameSite = Microsoft.AspNetCore.Http.SameSiteMode.Strict;
+                options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
+            });
         services.AddScoped<ICommunityRepository, CommunityRepository>();
         services.AddScoped<ComunitApp.Application.Coefficients.ICoefficientReviewReader, CoefficientReviewReader>();
         services.AddScoped<ComunitApp.Application.Coefficients.IPropertyCoefficientRepository, PropertyCoefficientRepository>();

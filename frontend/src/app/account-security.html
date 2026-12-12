@@ -1,0 +1,115 @@
+<z-card>
+  <z-card-header>
+    <h2 class="font-semibold" i18n>Verificació en dos passos</h2>
+    <p class="text-sm text-muted-foreground" i18n>
+      Protegeix el compte amb un codi d’una aplicació d’autenticació, a més de la contrasenya.
+    </p>
+  </z-card-header>
+  <z-card-content class="space-y-5">
+    @if (setupRequired()) {
+      <z-alert
+        zType="destructive"
+        zDescription="Els administradors globals han d’activar la verificació en dos passos abans de continuar."
+        i18n-zDescription
+      />
+    }
+    @if (message()) {
+      <z-alert [zType]="alertType()" [zDescription]="message()" />
+    }
+    @if (recoveryCodes().length) {
+      <div class="space-y-2">
+        <h3 class="text-sm font-semibold" i18n>Codis de recuperació</h3>
+        <p class="text-sm text-muted-foreground" i18n>
+          Cada codi es pot fer servir una sola vegada si perds el dispositiu. No es tornaran a
+          mostrar.
+        </p>
+        <ul class="grid grid-cols-2 gap-2 font-mono text-sm" aria-label="Codis de recuperació" i18n-aria-label>
+          @for (item of recoveryCodes(); track item) {
+            <li class="rounded-md border px-2 py-1">{{ item }}</li>
+          }
+        </ul>
+      </div>
+    }
+    @if (status(); as current) {
+      @if (current.enabled) {
+        <p class="text-sm" i18n>
+          Activada. Codis de recuperació disponibles: {{ current.recoveryCodesLeft }}.
+        </p>
+        <z-field
+          ><label z-field-label for="security-code" i18n>Codi de l’aplicació</label
+          ><input
+            z-input
+            id="security-code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            [formControl]="code"
+        /></z-field>
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          [zLoading]="busy()"
+          [zDisabled]="busy() || code.invalid"
+          (click)="regenerate()"
+          i18n
+        >
+          Genera codis de recuperació nous
+        </button>
+        @if (!current.required) {
+          <z-field
+            ><label z-field-label for="security-password" i18n>Contrasenya actual</label
+            ><input
+              z-input
+              id="security-password"
+              type="password"
+              autocomplete="current-password"
+              [formControl]="password"
+          /></z-field>
+          <button
+            z-button
+            type="button"
+            zType="destructive"
+            [zDisabled]="busy() || password.invalid"
+            (click)="disable()"
+            i18n
+          >
+            Desactiva la verificació
+          </button>
+        }
+      } @else if (setup(); as pending) {
+        <p class="text-sm" i18n>Afegeix un compte nou a l’aplicació d’autenticació amb aquesta clau:</p>
+        <p class="break-all rounded-md border px-3 py-2 font-mono text-sm" data-testid="shared-key">
+          {{ pending.sharedKey }}
+        </p>
+        <p class="text-sm">
+          <a class="underline" [href]="pending.authenticatorUri" i18n>Obre a l’aplicació del dispositiu</a>
+        </p>
+        <z-field
+          ><label z-field-label for="security-setup-code" i18n>Codi de sis dígits</label
+          ><input
+            z-input
+            id="security-setup-code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            [formControl]="code"
+        /></z-field>
+        <button
+          z-button
+          type="button"
+          [zLoading]="busy()"
+          [zDisabled]="busy() || code.invalid"
+          (click)="enable()"
+          i18n
+        >
+          Activa
+        </button>
+      } @else {
+        <button z-button type="button" [zLoading]="busy()" [zDisabled]="busy()" (click)="begin()" i18n>
+          Configura l’aplicació d’autenticació
+        </button>
+      }
+    } @else {
+      <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+    }
+  </z-card-content>
+</z-card>

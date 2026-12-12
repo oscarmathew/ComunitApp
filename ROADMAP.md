@@ -17,7 +17,8 @@ Verificació local amb .NET SDK 10.0.404, Node.js 24, Angular 21.2.27, Tailwind 
 
 Primer increment d'API: model de comptes, comunitats i pertinences, migració inicial, sessions amb cookies i antifalsificació, i llista de comunitats de l'usuari autenticat. El backend també inclou administradors globals amb visibilitat del catàleg, administradors locals i alta només per invitació. Angular incorpora inici i tancament de sessió i consulta les comunitats de l'API. Queden pendents el lliurament i la recuperació per correu, i la validació operativa del lliurament de credencials inicials. Hi ha formularis per crear i acceptar invitacions, una ordre local per assignar administració a comptes confirmats i una alta transaccional del primer administrador global en una base de dades sense usuaris.
 
-- [ ] Identity, recuperació per correu i MFA pendents de completar.
+- [x] MFA TOTP amb codis de recuperació, obligatori per a administradors globals (ADR 0031).
+- [ ] Identity i recuperació per correu pendents de completar (proveïdor de correu).
 - [x] Gestió local d’usuaris des de la UI amb persona obligatòria, invitacions, revocació i activació/desactivació auditades.
 - [ ] CRUD comunitats, finques, persones, titularitats, coeficients i càrrecs.
   - [x] Arxiu i restauració auditats de finques i persones, sense esborrat físic (ADR 0023).

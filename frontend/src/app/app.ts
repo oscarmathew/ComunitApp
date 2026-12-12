@@ -7,6 +7,7 @@ import { People } from './people';
 import { Properties } from './properties';
 import { Invitations } from './invitations';
 import { PasswordRecovery } from './password-recovery';
+import { AccountSecurity } from './account-security';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SessionService, CommunitySummary } from './session.service';
 import {
@@ -50,6 +51,7 @@ import { AppNavigation, Section } from './app-navigation';
     Invitations,
     CommunitySettings,
     PasswordRecovery,
+    AccountSecurity,
     CommunityUsers,
     Properties,
     People,
@@ -79,6 +81,14 @@ export class App {
   private readonly session = inject(SessionService);
   private readonly history = inject(AppNavigation);
   protected readonly canCreateCommunity = signal(false);
+  protected readonly twoFactorSetupRequired = signal(false);
+  protected readonly twoFactorStep = signal(false);
+  protected readonly useRecoveryCode = signal(false);
+  protected readonly twoFactorCode = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.maxLength(32)],
+  });
+  protected readonly twoFactorForm = new FormGroup({ code: this.twoFactorCode });
   protected readonly communityPage = signal(1);
   protected readonly communities = signal<CommunitySummary[]>([]);
   protected readonly signedIn = signal(false);
@@ -268,6 +278,7 @@ export class App {
       }
       this.communities.set(communities);
       this.canCreateCommunity.set(capabilities.canCreateCommunity);
+      this.twoFactorSetupRequired.set(capabilities.twoFactorSetupRequired === true);
       this.signedIn.set(true);
     } catch (error) {
       this.communities.set([]);
@@ -299,8 +310,17 @@ export class App {
     this.busy.set(true);
     this.error.set('');
     try {
-      await this.session.changeSession('login', this.loginForm.getRawValue());
+      const result = await this.session.post<{ twoFactorRequired?: boolean } | null>(
+        '/api/session/login',
+        this.loginForm.getRawValue(),
+      );
       this.loginForm.controls.password.reset();
+      if (result?.twoFactorRequired) {
+        this.twoFactorCode.reset();
+        this.useRecoveryCode.set(false);
+        this.twoFactorStep.set(true);
+        return;
+      }
       await this.restore();
     } catch {
       this.error.set(
@@ -309,6 +329,32 @@ export class App {
     } finally {
       this.busy.set(false);
     }
+  }
+
+  protected async completeTwoFactor(): Promise<void> {
+    if (this.twoFactorCode.invalid || this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    const value = this.twoFactorCode.value;
+    try {
+      await this.session.post(
+        '/api/session/two-factor',
+        this.useRecoveryCode() ? { recoveryCode: value } : { code: value },
+      );
+      this.twoFactorStep.set(false);
+      this.twoFactorCode.reset();
+      await this.restore();
+    } catch {
+      this.error.set($localize`El codi no és vàlid o ha caducat. Torna-ho a provar.`);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected cancelTwoFactor(): void {
+    this.twoFactorStep.set(false);
+    this.twoFactorCode.reset();
+    this.error.set('');
   }
 
   protected async logout(): Promise<void> {

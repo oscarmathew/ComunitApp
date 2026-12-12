@@ -7,8 +7,11 @@ public interface ICurrentAccount
     bool IsAuthenticated { get; }
     Guid? UserId { get; }
 }
+public enum SignInStatus { Failed, Succeeded, TwoFactorRequired }
+public sealed record LoginResult(bool TwoFactorRequired);
 public interface IAccountSessions
 {
-    Task<bool> SignInAsync(string email, string password, CancellationToken cancellationToken);
+    Task<SignInStatus> SignInAsync(string email, string password, CancellationToken cancellationToken);
+    Task<bool> SignInWithSecondFactorAsync(string code, bool isRecoveryCode, CancellationToken cancellationToken);
     Task SignOutAsync(CancellationToken cancellationToken);
 }

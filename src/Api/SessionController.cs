@@ -10,7 +10,7 @@ namespace ComunitApp.Api;
 
 [Route("api/session")]
 public sealed class SessionController(SessionService sessions, CommunityService communities,
-    PasswordRecoveryService recovery, ICurrentAccount current, IAntiforgery antiforgery) : BaseController(antiforgery)
+    PasswordRecoveryService recovery, TwoFactorService twoFactor, ICurrentAccount current, IAntiforgery antiforgery) : BaseController(antiforgery)
 {
     [HttpGet("csrf")]
     public IResult Csrf() =>
@@ -21,7 +21,12 @@ public sealed class SessionController(SessionService sessions, CommunityService 
     public async Task<IResult> CapabilitiesAsync(CancellationToken cancellationToken)
     {
         var account = await current.GetAsync(cancellationToken);
-        return TypedResults.Ok(new { canCreateCommunity = account?.IsGlobalAdministrator == true });
+        var status = (await twoFactor.StatusAsync(cancellationToken)).Value;
+        return TypedResults.Ok(new
+        {
+            canCreateCommunity = account?.IsGlobalAdministrator == true,
+            twoFactorSetupRequired = status is { Required: true, Enabled: false },
+        });
     }
 
     [Authorize]
@@ -34,7 +39,41 @@ public sealed class SessionController(SessionService sessions, CommunityService 
     [EnableRateLimiting("login")]
     public Task<IResult> LoginAsync(LoginRequest input, CancellationToken cancellationToken) =>
         ExecuteWriteAsync(() => sessions.LoginAsync(input.Email, input.Password, cancellationToken),
+            result => result.TwoFactorRequired ? (IResult)TypedResults.Ok(new { twoFactorRequired = true }) : TypedResults.NoContent());
+
+    [HttpPost("two-factor")]
+    [EnableRateLimiting("login")]
+    public Task<IResult> CompleteTwoFactorAsync(TwoFactorLoginRequest input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => sessions.CompleteTwoFactorAsync(input.Code, input.RecoveryCode, cancellationToken),
             _ => TypedResults.NoContent());
+
+    [Authorize]
+    [HttpGet("two-factor/status")]
+    public async Task<IResult> TwoFactorStatusAsync(CancellationToken cancellationToken) =>
+        Respond(await twoFactor.StatusAsync(cancellationToken));
+
+    [Authorize]
+    [HttpPost("two-factor/setup")]
+    public Task<IResult> BeginTwoFactorSetupAsync(CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => twoFactor.BeginSetupAsync(cancellationToken));
+
+    [Authorize]
+    [HttpPost("two-factor/enable")]
+    [EnableRateLimiting("login")]
+    public Task<IResult> EnableTwoFactorAsync(TwoFactorCodeRequest input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => twoFactor.EnableAsync(input.Code, cancellationToken));
+
+    [Authorize]
+    [HttpPost("two-factor/recovery-codes")]
+    [EnableRateLimiting("login")]
+    public Task<IResult> RegenerateRecoveryCodesAsync(TwoFactorCodeRequest input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => twoFactor.RegenerateRecoveryCodesAsync(input.Code, cancellationToken));
+
+    [Authorize]
+    [HttpPost("two-factor/disable")]
+    [EnableRateLimiting("login")]
+    public Task<IResult> DisableTwoFactorAsync(TwoFactorDisableRequest input, CancellationToken cancellationToken) =>
+        ExecuteWriteAsync(() => twoFactor.DisableAsync(input.Password, cancellationToken), _ => TypedResults.NoContent());
 
     [Authorize]
     [HttpPost("logout")]
@@ -61,4 +100,7 @@ public sealed class SessionController(SessionService sessions, CommunityService 
     public sealed record PasswordResetRequest(string? Email);
     public sealed record PasswordResetConfirmation(string? Email, string? Token, string? Password);
     public sealed record CsrfToken(string Token);
+    public sealed record TwoFactorLoginRequest(string? Code, string? RecoveryCode);
+    public sealed record TwoFactorCodeRequest(string? Code);
+    public sealed record TwoFactorDisableRequest(string? Password);
 }

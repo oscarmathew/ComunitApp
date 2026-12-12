@@ -200,8 +200,14 @@
             {{ sectionDescription() }}
           </p>
         </div>
+        @if (twoFactorSetupRequired()) {
+          <app-account-security [setupRequired]="true" (enabled)="restore()" />
+        } @else {
         @switch (activeSection()) {
           @case ('overview') {
+            @defer (on idle) {
+              <app-account-security />
+            }
             <z-card>
               <z-card-header
                 ><h2 id="selected" class="text-xl font-semibold">
@@ -369,6 +375,7 @@
             }
           }
         }
+        }
       </main>
     </div>
   </div>
@@ -415,6 +422,52 @@
             @if (error()) {
               <z-alert zType="destructive" class="mb-5" [zDescription]="error()" />
             }
+            @if (twoFactorStep()) {
+              <form [formGroup]="twoFactorForm" (ngSubmit)="completeTwoFactor()" class="space-y-5">
+                <z-field
+                  ><label z-field-label for="two-factor-code">
+                    @if (useRecoveryCode()) {
+                      <span i18n>Codi de recuperació</span>
+                    } @else {
+                      <span i18n>Codi de l’aplicació d’autenticació</span>
+                    }</label
+                  ><input
+                    z-input
+                    id="two-factor-code"
+                    [attr.inputmode]="useRecoveryCode() ? 'text' : 'numeric'"
+                    autocomplete="one-time-code"
+                    formControlName="code"
+                    required
+                /></z-field>
+                <button
+                  z-button
+                  type="submit"
+                  class="w-full"
+                  [zLoading]="busy()"
+                  [zDisabled]="busy() || twoFactorCode.invalid"
+                  i18n
+                >
+                  Verifica
+                </button>
+                <div class="flex flex-wrap justify-between gap-3">
+                  <button
+                    z-button
+                    type="button"
+                    zType="ghost"
+                    (click)="useRecoveryCode.set(!useRecoveryCode()); twoFactorCode.reset()"
+                  >
+                    @if (useRecoveryCode()) {
+                      <span i18n>Fes servir l’aplicació</span>
+                    } @else {
+                      <span i18n>Fes servir un codi de recuperació</span>
+                    }
+                  </button>
+                  <button z-button type="button" zType="ghost" (click)="cancelTwoFactor()" i18n>
+                    Torna
+                  </button>
+                </div>
+              </form>
+            } @else {
             <form [formGroup]="loginForm" (ngSubmit)="login()" class="space-y-5">
               <z-field
                 ><label z-field-label for="email" i18n>Correu electrònic</label
@@ -460,6 +513,7 @@
                 </p>
               }
             </form>
+            }
           </z-card-content>
           <z-card-footer
             ><p class="text-sm text-muted-foreground" i18n>

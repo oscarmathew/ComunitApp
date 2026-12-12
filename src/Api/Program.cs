@@ -73,6 +73,10 @@ builder.Services.AddScoped<ComunitApp.Application.Finance.StatementImportService
 builder.Services.AddScoped<ComunitApp.Application.People.PersonOwnershipService>();
 builder.Services.AddScoped<ComunitApp.Application.Ownerships.OwnershipService>();
 builder.Services.AddScoped<ComunitApp.Application.Identity.SessionService>();
+builder.Services.AddScoped<ComunitApp.Application.Identity.TwoFactorService>();
+builder.Services.Configure<TwoFactorOptions>(options =>
+    options.RequireGlobalAdministratorTwoFactor = builder.Configuration.GetValue(
+        "Security:RequireGlobalAdministratorTwoFactor", !builder.Environment.IsDevelopment()));
 builder.Services.AddScoped<ComunitApp.Application.Invitations.InvitationService>();
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -121,6 +125,7 @@ app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseTwoFactorEnforcement();
 app.UseRateLimiter();
 app.MapControllers();
 

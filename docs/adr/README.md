@@ -29,6 +29,7 @@ Estat vigent revisat el 8 de desembre de 2026.
 | [0023 · Arxiu de finques i persones](0023-arxiu-finques-persones.md) | Arxiu i restauració suaus, auditats i amb concurrència optimista |
 sense persona ni pertinença |
 | [0025 · Regles de repartiment](0025-regles-repartiment.md) | Coeficient o parts iguals, participants explícits, residu més gran i exclusió d'arxivades |
+| [0031 · Dos factors](0031-autenticacio-dos-factors.md) | TOTP, codis de recuperació i obligatorietat per als globals |
 
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.

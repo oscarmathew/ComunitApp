@@ -18,6 +18,11 @@ administració global i local, invitacions d'un sol ús i alta local del primer
 administrador. Angular té formularis d'accés i invitacions i preferències amb Signals.
 Les migracions estan versionades. El README descriu l'arrencada HTTPS.
 
+MFA TOTP (ADR 0031): login en dos passos (`/api/session/two-factor`), codis de
+recuperació d'un sol ús, panell de seguretat a Angular. Obligatori per a administradors
+globals fora de Development (`Security:RequireGlobalAdministratorTwoFactor`); fins que
+l'activen reben 403 `twoFactor.setupRequired` fora de `/api/session`. Sense migració.
+
 ## Decisions del producte
 
 - L'alta ordinària és per invitació.

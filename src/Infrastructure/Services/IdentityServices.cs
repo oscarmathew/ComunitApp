@@ -5,6 +5,7 @@ using ComunitApp.Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging;
 
 namespace ComunitApp.Infrastructure.Services;
 
@@ -23,16 +24,28 @@ public sealed class CurrentAccount(IHttpContextAccessor http, UserManager<Applic
 }
 
 public sealed class AccountSessions(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn,
-    IHttpContextAccessor http) : IAccountSessions
+    ILogger<AccountSessions> logger) : IAccountSessions
 {
-    public async Task<bool> SignInAsync(string email, string password, CancellationToken cancellationToken)
+    public async Task<SignInStatus> SignInAsync(string email, string password, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var user = await users.FindByEmailAsync(email);
-        if (user is null) return false;
+        if (user is null) return SignInStatus.Failed;
         var result = await signIn.PasswordSignInAsync(user, password, isPersistent: false, lockoutOnFailure: true);
-        if (result.RequiresTwoFactor)
-            await http.HttpContext!.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+        if (result.RequiresTwoFactor) return SignInStatus.TwoFactorRequired;
+        return result.Succeeded ? SignInStatus.Succeeded : SignInStatus.Failed;
+    }
+
+    public async Task<bool> SignInWithSecondFactorAsync(string code, bool isRecoveryCode, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var user = await signIn.GetTwoFactorAuthenticationUserAsync();
+        if (user is null) return false;
+        var result = isRecoveryCode
+            ? await signIn.TwoFactorRecoveryCodeSignInAsync(code)
+            : await signIn.TwoFactorAuthenticatorSignInAsync(code, isPersistent: false, rememberClient: false);
+        if (result.Succeeded && isRecoveryCode)
+            logger.LogWarning("Recovery code used to sign in account {UserId}.", user.Id);
         return result.Succeeded;
     }
 

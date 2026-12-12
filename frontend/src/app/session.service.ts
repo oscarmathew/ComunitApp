@@ -26,8 +26,12 @@ export class SessionService {
     return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities', { params: { page, pageSize: 50, search } }));
   }
 
-  capabilities(): Promise<{ canCreateCommunity: boolean }> {
-    return firstValueFrom(this.http.get<{ canCreateCommunity: boolean }>('/api/session/capabilities'));
+  capabilities(): Promise<{ canCreateCommunity: boolean; twoFactorSetupRequired?: boolean }> {
+    return firstValueFrom(
+      this.http.get<{ canCreateCommunity: boolean; twoFactorSetupRequired?: boolean }>(
+        '/api/session/capabilities',
+      ),
+    );
   }
 
   async changeSession(action: 'login' | 'logout', body: object = {}): Promise<void> {
