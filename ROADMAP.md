@@ -60,7 +60,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Consulta de despeses per període/concepte, total exacte i exportació CSV acotada.
 - [ ] Tauler econòmic global, altres exportacions i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
-- [ ] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
+- [x] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
 
 ## Fase 3 — Remeses
@@ -762,7 +762,7 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 
 - [x] Assignar un càrrec a una o diverses despeses i pagar una despesa en diversos terminis.
 - [x] Consultar el pendent i l’historial, amb anul·lació individual motivada i protecció contra doble ús del càrrec ([ADR 0036](docs/adr/0036-pagaments-despeses.md)).
-- [ ] Tresoreria i saldos per compte a partir dels extractes.
+- [x] Tresoreria amb saldo de tancament confirmat per compte i moviments conciliats posteriors dels extractes.
 
 ## Pressupost · preparació guiada
 
@@ -791,3 +791,8 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 
 - [x] Simular al resum de l’assistent el primer període pendent amb les regles triades per partida, la reserva i les quotes ja consolidades.
 - [x] Comparar amb el venciment consolidat anterior i permetre incloure la simulació a l’informe d’assemblea ([ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)).
+
+## Economia · tresoreria per compte
+
+- [x] Consultar el moviment net conciliat per compte, cobraments, pagaments, devolucions, pendents i errors. Distingir la data de l’últim moviment vàlid de l’instant de la importació ([ADR 0038](docs/adr/0038-tresoreria.md)).
+- [x] Confirmar saldo i data de tancament per compte amb historial immutable i mostrar per separat el net conciliat posterior. Els indicadors configurables queden per a la fase 4.

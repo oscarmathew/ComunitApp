@@ -1,0 +1,218 @@
+<div class="space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-xl font-semibold" i18n>Tresoreria</h2>
+    <button z-button zType="outline" (click)="statements.emit()" i18n>Revisa els extractes</button>
+  </div>
+  <p class="text-sm text-muted-foreground" i18n>
+    Confirma el saldo que indica el banc al final del dia. Els moviments conciliats posteriors es
+    mostren per separat. Importar un extracte manté el saldo confirmat.
+  </p>
+  @if (data(); as result) {
+    <div class="grid min-w-0 gap-4 lg:grid-cols-2">
+      @for (account of result.items; track account.id) {
+        <z-card class="min-w-0">
+          <z-card-header>
+            <h3 class="break-words font-semibold">{{ account.name }}</h3>
+          </z-card-header>
+          <z-card-content class="min-w-0 space-y-4">
+            <div class="space-y-2 border-b pb-4">
+              @if (account.balance !== null && account.closingDate) {
+                <p class="text-sm text-muted-foreground" i18n>
+                  Saldo confirmat a {{ account.closingDate | civilDate }}
+                </p>
+                <p
+                  class="text-3xl font-semibold tabular-nums [overflow-wrap:anywhere]"
+                  [class.text-destructive]="account.balance.startsWith('-')"
+                >
+                  {{ euros(account.balance) }}
+                </p>
+              } @else {
+                <p class="text-sm text-muted-foreground" i18n>Saldo pendent de confirmar</p>
+              }
+              <button z-button zType="outline" zSize="sm" (click)="edit(account)">
+                @if (account.closingDate) {
+                  <span i18n>Actualitza el saldo</span>
+                } @else {
+                  <span i18n>Confirma el saldo</span>
+                }
+              </button>
+            </div>
+            @if (account.importedAt) {
+              <div class="space-y-1">
+                @if (account.closingDate) {
+                  <p class="text-sm text-muted-foreground" i18n>
+                    Net conciliat després del {{ account.closingDate | civilDate }}
+                  </p>
+                } @else {
+                  <p class="text-sm text-muted-foreground" i18n>
+                    Net conciliat de tot l’historial fins avui
+                  </p>
+                }
+                <p
+                  class="text-2xl font-semibold tabular-nums [overflow-wrap:anywhere]"
+                  [class.text-destructive]="account.net.startsWith('-')"
+                >
+                  {{ euros(account.net) }}
+                </p>
+              </div>
+              <dl class="space-y-2 text-sm tabular-nums">
+                <div class="flex flex-wrap justify-between gap-1">
+                  <dt i18n>Cobraments</dt>
+                  <dd class="font-medium [overflow-wrap:anywhere]">
+                    {{ euros(account.collected) }}
+                  </dd>
+                </div>
+                <div class="flex flex-wrap justify-between gap-1">
+                  <dt i18n>Pagaments</dt>
+                  <dd class="font-medium [overflow-wrap:anywhere]">{{ euros(account.paid) }}</dd>
+                </div>
+                <div class="flex flex-wrap justify-between gap-1">
+                  <dt i18n>Devolucions</dt>
+                  <dd class="font-medium [overflow-wrap:anywhere]">
+                    {{ euros(account.returned) }}
+                  </dd>
+                </div>
+              </dl>
+              @if (account.pending || account.errors) {
+                <div class="rounded-md bg-muted px-3 py-2 text-sm">
+                  @if (account.pending) {
+                    <p i18n>Pendents de conciliació de tot l’historial: {{ account.pending }}</p>
+                  }
+                  @if (account.errors) {
+                    <p class="text-destructive" i18n>Files amb errors: {{ account.errors }}</p>
+                  }
+                </div>
+              }
+              <dl class="space-y-2 border-t pt-3 text-sm text-muted-foreground">
+                <div class="flex flex-wrap justify-between gap-1">
+                  <dt i18n>Últim moviment vàlid</dt>
+                  <dd>{{ (account.lastMovement | civilDate) || '—' }}</dd>
+                </div>
+                <div class="flex flex-wrap justify-between gap-1">
+                  <dt i18n>Última importació</dt>
+                  <dd>{{ instant(account.importedAt) }}</dd>
+                </div>
+              </dl>
+            } @else {
+              <p class="text-sm text-muted-foreground" i18n>
+                Encara no s’ha importat cap extracte d’aquest compte.
+              </p>
+            }
+          </z-card-content>
+        </z-card>
+      } @empty {
+        <p i18n>Encara no hi ha cap compte bancari.</p>
+        <button z-button (click)="accounts.emit()" i18n>Gestiona els comptes</button>
+      }
+    </div>
+    <div class="flex items-center justify-end gap-2">
+      <button
+        z-button
+        zType="ghost"
+        zSize="icon"
+        aria-label="Recarrega"
+        i18n-aria-label
+        (click)="load(result.page)"
+      >
+        <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+      </button>
+      @if (result.hasNext || result.page > 1) {
+        <button
+          z-button
+          zType="outline"
+          zSize="sm"
+          [zDisabled]="result.page === 1"
+          (click)="load(result.page - 1)"
+          i18n
+        >
+          Anterior
+        </button>
+        <span i18n>Pàgina {{ result.page }}</span>
+        <button
+          z-button
+          zType="outline"
+          zSize="sm"
+          [zDisabled]="!result.hasNext"
+          (click)="load(result.page + 1)"
+          i18n
+        >
+          Següent
+        </button>
+      }
+    </div>
+  } @else if (failed()) {
+    <p role="alert" i18n>No s’ha pogut carregar la tresoreria.</p>
+    <button z-button zType="outline" (click)="load(1)" i18n>Torna-ho a provar</button>
+  } @else {
+    <p role="status" i18n>Carregant la tresoreria…</p>
+  }
+</div>
+
+@if (selected(); as account) {
+  <app-form-modal
+    [open]="true"
+    [title]="title"
+    [description]="account.name"
+    [busy]="saving()"
+    (closed)="selected.set(null)"
+  >
+    <form [formGroup]="form" (ngSubmit)="confirm()" class="space-y-4">
+      <p class="text-sm text-muted-foreground" i18n>
+        Indica el saldo final de l’extracte, inclosos tots els moviments del dia. El net conciliat
+        es comptarà a partir de l’endemà.
+      </p>
+      @if (account.closingDate) {
+        <p class="text-sm" i18n>
+          Pots corregir el saldo del {{ account.closingDate | civilDate }} o confirmar una data
+          posterior. Es conservarà l’historial.
+        </p>
+      }
+      <z-field>
+        <label z-field-label for="closing-date" i18n>Data de tancament</label>
+        <input
+          z-input
+          id="closing-date"
+          type="date"
+          formControlName="date"
+          [min]="account.closingDate || ''"
+          [max]="today()"
+          required
+        />
+      </z-field>
+      <z-field>
+        <label z-field-label for="closing-amount" i18n>Saldo final en EUR</label>
+        <input
+          z-input
+          id="closing-amount"
+          type="text"
+          maxlength="30"
+          formControlName="amount"
+          required
+        />
+        @if (form.controls.amount.dirty && form.controls.amount.invalid) {
+          <p class="text-sm text-destructive" i18n>
+            Introdueix un import amb un màxim de dos decimals, sense separadors de milers.
+          </p>
+        }
+      </z-field>
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      <div class="flex flex-wrap justify-end gap-2">
+        <button
+          z-button
+          type="button"
+          zType="outline"
+          [zDisabled]="saving()"
+          (click)="selected.set(null)"
+          i18n
+        >
+          Cancel·la
+        </button>
+        <button z-button type="submit" [zDisabled]="saving() || form.invalid" i18n>
+          Confirma el tancament
+        </button>
+      </div>
+    </form>
+  </app-form-modal>
+}

@@ -1,4 +1,5 @@
 import { BankReturn } from './bank-return';
+import { Treasury } from './treasury';
 import { OutstandingReceipts } from './outstanding-receipts';
 import { ReceiptMatches, type ExpensePayment } from './receipt-matches';
 import { ExpenseReport } from './expense-report';
@@ -97,6 +98,7 @@ interface Choice {
     ReceiptMatches,
     BankReturn,
     OutstandingReceipts,
+    Treasury,
     StatementImportProfiles,
     ZardCheckboxComponent,
     ReactiveFormsModule,
@@ -231,6 +233,7 @@ export class ExpenseWorkspace {
   ] as const;
   protected readonly bankViews = [
     { id: 'imports', label: $localize`Extractes` },
+    { id: 'treasury', label: $localize`Tresoreria` },
     { id: 'outstanding', label: $localize`Impagats` },
     { id: 'accounts', label: $localize`Comptes bancaris` },
   ] as const;
@@ -242,7 +245,7 @@ export class ExpenseWorkspace {
   protected readonly economyTab = computed(() => {
     const view = this.view();
     if (view === 'budget' || view === 'dues' || view === 'assessments' || view === 'allocations') return view;
-    if (view === 'outstanding' || view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
+    if (view === 'treasury' || view === 'outstanding' || view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
       return 'imports';
     return 'list';
   });
@@ -270,7 +273,7 @@ export class ExpenseWorkspace {
       const record = this.record();
       return record === 'planning' || record === 'history' ? record : 'tracking';
     }
-    if (view === 'outstanding') return view;
+    if (view === 'treasury' || view === 'outstanding') return view;
     if (this.categoriesView()) return 'categories';
     if (view === 'accounts' || view === 'account-create') return 'accounts';
     if (this.economyTab() === 'imports') return 'imports';
@@ -398,6 +401,7 @@ export class ExpenseWorkspace {
       'account-create',
       'imports',
       'outstanding',
+      'treasury',
       'import-upload',
       'import-review',
       'categories',
@@ -449,7 +453,7 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (view !== 'outstanding' && !this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
+    } else if (view !== 'treasury' && view !== 'outstanding' && !this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
       void this.reload();
   }
   protected async reload() {

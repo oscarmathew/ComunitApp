@@ -244,6 +244,13 @@ public sealed class MonthlyDuesTests
             new(1, "Ignore", null, null, false, null), DateTimeOffset.UtcNow, default)).Status);
         Assert.Equal(Failure.Conflict, (await collections.ReverseAsync(credit, admin, link, "Error", default)).Error);
         Assert.Equal("9.99", (await collections.CandidatesAsync(credit, admin, new(), default)).Value!.Available);
+        async Task<TreasuryAccount> Summary() =>
+            (await new TreasuryRepository(db, new AsOf(5)).ListAsync(community, admin, new(), default))
+                .Value!.Items.Single(item => item.Id == bank.Id);
+        var totals = await Summary();
+        Assert.Equal("110.00", totals.Collected);
+        Assert.Equal("100.01", totals.Returned);
+        Assert.Equal("9.99", totals.Net);
         var unpaid = Assert.Single((await returns.OutstandingAsync(community, admin, new(), default)).Value!.Items);
         Assert.True(unpaid.Returned);
         Assert.False(unpaid.Overdue);

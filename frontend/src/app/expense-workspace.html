@@ -72,6 +72,12 @@
     </div>
   }
   @if (view() === 'expense-report') {
+  } @else if (view() === 'treasury') {
+    @for (id of [communityId()]; track id) {
+      @defer (on immediate) {
+        <app-treasury [communityId]="id" [timeZone]="timeZone()" (accounts)="go('accounts')" (statements)="go('imports')" />
+      }
+    }
   } @else if (view() === 'outstanding') {
     @defer (on immediate) { <app-outstanding-receipts [communityId]="communityId()" /> }
   } @else if (view() === 'assessments') {

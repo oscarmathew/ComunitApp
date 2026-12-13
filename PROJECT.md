@@ -41,7 +41,7 @@ Entitats candidates (no esquema definitiu): Community, CommunityMembership, User
 | Portal propietari | Consulta autoritzada de rebuts, documents, avisos i incidències pròpies |
 
 ## Comptabilitat comunitària
-Construir una capa econòmica específica, no un ERP de comptabilitat empresarial complet. Separar pressupost, obligació de pagament, rebut i moviment bancari. Permetre quotes ordinàries i extraordinàries, categories de despesa, regles de repartiment configurables i amb vigència. Conservar snapshots del repartiment i titularitat quan es consolida una obligació. El saldo bancari prové dels moviments conciliats, no dels rebuts emesos. El fons de reserva s'ha de poder seguir separadament.
+Construir una capa econòmica específica, no un ERP de comptabilitat empresarial complet. Separar pressupost, obligació de pagament, rebut i moviment bancari. Permetre quotes ordinàries i extraordinàries, categories de despesa, regles de repartiment configurables i amb vigència. Conservar snapshots del repartiment i titularitat quan es consolida una obligació. L’administrador confirma el saldo bancari de tancament i la seva data per compte. El net conciliat posterior es mostra per separat. Emetre rebuts no modifica cap d’aquests imports. El fons de reserva s'ha de poder seguir separadament.
 
 Proposta de repartiment: normalitzar els coeficients dels participants elegibles quan la regla ho estableixi, arrodonir a cèntims i assignar el residu de manera determinista. Confirmar política amb la comunitat abans de producció. Tests de totals, exempcions, canvis de titularitat i rectificacions.
 
@@ -63,7 +63,9 @@ Perfils de columnes reutilitzables per compte implementats (ADR 0018), amb
 aplicació explícita i nova confirmació EUR per fitxer. Excel requereix triar el
 full i valida dates/imports sense arrodoniment; les fórmules queden marcades
 per revisar. Les rectificacions de despeses continuen pendents. Els comptes
-actuals són etiquetes en EUR, sense IBAN ni saldo.
+actuals són en EUR i sense IBAN. Tresoreria separa el saldo confirmat, el net
+conciliat posterior, la data de l’últim moviment vàlid i l’instant de l’última
+importació ([ADR 0038](docs/adr/0038-tresoreria.md)).
 
 La conciliació manual permet assignar ingressos a rebuts i càrrecs a
 despeses, amb pagaments parcials i agrupats, historial i anul·lació amb motiu

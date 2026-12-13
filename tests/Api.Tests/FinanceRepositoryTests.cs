@@ -46,6 +46,12 @@ public sealed class FinanceRepositoryTests
         var service = Service(db, s);
         var expenses = new ExpenseRepository(db);
         var repo = new ExpensePaymentRepository(db);
+        var treasury = new TreasuryRepository(db, new TreasuryClock());
+        async Task<TreasuryAccount> Summary() =>
+            Assert.Single((await treasury.ListAsync(s.Community, s.User, new(), default)).Value!.Items);
+        Assert.Equal(Failure.NotFound, (await treasury.ListAsync(s.Community, s.Member, new(), default)).Error);
+        Assert.Empty((await treasury.ListAsync(s.Other, s.User, new(), default)).Value!.Items);
+        Assert.Null((await Summary()).ImportedAt);
         var first = Guid.NewGuid();
         var second = Guid.NewGuid();
         foreach (var id in new[] { first, second })
@@ -72,6 +78,10 @@ public sealed class FinanceRepositoryTests
         var winner = Assert.Single(attempts, a => a.Error is null);
         Assert.Single(attempts, a => a.Error == Failure.Conflict);
         Assert.Null((await repo.PayAsync(key, s.User, input with { RequestId = winner.Value }, default)).Error);
+        var reconciled = await Summary();
+        Assert.Equal(new DateOnly(2026, 12, 10), reconciled.LastMovement);
+        Assert.Equal("-15.00", reconciled.Net);
+        Assert.Equal(2, reconciled.Pending);
         var paid = (await repo.ReadAsync(key, s.User, new(), default)).Value!;
         Assert.Equal("0.00", paid.Available);
         Assert.Equal(2, paid.History.Count);
@@ -98,6 +108,32 @@ public sealed class FinanceRepositoryTests
         var duplicateBatch = (await service.UploadAsync(s.Community, s.Account,
             Csv("2026-12-09;Final;-5;R2;EUR\n"), Mapping, default)).Value!.BatchId;
         var duplicate = (await service.RowsAsync(s.Community, duplicateBatch, new(), default)).Value!.Items.Single();
+        var afterOverlap = await Summary();
+        Assert.Equal("-15.00", afterOverlap.Net);
+        Assert.Equal(reconciled.LastMovement, afterOverlap.LastMovement);
+        Assert.Equal(3, afterOverlap.Pending);
+        var closings = new TreasuryService(new Current(s.User), treasury);
+        var closing = new ConfirmClosing(new(2026, 12, 8), "-123.45", 0);
+        Assert.Equal(Failure.NotFound, (await new TreasuryService(new Current(s.Member), treasury)
+            .ConfirmAsync(s.Community, s.Account, closing, default)).Error);
+        Assert.Equal(Failure.NotFound, (await closings.ConfirmAsync(s.Other, s.Account, closing, default)).Error);
+        async Task<Outcome<int>> Confirm(ConfirmClosing input) =>
+            await closings.ConfirmAsync(s.Community, s.Account, input, default);
+        Assert.Equal(Failure.Invalid, (await Confirm(closing with { Amount = "1.111" })).Error);
+        Assert.Equal(Failure.Invalid, (await Confirm(closing with { Date = new(2026, 12, 13) })).Error);
+        Assert.Equal(1, (await Confirm(closing)).Value);
+        Assert.Equal(1, (await Confirm(closing)).Value);
+        Assert.Equal(Failure.Conflict, (await Confirm(closing with { Amount = "999" })).Error);
+        Assert.Equal(Failure.Invalid, (await Confirm(closing with { ExpectedRevision = 1, Date = new(2026, 12, 7) })).Error);
+        var closed = await Summary();
+        Assert.Equal("-123.45", closed.Balance);
+        Assert.Equal(closing.Date, closed.ClosingDate);
+        Assert.Equal("-5.00", closed.Net);
+        Assert.Equal(2, (await Confirm(closing with { ExpectedRevision = 1, Amount = "0.00" })).Value);
+        Assert.Equal("0.00", (await Summary()).Balance);
+        await service.UploadAsync(s.Community, s.Account, Csv("2026-11-02;Antic;100;R8;EUR\n"), Mapping, default);
+        Assert.Equal(closing.Date, (await Summary()).ClosingDate);
+        Assert.Equal("-5.00", (await Summary()).Net);
         var duplicateKey = new DebitKey(s.Community, duplicateBatch, duplicate.Id);
         var retry = new ExpensePaymentInput(Guid.NewGuid(), 0, [new(second, "5.00", "5.00")], false);
         Assert.True((await repo.ReadAsync(duplicateKey, s.User, new(), default)).Value!.Duplicate);
@@ -236,5 +272,9 @@ public sealed class FinanceRepositoryTests
     }
     private sealed class Access(Guid community) : ICommunityAccessPolicy { public Task<bool> CanReadAsync(Guid id, CancellationToken ct) => Task.FromResult(id == community); public Task<bool> CanAdministerAsync(Guid id, CancellationToken ct) => Task.FromResult(id == community); }
     private sealed class Current(Guid user) : ICurrentAccount { public Guid? UserId => user; public bool IsAuthenticated => true; public Task<Account?> GetAsync(CancellationToken ct) => Task.FromResult<Account?>(null); }
+    private sealed class TreasuryClock : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => new(2026, 12, 12, 12, 0, 0, TimeSpan.Zero);
+    }
     private sealed class Clock : TimeProvider { public override DateTimeOffset GetUtcNow() => Now; }
 }
