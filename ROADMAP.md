@@ -767,3 +767,9 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 
 - [x] Proposar l’inici de l’exercici següent i copiar opcionalment l’última versió aprovada de l’exercici immediatament anterior.
 - [x] Comparar imports aprovats i registrats al pas d’imports i incloure explícitament categories amb despesa sense previsió.
+
+## Pressupost · informe d’assemblea
+
+- [x] Generar l’informe visual d’una versió desada des de Planificació o Historial.
+- [x] Comparar imports, reserva i variacions amb l’aprovació de l’exercici anterior, amb tall explícit de la despesa parcial.
+- [x] Imprimir o desar en PDF des del navegador amb el mateix circuit que el resum de despeses.

@@ -39,6 +39,7 @@ async function setup(source = entry) {
     imports: [BudgetPreview],
     providers: [{ provide: SessionService, useValue: { get, post } }],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(BudgetPreview);
   fixture.componentRef.setInput('communityId', 'community');
   fixture.detectChanges();
@@ -61,6 +62,20 @@ async function setup(source = entry) {
   return { element, click, post, fixture, get };
 }
 describe('Annual budget workflow', () => {
+  it('opens the assembly report and returns to the saved version without changes', async () => {
+    const { element, click, post, fixture } = await setup();
+    await click('Consulta');
+    await click('Informe d’assemblea');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(element.querySelector('.assembly-report')?.textContent).toContain('Acta 1');
+    });
+    await click('Torna al pressupost');
+    expect(element.querySelector('.assembly-report')).toBeNull();
+    expect(element.textContent).toContain('105,00 €');
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('opens the approved snapshot read-only and starts a separate draft revision', async () => {
     const { element, click, post } = await setup();
     await click('Consulta');

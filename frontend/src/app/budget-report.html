@@ -1,0 +1,174 @@
+@if (failed()) {
+  <p role="alert" i18n>
+    No s’ha pogut preparar la comparativa. Revisa la connexió i torna-ho a provar.
+  </p>
+  <button z-button zType="outline" (click)="load()" i18n>Torna-ho a provar</button>
+} @else if (report(); as data) {
+  @let entry = current().entry;
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+    <p class="text-sm text-muted-foreground" i18n>
+      Per obtenir el PDF, tria «Desa com a PDF» al diàleg d’impressió.
+    </p>
+    <button z-button (click)="print()" i18n>
+      <ng-icon name="lucidePrinter" aria-hidden="true" /> Imprimeix o desa en PDF
+    </button>
+  </div>
+  <article class="assembly-report rounded-xl border bg-card p-4 text-card-foreground sm:p-7">
+    <header class="space-y-2 border-b pb-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+        <strong class="break-words">{{ communityName() }}</strong>
+        <span i18n>Informe d’assemblea · {{ today() | civilDate }}</span>
+      </div>
+      <h2 class="text-2xl font-semibold tracking-tight" i18n>Pressupost anual</h2>
+      <p class="font-medium">
+        {{ entry.start | civilDate }} – {{ entry.end | civilDate }} · v{{ entry.version }}
+      </p>
+      @if (entry.approved) {
+        <p class="text-sm break-words" i18n>
+          Aprovat el {{ entry.meetingDate | civilDate }} · Efectiu des del
+          {{ entry.effectiveFrom | civilDate }} · {{ entry.agreement }}
+        </p>
+        @if (entry.reason) {
+          <p class="text-sm break-words" i18n>Motiu de la revisió · {{ entry.reason }}</p>
+        }
+      } @else {
+        <p class="font-semibold" i18n>Esborrany · Pendent d’aprovació</p>
+      }
+    </header>
+    <section class="summary my-5 grid gap-3 sm:grid-cols-3">
+      <div>
+        <p i18n>Despeses previstes</p>
+        <strong>{{ money(data.now.subtotal) }}</strong>
+      </div>
+      <div>
+        <p i18n>Fons de reserva</p>
+        <strong>{{ money(data.now.reserve) }}</strong>
+        @if (entry.reserveRate !== null) {
+          <p i18n>{{ rate(entry.reserveRate) }} % sobre les despeses</p>
+        } @else {
+          <p i18n>Sense dotació</p>
+        }
+      </div>
+      <div>
+        <p i18n>Total anual</p>
+        <strong>{{ money(data.now.total) }}</strong>
+        @if (data.difference !== null) {
+          <p i18n>{{ money(data.difference, true) }} respecte a l’anterior</p>
+        }
+      </div>
+    </section>
+    @if (data.now.total) {
+      <div class="mb-5 flex h-4 overflow-hidden rounded" aria-hidden="true">
+        @for (part of data.now.rows; track part.id; let i = $index) {
+          <span
+            [style.flex-grow]="part.percent"
+            [style.background-color]="part.id === 'reserve' ? '#d97706' : colors[i % colors.length]"
+          ></span>
+        }
+      </div>
+    }
+    <h3 class="font-semibold" i18n>Distribució per partida</h3>
+    @if (previous(); as prior) {
+      <p class="mt-1 text-sm" i18n>
+        Exercici anterior · {{ prior.start | civilDate }} – {{ prior.end | civilDate }} · Aprovat
+        v{{ prior.version }}
+      </p>
+      @if (!cutoff) {
+        <p class="text-sm" i18n>L’exercici anterior encara no ha començat.</p>
+      } @else if (cutoff < prior.end) {
+        <p class="text-sm font-medium" i18n>
+          Despesa anterior parcial fins al {{ cutoff | civilDate }}. L’exercici encara està en curs.
+        </p>
+      }
+    } @else {
+      <p class="text-sm" i18n>
+        No hi ha cap pressupost aprovat per a l’exercici immediatament anterior.
+      </p>
+    }
+    <div class="report-table my-3 overflow-x-auto">
+      <table z-table zSize="compact" class="tabular-nums">
+        <thead z-table-header>
+          <tr z-table-row>
+            <th z-table-head scope="col" i18n>Partida</th>
+            @if (previous()) {
+              <th z-table-head scope="col" i18n>Aprovat anterior</th>
+              <th z-table-head scope="col" i18n>Registrat anterior</th>
+            }
+            <th z-table-head scope="col" i18n>Pressupost</th>
+            @if (previous()) {
+              <th z-table-head scope="col" i18n>Variació</th>
+            }
+            <th z-table-head scope="col" i18n>Pes</th>
+          </tr>
+        </thead>
+        <tbody z-table-body>
+          @for (row of data.rows; track row.id; let i = $index) {
+            <tr z-table-row>
+              <td z-table-cell>
+                @if (row.amount !== null) {
+                  <span
+                    class="marker"
+                    [style.background-color]="colors[i % colors.length]"
+                    aria-hidden="true"
+                  ></span>
+                }
+                {{ row.name }}
+              </td>
+              @if (previous()) {
+                <td z-table-cell>{{ money(row.approved) }}</td>
+                <td z-table-cell>{{ money(row.spent) }}</td>
+              }
+              <td z-table-cell class="font-medium">{{ money(row.amount) }}</td>
+              @if (previous()) {
+                <td z-table-cell>{{ money(row.change, true) }}</td>
+              }
+              <td z-table-cell>{{ row.share ?? '—' }}</td>
+            </tr>
+          }
+          @if (entry.reserveRate !== null || data.priorReserve) {
+            <tr z-table-row>
+              <td z-table-cell i18n>
+                <span class="marker bg-amber-600" aria-hidden="true"></span> Fons de reserva
+              </td>
+              @if (previous()) {
+                <td z-table-cell>{{ money(data.before!.reserve) }}</td>
+                <td z-table-cell>—</td>
+              }
+              <td z-table-cell>{{ money(data.now.reserve) }}</td>
+              @if (previous()) {
+                <td z-table-cell>{{ money(data.now.reserve - data.before!.reserve, true) }}</td>
+              }
+              <td z-table-cell>{{ data.reserveShare ?? '—' }}</td>
+            </tr>
+          }
+          <tr z-table-row class="font-semibold">
+            <td z-table-cell i18n>Total</td>
+            @if (previous()) {
+              <td z-table-cell>{{ money(data.before!.total) }}</td>
+              <td z-table-cell>{{ money(data.spent) }}</td>
+            }
+            <td z-table-cell>{{ money(data.now.total) }}</td>
+            @if (previous()) {
+              <td z-table-cell>{{ money(data.difference, true) }}</td>
+            }
+            <td z-table-cell>{{ data.now.total ? '100 %' : '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <footer class="space-y-1 text-xs text-muted-foreground">
+      <p i18n>
+        El pes de cada partida es calcula sobre el total anual, inclosa la reserva. El guió indica
+        que la dada no s’aplica o no està disponible.
+      </p>
+      @if (previous()) {
+        <p i18n>
+          La variació compara els dos pressupostos. Les partides absents compten com a zero. La
+          despesa registrada inclou factures pendents de pagament i exclou la dotació de reserva.
+        </p>
+      }
+    </footer>
+  </article>
+} @else {
+  <p role="status" i18n>Preparant l’informe…</p>
+}

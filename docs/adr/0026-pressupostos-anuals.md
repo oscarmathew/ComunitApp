@@ -22,3 +22,22 @@ S’indica si el període és parcial. No s’extrapolen imports. Cada substituc
 i la inclusió de partides imprevistes són explícites. La còpia queda en
 memòria fins a desar un esborrany nou, sense traslladar l’acord d’aprovació,
 els rebuts o els moviments bancaris.
+
+## Informe d’assemblea
+
+L’informe correspon a una versió desada concreta. Identifica la comunitat,
+l’exercici, la versió i l’estat. Un esborrany continua pendent d’aprovació.
+El document mostra l’acord i la data d’efecte només per a versions aprovades.
+
+La comparativa utilitza l’última versió aprovada de l’exercici immediatament
+anterior i agrupa les categories per identificador. El pes de cada partida
+inclou la reserva al denominador. La variació resta al pressupost seleccionat
+l’import aprovat anterior i tracta les partides absents com a zero. La
+despesa registrada es mostra en una columna independent, des de l’inici
+anterior fins a la data local de generació o el final anterior si ja ha
+acabat. No s’hi suma la dotació de reserva. Sense aprovació anterior es
+presenta el pressupost sol. Un error de consulta impedeix imprimir un
+informe incomplet.
+
+La impressió i el desament com a PDF fan servir el navegador. No es
+persisteix el document ni s’envia a cap servei extern.

@@ -81,7 +81,13 @@
   } @else if (view() === 'budget') {
     @for (key of [communityId() + subview()]; track key) {
       @defer (on immediate) {
-        <app-budget-preview [communityId]="communityId()" [timeZone]="timeZone()" [section]="subview()" (plan)="go('budget', 'planning')" />
+        <app-budget-preview
+          [communityName]="communityName()"
+          [communityId]="communityId()"
+          [timeZone]="timeZone()"
+          [section]="subview()"
+          (plan)="go('budget', 'planning')"
+        />
       }
     }
   } @else if (categoriesView()) {

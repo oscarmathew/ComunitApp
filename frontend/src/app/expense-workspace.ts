@@ -116,6 +116,7 @@ interface Choice {
 })
 export class ExpenseWorkspace {
   readonly communityId = input.required<string>();
+  readonly communityName = input('');
   readonly timeZone = input('UTC');
   private readonly session = inject(SessionService);
   private readonly history = inject(AppNavigation, { optional: true });

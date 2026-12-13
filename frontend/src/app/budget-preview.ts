@@ -23,22 +23,14 @@ import { PageWindow } from './shared/table-view';
 import { SessionService } from './session.service';
 import { budgetComposition, BudgetPart } from './budget-composition';
 
-interface BudgetEntry {
-  start: string;
-  end: string;
-  version: number;
-  approved: boolean;
-  reserveRate: string | null;
-  meetingDate: string | null;
-  effectiveFrom: string | null;
-  agreement: string | null;
-  reason: string | null;
-}
+import { BudgetEntry } from './assembly-budget';
+import { BudgetReport } from './budget-report';
 
 @Component({
   selector: 'app-budget-preview',
   imports: [
     BudgetTracking,
+    BudgetReport,
     BudgetPartPicker,
     NgTemplateOutlet,
     CivilDatePipe,
@@ -50,6 +42,10 @@ interface BudgetEntry {
 })
 export class BudgetPreview implements OnInit {
   readonly section = input('planning');
+  readonly communityName = input('');
+  protected readonly priorApproval = computed(() =>
+    previousApproval(this.entries(), this.selected()?.start ?? ''),
+  );
   readonly timeZone = input('UTC');
   readonly plan = output<void>();
   readonly communityId = input.required<string>();
@@ -83,7 +79,7 @@ export class BudgetPreview implements OnInit {
     });
   });
   protected readonly selected = signal<BudgetEntry | null>(null);
-  protected readonly mode = signal<'list' | 'view' | 'edit'>('list');
+  protected readonly mode = signal<'list' | 'view' | 'edit' | 'report'>('list');
   protected readonly busy = signal(false);
   protected readonly feedback = signal('');
   protected readonly start = new FormControl('', { nonNullable: true });
@@ -191,7 +187,7 @@ export class BudgetPreview implements OnInit {
       .join(', '),
   );
 
-  private today() {
+  protected today() {
     const timeZone = communityClock('ca', this.timeZone()).zone;
     return new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date());
   }

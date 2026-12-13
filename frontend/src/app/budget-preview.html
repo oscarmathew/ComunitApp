@@ -71,9 +71,29 @@
         <p role="alert">{{ feedback() }}</p>
       }
     </app-form-modal>
+  } @else if (mode() === 'report') {
+    <button z-button zType="ghost" (click)="mode.set('view')" i18n>Torna al pressupost</button>
+    @if (selected(); as entry) {
+      @defer (on immediate) {
+        <app-budget-report
+          [communityId]="communityId()"
+          [communityName]="communityName()"
+          [current]="{ entry: entry, lines: parts() }"
+          [previous]="priorApproval()"
+          [today]="today()"
+        />
+      } @placeholder {
+        <p role="status" i18n>Preparant l’informe…</p>
+      } @error {
+        <p role="alert" i18n>No s’ha pogut obrir l’informe.</p>
+      }
+    }
   } @else {
     <button z-button zType="ghost" [disabled]="busy()" (click)="load()" i18n>
       Torna a la llista
+    </button>
+    <button z-button zType="outline" [disabled]="busy()" (click)="mode.set('report')" i18n>
+      Informe d’assemblea
     </button>
     <ng-container [ngTemplateOutlet]="budgetContent" />
   }
