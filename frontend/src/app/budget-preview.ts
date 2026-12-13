@@ -20,6 +20,7 @@ import { CivilDatePipe } from './shared/civil-date.pipe';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { PageWindow } from './shared/table-view';
+import { BudgetImpact } from './budget-impact';
 import { SessionService } from './session.service';
 import { budgetComposition, BudgetPart } from './budget-composition';
 
@@ -29,6 +30,7 @@ import { BudgetReport } from './budget-report';
 @Component({
   selector: 'app-budget-preview',
   imports: [
+    BudgetImpact,
     BudgetTracking,
     BudgetReport,
     BudgetPartPicker,

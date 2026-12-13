@@ -89,6 +89,18 @@ public sealed class MonthlyDuesTests
         var input = new DuesPreviewInput(start, 2, new(2027, 1, 5), bank.Id, reserve.Id, [new(category.Id, rule)]);
 
         var dues = Service(db, admin);
+        var proposal = new DraftDueInput(start, draft.ReserveRate, draft.Lines, input.Rules);
+        var first = Assert.IsType<DraftDueImpact>((await dues.DraftImpactAsync(community, proposal, default)).Value);
+        Assert.Equal(start, first.PeriodStart);
+        Assert.Null(first.PreviousDate);
+        Assert.Empty(first.PreviousTotals);
+        Assert.Equal("110.00", first.Projection.Totals.Total);
+        Assert.Equal(Failure.NotFound, (await Service(db, member).DraftImpactAsync(community, proposal, default)).Error);
+        Assert.Equal(Failure.Invalid, (await dues.DraftImpactAsync(other, proposal, default)).Error);
+        Assert.Equal(Failure.Invalid, (await dues.DraftImpactAsync(community, proposal with { Rules = [] }, default)).Error);
+        Assert.Equal(Failure.Invalid, (await dues.DraftImpactAsync(community,
+            proposal with { Lines = [new(category.Id, "1.003")] }, default)).Error);
+        Assert.Empty((await dues.ListAsync(community, default)).Value!);
         var month = new DueMonthInput(start, 2, input.DueDate);
         Assert.Equal(Failure.Invalid, (await dues.ReviewAsync(community, month, default)).Error);
         Assert.Equal(Failure.NotFound, (await Service(db, member).ReviewAsync(community, month, default)).Error);
@@ -133,6 +145,14 @@ public sealed class MonthlyDuesTests
         }
 
         var effective = new DateOnly(2027, 7, 1);
+        var revisedDraft = proposal with { Lines = [new(category.Id, "1320.00")] };
+        var impact = Assert.IsType<DraftDueImpact>((await dues.DraftImpactAsync(community, revisedDraft, default)).Value);
+        Assert.Equal(effective, impact.PeriodStart);
+        Assert.Equal(new DateOnly(2027, 6, 5), impact.PreviousDate);
+        Assert.Equal("110.00", impact.PreviousTotals[home.Id]);
+        Assert.Equal(new DueAmounts("120.00", "12.00", "132.00", "9.09"), impact.Projection.Totals);
+        Assert.Equal(Failure.Invalid, (await dues.DraftImpactAsync(community,
+            revisedDraft with { ReserveRate = null }, default)).Error);
         await budgets.SaveAsync(community, start, draft with { ExpectedVersion = 2, Lines = [new(category.Id, "1320.00")] }, admin, default);
         await budgets.ApproveAsync(community, start, new(3, effective, effective, "Acta 2", "Revisió"), admin, default);
         var revised = input with { BudgetVersion = 4, DueDate = effective.AddDays(4) };

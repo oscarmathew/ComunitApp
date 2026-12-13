@@ -786,3 +786,8 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 - [x] Generar l’informe visual d’una versió desada des de Planificació o Historial.
 - [x] Comparar imports, reserva i variacions amb l’aprovació de l’exercici anterior, amb tall explícit de la despesa parcial.
 - [x] Imprimir o desar en PDF des del navegador amb el mateix circuit que el resum de despeses.
+
+## Pressupost · impacte mensual per finca
+
+- [x] Simular al resum de l’assistent el primer període pendent amb les regles triades per partida, la reserva i les quotes ja consolidades.
+- [x] Comparar amb el venciment consolidat anterior i permetre incloure la simulació a l’informe d’assemblea ([ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)).

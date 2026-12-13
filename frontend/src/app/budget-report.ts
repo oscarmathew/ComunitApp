@@ -5,11 +5,12 @@ import { assemblyBudget, BudgetSnapshot, PriorBudget } from './assembly-budget';
 import { Period } from './budget-execution';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { UI_IMPORTS } from './shared/ui-imports';
+import { BudgetImpact } from './budget-impact';
 import { SessionService } from './session.service';
 
 @Component({
   selector: 'app-budget-report',
-  imports: [CivilDatePipe, NgIcon, ...UI_IMPORTS],
+  imports: [BudgetImpact, CivilDatePipe, NgIcon, ...UI_IMPORTS],
   providers: [provideIcons({ lucidePrinter })],
   templateUrl: './budget-report.html',
   styleUrl: './budget-report.css',
@@ -23,6 +24,7 @@ export class BudgetReport implements OnInit {
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   protected readonly report = signal<ReturnType<typeof assemblyBudget> | null>(null);
+  protected readonly showImpact = signal(false);
   protected readonly failed = signal(false);
   protected readonly colors = ['#2563eb', '#047857', '#be185d', '#7c3aed', '#0e7490', '#b45309'];
   protected rate(value: string) {

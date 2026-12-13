@@ -29,3 +29,23 @@ el vincula a la fila immutable que conté el pagador, l’import ordinari i la
 reserva. Les reiteracions recuperen els rebuts emesos i la base de dades
 impedeix duplicats o rebuts d’import zero. El seguiment del cobrament,
 les rectificacions i la remesa són operacions posteriors.
+
+## Simulació orientativa durant la preparació del pressupost
+
+El resum de l’assistent i l’informe d’assemblea admeten una consulta opcional
+amb la data d’inici, les partides positives, la reserva i les regles triades.
+Es calcula el primer període pendent de l’exercici amb les regles vigents en
+el moment de la consulta. Es reutilitza el càlcul de quotes ordinàries en
+una lectura consistent de la comunitat, inclosos els ajustos per consolidacions
+prèvies i el bloqueig si hi ha un excés consolidat. Si tots els períodes
+estan consolidats, no es presenta una nova quota.
+
+Es compara cada finca participant per identificador amb l’últim venciment
+consolidat anterior a l’inici del període simulat, encara que sigui d’un altre
+exercici. Una referència absent queda sense variació. Els imports mostrats
+corresponen a un sol període i poden variar per l’arrodoniment mensual.
+
+La consulta exigeix administració de la comunitat. No requereix comptes
+bancaris ni retorna dades de titulars. No desa cap regla, aprova pressupostos
+ni genera venciments o rebuts. Les condicions per consolidar continuen
+sent les de la versió aprovada i la configuració de Quotes.

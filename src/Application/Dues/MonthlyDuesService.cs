@@ -4,7 +4,9 @@ using System.Text.Json;
 using ComunitApp.Application.Assessments;
 using ComunitApp.Application.Common;
 using ComunitApp.Application.Identity;
+using ComunitApp.Domain.Budgets;
 using ComunitApp.Domain.Dues;
+using ComunitApp.Domain.Expenses;
 
 namespace ComunitApp.Application.Dues;
 
@@ -42,6 +44,39 @@ public sealed class MonthlyDuesService(ICurrentAccount account, IMonthlyDuesRepo
         new DuePropertyDetail(new(row.PropertyId, row.PropertyName, DuesPreviewService.Amounts(
             new(row.PropertyId, row.PropertyName, row.Ordinary, row.Reserve))), row.PayerName,
             row is { ReceiptId: Guid id, IssuedAt: DateTimeOffset issuedAt } ? new(id, issuedAt, row.Remaining) : null)).ToList());
+
+    public Task<Outcome<DraftDueImpact>> DraftImpactAsync(Guid community, DraftDueInput input, CancellationToken ct) =>
+        WithinSnapshotAsync(community, false, async actor =>
+        {
+            var start = input.Start;
+            if (start == default || start.Year >= 9999 || !BudgetTerms.ValidReserve(input.ReserveRate) ||
+                input.Lines is not { Count: > 0 } ||
+                input.Lines.Any(line => line is null || line.Id == Guid.Empty || !EuroMoney.TryParse(line.Amount, out _)) ||
+                input.Lines.Select(line => line.Id).Distinct().Count() != input.Lines.Count)
+                return Outcome<DraftDueImpact>.Invalid("draft", "budget.draft.invalid");
+
+            var months = await repository.ListAsync(community, actor, ct);
+            var pending = Enumerable.Range(0, 12).FirstOrDefault(index =>
+                !months.Any(row => row.BudgetStart == start && row.Period == index), -1);
+            if (pending < 0) return Outcome<DraftDueImpact>.Invalid("start", "dues.month.consolidated");
+
+            var history = await repository.AmountsAsync(community, start, actor, ct);
+            var periodStart = start.AddMonths(pending);
+            var result = await calculator.ProjectAsync(community, start, pending, periodStart,
+                input.ReserveRate, input.Lines, input.Rules, history, ct);
+            if (result.Value is not { } projection) return new Outcome<DraftDueImpact>(default, result.Error, result.ValidationErrors);
+
+            var previous = months.Where(row => row.DueDate < periodStart).MaxBy(row => row.DueDate);
+            var totals = new Dictionary<Guid, string>();
+            if (previous is not null)
+            {
+                var amounts = previous.BudgetStart == start ? history :
+                    await repository.AmountsAsync(community, previous.BudgetStart, actor, ct);
+                totals = amounts.Where(row => row.Period == previous.Period)
+                    .ToDictionary(row => row.PropertyId, row => EuroMoney.Text(row.Ordinary + row.Reserve));
+            }
+            return Outcome<DraftDueImpact>.Success(new(periodStart, projection, previous?.DueDate, totals));
+        }, ct);
 
     public Task<Outcome<DuesPreview>> PreviewAsync(Guid community, DuesPreviewInput input, CancellationToken ct) =>
         WithinSnapshotAsync(community, false, async actor =>

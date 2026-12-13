@@ -1,0 +1,132 @@
+@if (lines().length) {
+  <section class="mt-5 min-w-0 space-y-3 border-t pt-4">
+    <div class="space-y-3 print:hidden">
+      @if (options() === null) {
+        <button type="button" z-button zType="outline" [zDisabled]="busy()" (click)="open()" i18n>
+          Simula les quotes per finca
+        </button>
+      } @else {
+        <h3 class="font-semibold" i18n>Repartiment de les quotes</h3>
+        <p class="text-sm text-muted-foreground" i18n>
+          Tria les regles per al primer període pendent. Aquesta simulació no desa la configuració
+          ni genera rebuts.
+        </p>
+        <div class="grid gap-3 sm:grid-cols-2">
+          @for (line of lines(); track line.id) {
+            <z-field>
+              <label z-field-label [for]="'impact-' + line.id">{{ line.name }}</label>
+              @if (eligible(line.id).length) {
+                <select
+                  z-native-select
+                  [id]="'impact-' + line.id"
+                  [disabled]="busy()"
+                  (change)="choose(line.id, $any($event.target).value)"
+                >
+                  <option value="" i18n>Tria una regla</option>
+                  @for (rule of eligible(line.id); track rule.id) {
+                    <option [value]="rule.id" [selected]="choices()[line.id] === rule.id">
+                      {{ rule.name }}
+                    </option>
+                  }
+                </select>
+              } @else {
+                <p class="text-sm text-muted-foreground" i18n>
+                  Cal configurar una regla de repartiment per a aquesta partida.
+                </p>
+              }
+            </z-field>
+          }
+        </div>
+        <button type="button" z-button [zDisabled]="busy()" (click)="simulate()" i18n>
+          Calcula les quotes
+        </button>
+      }
+      @if (busy()) {
+        <p role="status" i18n>Preparant la simulació…</p>
+      }
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+    </div>
+    @if (impact(); as data) {
+      <h3 class="font-semibold" i18n>
+        Quota simulada · Període iniciat el {{ data.periodStart | civilDate }}
+      </h3>
+      <p class="text-sm" i18n>
+        Total mensual {{ money(data.projection.totals.total) }} · Reserva inclosa
+        {{ money(data.projection.totals.reserve) }}
+      </p>
+      @if (data.previousDate) {
+        <p class="text-sm text-muted-foreground" i18n>
+          Comparació amb el venciment consolidat del {{ data.previousDate | civilDate }}. El guió
+          indica que falta una quota anterior.
+        </p>
+      } @else {
+        <p class="text-sm text-muted-foreground" i18n>
+          Encara no hi ha cap quota anterior consolidada per comparar.
+        </p>
+      }
+      <div class="overflow-x-auto print:overflow-visible">
+        <table z-table zSize="compact" class="tabular-nums">
+          <thead z-table-header>
+            <tr z-table-row>
+              <th z-table-head i18n>Finca</th>
+              @if (data.previousDate) {
+                <th z-table-head class="text-right" i18n>Anterior</th>
+              }
+              <th z-table-head class="text-right" i18n>Ordinària</th>
+              @if (rate() !== null) {
+                <th z-table-head class="text-right" i18n>Reserva</th>
+              }
+              <th z-table-head class="text-right" i18n>Simulada</th>
+              @if (data.previousDate) {
+                <th z-table-head class="text-right" i18n>Variació</th>
+              }
+            </tr>
+          </thead>
+          <tbody z-table-body>
+            @for (row of rows(); track row.propertyId) {
+              <tr z-table-row>
+                <td z-table-cell>
+                  {{ row.propertyName }}
+                  @if (row.excluded) {
+                    <span class="text-muted-foreground" i18n>· Exclosa</span>
+                  }
+                </td>
+                @if (data.previousDate) {
+                  <td z-table-cell class="text-right">{{ money(row.previous) }}</td>
+                }
+                <td z-table-cell class="text-right">{{ money(row.amounts.ordinary) }}</td>
+                @if (rate() !== null) {
+                  <td z-table-cell class="text-right">
+                    {{ money(row.amounts.reserve) }}
+                    <span class="block text-xs text-muted-foreground"
+                      >{{ row.amounts.reservePercent.replace('.', ',') }} %</span
+                    >
+                  </td>
+                }
+                <td z-table-cell class="text-right font-semibold">
+                  {{ money(row.amounts.total) }}
+                </td>
+                @if (data.previousDate) {
+                  <td
+                    z-table-cell
+                    class="text-right"
+                    [class.text-destructive]="row.delta !== null && row.delta > 0"
+                    [class.text-emerald-700]="row.delta !== null && row.delta < 0"
+                  >
+                    {{ money(row.delta ?? undefined) }}
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="text-xs text-muted-foreground" i18n>
+        Previsió amb les regles actuals. Els cèntims poden variar entre mesos. El percentatge de
+        reserva es calcula sobre la quota de cada finca.
+      </p>
+    }
+  </section>
+}

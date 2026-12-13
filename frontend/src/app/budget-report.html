@@ -12,6 +12,15 @@
     <button z-button (click)="print()" i18n>
       <ng-icon name="lucidePrinter" aria-hidden="true" /> Imprimeix o desa en PDF
     </button>
+    @if (data.now.total) {
+      <button type="button" z-button zType="outline" (click)="showImpact.set(!showImpact())">
+        @if (showImpact()) {
+          <span i18n>Retira la simulació</span>
+        } @else {
+          <span i18n>Afegeix una simulació de quotes</span>
+        }
+      </button>
+    }
   </div>
   <article class="assembly-report rounded-xl border bg-card p-4 text-card-foreground sm:p-7">
     <header class="space-y-2 border-b pb-4">
@@ -168,6 +177,14 @@
         </p>
       }
     </footer>
+    @if (showImpact()) {
+      <app-budget-impact
+        [communityId]="communityId()"
+        [start]="entry.start"
+        [parts]="current().lines"
+        [rate]="entry.reserveRate"
+      />
+    }
   </article>
 } @else {
   <p role="status" i18n>Preparant l’informe…</p>

@@ -37,6 +37,10 @@ public sealed class DuesController(MonthlyDuesService service, DuesSettingsServi
     public Task<IResult> ConfirmAsync(Guid communityId, ConfirmDueMonth input, CancellationToken ct) =>
         ExecuteWriteAsync(() => service.ConfirmAsync(communityId, input, ct));
 
+    [HttpPost("draft-impact")]
+    public Task<IResult> DraftImpactAsync(Guid communityId, DraftDueInput input, CancellationToken ct) =>
+        ExecuteWriteAsync(() => service.DraftImpactAsync(communityId, input, ct));
+
     [HttpPost("preview")]
     public Task<IResult> PreviewAsync(Guid communityId, DuesPreviewInput input, CancellationToken ct) =>
         ExecuteWriteAsync(() => service.PreviewAsync(communityId, input, ct));

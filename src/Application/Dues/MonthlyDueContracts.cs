@@ -1,8 +1,17 @@
+using ComunitApp.Application.Allocation;
+using ComunitApp.Application.Budgets;
 using ComunitApp.Application.Common;
 using ComunitApp.Domain.Assessments;
 using ComunitApp.Domain.Dues;
 
 namespace ComunitApp.Application.Dues;
+
+public sealed record DraftDueInput(DateOnly Start, string? ReserveRate, IReadOnlyList<BudgetLineInput> Lines,
+    IReadOnlyList<CategoryRule> Rules);
+public sealed record DueProjection(DueAmounts Totals, IReadOnlyList<PropertyDue> Properties,
+    IReadOnlyList<AllocationPreviewExclusion> Excluded);
+public sealed record DraftDueImpact(DateOnly PeriodStart, DueProjection Projection, DateOnly? PreviousDate,
+    IReadOnlyDictionary<Guid, string> PreviousTotals);
 
 public sealed record DueMonthInput(DateOnly BudgetStart, int BudgetVersion, DateOnly DueDate);
 public sealed record DuePayerChoice(Guid PropertyId, Guid OwnershipId);

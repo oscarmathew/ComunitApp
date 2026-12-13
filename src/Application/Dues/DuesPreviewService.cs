@@ -52,13 +52,25 @@ public sealed class DuesPreviewService(ICurrentAccount account, BudgetService bu
                 return Outcome<DuesPreview>.Invalid("reserveAccountId", "dues.reserve.account");
         }
 
-        var lines = budget.Lines.Where(line => line.Amount != "0.00").ToList();
-        if (lines.Count == 0) return Outcome<DuesPreview>.Invalid("budget", "dues.total.invalid");
-        if (input.Rules is null || input.Rules.Count != lines.Count ||
-            input.Rules.Any(row => row is null || row.RuleId == Guid.Empty) ||
-            !input.Rules.Select(row => row.CategoryId).ToHashSet().SetEquals(lines.Select(row => row.Id)))
-            return Outcome<DuesPreview>.Invalid("rules", "dues.rules.required");
-        var byCategory = input.Rules.ToDictionary(row => row.CategoryId, row => row.RuleId);
+        var lines = budget.Lines.Where(line => line.Amount != "0.00")
+            .Select(line => new BudgetLineInput(line.Id, line.Amount)).ToList();
+        var resultDue = await ProjectAsync(community, entry.Start, MonthlyDues.Period(entry.Start, input.DueDate),
+            effective, entry.ReserveRate, lines, input.Rules, consolidated, ct);
+        if (resultDue.Value is not { } projection) return new(default, resultDue.Error, resultDue.ValidationErrors);
+        return Outcome<DuesPreview>.Success(new(input.DueDate, entry.ReserveRate, collection, reserve,
+            projection.Totals, projection.Properties, projection.Excluded));
+    }
+
+    internal async Task<Outcome<DueProjection>> ProjectAsync(Guid community, DateOnly start, int month,
+        DateOnly effective, string? reserveRate, IReadOnlyList<BudgetLineInput> lines, IReadOnlyList<CategoryRule> rules,
+        IReadOnlyList<DuePeriodAmounts> consolidated, CancellationToken ct)
+    {
+        if (lines.Count == 0) return Outcome<DueProjection>.Invalid("budget", "dues.total.invalid");
+        if (rules is null || rules.Count != lines.Count ||
+            rules.Any(row => row is null || row.RuleId == Guid.Empty) ||
+            !rules.Select(row => row.CategoryId).ToHashSet().SetEquals(lines.Select(row => row.Id)))
+            return Outcome<DueProjection>.Invalid("rules", "dues.rules.required");
+        var byCategory = rules.ToDictionary(row => row.CategoryId, row => row.RuleId);
         var balances = new Dictionary<Guid, AllocationShareInput>();
         var excluded = new Dictionary<Guid, AllocationPreviewExclusion>();
         var instant = clock.GetUtcNow();
@@ -67,10 +79,10 @@ public sealed class DuesPreviewService(ICurrentAccount account, BudgetService bu
             var ruleId = byCategory[line.Id];
             var rule = await allocation.GetAsync(community, ruleId, ct);
             if (rule.Value is not { } details || (details.ExpenseCategoryId is Guid category && category != line.Id))
-                return Outcome<DuesPreview>.Invalid("rules", "dues.rule.invalid");
+                return Outcome<DueProjection>.Invalid("rules", "dues.rule.invalid");
             var split = await allocation.PreviewAsync(community, ruleId, new(line.Amount, instant), ct);
             if (split.Value is not { } preview) return new(default, split.Error, split.ValidationErrors);
-            if (preview.RuleVersion != details.Version) return Outcome<DuesPreview>.Fail(Failure.Conflict);
+            if (preview.RuleVersion != details.Version) return Outcome<DueProjection>.Fail(Failure.Conflict);
             foreach (var share in preview.Shares)
             {
                 var amount = decimal.Parse(share.Amount, CultureInfo.InvariantCulture);
@@ -80,14 +92,13 @@ public sealed class DuesPreviewService(ICurrentAccount account, BudgetService bu
             foreach (var item in preview.Excluded) excluded[item.PropertyId] = item;
         }
 
-        var month = MonthlyDues.Period(entry.Start, input.DueDate);
-        var rate = entry.ReserveRate is null ? 0 : decimal.Parse(entry.ReserveRate, CultureInfo.InvariantCulture);
+        var rate = reserveRate is null ? 0 : decimal.Parse(reserveRate, CultureInfo.InvariantCulture);
         var ordered = balances.Values.OrderBy(row => row.PropertyName, StringComparer.Ordinal).ThenBy(row => row.PropertyId).ToList();
         IReadOnlyList<DueShare> rows;
-        try { rows = MonthlyDues.Calculate(entry.Start, month, ordered, rate, consolidated, MonthlyDues.Period(entry.Start, effective)); }
-        catch (DomainRuleException error) { return Outcome<DuesPreview>.Invalid("budget", error.Message); }
+        try { rows = MonthlyDues.Calculate(start, month, ordered, rate, consolidated, MonthlyDues.Period(start, effective)); }
+        catch (DomainRuleException error) { return Outcome<DueProjection>.Invalid("budget", error.Message); }
         var totals = new DueShare(Guid.Empty, "", rows.Sum(row => row.Ordinary), rows.Sum(row => row.Reserve));
-        return Outcome<DuesPreview>.Success(new(input.DueDate, entry.ReserveRate, collection, reserve, Amounts(totals),
+        return Outcome<DueProjection>.Success(new(Amounts(totals),
             rows.Select(row => new PropertyDue(row.PropertyId, row.PropertyName, Amounts(row))).ToList(),
             excluded.Values.OrderBy(row => row.PropertyName, StringComparer.Ordinal).ThenBy(row => row.PropertyId).ToList()));
     }

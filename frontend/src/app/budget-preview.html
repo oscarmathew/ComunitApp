@@ -334,6 +334,16 @@
         }
       </z-card-content></z-card
     >
+    @if (mode() === 'edit') {
+      @defer (on immediate) {
+        <app-budget-impact
+          [communityId]="communityId()"
+          [start]="start.value"
+          [parts]="parts()"
+          [rate]="enabled.value ? rate.value : null"
+        />
+      }
+    }
   }
 
   @if (mode() === 'edit') {
