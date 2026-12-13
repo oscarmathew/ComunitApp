@@ -1,0 +1,276 @@
+:host {
+  display: block;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  --accent-ink: #2457c7;
+  --in: #0e9685;
+  --out: #5273e7;
+}
+.top,
+.label,
+.bank,
+.items > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.metrics,
+.panels {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.panels {
+  grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
+}
+.panel,
+.metric {
+  min-width: 0;
+  padding: 1.35rem;
+  overflow-wrap: anywhere;
+  gap: 1rem;
+}
+.metric {
+  position: relative;
+  text-align: left;
+  gap: 0.45rem;
+  cursor: pointer;
+  transition:
+    box-shadow 0.16s,
+    background-color 0.16s;
+}
+.metric:hover {
+  box-shadow:
+    0 3px 15px #172d5012,
+    0 0 0 1px #98afd8;
+}
+.metric strong {
+  font-size: clamp(1.35rem, 2.1vw, 1.85rem);
+  letter-spacing: -0.04em;
+  font-weight: 650;
+  margin-top: 0.35rem;
+  line-height: 1.2;
+}
+.metric strong.status {
+  font-size: 1.18rem;
+  letter-spacing: -0.02em;
+}
+.metric > span:last-child,
+.muted,
+.share,
+.empty,
+.gauge span {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+}
+.label {
+  justify-content: flex-start;
+  font-weight: 550;
+  flex-wrap: nowrap;
+}
+.label > ng-icon {
+  margin-left: auto;
+  opacity: 0.7;
+  transition: transform 0.15s;
+}
+.metric:hover .label > ng-icon {
+  transform: translate(2px, -2px);
+}
+.icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.65rem;
+  background: #e6f5f2;
+  color: #087864;
+  font-size: 1.15rem;
+}
+.warn {
+  background: #fff1e0;
+  color: #ab530b;
+}
+.violet {
+  background: #f1edff;
+  color: #7252c6;
+}
+.balance {
+  background: linear-gradient(115deg, #112c52, #1b4580);
+  color: white;
+  isolation: isolate;
+}
+.balance::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: repeating-radial-gradient(
+    circle at 112% 155%,
+    transparent 0 12px,
+    #ffffff15 13px,
+    transparent 14px
+  );
+  mask-image: linear-gradient(107deg, transparent 42%, black);
+}
+.balance .icon {
+  background: #ffffff21;
+  color: white;
+}
+.balance > span:last-child {
+  color: #d5e5fb;
+}
+h3 {
+  font-size: 1.02rem;
+  letter-spacing: -0.025em;
+  font-weight: 620;
+}
+.link {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--accent-ink);
+  font-size: 0.82rem;
+  font-weight: 550;
+  min-height: 1.7rem;
+}
+.link:hover {
+  text-decoration: underline;
+}
+i {
+  display: inline-block;
+  width: 0.58rem;
+  height: 0.58rem;
+  border-radius: 3px;
+  margin-right: 0.4rem;
+}
+.link:focus-visible,
+.metric:focus-visible {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+}
+.panel > .muted {
+  margin-top: -0.6rem;
+}
+.gauge {
+  position: relative;
+  color: var(--in);
+  max-width: 12rem;
+  width: 64%;
+  margin: auto;
+}
+.gauge.over,
+.negative {
+  color: #bd343b;
+}
+.gauge path {
+  stroke-width: 17;
+  fill: none;
+  stroke-linecap: round;
+}
+.gauge div {
+  position: absolute;
+  inset: auto 0 3%;
+  display: grid;
+  text-align: center;
+  color: var(--foreground);
+}
+.gauge strong {
+  font-size: 1.38rem;
+  letter-spacing: -0.04em;
+}
+.items {
+  display: grid;
+  gap: 0.7rem;
+}
+.items dd {
+  margin-left: auto;
+  font-weight: 550;
+}
+.share {
+  display: inline-block;
+  min-width: 4.7rem;
+  text-align: right;
+  font-weight: 400;
+}
+.stack {
+  display: flex;
+  height: 0.75rem;
+  gap: 2px;
+  border-radius: 0.3rem;
+  overflow: hidden;
+}
+.bank {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+.bank > div {
+  flex: 1;
+  min-width: 7rem;
+}
+.bank > strong {
+  margin-left: auto;
+}
+.empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 0.75rem;
+  padding: 1.3rem 0.6rem;
+}
+.empty strong {
+  color: var(--foreground);
+  font-size: 0.94rem;
+}
+.empty p {
+  max-width: 36ch;
+}
+@media (max-width: 900px) {
+  .panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metric,
+  .panel {
+    padding: 1rem;
+  }
+  .metric strong.status {
+    font-size: 1rem;
+  }
+}
+@media (max-width: 700px) {
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+  .balance {
+    grid-column: span 2;
+  }
+  .metric strong {
+    font-size: 1.25rem;
+  }
+  .balance strong {
+    font-size: 1.65rem;
+  }
+  .metric > span:last-child {
+    font-size: 0.75rem;
+  }
+  .label {
+    gap: 0.4rem;
+    font-size: 0.8rem;
+  }
+  .icon {
+    width: 1.75rem;
+    height: 1.75rem;
+    font-size: 0.95rem;
+  }
+  .metric:not(.balance) .label > ng-icon {
+    display: none;
+  }
+}

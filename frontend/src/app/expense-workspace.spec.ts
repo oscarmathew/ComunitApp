@@ -336,6 +336,7 @@ it('groups economic views under primary tabs and keeps the selected tab on child
   };
   const panel = () => root.querySelector('[role="tabpanel"]');
   expect([...tabs.querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual([
+    'Visió general',
     'Despeses',
     'Pressupost',
     'Quotes',

@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddSingleton<ComunitApp.Application.Banking.IBankStatementParser, ComunitApp.Infrastructure.Banking.CsvBankStatementParser>();
         services.AddScoped<ComunitApp.Application.Finance.IBankAccountRepository, ComunitApp.Infrastructure.Finance.BankAccountRepository>();
         services.AddScoped<ComunitApp.Application.Finance.ITreasuryRepository, ComunitApp.Infrastructure.Finance.TreasuryRepository>();
+        services.AddScoped<ComunitApp.Application.Finance.IFinanceDashboardRepository, ComunitApp.Infrastructure.Finance.FinanceDashboardRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IExpenseRepository, ComunitApp.Infrastructure.Finance.ExpenseRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IStatementRepository, ComunitApp.Infrastructure.Finance.StatementRepository>();
         services.AddScoped<ComunitApp.Application.Finance.ICollectionRepository, ComunitApp.Infrastructure.Finance.CollectionRepository>();

@@ -108,6 +108,19 @@ public sealed class FinanceRepositoryTests
         var duplicateBatch = (await service.UploadAsync(s.Community, s.Account,
             Csv("2026-12-09;Final;-5;R2;EUR\n"), Mapping, default)).Value!.BatchId;
         var duplicate = (await service.RowsAsync(s.Community, duplicateBatch, new(), default)).Value!.Items.Single();
+        var dashboard = new FinanceDashboardRepository(db, new TreasuryClock());
+        Assert.Null(await dashboard.ReadAsync(s.Community, s.Member, default));
+        var empty = Assert.IsType<FinanceDashboard>(await dashboard.ReadAsync(s.Other, s.User, default));
+        Assert.Empty(empty.Accounts);
+        Assert.Empty(empty.Flows);
+        Assert.Empty(empty.Spending);
+        var overview = Assert.IsType<FinanceDashboard>(await dashboard.ReadAsync(s.Community, s.User, default));
+        Assert.Null(overview.Budget);
+        Assert.Null(Assert.Single(overview.Accounts).Amount);
+        Assert.Equal(1, overview.Expenses.Count);
+        Assert.Equal(5m, decimal.Parse(overview.Expenses.Amount, System.Globalization.CultureInfo.InvariantCulture));
+        Assert.Equal("20.00", Assert.Single(overview.Spending).Amount);
+        Assert.Equal(new MonthlyFlow(new(2026, 12, 1), "0", "15.00", 3), Assert.Single(overview.Flows));
         var afterOverlap = await Summary();
         Assert.Equal("-15.00", afterOverlap.Net);
         Assert.Equal(reconciled.LastMovement, afterOverlap.LastMovement);
@@ -125,6 +138,9 @@ public sealed class FinanceRepositoryTests
         Assert.Equal(1, (await Confirm(closing)).Value);
         Assert.Equal(Failure.Conflict, (await Confirm(closing with { Amount = "999" })).Error);
         Assert.Equal(Failure.Invalid, (await Confirm(closing with { ExpectedRevision = 1, Date = new(2026, 12, 7) })).Error);
+        var updated = Assert.IsType<FinanceDashboard>(await dashboard.ReadAsync(s.Community, s.User, default));
+        Assert.Equal("-123.45", Assert.Single(updated.Accounts).Amount);
+        Assert.Equal(overview.Flows, updated.Flows);
         var closed = await Summary();
         Assert.Equal("-123.45", closed.Balance);
         Assert.Equal(closing.Date, closed.ClosingDate);

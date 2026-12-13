@@ -1,0 +1,213 @@
+@if (failed()) {
+  <z-card class="p-5">
+    <p role="alert" i18n>No s’ha pogut carregar la visió general.</p>
+    <button z-button zType="outline" class="self-start" (click)="load()" i18n>
+      Torna-ho a provar
+    </button>
+  </z-card>
+} @else if (data(); as d) {
+  <div class="top">
+    <h2 class="text-xl font-semibold tracking-tight" i18n>Estat econòmic</h2>
+    <div class="flex items-center gap-1">
+      <span class="text-sm text-muted-foreground" i18n>{{ d.today | civilDate }}</span>
+      <button
+        z-button
+        zSize="icon"
+        zType="ghost"
+        aria-label="Actualitza les dades"
+        i18n-aria-label
+        (click)="load()"
+      >
+        <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+      </button>
+    </div>
+  </div>
+  <div class="metrics">
+    <button z-card class="metric balance" (click)="navigate.emit('treasury')">
+      <span class="label"
+        ><span class="icon"><ng-icon name="lucideLandmark" /></span><span i18n>Saldo confirmat</span
+        ><ng-icon name="lucideArrowUpRight"
+      /></span>
+      @if (d.total !== null) {
+        <strong>{{ money(d.total) }}</strong>
+        <span i18n>Tancament del {{ d.date | civilDate }}</span>
+      } @else if (!d.accounts.length) {
+        <strong class="status" i18n>Sense comptes</strong><span i18n>Configura la tresoreria</span>
+      } @else if (d.confirmed < d.accounts.length) {
+        <strong class="status" i18n>Pendent de confirmar</strong>
+        <span i18n>Comptes amb saldo: {{ d.confirmed }} de {{ d.accounts.length }}</span>
+      } @else {
+        <strong class="status" i18n>Consulta per compte</strong
+        ><span i18n>Dates de tancament diferents</span>
+      }
+    </button>
+    <button z-card class="metric" (click)="navigate.emit('outstanding')">
+      <span class="label"
+        ><span class="icon" [class.warn]="d.receipts.count"
+          ><ng-icon name="lucideReceiptText" /></span
+        ><span i18n>Impagats</span><ng-icon name="lucideArrowUpRight"
+      /></span>
+      <strong>{{ money(d.outstanding) }}</strong>
+      @if (d.receipts.count) {
+        <span i18n>Rebuts vençuts o retornats: {{ d.receipts.count }}</span>
+      } @else {
+        <span i18n>Cap rebut vençut o retornat pendent</span>
+      }
+    </button>
+    <button z-card class="metric" (click)="navigate.emit('list')">
+      <span class="label"
+        ><span class="icon violet"><ng-icon name="lucideWallet" /></span><span i18n>Per pagar</span
+        ><ng-icon name="lucideArrowUpRight"
+      /></span>
+      <strong>{{ money(d.unpaid) }}</strong>
+      @if (d.expenses.count) {
+        <span i18n>Despeses pendents: {{ d.expenses.count }}</span>
+      } @else {
+        <span i18n>Cap despesa pendent de pagament</span>
+      }
+    </button>
+  </div>
+  <div class="panels">
+    <z-card class="panel"
+      ><app-cash-flow-chart [data]="d" (statements)="navigate.emit('imports')"
+    /></z-card>
+    <z-card class="panel">
+      <div class="top">
+        <h3 i18n>Pressupost</h3>
+        <button class="link" (click)="navigate.emit('budget')" i18n>
+          Detall <ng-icon name="lucideArrowRight" />
+        </button>
+      </div>
+      @if (d.budget && d.planned !== null && d.remaining !== null) {
+        <p class="muted">
+          {{ d.budget.start | civilDate }} – {{ d.budget.end | civilDate }} · v{{
+            d.budget.version
+          }}
+        </p>
+        <div class="gauge" [class.over]="d.remaining < 0">
+          <svg viewBox="0 0 200 112" aria-hidden="true">
+            <path d="M12 100 A88 88 0 0 1 188 100" pathLength="100" stroke="var(--muted)" />
+            <path
+              d="M12 100 A88 88 0 0 1 188 100"
+              pathLength="100"
+              stroke="currentColor"
+              [attr.stroke-dasharray]="d.width + ' 100'"
+              [attr.opacity]="d.width ? 1 : 0"
+            />
+          </svg>
+          <div>
+            <strong>{{ d.used ?? '—' }}</strong><span i18n>Consumit</span>
+          </div>
+        </div>
+        <dl class="items">
+          <div>
+            <dt i18n>Despesa registrada</dt>
+            <dd>{{ money(d.spent) }}</dd>
+          </div>
+          <div>
+            <dt i18n>Previsió de despesa</dt>
+            <dd>{{ money(d.planned) }}</dd>
+          </div>
+          <div class="border-t pt-2 font-semibold" [class.negative]="d.remaining < 0">
+            @if (d.remaining < 0) {
+              <dt i18n>Excés de despesa</dt>
+              <dd>{{ money(-d.remaining) }}</dd>
+            } @else {
+              <dt i18n>Marge restant</dt>
+              <dd>{{ money(d.remaining) }}</dd>
+            }
+          </div>
+        </dl>
+        @if (d.reserve !== null) {
+          <p class="muted" i18n>Reserva prevista a part: {{ money(d.reserve) }}</p>
+        }
+      } @else {
+        <div class="empty">
+          <ng-icon name="lucideChartPie" size="28" /><strong i18n>Sense pressupost vigent</strong>
+          <p i18n>
+            Quan aprovis el pressupost, podràs comparar la previsió amb la despesa registrada.
+          </p>
+          <button z-button zType="outline" (click)="navigate.emit('budget')" i18n>
+            Obre el pressupost
+          </button>
+        </div>
+      }
+    </z-card>
+    <z-card class="panel">
+      <div class="top">
+        <h3 i18n>Despeses per categoria</h3>
+        <button class="link" (click)="navigate.emit('expense-report')" i18n>
+          Informe <ng-icon name="lucideArrowRight" />
+        </button>
+      </div>
+      <p class="muted" i18n>
+        Registrades del {{ d.spendingFrom | civilDate }} al {{ d.today | civilDate }}, incloses les
+        pendents de pagament.
+      </p>
+      @if (d.categories.length) {
+        <strong class="text-2xl tracking-tight">{{ money(d.spent) }}</strong>
+        <div class="stack" aria-hidden="true">
+          @for (item of d.categories; track $index) {
+            <span [style.background-color]="colors[$index]" [style.flex-grow]="item.width"></span>
+          }
+        </div>
+        <dl class="items">
+          @for (item of d.categories; track $index) {
+            <div>
+              <dt><i [style.background-color]="colors[$index]"></i>{{ item.name }}</dt>
+              <dd>
+                {{ money(item.amount) }} <span class="share">{{ item.share }}</span>
+              </dd>
+            </div>
+          }
+        </dl>
+      } @else {
+        <p class="muted" i18n>No hi ha despeses registrades en aquest període.</p>
+      }
+    </z-card>
+    <z-card class="panel">
+      <div class="top">
+        <h3 i18n>Comptes bancaris</h3>
+        <button class="link" (click)="navigate.emit('treasury')" i18n>
+          Tresoreria <ng-icon name="lucideArrowRight" />
+        </button>
+      </div>
+      @for (account of d.accounts; track $index) {
+        <div class="bank">
+          <span class="icon"><ng-icon name="lucideLandmark" /></span>
+          <div>
+            <strong>{{ account.name }}</strong>
+            <p class="muted">
+              @if (account.date) {
+                <span i18n>Tancament del {{ account.date | civilDate }}</span>
+              } @else {
+                <span i18n>Sense saldo confirmat</span>
+              }
+            </p>
+          </div>
+          <strong>{{ account.value === null ? '—' : money(account.value) }}</strong>
+        </div>
+      } @empty {
+        <button
+          z-button
+          zType="outline"
+          class="self-start"
+          (click)="navigate.emit('accounts')"
+          i18n
+        >
+          Configura els comptes
+        </button>
+      }
+    </z-card>
+  </div>
+} @else {
+  <div role="status" class="space-y-4">
+    <span class="sr-only" i18n>Carregant l’estat econòmic…</span>
+    <div class="metrics">
+      @for (n of [1, 2, 3]; track n) {
+        <div class="h-36 rounded-xl bg-muted motion-safe:animate-pulse"></div>
+      }
+    </div>
+    <div class="h-80 rounded-xl bg-muted motion-safe:animate-pulse"></div>
+  </div>
+}

@@ -51,7 +51,12 @@ export class AppNavigation {
     return {
       section: sections.includes(section) ? section : 'overview',
       community: typeof query['community'] === 'string' ? query['community'] : '',
-      view: typeof query['view'] === 'string' ? query['view'] : 'list',
+      view:
+        typeof query['view'] === 'string'
+          ? query['view']
+          : query['section'] === 'economy'
+            ? 'dashboard'
+            : 'list',
       record: typeof query['record'] === 'string' ? query['record'] : '',
       panel: typeof query['panel'] === 'string' ? query['panel'] : '',
     };
@@ -62,7 +67,8 @@ export class AppNavigation {
         queryParams: {
           section: state.section === 'overview' ? null : state.section,
           community: state.community || null,
-          view: state.view === 'list' ? null : state.view,
+          view:
+            state.view === (state.section === 'economy' ? 'dashboard' : 'list') ? null : state.view,
           record: state.record || null,
           panel: state.panel || null,
         },
@@ -76,7 +82,16 @@ export class AppNavigation {
     void this.router.navigateByUrl(url, { replaceUrl, state: { comunitappParent: previous } });
   }
   section(section: Section, community: string, replaceUrl = false): void {
-    this.go({ section, community, view: 'list', record: '', panel: '' }, replaceUrl);
+    this.go(
+      {
+        section,
+        community,
+        view: section === 'economy' ? 'dashboard' : 'list',
+        record: '',
+        panel: '',
+      },
+      replaceUrl,
+    );
   }
   detail(view: string, record = '', replaceUrl = false): void {
     const current = this.state();

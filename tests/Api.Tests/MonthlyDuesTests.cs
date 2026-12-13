@@ -247,6 +247,13 @@ public sealed class MonthlyDuesTests
         async Task<TreasuryAccount> Summary() =>
             (await new TreasuryRepository(db, new AsOf(5)).ListAsync(community, admin, new(), default))
                 .Value!.Items.Single(item => item.Id == bank.Id);
+        var dashboard = new FinanceDashboardRepository(db, new AsOf(5));
+        var snapshot = Assert.IsType<FinanceDashboard>(await dashboard.ReadAsync(community, admin, default));
+        Assert.Equal(2, snapshot.Budget!.Version);
+        Assert.Equal("120.00", snapshot.Budget.Reserve);
+        Assert.Equal(new DashboardDebt(1, "100.01"), snapshot.Receipts);
+        Assert.Equal("110.00", Assert.Single(snapshot.Flows).Incoming);
+        Assert.Equal("100.01", Assert.Single(snapshot.Flows).Outgoing);
         var totals = await Summary();
         Assert.Equal("110.00", totals.Collected);
         Assert.Equal("100.01", totals.Returned);

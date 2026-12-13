@@ -1,4 +1,5 @@
 import { BankReturn } from './bank-return';
+import { FinanceDashboard } from './finance-dashboard';
 import { Treasury } from './treasury';
 import { OutstandingReceipts } from './outstanding-receipts';
 import { ReceiptMatches, type ExpensePayment } from './receipt-matches';
@@ -99,6 +100,7 @@ interface Choice {
     BankReturn,
     OutstandingReceipts,
     Treasury,
+    FinanceDashboard,
     StatementImportProfiles,
     ZardCheckboxComponent,
     ReactiveFormsModule,
@@ -220,6 +222,7 @@ export class ExpenseWorkspace {
     () => this.view() === 'categories' || this.view().startsWith('category-'),
   );
   protected readonly economyTabs = [
+    { id: 'dashboard', label: $localize`Visió general` },
     { id: 'list', label: $localize`Despeses` },
     { id: 'budget', label: $localize`Pressupost` },
     { id: 'dues', label: $localize`Quotes` },
@@ -244,7 +247,7 @@ export class ExpenseWorkspace {
   ] as const;
   protected readonly economyTab = computed(() => {
     const view = this.view();
-    if (view === 'budget' || view === 'dues' || view === 'assessments' || view === 'allocations') return view;
+    if (view === 'dashboard' || view === 'budget' || view === 'dues' || view === 'assessments' || view === 'allocations') return view;
     if (view === 'treasury' || view === 'outstanding' || view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
       return 'imports';
     return 'list';
@@ -393,6 +396,7 @@ export class ExpenseWorkspace {
       return;
     }
     const allowed = [
+      'dashboard',
       'list',
       'expense-report',
       'expense-create',
@@ -453,7 +457,7 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (view !== 'treasury' && view !== 'outstanding' && !this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
+    } else if (view !== 'dashboard' && view !== 'treasury' && view !== 'outstanding' && !this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
       void this.reload();
   }
   protected async reload() {

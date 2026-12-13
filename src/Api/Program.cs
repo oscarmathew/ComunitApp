@@ -68,6 +68,7 @@ builder.Services.AddScoped<ComunitApp.Application.Assessments.AssessmentAgreemen
 builder.Services.AddScoped<ComunitApp.Application.Assessments.ReceiptService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.BankAccountService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.TreasuryService>();
+builder.Services.AddScoped<ComunitApp.Application.Finance.FinanceDashboardService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.ExpenseReportService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.StatementProfileService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.ExpenseService>();

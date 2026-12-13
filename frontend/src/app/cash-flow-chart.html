@@ -1,0 +1,106 @@
+@let f = flow();
+<div class="top">
+  <h3 i18n>Moviments conciliats</h3>
+  <div class="range" role="group" aria-label="Període del gràfic" i18n-aria-label>
+    @for (n of [3, 6, 12]; track n) {
+      <button
+        z-button
+        zSize="sm"
+        zType="ghost"
+        [attr.aria-pressed]="range() === n"
+        aria-label="Últims {{ n }} mesos"
+        i18n-aria-label
+        (click)="range.set(n); selected.set('')"
+        i18n
+      >
+        {{ n }} m
+      </button>
+    }
+  </div>
+</div>
+@if (f.known) {
+  @let m = focusMonth();
+  @let summary = m ?? f;
+  <div class="top">
+    <p class="muted" aria-live="polite">
+      @if (m) {
+        {{ full.format(m.date) }}
+      } @else {
+        <span i18n>Últims {{ range() }} mesos · mes actual parcial</span>
+      }
+    </p>
+    @if (m) {
+      <button class="text-xs underline cursor-pointer" (click)="selected.set('')" i18n>
+        Tot el període
+      </button>
+    }
+  </div>
+  <dl class="summary" aria-live="polite">
+    <div>
+      <dt><i class="in"></i><span i18n>Entrades</span></dt>
+      <dd>{{ summary.known ? money(summary.incoming) : '—' }}</dd>
+    </div>
+    <div>
+      <dt><i class="out"></i><span i18n>Sortides</span></dt>
+      <dd>{{ summary.known ? money(summary.outgoing) : '—' }}</dd>
+    </div>
+    <div>
+      <dt i18n>Net</dt>
+      <dd [class.negative]="summary.net < 0">
+        {{ summary.known ? money(summary.net) : '—' }}
+      </dd>
+    </div>
+  </dl>
+  <div
+    class="chart"
+    role="group"
+    aria-label="Tria un mes per consultar els imports"
+    i18n-aria-label
+    [class.year]="range() === 12"
+  >
+    @for (item of f.months; track item.key) {
+      <button
+        class="month"
+        [attr.aria-pressed]="item.key === selected()"
+        [attr.aria-label]="full.format(item.date)"
+        [title]="full.format(item.date)"
+        (click)="selected.set(item.key === selected() ? '' : item.key)"
+      >
+        <span class="bars" aria-hidden="true">
+          @if (item.known) {
+            <span
+              class="in"
+              [style.height.%]="item.inHeight"
+              [class.nonzero]="item.incoming > 0"
+            ></span>
+            <span
+              class="out"
+              [style.height.%]="item.outHeight"
+              [class.nonzero]="item.outgoing > 0"
+            ></span>
+          } @else {
+            <span class="muted">—</span>
+          }
+        </span>
+        <span>{{ month.format(item.date).replace('.', '') }}</span>
+      </button>
+    }
+  </div>
+  @if (!summary.known) {
+    <p class="muted" i18n>Sense moviments vàlids per a aquest mes.</p>
+  } @else {
+    <div class="top">
+      <p class="muted" i18n>Les sortides inclouen les devolucions.</p>
+      <button class="link" (click)="statements.emit()" i18n>
+        Per conciliar: {{ summary.pending }} <ng-icon name="lucideArrowRight" />
+      </button>
+    </div>
+  }
+} @else {
+  <div class="empty">
+    <ng-icon name="lucideChartColumn" size="28" />
+    <strong i18n>Sense moviments en aquest període</strong>
+    <p i18n>Importa els extractes i concilia els moviments per veure les entrades i sortides.</p>
+    <button z-button zType="outline" (click)="statements.emit()" i18n>Obre els extractes</button>
+  </div>
+}

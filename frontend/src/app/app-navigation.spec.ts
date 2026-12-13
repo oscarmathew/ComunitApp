@@ -111,3 +111,16 @@ it('opens legacy expense links in Economia and returns to them with browser back
     panel: 'row-a',
   });
 });
+
+it('opens the dashboard by default and preserves explicit expense links', async () => {
+  await settled(() => TestBed.inject(Router).initialNavigation());
+  const navigation = TestBed.inject(AppNavigation);
+  await settled(() => navigation.section('economy', 'one'));
+  expect(navigation.state().view).toBe('dashboard');
+  await settled(() => navigation.detail('list'));
+  expect(navigation.state().view).toBe('list');
+  await settled(() => TestBed.inject(Location).back());
+  expect(navigation.state().view).toBe('dashboard');
+  await TestBed.inject(Router).navigateByUrl('/?section=expenses&community=one');
+  expect(navigation.state().view).toBe('list');
+});

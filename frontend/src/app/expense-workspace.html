@@ -72,6 +72,12 @@
     </div>
   }
   @if (view() === 'expense-report') {
+  } @else if (view() === 'dashboard') {
+    @for (id of [communityId()]; track id) {
+      @defer (on immediate) {
+        <app-finance-dashboard [communityId]="id" (navigate)="go($event)" />
+      } @placeholder { <p role="status" i18n>Carregant la visió general…</p> }
+    }
   } @else if (view() === 'treasury') {
     @for (id of [communityId()]; track id) {
       @defer (on immediate) {

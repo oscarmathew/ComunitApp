@@ -58,7 +58,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 
 - [x] Consulta de despeses per període/concepte, total exacte i exportació CSV acotada.
-- [ ] Tauler econòmic global, altres exportacions i rectificacions.
+- [x] Tauler econòmic global per comunitat ([ADR 0039](docs/adr/0039-tauler-economic.md)).
+- [ ] Altres exportacions i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
 - [x] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
