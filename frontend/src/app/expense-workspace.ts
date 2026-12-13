@@ -1,3 +1,4 @@
+import { ExpenseCorrections, type Correction } from './expense-corrections';
 import { BankReturn } from './bank-return';
 import { FinanceDashboard } from './finance-dashboard';
 import { Treasury } from './treasury';
@@ -40,6 +41,9 @@ import { PageWindow, TableView } from './shared/table-view';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { communityClock } from './shared/community-clock';
 interface Expense {
+  canCorrect?: boolean;
+  previous?: Correction;
+  correction?: Correction;
   remaining: string;
   payments?: ExpensePayment[];
   id: string;
@@ -96,6 +100,7 @@ interface Choice {
   imports: [
     NgTemplateOutlet,
     ExpenseReport,
+    ExpenseCorrections,
     ReceiptMatches,
     BankReturn,
     OutstandingReceipts,

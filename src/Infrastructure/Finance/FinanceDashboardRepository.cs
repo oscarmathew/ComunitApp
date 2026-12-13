@@ -35,7 +35,7 @@ public sealed class FinanceDashboardRepository(CommunityDbContext db, TimeProvid
             """).SingleAsync(ct);
         var expenses = await Context.Database.SqlQuery<DashboardDebt>($"""
             SELECT count(*)::int AS "Count",coalesce(sum(remaining),0)::text AS "Amount"
-            FROM expense_balances b JOIN "Expenses" e ON e."CommunityId"=b.community AND e."Id"=b.expense
+            FROM expense_balances b JOIN current_expenses e ON e."CommunityId"=b.community AND e."Id"=b.expense
             WHERE b.community={community} AND comunitapp_can_administer(b.community,{actor})
             AND e."Date"<={today} AND remaining>0
             """).SingleAsync(ct);
@@ -51,7 +51,7 @@ public sealed class FinanceDashboardRepository(CommunityDbContext db, TimeProvid
         var from = budget?.Start ?? new DateOnly(today.Year, 1, 1);
         var spending = await Context.Database.SqlQuery<ExpenseGroup>($"""
             SELECT c."Name",sum(e."Amount")::text AS "Amount"
-            FROM "Expenses" e JOIN "ExpenseCategories" c ON c."CommunityId"=e."CommunityId" AND c."Id"=e."CategoryId"
+            FROM current_expenses e JOIN "ExpenseCategories" c ON c."CommunityId"=e."CommunityId" AND c."Id"=e."CategoryId"
             WHERE e."CommunityId"={community} AND comunitapp_can_administer(e."CommunityId",{actor})
                 AND e."Date" BETWEEN {from} AND {today}
             GROUP BY c."Id",c."Name" ORDER BY sum(e."Amount") DESC,c."Name",c."Id"

@@ -245,12 +245,42 @@
               <dd>{{ instant(e.createdAt) }}</dd>
             </div>
           </dl>
-          @if (e.remaining) {
+          @for (change of [e.previous, e.correction]; track $index) {
+            @if (change) {
+              <section class="space-y-2 rounded-lg bg-muted p-4 text-sm break-words">
+                @if (change.original !== e.id) {
+                  <h3 class="font-semibold" i18n>Rectificació d’una despesa anterior</h3>
+                } @else if (change.replacement) {
+                  <h3 class="font-semibold" i18n>Versió substituïda · exclosa dels totals</h3>
+                } @else {
+                  <h3 class="font-semibold" i18n>Despesa anul·lada · exclosa dels totals</h3>
+                }
+                <p>{{ change.reason }}</p>
+                <p class="text-xs text-muted-foreground break-all" i18n>{{ instant(change.recordedAt) }} · Usuari {{ change.actor }}</p>
+                @if (change.original !== e.id) {
+                  <button z-button zType="outline" type="button" (click)="go('expense-view', change.original)" i18n>Veure original</button>
+                } @else if (change.replacement) {
+                  <button z-button zType="outline" type="button" (click)="go('expense-view', change.replacement)" i18n>Veure rectificació</button>
+                }
+              </section>
+            }
+          }
+          @if (e.canCorrect) {
+            @for (source of [e]; track source.id) {
+              @defer (on immediate) {
+                <app-expense-corrections [base]="base()" [timeZone]="timeZone()" [expense]="source"
+                  (saved)="$event === source.id ? reload() : go('expense-view', $event, true)" />
+              }
+            }
+          } @else if (!e.correction && e.canCorrect === false) {
+            <p class="text-sm text-muted-foreground" i18n>Només es poden rectificar o anul·lar despeses manuals sense pagaments actius ni vincles amb extractes.</p>
+          }
+          @if (e.remaining || e.payments?.length) {
             <section class="space-y-3 border-t pt-4">
               <h4 class="font-semibold" i18n>Pagaments</h4>
               @if (e.remaining === '0.00') {
                 <z-badge i18n>Pagada</z-badge>
-              } @else {
+              } @else if (e.remaining) {
                 @if (e.remaining !== e.amount) { <z-badge zType="outline" i18n>Parcialment pagada</z-badge> }
                 <p i18n>Pendent de pagament · {{ amount(e.remaining) }} EUR</p>
               }
@@ -779,6 +809,11 @@
         <button z-button type="button" (click)="go('expense-create')" i18n>
           Registra una despesa
         </button>
+        @for (id of [communityId()]; track id) {
+          @defer (on immediate) {
+            <app-expense-corrections [base]="base()" [timeZone]="timeZone()" (selected)="go('expense-view', $event)" />
+          }
+        }
       }
       @if (view() === 'accounts') {
         <button z-button type="button" (click)="go('account-create')" i18n>

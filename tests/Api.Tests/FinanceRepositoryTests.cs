@@ -38,6 +38,71 @@ public sealed class FinanceRepositoryTests
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
     [PostgresFact]
+    public async Task CorrectionsPreserveHistoryAndOnlyCurrentExpensesAffectReportsAndDashboard()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var expenses = new ExpenseRepository(db);
+        var repo = new ExpenseCorrectionRepository(db);
+        var service = new ExpenseCorrectionService(repo, new Access(s.Community), new Current(s.User), new Clock());
+        var original = new Expense(s.Community, Guid.NewGuid(), s.Category, new(2025, 12, 31), "Aigua", "10.00", s.User, Now, "Manual");
+        await expenses.CreateAsync(original, default);
+        var id = Guid.NewGuid();
+        var data = new ExpenseInput(id, s.Category, new(2026, 1, 1), "Aigua", "15.25");
+        var change = new ExpenseCorrectionInput(id, "Replace", "Factura revisada", data);
+        Task<Outcome<Guid>> Change(ExpenseCorrectionInput input) => service.RecordAsync(s.Community, original.Id, input, default);
+        Assert.True((await expenses.GetAsync(s.Community, original.Id, s.User, default))!.CanCorrect);
+        Assert.Equal(Failure.Invalid, (await Change(change with { Reason = "  " })).Error);
+        Assert.Equal(Failure.Invalid, (await Change(change with { Replacement = null })).Error);
+        Assert.Equal(Failure.Invalid, (await Change(change with { Action = "Cancel" })).Error);
+        Assert.Equal(Failure.Invalid, (await Change(change with { Replacement = data with { Amount = "1.555" } })).Error);
+        Assert.Equal(Failure.Conflict, (await Change(change with { Replacement = data with { Date = original.Date, Amount = "10" } })).Error);
+        Assert.Equal(Failure.NotFound, (await Change(change with { Replacement = data with { CategoryId = s.ForeignCategory } })).Error);
+        Assert.Equal(Failure.NotFound, (await repo.RecordAsync(s.Other, original.Id, s.User, id, "Error", null, default)).Error);
+        Assert.Equal(Failure.NotFound, (await repo.RecordAsync(s.Community, original.Id, s.Member, id, "Error", null, default)).Error);
+        Assert.Equal(id, (await Change(change)).Value);
+        Assert.Equal(id, (await Change(change)).Value);
+        Assert.Equal(Failure.Conflict, (await Change(change with { Reason = "Altre" })).Error);
+        Assert.Equal(FinancialWriteStatus.Existing, (await expenses.CreateAsync(original, default)).Status);
+        var old = (await expenses.GetAsync(s.Community, original.Id, s.User, default))!;
+        Assert.False(old.CanCorrect);
+        Assert.Null(old.Remaining);
+        Assert.Equal("10.00", old.Amount);
+        Assert.Equal(id, old.Correction!.Replacement);
+        Assert.Equal(s.User, old.Correction.Actor);
+        Assert.Equal(old.Correction, (await expenses.GetAsync(s.Community, id, s.User, default))!.Previous);
+        Assert.Equal(id, Assert.Single(await expenses.ListAsync(s.Community, s.User, new(), default)).Id);
+        var reports = new ExpenseReportReader(db);
+        Assert.Equal(0, (await reports.ReadAsync(s.Community, s.User, new(To: original.Date), default))!.Count);
+        Assert.Equal("15.25", (await reports.ReadAsync(s.Community, s.User, new(From: data.Date), default))!.Total);
+        Assert.Equal(id, Assert.Single((await reports.ReadExportAsync(s.Community, s.User, new(), 10, default))!).Id);
+        var dashboard = new FinanceDashboardRepository(db, new TreasuryClock());
+        var overview = (await dashboard.ReadAsync(s.Community, s.User, default))!;
+        Assert.Equal("15.25", Assert.Single(overview.Spending).Amount);
+        Assert.Equal("15.25", overview.Expenses.Amount);
+        var cancel = new ExpenseCorrectionInput(Guid.NewGuid(), "Cancel", "Duplicada");
+        Assert.Equal(Failure.Conflict, (await Change(cancel)).Error);
+        async Task<Outcome<Guid>> Cancel(Guid request)
+        {
+            await using var context = fixture.Context();
+            return await new ExpenseCorrectionRepository(context).RecordAsync(s.Community, id, s.User, request, cancel.Reason, null, default);
+        }
+        var attempts = await Task.WhenAll(Cancel(cancel.RequestId), Cancel(Guid.NewGuid()));
+        Assert.Single(attempts, a => a.Error == Failure.Conflict);
+        Assert.Single(attempts, a => a.Value == id);
+        Assert.Empty(await expenses.ListAsync(s.Community, s.User, new(), default));
+        Assert.Empty((await reports.ReadExportAsync(s.Community, s.User, new(), 10, default))!);
+        Assert.Empty((await dashboard.ReadAsync(s.Community, s.User, default))!.Spending);
+        Assert.Equal(0, (await dashboard.ReadAsync(s.Community, s.User, default))!.Expenses.Count);
+        Assert.Equal(2, (await service.HistoryAsync(s.Community, 1, default)).Value!.Items.Count);
+        Assert.Empty(await repo.HistoryAsync(s.Community, s.Member, new(), default));
+        Assert.Equal(2, await db.Expenses.CountAsync());
+        await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM expense_corrections WHERE community={s.Community}"));
+    }
+
+    [PostgresFact]
     public async Task ExpenseSettlementIsAtomicScopedAndReversible()
     {
         await using var fixture = await ContractDatabase.CreateAsync();
@@ -79,6 +144,7 @@ public sealed class FinanceRepositoryTests
         Assert.Single(attempts, a => a.Error == Failure.Conflict);
         Assert.Null((await repo.PayAsync(key, s.User, input with { RequestId = winner.Value }, default)).Error);
         var reconciled = await Summary();
+        Assert.Equal(Failure.Conflict, (await new ExpenseCorrectionRepository(db).RecordAsync(s.Community, second, s.User, Guid.NewGuid(), "Error", null, default)).Error);
         Assert.Equal(new DateOnly(2026, 12, 10), reconciled.LastMovement);
         Assert.Equal("-15.00", reconciled.Net);
         Assert.Equal(2, reconciled.Pending);
@@ -171,6 +237,7 @@ public sealed class FinanceRepositoryTests
         var rows = (await service.RowsAsync(s.Community, uploaded.BatchId, new(), default)).Value!.Items; Assert.Equal(6, rows.Count); Assert.True(rows[0].PossibleMatch);
         var first = (await service.RowAsync(s.Community, uploaded.BatchId, rows[0].Id, default)).Value!; Assert.Equal(manual.Id, Assert.Single(first.Candidates).Id);
         Assert.Null((await service.ReviewAsync(s.Community, uploaded.BatchId, first.Id, new(1, "Link", null, manual.Id, false, null), default)).Error); Assert.Equal(1, await db.Expenses.CountAsync());
+        Assert.Equal(Failure.Conflict, (await new ExpenseCorrectionRepository(db).RecordAsync(s.Community, manual.Id, s.User, Guid.NewGuid(), "Error", null, default)).Error);
         Assert.Equal(Failure.Conflict, (await service.ReviewAsync(s.Community, uploaded.BatchId, rows[1].Id, new(1, "Create", s.Category, null, false, null), default)).Error);
         Assert.Null((await service.ReviewAsync(s.Community, uploaded.BatchId, rows[1].Id, new(1, "Create", s.Category, null, true, null), default)).Error);
         Assert.Null((await service.ReviewAsync(s.Community, uploaded.BatchId, rows[1].Id, new(1, "Create", s.Category, null, true, null), default)).Error); Assert.Equal(2, await db.Expenses.CountAsync());

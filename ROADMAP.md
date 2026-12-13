@@ -801,4 +801,5 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 ## Economia · rectificacions de despeses
 
 - [x] Protegir els originals manuals i d’extracte contra modificacions i esborrats directes a PostgreSQL ([ADR 0017](docs/adr/0017-registre-despeses-eur.md)).
-- [ ] Registrar les rectificacions amb motiu, autor, instant i referència a l’original. Verificar el registre, els informes, les exportacions, la conciliació, el pressupost i el tauler.
+- [x] Rectificar i anul·lar despeses manuals sense pagaments actius ni vincles bancaris, amb motiu, autor, instant i historial immutable. El registre, els informes, les exportacions, la conciliació, el pressupost i el tauler utilitzen la versió vigent ([ADR 0040](docs/adr/0040-rectificacions-despeses.md)).
+- [ ] Definir el tractament de despeses pagades o vinculades, abonaments de proveïdors i exercicis tancats.

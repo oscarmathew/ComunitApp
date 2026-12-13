@@ -48,7 +48,7 @@ public sealed class ExpensePaymentRepository(CommunityDbContext db)
     private IQueryable<ExpenseOption> Options(FinancialPersistence.Debit debit, Guid actor) =>
         Context.Database.SqlQuery<ExpenseOption>($"""
             SELECT e."Id", e."Description", e."Date", c."Name" AS "Category", b.remaining::numeric(28,2)::text AS "Remaining"
-            FROM "Expenses" e JOIN expense_balances b ON b.community=e."CommunityId" AND b.expense=e."Id"
+            FROM current_expenses e JOIN expense_balances b ON b.community=e."CommunityId" AND b.expense=e."Id"
             JOIN "ExpenseCategories" c ON c."CommunityId"=b.community AND c."Id"=e."CategoryId"
             WHERE b.community={debit.Community} AND b.remaining>0 AND comunitapp_can_administer({debit.Community},{actor})
                 AND ({debit.LinkedExpense}::uuid IS NULL OR e."Id"={debit.LinkedExpense}::uuid)
@@ -107,6 +107,7 @@ public sealed class ExpensePaymentRepository(CommunityDbContext db)
             SELECT {key.Community},{key.Row},b.expense,{input.RequestId},{hash},l."Amount",{input.AcknowledgeDuplicate},{actor}
             FROM jsonb_to_recordset({json}::jsonb) l("Expense" uuid,"Amount" numeric)
             JOIN expense_balances b ON b.community={key.Community} AND b.expense=l."Expense" AND b.remaining>=l."Amount"
+            JOIN current_expenses e ON e."CommunityId"=b.community AND e."Id"=b.expense
             WHERE comunitapp_can_administer({key.Community},{actor})
             """, ct);
         if (inserted != input.Lines.Length) return Outcome<Guid>.Fail(Failure.Conflict);

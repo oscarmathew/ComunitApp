@@ -20,6 +20,7 @@ public static class DependencyInjection
         services.AddScoped<ComunitApp.Application.Finance.ITreasuryRepository, ComunitApp.Infrastructure.Finance.TreasuryRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IFinanceDashboardRepository, ComunitApp.Infrastructure.Finance.FinanceDashboardRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IExpenseRepository, ComunitApp.Infrastructure.Finance.ExpenseRepository>();
+        services.AddScoped<ComunitApp.Application.Finance.IExpenseCorrectionRepository, ComunitApp.Infrastructure.Finance.ExpenseCorrectionRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IStatementRepository, ComunitApp.Infrastructure.Finance.StatementRepository>();
         services.AddScoped<ComunitApp.Application.Finance.ICollectionRepository, ComunitApp.Infrastructure.Finance.CollectionRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IBankReturnRepository, ComunitApp.Infrastructure.Finance.BankReturnRepository>();

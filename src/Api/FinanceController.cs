@@ -9,8 +9,14 @@ namespace ComunitApp.Api;
 
 [Authorize]
 [Route("api/communities/{communityId:guid}")]
-public sealed class FinanceController(ExpenseService expenses, BankAccountService accounts, StatementImportService statements, IAntiforgery antiforgery) : BaseController(antiforgery)
+public sealed class FinanceController(ExpenseService expenses, ExpenseCorrectionService corrections, BankAccountService accounts, StatementImportService statements, IAntiforgery antiforgery) : BaseController(antiforgery)
 {
+    [HttpGet("expenses/corrections")]
+    public async Task<IResult> Corrections(Guid communityId, CancellationToken ct, [FromQuery] int page = 1) =>
+        Respond(await corrections.HistoryAsync(communityId, page, ct));
+    [HttpPost("expenses/{expenseId:guid}/corrections")]
+    public Task<IResult> Correct(Guid communityId, Guid expenseId, ExpenseCorrectionInput input, CancellationToken ct) =>
+        ExecuteWriteAsync(() => corrections.RecordAsync(communityId, expenseId, input, ct));
     [HttpGet("expenses")]
     public async Task<IResult> Expenses(Guid communityId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = true) => Respond(await expenses.ListAsync(communityId, new(page, pageSize, search, sortBy, descending), ct));
     [HttpGet("expenses/{expenseId:guid}")]

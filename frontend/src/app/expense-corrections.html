@@ -1,0 +1,177 @@
+@if (expense(); as e) {
+  <div class="flex flex-wrap gap-2">
+    <button z-button zType="outline" type="button" (click)="open('Replace')" i18n>
+      <ng-icon name="lucidePencil" aria-hidden="true" /> Rectifica
+    </button>
+    <button z-button zType="destructive" type="button" (click)="open('Cancel')" i18n>
+      <ng-icon name="lucideBan" aria-hidden="true" /> Anul·la
+    </button>
+  </div>
+  @if (mode() === 'Replace' || mode() === 'Cancel') {
+    <app-form-modal
+      [open]="true"
+      [busy]="busy()"
+      (closed)="mode.set(null)"
+      [title]="mode() === 'Replace' ? replaceTitle : cancelTitle"
+    >
+      <form [formGroup]="form" (ngSubmit)="submit()" class="mt-4 space-y-4">
+        <div class="rounded-lg bg-muted p-3 text-sm break-words">
+          <p class="font-medium">{{ e.description }} · {{ e.amount.replace('.', ',') }} EUR</p>
+          <p class="text-muted-foreground">{{ e.categoryName }} · {{ e.date | civilDate }}</p>
+        </div>
+        @if (mode() === 'Replace') {
+          <p class="text-sm" i18n>
+            Només la nova versió comptarà als informes, amb la data que indiquis. L’original es
+            conservarà a l’historial.
+          </p>
+          <z-field
+            ><label z-field-label for="correct-description" i18n>Concepte</label
+            ><input
+              z-input
+              id="correct-description"
+              formControlName="description"
+              maxlength="1000"
+              required
+          /></z-field>
+          <div class="grid gap-3 sm:grid-cols-2">
+            <z-field
+              ><label z-field-label for="correct-date" i18n>Data</label
+              ><input z-input id="correct-date" type="date" formControlName="date" required
+            /></z-field>
+            <z-field
+              ><label z-field-label for="correct-amount" i18n>Import (EUR)</label
+              ><input
+                z-input
+                id="correct-amount"
+                formControlName="amount"
+                inputmode="decimal"
+                required
+              />
+              @if (form.controls.amount.invalid) {
+                <p z-field-error i18n>Import positiu amb un màxim de dos decimals.</p>
+              }
+            </z-field>
+          </div>
+          <z-field
+            ><label z-field-label for="correct-category" i18n>Categoria</label
+            ><select z-native-select id="correct-category" formControlName="categoryId">
+              @for (c of categories(); track c.id) {
+                <option [value]="c.id">{{ c.name }}</option>
+              }
+            </select></z-field
+          >
+        } @else {
+          <p class="text-sm" i18n>
+            Aquesta despesa deixarà de comptar als totals i quedarà a l’historial. L’anul·lació és
+            definitiva.
+          </p>
+        }
+        <z-field
+          ><label z-field-label for="correct-reason" i18n>Motiu del canvi</label
+          ><textarea
+            z-textarea
+            id="correct-reason"
+            [formControl]="reason"
+            maxlength="1000"
+            rows="2"
+            required
+          ></textarea>
+        </z-field>
+        @if (error()) {
+          <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+        }
+        <div class="flex flex-wrap justify-end gap-2">
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy()"
+            (click)="mode.set(null)"
+            i18n
+          >
+            Tanca
+          </button>
+          @if (mode() === 'Replace') {
+            <button
+              z-button
+              type="submit"
+              [zDisabled]="busy() || reason.invalid || form.invalid || !!unchanged()"
+              i18n
+            >
+              Confirma la rectificació
+            </button>
+          } @else {
+            <button
+              z-button
+              zType="destructive"
+              type="submit"
+              [zDisabled]="busy() || reason.invalid"
+              i18n
+            >
+              Confirma l’anul·lació
+            </button>
+          }
+        </div>
+      </form></app-form-modal
+    >
+  }
+} @else {
+  <button z-button zType="outline" type="button" (click)="history()" i18n>
+    <ng-icon name="lucideHistory" aria-hidden="true" /> Historial de canvis
+  </button>
+  @if (mode() === 'History') {
+    <app-form-modal
+      [open]="true"
+      title="Rectificacions i anul·lacions"
+      i18n-title
+      (closed)="mode.set(null)"
+    >
+      @if (error()) {
+        <p role="alert">{{ error() }}</p>
+      }
+      @if (busy()) {
+        <p role="status" i18n>Carregant…</p>
+      } @else if (entries(); as items) {
+        <div class="mt-4 divide-y">
+          @for (item of items.items; track item.original) {
+            <article class="space-y-2 py-3 text-sm break-words">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                @if (item.replacement) {
+                  <z-badge zType="outline" i18n>Rectificada</z-badge>
+                } @else {
+                  <z-badge zType="secondary" i18n>Anul·lada</z-badge>
+                }
+                <span class="text-muted-foreground">{{ instant(item.recordedAt) }}</span>
+              </div>
+              <p class="font-medium">
+                {{ item.description }} · {{ item.amount.replace('.', ',') }} EUR
+              </p>
+              <p>{{ item.reason }}</p>
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                (click)="mode.set(null); selected.emit(item.original)"
+                i18n
+              >
+                Veure original
+              </button>
+            </article>
+          } @empty {
+            <p i18n>Encara no hi ha canvis registrats.</p>
+          }
+        </div>
+        <div class="flex justify-between">
+          @if (items.page > 1) {
+            <button z-button zType="outline" (click)="history(items.page - 1)" i18n>
+              Anterior
+            </button>
+          }
+          @if (items.hasNext) {
+            <button z-button zType="outline" (click)="history(items.page + 1)" i18n>Següent</button>
+          }
+        </div>
+      }
+    </app-form-modal>
+  }
+}

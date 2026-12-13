@@ -62,7 +62,9 @@ cap d'aquestes accions marca pagaments ni altera saldos.
 Perfils de columnes reutilitzables per compte implementats (ADR 0018), amb
 aplicació explícita i nova confirmació EUR per fitxer. Excel requereix triar el
 full i valida dates/imports sense arrodoniment; les fórmules queden marcades
-per revisar. Les rectificacions de despeses continuen pendents. Els comptes
+per revisar. Les despeses manuals vigents sense pagaments actius ni vincles
+amb extractes es poden rectificar o anul·lar amb motiu i historial immutable
+([ADR 0040](docs/adr/0040-rectificacions-despeses.md)). Els comptes
 actuals són en EUR i sense IBAN. Tresoreria separa el saldo confirmat, el net
 conciliat posterior, la data de l’últim moviment vàlid i l’instant de l’última
 importació ([ADR 0038](docs/adr/0038-tresoreria.md)).

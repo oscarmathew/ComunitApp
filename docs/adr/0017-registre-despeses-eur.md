@@ -106,8 +106,9 @@ la URL. Canviar de comunitat descarta fitxers i respostes pendents. Recarregar
 un lot recupera el que està desat, no repeteix cap confirmació.
 
 Els perfils de mapping persistents estan implementats segons ADR 0018.
-XLSX està implementat segons ADR 0019. Rectificacions de despeses/decisions,
-pagaments i conciliació continuen pendents. Abans de producció cal completar
+XLSX està implementat segons ADR 0019. Els ADR 0036 i 0040 cobreixen els
+pagaments de despeses i les rectificacions manuals. La revisió de decisions
+d’extracte continua pendent. Abans de producció cal completar
 retenció de files no confirmades i la resta de requisits RGPD/operació de la
 fase de desplegament. Les files són privades; no hi ha fitxers reals als tests,
 Git, URLs o logs d'aplicació, ni transmissió a serveis de tercers.
@@ -129,5 +130,5 @@ flux en escriptori/mòbil amb dades fictícies, sense modificar el pilot.
 La migració `20261213220000_PreserveExpenses` rebutja qualsevol `UPDATE`
 o `DELETE` de files d’`Expenses`, tant manuals com procedents d’un extracte.
 La protecció també s’aplica a despeses sense pagaments ni altres referències.
-Els pagaments, les anul·lacions de pagaments i les futures rectificacions
+Els pagaments, les anul·lacions de pagaments i les rectificacions (ADR 0040)
 s’han de registrar per separat i conservar la referència a l’original.
