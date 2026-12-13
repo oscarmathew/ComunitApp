@@ -756,3 +756,9 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 - [x] Triar l’inici de l’exercici i incloure les categories amb un toc, per arrossegament o en bloc.
 - [x] Introduir els imports anuals, distingir el zero explícit de les partides pendents i calcular la reserva opcional.
 - [x] Revisar la composició gràfica abans de desar. L’assistent conserva els imports en tornar enrere dins de la mateixa edició. L’aprovació continua separada segons l’ADR 0026.
+
+## Economia · seguiment pressupostari
+
+- [x] Pestanyes de seguiment, planificació i historial de versions.
+- [x] Comparar despesa registrada i previsió anual per categoria, amb data de tall, partides no pressupostades, marge i detall paginat.
+- [x] Mostrar per separat la reserva prevista i el percentatge de temps transcorregut ([ADR 0037](docs/adr/0037-seguiment-pressupostari.md)).

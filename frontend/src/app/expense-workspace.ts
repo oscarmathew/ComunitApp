@@ -223,6 +223,11 @@ export class ExpenseWorkspace {
     { id: 'assessments', label: $localize`Derrames` },
     { id: 'imports', label: $localize`Banc` },
   ] as const;
+  protected readonly budgetViews = [
+    { id: 'tracking', label: $localize`Seguiment` },
+    { id: 'planning', label: $localize`Planificació` },
+    { id: 'history', label: $localize`Historial` },
+  ] as const;
   protected readonly bankViews = [
     { id: 'imports', label: $localize`Extractes` },
     { id: 'outstanding', label: $localize`Impagats` },
@@ -244,6 +249,7 @@ export class ExpenseWorkspace {
   protected readonly secondaryViews = computed(() => {
     switch (this.economyTab()) {
       case 'list': return this.expenseViews;
+      case 'budget': return this.budgetViews;
       case 'imports': return this.bankViews;
       default: return [];
     }
@@ -253,10 +259,16 @@ export class ExpenseWorkspace {
   );
   protected selectSecondaryTab(index: number) {
     const id = this.secondaryViews()[index]?.id;
-    if (id && id !== this.view()) this.go(id);
+    if (this.view() === 'budget') {
+      if (id) this.go('budget', id === 'tracking' ? '' : id);
+    } else if (id && id !== this.view()) this.go(id);
   }
   protected readonly subview = computed(() => {
     const view = this.view();
+    if (view === 'budget') {
+      const record = this.record();
+      return record === 'planning' || record === 'history' ? record : 'tracking';
+    }
     if (view === 'outstanding') return view;
     if (this.categoriesView()) return 'categories';
     if (view === 'accounts' || view === 'account-create') return 'accounts';

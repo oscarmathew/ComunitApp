@@ -6,7 +6,7 @@ using FluentValidation;
 namespace ComunitApp.Application.Finance;
 
 public sealed record ExpenseReportQuery(DateOnly? From = null, DateOnly? To = null, string? Search = null,
-    int Page = 1, int PageSize = 50, string? SortBy = null, bool Descending = true)
+    int Page = 1, int PageSize = 50, string? SortBy = null, bool Descending = true, Guid? CategoryId = null)
 {
     public PageQuery Paging => new(Page, PageSize, Search, SortBy, Descending, true);
 }

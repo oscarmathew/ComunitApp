@@ -79,7 +79,11 @@
   } @else if (view() === 'dues') {
     @for (id of [communityId()]; track id) { @defer (on immediate) { <app-dues-preview [communityId]="id" /> } }
   } @else if (view() === 'budget') {
-    @for (id of [communityId()]; track id) { @defer (on immediate) { <app-budget-preview [communityId]="id" /> } }
+    @for (key of [communityId() + subview()]; track key) {
+      @defer (on immediate) {
+        <app-budget-preview [communityId]="communityId()" [timeZone]="timeZone()" [section]="subview()" (plan)="go('budget', 'planning')" />
+      }
+    }
   } @else if (categoriesView()) {
     @defer (on immediate) {
       <app-expense-categories [communityId]="communityId()" [timeZone]="timeZone()" />

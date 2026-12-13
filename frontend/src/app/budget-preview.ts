@@ -1,7 +1,17 @@
 /// <reference types="@angular/localize" />
+import { BudgetTracking } from './budget-tracking';
 import { BudgetPartPicker } from './budget-part-picker';
 import { NgTemplateOutlet } from '@angular/common';
-import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  OnInit,
+  output,
+  signal,
+} from '@angular/core';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CivilDatePipe } from './shared/civil-date.pipe';
@@ -26,6 +36,7 @@ interface BudgetEntry {
 @Component({
   selector: 'app-budget-preview',
   imports: [
+    BudgetTracking,
     BudgetPartPicker,
     NgTemplateOutlet,
     CivilDatePipe,
@@ -36,6 +47,9 @@ interface BudgetEntry {
   templateUrl: './budget-preview.html',
 })
 export class BudgetPreview implements OnInit {
+  readonly section = input('planning');
+  readonly timeZone = input('UTC');
+  readonly plan = output<void>();
   readonly communityId = input.required<string>();
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
@@ -57,6 +71,15 @@ export class BudgetPreview implements OnInit {
   private readonly wholeFormat = new Intl.NumberFormat('ca');
 
   protected readonly entries = signal<BudgetEntry[]>([]);
+  protected readonly visibleEntries = computed(() => {
+    if (this.section() === 'history') return this.entries();
+    const seen = new Set<string>();
+    return this.entries().filter((entry) => {
+      if (seen.has(entry.start)) return false;
+      seen.add(entry.start);
+      return true;
+    });
+  });
   protected readonly selected = signal<BudgetEntry | null>(null);
   protected readonly mode = signal<'list' | 'view' | 'edit'>('list');
   protected readonly busy = signal(false);
@@ -127,7 +150,7 @@ export class BudgetPreview implements OnInit {
     try {
       const entries = await this.session.get<BudgetEntry[]>(this.path);
       const parts: BudgetPart[] = [];
-      for (let page = 1; ; page++) {
+      for (let page = 1; this.section() === 'planning'; page++) {
         const response = await this.session.get<PageWindow<{ id: string; name: string }>>(
           `/api/communities/${this.communityId()}/expense-categories?page=${page}&pageSize=100&window=true&sortBy=name`,
         );

@@ -4,10 +4,21 @@
   <p role="alert" i18n>No s’han pogut carregar els pressupostos.</p>
   <button z-button (click)="load()" i18n>Torna-ho a provar</button>
 } @else {
-  @if (mode() === 'list') {
+  @if (section() === 'tracking') {
+    <app-budget-tracking
+      [entries]="entries()"
+      [communityId]="communityId()"
+      [timeZone]="timeZone()"
+      (plan)="plan.emit()"
+    />
+  } @else if (mode() === 'list') {
     <div class="flex items-center justify-between gap-2">
-      <h2 class="text-xl font-semibold" i18n>Pressupostos anuals</h2>
-      <button z-button (click)="edit(null)" [disabled]="busy()" i18n>Nou exercici</button>
+      @if (section() === 'history') {
+        <h2 class="text-xl font-semibold" i18n>Historial de versions</h2>
+      } @else {
+        <h2 class="text-xl font-semibold" i18n>Pressupostos anuals</h2>
+        <button z-button (click)="edit(null)" [disabled]="busy()" i18n>Nou exercici</button>
+      }
     </div>
     @if (entries().length) {
       <div class="overflow-x-auto">
@@ -21,7 +32,7 @@
             </tr>
           </thead>
           <tbody z-table-body>
-            @for (row of entries(); track row.start + '/' + row.version) {
+            @for (row of visibleEntries(); track row.start + '/' + row.version) {
               <tr z-table-row>
                 <td z-table-cell>{{ row.start | civilDate }}</td>
                 <td z-table-cell>{{ row.version }}</td>
@@ -60,7 +71,7 @@
     </app-form-modal>
   } @else {
     <button z-button zType="ghost" [disabled]="busy()" (click)="load()" i18n>
-      Torna a l’historial
+      Torna a la llista
     </button>
     <ng-container [ngTemplateOutlet]="budgetContent" />
   }
@@ -238,7 +249,7 @@
       }
     </div>
   } @else if (selected(); as entry) {
-    @if (current()?.version === entry.version) {
+    @if (section() === 'planning' && current()?.version === entry.version) {
       <button z-button zType="outline" [disabled]="busy()" (click)="edit(entry)">
         @if (entry.approved) {
           <span i18n>Prepara una revisió</span>

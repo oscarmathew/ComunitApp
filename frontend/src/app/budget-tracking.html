@@ -1,0 +1,202 @@
+@if (period(); as year) {
+  <div class="space-y-5">
+    <div class="flex flex-wrap items-end gap-3">
+      <z-field class="min-w-0 flex-auto">
+        <label z-field-label for="tracking-year" i18n>Exercici</label>
+        <select z-native-select id="tracking-year" (change)="choose($any($event.target).value)">
+          @for (item of periods(); track item.start) {
+            <option [value]="item.start" [selected]="item.start === year.start">
+              {{ item.start | civilDate }} – {{ item.end | civilDate }}
+            </option>
+          }
+        </select>
+      </z-field>
+      <z-field class="min-w-0 flex-auto">
+        <label z-field-label for="tracking-date" i18n>Despeses fins al</label>
+        <input
+          z-input
+          type="date"
+          id="tracking-date"
+          [min]="year.start"
+          [max]="year.end"
+          [formControl]="cutoff"
+          (change)="refresh()"
+        />
+      </z-field>
+      <button z-button zType="outline" (click)="refresh()" i18n>Actualitza</button>
+    </div>
+    @if (message()) {
+      <p role="alert">{{ message() }}</p>
+    } @else if (summary(); as data) {
+      <div class="grid gap-3 sm:grid-cols-3">
+        <z-card
+          ><z-card-content>
+            <p class="text-sm text-muted-foreground" i18n>Previst anual · v{{ data.version }}</p>
+            <p class="text-xl font-semibold tabular-nums break-all">{{ money(data.budget) }}</p>
+          </z-card-content></z-card
+        >
+        <z-card
+          ><z-card-content>
+            <p class="text-sm text-muted-foreground" i18n>Despesa registrada</p>
+            <p class="text-xl font-semibold tabular-nums break-all">{{ money(data.spent) }}</p>
+          </z-card-content></z-card
+        >
+        <z-card
+          ><z-card-content>
+            <p class="text-sm text-muted-foreground" i18n>Marge anual</p>
+            <p
+              class="text-xl font-semibold tabular-nums break-all"
+              [class.text-destructive]="data.balance < 0"
+            >
+              {{ money(data.balance) }}
+            </p>
+          </z-card-content></z-card
+        >
+      </div>
+      <z-card
+        ><z-card-content class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="font-semibold" i18n>Execució per partida</h3>
+            @if (data.percent) {
+              <z-badge zType="secondary" i18n>{{ data.percent }} executat</z-badge>
+            }
+          </div>
+          <div class="text-sm text-muted-foreground">
+            <p i18n>
+              Ha transcorregut el {{ format.format(data.elapsed) }} % de l’exercici fins al
+              {{ data.date | civilDate }}. Les despeses anuals es poden concentrar en un sol mes.
+            </p>
+            @if (data.reserve !== null) {
+              <p i18n>
+                Fons de reserva previst · {{ money(data.reserve) }}. Queda fora de la comparativa de
+                despeses.
+              </p>
+            }
+          </div>
+          <div class="divide-y border-y">
+            @for (row of data.rows; track row.id) {
+              <div class="py-2">
+                <button
+                  type="button"
+                  class="block w-full cursor-pointer rounded-lg p-2 text-left text-sm hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
+                  [attr.aria-expanded]="selected() === row.id"
+                  (click)="selected() === row.id ? close() : show(row.id)"
+                >
+                  <span class="flex flex-wrap items-center justify-between gap-2 font-semibold">
+                    <span class="break-words">{{ row.name }}</span>
+                    @if (row.unplanned) {
+                      <span class="text-destructive" i18n>Sense partida prevista</span>
+                    } @else if (row.percent) {
+                      <span [class.text-destructive]="row.balance < 0">{{ row.percent }}</span>
+                    } @else {
+                      <span i18n>Previsió de 0 €</span>
+                    }
+                  </span>
+                  <span
+                    class="my-2 block h-2 overflow-hidden rounded-full bg-muted"
+                    aria-hidden="true"
+                  >
+                    <span
+                      class="block h-full rounded-full"
+                      [style.width.%]="row.width"
+                      [class]="
+                        row.balance < 0
+                          ? 'bg-destructive'
+                          : !row.balance
+                            ? 'bg-blue-600'
+                            : 'bg-emerald-600'
+                      "
+                    ></span>
+                  </span>
+                  <span class="flex flex-wrap justify-between gap-x-3 gap-y-1 tabular-nums">
+                    <span i18n>{{ money(row.spent) }} de {{ money(row.budget) }}</span>
+                    @if (row.balance < 0) {
+                      <span class="text-destructive" i18n>Excés de {{ money(-row.balance) }}</span>
+                    } @else {
+                      <span class="text-muted-foreground" i18n>Marge {{ money(row.balance) }}</span>
+                    }
+                  </span>
+                  <span class="mt-1 block text-xs text-muted-foreground" i18n
+                    >Despeses ({{ row.count }}) {{ selected() === row.id ? '−' : '+' }}</span
+                  >
+                </button>
+                @if (selected() === row.id) {
+                  <div class="rounded-lg bg-muted/50 p-3 text-sm">
+                    @if (detailError()) {
+                      <p role="alert" i18n>
+                        No s’ha pogut consultar el detall. Actualitza el seguiment.
+                      </p>
+                    } @else if (details(); as page) {
+                      @for (expense of page.items; track expense.id) {
+                        <div
+                          class="flex flex-wrap justify-between gap-2 border-b py-2 last:border-0"
+                        >
+                          <div class="min-w-0 break-words">
+                            <p>{{ expense.description }}</p>
+                            <p class="text-xs text-muted-foreground">
+                              {{ expense.date | civilDate }}
+                            </p>
+                          </div>
+                          <div class="text-right tabular-nums">
+                            <p>{{ expense.amount.replace('.', ',') }} €</p>
+                            <p class="text-xs text-muted-foreground" i18n>
+                              Pendent de pagament avui · {{ expense.remaining.replace('.', ',') }} €
+                            </p>
+                          </div>
+                        </div>
+                      } @empty {
+                        <p i18n>Cap despesa registrada en aquest període.</p>
+                      }
+                      @if (page.page > 1 || page.hasNext) {
+                        <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                          <button
+                            z-button
+                            zType="outline"
+                            [zDisabled]="page.page === 1"
+                            (click)="show(row.id, page.page - 1)"
+                            i18n
+                          >
+                            Anterior
+                          </button>
+                          <span i18n>Pàgina {{ page.page }}</span>
+                          <button
+                            z-button
+                            zType="outline"
+                            [zDisabled]="!page.hasNext"
+                            (click)="show(row.id, page.page + 1)"
+                            i18n
+                          >
+                            Següent
+                          </button>
+                        </div>
+                      }
+                    } @else {
+                      <p role="status" i18n>Carregant despeses…</p>
+                    }
+                  </div>
+                }
+              </div>
+            }
+          </div>
+          <p class="text-xs text-muted-foreground" i18n>
+            El càlcul inclou les despeses per data, encara que estiguin pendents de pagament. El
+            marge és pressupostari i no indica el saldo bancari.
+          </p>
+        </z-card-content></z-card
+      >
+    } @else {
+      <p role="status" i18n>Carregant el seguiment…</p>
+    }
+  </div>
+} @else {
+  <z-card
+    ><z-card-content class="space-y-3">
+      <h3 class="font-semibold" i18n>Encara no hi ha cap pressupost aprovat</h3>
+      <p class="text-sm text-muted-foreground" i18n>
+        Prepara l’exercici i registra l’acord de l’assemblea per comparar les partides amb les
+        despeses.
+      </p>
+      <button z-button (click)="plan.emit()" i18n>Ves a Planificació</button>
+    </z-card-content></z-card
+  >
+}

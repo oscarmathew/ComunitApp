@@ -35,6 +35,11 @@ public sealed class FinanceHttpTests
         (await Post(client, root + "/expenses", input)).EnsureSuccessStatusCode(); Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         var reportPath = root + "/expense-report?from=2026-12-07&to=2026-12-07&search=Fictional&pageSize=1";
         var report = await client.GetFromJsonAsync<JsonElement>(reportPath);
+        var filtered = await client.GetFromJsonAsync<JsonElement>(reportPath + $"&categoryId={category}");
+        Assert.Equal("12.30", filtered.GetProperty("total").GetString());
+        var empty = await client.GetFromJsonAsync<JsonElement>(reportPath + $"&categoryId={Guid.NewGuid()}");
+        Assert.Equal(0, empty.GetProperty("count").GetInt64());
+        Assert.Empty(empty.GetProperty("categories").EnumerateArray());
         Assert.Equal("12.30", report.GetProperty("total").GetString()); Assert.Equal(1, report.GetProperty("count").GetInt64());
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(root + "/expense-report?from=2026-12-08&to=2026-12-07")).StatusCode);
         var exported = await client.GetAsync(root + "/expense-report/export?from=2026-12-07&to=2026-12-07&search=Fictional");

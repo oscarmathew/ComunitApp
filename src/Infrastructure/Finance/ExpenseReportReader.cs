@@ -13,6 +13,7 @@ public sealed class ExpenseReportReader(CommunityDbContext db) : BaseRepository<
     private IQueryable<Expense> Filter(Guid community, Guid user, ExpenseReportQuery query)
     {
         var rows = FinancialPersistence.Expenses(Context, community, user);
+        if (query.CategoryId.HasValue) rows = rows.Where(e => e.CategoryId == query.CategoryId.Value);
         if (query.From.HasValue) rows = rows.Where(e => e.Date >= query.From.Value);
         if (query.To.HasValue) rows = rows.Where(e => e.Date <= query.To.Value);
         if (!string.IsNullOrWhiteSpace(query.Search)) rows = rows.Where(e => e.Description.Contains(query.Search));

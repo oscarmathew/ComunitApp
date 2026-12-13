@@ -139,3 +139,49 @@ describe('Annual budget workflow', () => {
     );
   });
 });
+
+it('separates the reserve and loads a category only on demand', async () => {
+  const { fixture, element } = await setup();
+  const api = TestBed.inject(SessionService);
+  const get = vi.mocked(api.get);
+  get.mockImplementation(async (path: string) => {
+    if (path.includes('/budgets/'))
+      return { entry, lines: [{ id: 'water', name: 'Aigua', amount: '100.00' }] };
+    return {
+      categories: [{ id: 'water', name: 'Aigua', total: '40.00', count: 1 }],
+      rows: {
+        items: [
+          {
+            id: 'e',
+            categoryId: 'water',
+            amount: '40.00',
+            remaining: '20.00',
+            date: entry.start,
+            description: 'Factura 22',
+          },
+        ],
+        page: 1,
+        hasNext: false,
+      },
+    };
+  });
+  fixture.componentRef.setInput('section', 'tracking');
+  fixture.detectChanges();
+  await fixture.whenStable();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(element.textContent).toContain('60,00 €');
+  });
+  expect(element.textContent).toContain('5,00 €');
+  expect(element.textContent).not.toContain('Factura 22');
+  element.querySelector<HTMLButtonElement>('[aria-expanded=false]')!.click();
+  await fixture.whenStable();
+  expect(get).toHaveBeenLastCalledWith(
+    expect.stringContaining('&categoryId=water&pageSize=10&page=1'),
+  );
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Factura 22');
+  });
+  expect(element.textContent).toContain('20,00 €');
+});
