@@ -193,3 +193,9 @@ selecció a l’URL. Les adaptacions incorporen un índex controlat, un nom
 accessible al tablist i un mode de contingut extern per vincular les pestanyes
 a la vista real sense recrear-la en cada canvi. L’engranatge obre una vista
 separada i deixa les pestanyes sense selecció. Es conserva la navegació amb teclat.
+
+Totes les pestanyes utilitzen la variant `line` de ZardUI per defecte.
+El subratllat identifica la selecció tant a la navegació principal com a les
+pestanyes secundàries de Despeses i Banc. Cada grup té un nom accessible i
+un panell propi. En pantalles estretes el desplaçament horitzontal queda
+dins de cada grup.

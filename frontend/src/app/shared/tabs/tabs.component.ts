@@ -153,7 +153,7 @@ export class ZardTabGroupComponent {
   readonly zLabel = input<string>();
   readonly zExternalPanel = input(false, { transform: booleanAttribute });
   readonly zSelectedIndex = input<number>();
-  readonly zVariant = input<ZardTabVariants['zVariant']>('default');
+  readonly zVariant = input<ZardTabVariants['zVariant']>('line');
   readonly zOrientation = input<ZardTabVariants['zOrientation']>('horizontal');
   readonly zDisabled = input(false, { transform: booleanAttribute });
   readonly class = input<ClassValue>('');

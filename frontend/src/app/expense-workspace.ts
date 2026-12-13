@@ -17,6 +17,7 @@ import {
   input,
   signal,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -31,7 +32,7 @@ import { DuesPreview } from './dues-preview';
 import { BudgetPreview } from './budget-preview';
 import { AllocationRules } from './allocation-rules';
 import { UI_IMPORTS } from './shared/ui-imports';
-import { ZardTabsImports } from './shared/tabs';
+import { ZardTabGroupComponent, ZardTabsImports } from './shared/tabs';
 import { LIST_IMPORTS } from './shared/list-controls';
 import { PageWindow, TableView } from './shared/table-view';
 import { CivilDatePipe } from './shared/civil-date.pipe';
@@ -239,6 +240,21 @@ export class ExpenseWorkspace {
       return 'imports';
     return 'list';
   });
+  protected readonly secondaryGroup = viewChild<ZardTabGroupComponent>('secondaryTabs');
+  protected readonly secondaryViews = computed(() => {
+    switch (this.economyTab()) {
+      case 'list': return this.expenseViews;
+      case 'imports': return this.bankViews;
+      default: return [];
+    }
+  });
+  protected readonly secondaryTabIndex = computed(() =>
+    this.secondaryViews().findIndex(entry => entry.id === this.subview()),
+  );
+  protected selectSecondaryTab(index: number) {
+    const id = this.secondaryViews()[index]?.id;
+    if (id && id !== this.view()) this.go(id);
+  }
   protected readonly subview = computed(() => {
     const view = this.view();
     if (view === 'outstanding') return view;

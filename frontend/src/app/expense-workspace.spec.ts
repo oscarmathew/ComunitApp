@@ -315,11 +315,25 @@ it('discards workbook metadata after replacing the file or changing community', 
 });
 
 it('groups economic views under primary tabs and keeps the selected tab on child views', async () => {
-  const { root, click } = await setup();
+  const { root, click, fixture } = await setup();
   const tabs = root.querySelector('nav[aria-label="Pestanyes d’economia"]')!;
   const selected = () =>
     tabs.querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]');
   const active = () => selected()?.textContent?.trim();
+  const secondary = (label: string) => {
+    const groups = root.querySelectorAll('[role="tablist"]');
+    expect(groups).toHaveLength(2);
+    for (const group of groups) {
+      expect(group.getAttribute('data-variant')).toBe('line');
+      expect(group.querySelectorAll('[data-active]')).toHaveLength(1);
+    }
+    const tab = groups[1].querySelector<HTMLButtonElement>('[role="tab"][aria-selected="true"]')!;
+    expect(tab.textContent?.trim()).toBe(label);
+    const target = root.querySelector('[id="' + tab.getAttribute('aria-controls') + '"]');
+    expect(target?.getAttribute('role')).toBe('tabpanel');
+    expect(target?.getAttribute('aria-labelledby')).toBe(tab.id);
+    return tab;
+  };
   const panel = () => root.querySelector('[role="tabpanel"]');
   expect([...tabs.querySelectorAll('button')].map((button) => button.textContent?.trim())).toEqual([
     'Despeses',
@@ -331,14 +345,18 @@ it('groups economic views under primary tabs and keeps the selected tab on child
   expect(active()).toBe('Despeses');
   expect(panel()?.id).toBe(selected()?.getAttribute('aria-controls'));
   expect(panel()?.getAttribute('aria-labelledby')).toBe(selected()?.id);
-  await click('Categories');
+  secondary('Registre').dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+  await fixture.whenStable();
+  secondary('Categories');
   expect(active()).toBe('Despeses');
   expect(root.querySelector('app-expense-categories')).not.toBeNull();
   await click('Banc');
   expect(active()).toBe('Banc');
+  secondary('Extractes');
   await click('Comptes bancaris');
   expect(active()).toBe('Banc');
   await click('Afegeix un compte');
+  secondary('Comptes bancaris');
   expect(active()).toBe('Banc');
   await click('Banc');
   expect(root.querySelector('#bank-account-name')).toBeNull();

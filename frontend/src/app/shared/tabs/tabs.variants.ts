@@ -22,11 +22,11 @@ export const tabNavVariants = cva(
     variants: {
       zVariant: {
         default: 'bg-muted',
-        line: 'gap-1 bg-transparent',
+        line: 'gap-1 bg-transparent group-data-[orientation=horizontal]/tabs:mb-1',
       },
     },
     defaultVariants: {
-      zVariant: 'default',
+      zVariant: 'line',
     },
   },
 );
