@@ -762,3 +762,8 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 - [x] Pestanyes de seguiment, planificació i historial de versions.
 - [x] Comparar despesa registrada i previsió anual per categoria, amb data de tall, partides no pressupostades, marge i detall paginat.
 - [x] Mostrar per separat la reserva prevista i el percentatge de temps transcorregut ([ADR 0037](docs/adr/0037-seguiment-pressupostari.md)).
+
+## Pressupost · preparació de l’exercici següent
+
+- [x] Proposar l’inici de l’exercici següent i copiar opcionalment l’última versió aprovada de l’exercici immediatament anterior.
+- [x] Comparar imports aprovats i registrats al pas d’imports i incloure explícitament categories amb despesa sense previsió.

@@ -64,7 +64,9 @@
       [busy]="busy()"
       (closed)="cancelEdit()"
     >
-      <ng-container [ngTemplateOutlet]="budgetContent" />
+      <div class="grid min-w-0 shrink-0 gap-4">
+        <ng-container [ngTemplateOutlet]="budgetContent" />
+      </div>
       @if (feedback()) {
         <p role="alert">{{ feedback() }}</p>
       }
@@ -117,15 +119,57 @@
     @if (!selected()) {
       <z-field>
         <label z-field-label for="budget-start" i18n>Inici de l’exercici anual</label>
-        <input z-input type="date" id="budget-start" [formControl]="start" />
+        <input
+          z-input
+          type="date"
+          id="budget-start"
+          [formControl]="start"
+          [readOnly]="busy() || !!reference()"
+        />
       </z-field>
     }
-    <app-budget-part-picker
-      [categories]="categories"
-      [selected]="parts()"
-      (added)="add($event)"
-      (removed)="remove($event)"
-    />
+    @if (!selected() && previous() && !reference() && !parts().length) {
+      <div class="space-y-2 rounded-xl bg-muted p-3">
+        <p class="text-sm" i18n>
+          Reutilitza les partides, els imports i la reserva del pressupost aprovat del
+          {{ previous()!.start | civilDate }} al {{ previous()!.end | civilDate }} · v{{
+            previous()!.version
+          }}.
+        </p>
+        <button z-button zType="outline" [zDisabled]="busy()" (click)="copyPrevious()" i18n>
+          Copia el pressupost anterior
+        </button>
+      </div>
+    }
+    @if (reference(); as ref) {
+      <div class="space-y-2 rounded-xl bg-muted p-3 text-sm">
+        <p i18n>
+          Partides i reserva de la versió aprovada v{{ ref.source.version }} del
+          {{ ref.source.start | civilDate }}. Pots ajustar els imports al pas següent.
+        </p>
+        @if (ref.unavailable.length) {
+          <p role="alert" i18n>
+            Categories no disponibles que no s’han copiat: {{ ref.unavailable.join(', ') }}.
+          </p>
+        }
+        @if (extraCategories().length) {
+          <p i18n>Amb despesa registrada però sense previsió anterior: {{ extraNames() }}.</p>
+          <button z-button zSize="sm" zType="outline" (click)="add(extraCategories())" i18n>
+            Inclou aquestes categories
+          </button>
+        }
+      </div>
+    }
+    @if (!busy()) {
+      <app-budget-part-picker
+        [categories]="categories"
+        [selected]="parts()"
+        (added)="add($event)"
+        (removed)="remove($event)"
+      />
+    } @else {
+      <p role="status" i18n>Carregant les partides anteriors…</p>
+    }
   } @else if (mode() === 'edit' && step() === 1) {
     <div class="rounded-xl bg-muted p-4" aria-live="polite">
       <p class="text-sm text-muted-foreground" i18n>Total anual previst</p>
@@ -147,6 +191,24 @@
         <p class="text-sm text-muted-foreground" i18n>Imports pendents · {{ missing() }}</p>
       }
     </div>
+    @if (reference(); as ref) {
+      <p class="text-sm text-muted-foreground" i18n>
+        Referència del {{ ref.source.start | civilDate }} al {{ ref.source.end | civilDate }} · v{{
+          ref.source.version
+        }}.
+      </p>
+      @if (ref.cutoff) {
+        <p class="text-sm" i18n>
+          Tria un import per aplicar-lo. La despesa registrada arriba fins al
+          {{ ref.cutoff | civilDate }}.
+        </p>
+        @if (ref.cutoff < ref.source.end) {
+          <p class="text-sm font-medium" i18n>
+            Exercici en curs. Els imports registrats són parcials.
+          </p>
+        }
+      }
+    }
     <z-card
       ><z-card-header><h3 class="font-semibold" i18n>Despesa anual prevista</h3></z-card-header>
       <z-card-content class="grid gap-3">
@@ -160,7 +222,36 @@
               placeholder="0,00"
               [value]="part.amount"
               (input)="change(part.id, $any($event.target).value)"
-          /></z-field>
+            />
+            @if (reference(); as ref) {
+              <div class="flex flex-wrap gap-2">
+                @if (ref.approved.get(part.id); as amount) {
+                  <button
+                    z-button
+                    zSize="sm"
+                    zType="outline"
+                    (click)="change(part.id, amount)"
+                    i18n
+                  >
+                    Aprovat · {{ amount.replace('.', ',') }} €
+                  </button>
+                }
+                @if (ref.actual.get(part.id); as actual) {
+                  <button
+                    z-button
+                    zSize="sm"
+                    zType="outline"
+                    (click)="change(part.id, actual)"
+                    i18n
+                  >
+                    Registrat · {{ actual.replace('.', ',') }} €
+                  </button>
+                } @else if (ref.cutoff) {
+                  <span class="text-xs text-muted-foreground" i18n>Sense despeses registrades</span>
+                }
+              </div>
+            }
+          </z-field>
         }
         <z-checkbox [formControl]="enabled"><span i18n>Inclou el fons de reserva</span></z-checkbox>
         @if (enabled.value) {

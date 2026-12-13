@@ -14,10 +14,17 @@ const entry = {
   agreement: 'Acta 1',
   reason: null,
 };
-async function setup() {
+async function setup(source = entry) {
   const post = vi.fn().mockResolvedValue(3);
   const get = vi.fn(async (path: string) => {
-    if (path.endsWith('/budgets')) return [entry];
+    if (path.endsWith('/budgets')) return [source];
+    if (path.includes('/expense-report?'))
+      return {
+        categories: [
+          { id: 'water', total: '120.45' },
+          { id: 'energy', total: '11.01' },
+        ],
+      };
     if (path.includes('/expense-categories?'))
       return {
         items: [
@@ -26,7 +33,7 @@ async function setup() {
         ],
         hasNext: false,
       };
-    return { entry, lines: [{ id: 'water', name: 'Aigua', amount: '100.00' }] };
+    return { entry: source, lines: [{ id: 'water', name: 'Aigua', amount: '100.00' }] };
   });
   TestBed.configureTestingModule({
     imports: [BudgetPreview],
@@ -51,7 +58,7 @@ async function setup() {
     fixture.detectChanges();
     await fixture.whenStable();
   }
-  return { element, click, post, fixture };
+  return { element, click, post, fixture, get };
 }
 describe('Annual budget workflow', () => {
   it('opens the approved snapshot read-only and starts a separate draft revision', async () => {
@@ -184,4 +191,58 @@ it('separates the reserve and loads a category only on demand', async () => {
     expect(element.textContent).toContain('Factura 22');
   });
   expect(element.textContent).toContain('20,00 €');
+});
+
+it('starts a new draft and only applies previous spending on explicit selection', async () => {
+  const { click, post, get } = await setup({
+    ...entry,
+    start: '2022-07-01',
+    end: '2023-06-30',
+    effectiveFrom: '2022-07-01',
+  });
+  await click('Nou exercici');
+  const field = (id: string) => openFormModal()!.querySelector<HTMLInputElement>('#' + id)!;
+  expect(field('budget-start').value).toBe('2023-07-01');
+  await click('Copia el pressupost anterior');
+  expect(get).toHaveBeenCalledWith(
+    '/api/communities/community/expense-report?from=2022-07-01&to=2023-06-30&pageSize=1',
+  );
+  await click('Inclou aquestes categories');
+  await click('Continua');
+  expect(field('energy').value).toBe('');
+  expect(field('water').value).toBe('100.00');
+  await click('Registrat · 120,45 €');
+  expect(field('water').value).toBe('120.45');
+  await click('Aprovat · 100,00 €');
+  await click('Registrat · 11,01 €');
+  await click('Continua');
+  expect(post).not.toHaveBeenCalled();
+  await click('Desa l’esborrany');
+  expect(post).toHaveBeenCalledWith(
+    '/api/communities/community/budgets/2023-07-01',
+    {
+      expectedVersion: 0,
+      end: '2024-06-30',
+      reserveRate: '5.000000',
+      lines: [
+        { id: 'water', amount: '100.00' },
+        { id: 'energy', amount: '11.01' },
+      ],
+    },
+    'PUT',
+  );
+});
+
+it('keeps the manual path available after a failed copy and never writes on cancel', async () => {
+  const { click, post, get } = await setup();
+  await click('Nou exercici');
+  get.mockRejectedValueOnce(new Error());
+  await click('Copia el pressupost anterior');
+  expect(openFormModal()!.textContent).toContain('No s’ha pogut copiar');
+  await click('Aigua');
+  expect(openFormModal()!.textContent).not.toContain('Copia el pressupost anterior');
+  await click('Continua');
+  expect(openFormModal()!.querySelector<HTMLInputElement>('#water')!.value).toBe('');
+  await click('Cancel·la');
+  expect(post).not.toHaveBeenCalled();
 });

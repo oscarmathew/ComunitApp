@@ -7,3 +7,18 @@ Cada desament crea una versió immutable amb autor i instant de registre. L’ap
 Els imports són EUR amb dos decimals. La reserva és opcional i el percentatge admet sis decimals. La reserva es calcula sobre la suma de les partides i s’arrodoneix una vegada al cèntim més proper, amb els empats cap amunt. El gràfic representa cada partida i la reserva sobre el total.
 
 Les derrames extraordinàries es tractaran separadament, amb l’acord, les finques afectades, la regla de repartiment i els venciments. Queda pendent definir la imputació en cas de canvi de titularitat abans d’emetre rebuts.
+
+## Preparació de l’exercici següent
+
+L’assistent proposa el dia següent al final del darrer exercici desat. Si
+hi ha un exercici que acaba just abans de l’inici triat, es pot copiar la
+seva última versió aprovada abans de seleccionar partides manualment. Es
+reutilitzen els imports i el percentatge de reserva opcional. Es comproven
+les categories per identificador i s’avisa si alguna ja no està disponible.
+
+La comparativa utilitza les despeses registrades entre l’inici de l’exercici
+anterior i el menor entre el seu final i la data local de la comunitat.
+S’indica si el període és parcial. No s’extrapolen imports. Cada substitució
+i la inclusió de partides imprevistes són explícites. La còpia queda en
+memòria fins a desar un esborrany nou, sense traslladar l’acord d’aprovació,
+els rebuts o els moviments bancaris.

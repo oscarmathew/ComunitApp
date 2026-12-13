@@ -1,4 +1,6 @@
 /// <reference types="@angular/localize" />
+import { communityClock } from './shared/community-clock';
+import { nextStart, previousApproval, PreviousSpending, rollover } from './budget-rollover';
 import { BudgetTracking } from './budget-tracking';
 import { BudgetPartPicker } from './budget-part-picker';
 import { NgTemplateOutlet } from '@angular/common';
@@ -119,6 +121,7 @@ export class BudgetPreview implements OnInit {
 
   protected move(direction: 1 | -1) {
     this.feedback.set('');
+    if (this.busy()) return;
     if (direction === 1) {
       if (!this.start.value || !this.parts().length) {
         this.feedback.set($localize`Indica la data d’inici i tria almenys una categoria.`);
@@ -168,10 +171,74 @@ export class BudgetPreview implements OnInit {
     }
   }
 
+  private readonly startDate = toSignal(this.start.valueChanges, { initialValue: '' });
+  protected readonly previous = computed(() => previousApproval(this.entries(), this.startDate()));
+  protected readonly reference = signal<
+    | (ReturnType<typeof rollover> & {
+        source: BudgetEntry;
+        cutoff: string | null;
+      })
+    | null
+  >(null);
+  protected readonly extraCategories = computed(() => {
+    const ids = new Set(this.parts().map((part) => part.id));
+    return this.reference()?.extra.filter((part) => !ids.has(part.id)) ?? [];
+  });
+
+  protected readonly extraNames = computed(() =>
+    this.extraCategories()
+      .map((part) => part.name)
+      .join(', '),
+  );
+
+  private today() {
+    const timeZone = communityClock('ca', this.timeZone()).zone;
+    return new Intl.DateTimeFormat('sv-SE', { timeZone }).format(new Date());
+  }
+
+  protected async copyPrevious() {
+    const source = this.previous();
+    if (!source || this.busy() || this.selected() || this.parts().length || this.reference())
+      return;
+    this.busy.set(true);
+    this.feedback.set('');
+    const today = this.today();
+    const cutoff = today < source.start ? null : today < source.end ? today : source.end;
+    try {
+      const [snapshot, spending] = await Promise.all([
+        this.session.get<{ entry: BudgetEntry; lines: BudgetPart[] }>(
+          `${this.path}/${source.start}/${source.version}`,
+        ),
+        cutoff
+          ? this.session.get<PreviousSpending>(
+              `/api/communities/${this.communityId()}/expense-report?from=${source.start}&to=${cutoff}&pageSize=1`,
+            )
+          : null,
+      ]);
+      if (this.destroy.destroyed || this.previous() !== source || this.parts().length) return;
+      const data = rollover(this.categories, snapshot.lines, spending);
+      this.removedAmounts.clear();
+      this.reference.set({ ...data, source: snapshot.entry, cutoff });
+      this.parts.set(data.parts);
+      this.enabled.setValue(snapshot.entry.reserveRate !== null);
+      this.rate.setValue(snapshot.entry.reserveRate ?? '');
+    } catch {
+      this.feedback.set(
+        $localize`No s’ha pogut copiar el pressupost. Torna-ho a provar o tria les partides manualment.`,
+      );
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected edit(entry: BudgetEntry | null) {
     this.feedback.set('');
     this.selected.set(entry);
-    this.start.setValue(entry?.start ?? `${new Date().getFullYear()}-01-01`);
+    this.reference.set(null);
+    const latest = this.entries()[0];
+    this.start.setValue(
+      entry?.start ?? (latest ? nextStart(latest.end) : this.today().slice(0, 4) + '-01-01'),
+    );
     this.step.set(0);
     this.removedAmounts.clear();
     if (!entry) this.parts.set([]);
