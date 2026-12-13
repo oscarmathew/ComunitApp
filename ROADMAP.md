@@ -27,6 +27,10 @@ Orientació del 12 de desembre de 2026. Es mantenen les fases tècniques i el re
 
 Verificació local amb .NET SDK 10.0.404, Node.js 24, Angular 21.2.27, Tailwind CSS 4.3.5 i PostgreSQL 17. Han passat 3 proves d'API i 2 de frontend. PostgreSQL ha arrencat amb Compose i l'API ha retornat HTTP 200 a `/health`, `/health/ready` i `/openapi/v1.json` en desenvolupament. El build d'Angular i l'extracció de 9 missatges i18n també han finalitzat correctament. El workflow de CI queda preparat per a la primera execució a GitHub.
 
+## Preparació dels recordatoris durant les fases 1–3
+
+En revisar cada funcionalitat afectada, comprovar que les seves dades permetin identificar la comunitat, el registre d’origen, quan cal actuar i què resol el pendent. Reutilitzar les dades del mòdul responsable. El motor de regles, les tasques i els avisos es reserven per a la fase 4.
+
 ## Fase 1 — Identitat i comunitats
 
 Primer increment d'API: model de comptes, comunitats i pertinences, migració inicial, sessions amb cookies i antifalsificació, i llista de comunitats de l'usuari autenticat. El backend també inclou administradors globals amb visibilitat del catàleg, administradors locals i alta només per invitació. Angular incorpora inici i tancament de sessió i consulta les comunitats de l'API. Queden pendents el lliurament i la recuperació per correu, i la validació operativa del lliurament de credencials inicials. Hi ha formularis per crear i acceptar invitacions, una ordre local per assignar administració a comptes confirmats i una alta transaccional del primer administrador global en una base de dades sense usuaris.
@@ -38,6 +42,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
   - [x] Arxiu i restauració auditats de finques i persones, sense esborrat físic (ADR 0023).
 - [x] Configuració pilot fictícia amb 8 finques, 10 persones i 11 titularitats via scripts/seed-pilot.ps1, validada en una BD temporal.
 - [x] Tests d'aïllament entre dues comunitats, incloses escriptures i accessos directes per ID.
+- [ ] En gestionar càrrecs i accessos, preveure la vigència dels nomenaments, la zona horària de la comunitat i la comprovació dels permisos vigents dels destinataris.
 
 ## Fase 2 — Economia
 - [x] Catàleg de categories per comunitat amb historial i control de versions.
@@ -55,8 +60,11 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Consulta de despeses per període/concepte, total exacte i exportació CSV acotada.
 - [ ] Tauler econòmic global, altres exportacions i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
+- [ ] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
+- [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
 
 ## Fase 3 — Remeses
+- [ ] Preveure el període, la data prevista de cobrament i l’estat del lot per identificar les remeses pendents de preparar i les devolucions pendents de revisar.
 - [ ] Mandats i dades bancàries protegides.
 - [ ] Confirmar banc, esquema SEPA, format, proveïdor i privacitat.
 - [ ] Generació de fitxer, validació, immutabilitat, descàrrega i conciliació de devolucions.
@@ -66,7 +74,12 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Documents privats, proveïdors, pressupostos, contractes i assegurances.
 - [ ] Incidències de tipus tiquet amb estat, historial, fotos i seguiment des del portal.
 - [x] Agenda de contactes de professionals i contacte preferit per comunitat (ADR 0032).
-- [ ] Agenda i recordatoris.
+- [ ] Agenda, tasques i recordatoris configurables per comunitat.
+  - [ ] Configurar a cada comunitat l’activació, els llindars dels indicadors, la periodicitat i l’antelació dels avisos. Aplicar la mateixa regla a l’indicador i a la tasca corresponent.
+  - [ ] Mostrar al tauler els pendents amb prioritat, venciment, responsable i accés al registre d’origen. Preveure tasques manuals i recurrents, ajornaments, comentaris i historial.
+  - [ ] Generar tasques per extractes desactualitzats, saldo mínim, desviacions pressupostàries, impagats, remeses, renovacions i assemblees. Resoldre-les quan desaparegui la causa.
+  - [ ] Provar que cada comunitat, regla, origen i període tingui com a màxim una tasca oberta. Un extracte que cobreix la data requerida resol només el pendent del compte corresponent.
+  - [ ] Oferir avisos interns amb preferències per usuari. Comprovar permisos i revocacions abans de mostrar o enviar avisos. Incorporar el correu i les notificacions mòbils quan els canals estiguin disponibles.
 - [ ] Juntes, convocatòries, assistència, representació, acords i actes PDF; revisió jurídica prèvia a automatitzacions.
 - [ ] Signatura digital de les actes; eina, proveïdor i validesa jurídica per decidir.
 - [ ] Comunicacions i correu transaccional.
