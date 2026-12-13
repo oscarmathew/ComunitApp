@@ -123,3 +123,11 @@ confirmació de coincidències i neteja de fitxer/context. Chromium recorre el
 flux en escriptori/mòbil amb dades fictícies, sense modificar el pilot.
 
 > Nota: les restriccions sobre administradors globals d'aquest ADR queden substituïdes per l'ADR 0024; els globals administren totes les comunitats sense pertinença ni persona.
+
+## Protecció dels originals a PostgreSQL
+
+La migració `20261213220000_PreserveExpenses` rebutja qualsevol `UPDATE`
+o `DELETE` de files d’`Expenses`, tant manuals com procedents d’un extracte.
+La protecció també s’aplica a despeses sense pagaments ni altres referències.
+Els pagaments, les anul·lacions de pagaments i les futures rectificacions
+s’han de registrar per separat i conservar la referència a l’original.

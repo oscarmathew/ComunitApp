@@ -797,3 +797,8 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 
 - [x] Consultar el moviment net conciliat per compte, cobraments, pagaments, devolucions, pendents i errors. Distingir la data de l’últim moviment vàlid de l’instant de la importació ([ADR 0038](docs/adr/0038-tresoreria.md)).
 - [x] Confirmar saldo i data de tancament per compte amb historial immutable i mostrar per separat el net conciliat posterior. Els indicadors configurables queden per a la fase 4.
+
+## Economia · rectificacions de despeses
+
+- [x] Protegir els originals manuals i d’extracte contra modificacions i esborrats directes a PostgreSQL ([ADR 0017](docs/adr/0017-registre-despeses-eur.md)).
+- [ ] Registrar les rectificacions amb motiu, autor, instant i referència a l’original. Verificar el registre, els informes, les exportacions, la conciliació, el pressupost i el tauler.

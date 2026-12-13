@@ -260,6 +260,32 @@ public sealed class FinanceRepositoryTests
     }
 
     [PostgresFact]
+    public async Task OriginalExpensesSurviveDirectUpdatesAndDeletesForBothOrigins()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var repo = new ExpenseRepository(db);
+        foreach (var origin in new[] { "Manual", "Statement" })
+        {
+            var id = Guid.NewGuid();
+            var expense = new Expense(s.Community, id, s.Category, new(2026, 12, 8), "Aigua", "120.01", s.User, Now, origin);
+            Assert.Equal(FinancialWriteStatus.Written, (await repo.CreateAsync(expense, default)).Status);
+            var update = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""
+                UPDATE "Expenses" SET "Amount"=100 WHERE "CommunityId"={s.Community} AND "Id"={id}
+                """));
+            var delete = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE FROM "Expenses" WHERE "CommunityId"={s.Community} AND "Id"={id}
+                """));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, update.SqlState);
+            Assert.Equal(PostgresErrorCodes.CheckViolation, delete.SqlState);
+            var original = Assert.IsType<ExpenseDetails>(await repo.GetAsync(s.Community, id, s.User, default));
+            Assert.Equal("120.01", original.Amount);
+            Assert.Equal(origin, original.Origin);
+        }
+    }
+
+    [PostgresFact]
     public async Task ExpenseAndAccountWritesAreScopedIdempotentAndKeepLegitimateEqualCharges()
     {
         await using var fixture = await ContractDatabase.CreateAsync(); await using var db = fixture.Context(); var s = await Seed(db); var repo = new ExpenseRepository(db); var accounts = new BankAccountRepository(db);
