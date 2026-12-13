@@ -19,7 +19,13 @@ async function setup() {
   const get = vi.fn(async (path: string) => {
     if (path.endsWith('/budgets')) return [entry];
     if (path.includes('/expense-categories?'))
-      return { items: [{ id: 'water', name: 'Aigua' }], hasNext: false };
+      return {
+        items: [
+          { id: 'water', name: 'Aigua' },
+          { id: 'energy', name: 'Llum' },
+        ],
+        hasNext: false,
+      };
     return { entry, lines: [{ id: 'water', name: 'Aigua', amount: '100.00' }] };
   });
   TestBed.configureTestingModule({
@@ -54,9 +60,12 @@ describe('Annual budget workflow', () => {
     expect((openFormModal() ?? element).textContent).toContain('105,00 €');
     expect((openFormModal() ?? element).querySelector('#water')).toBeNull();
     await click('Prepara una revisió');
+    await click('Continua');
     expect((openFormModal() ?? element).querySelector<HTMLInputElement>('#water')?.value).toBe(
       '100.00',
     );
+    await click('Continua');
+    expect(post).not.toHaveBeenCalled();
     await click('Desa l’esborrany');
     expect(post).toHaveBeenCalledWith(
       '/api/communities/community/budgets/2027-07-01',
@@ -72,16 +81,61 @@ describe('Annual budget workflow', () => {
   it('rejects empty exercises before saving and preserves edits after a version conflict', async () => {
     const { element, click, post } = await setup();
     await click('Nou exercici');
-    await click('Desa l’esborrany');
+    await click('Continua');
     expect(post).not.toHaveBeenCalled();
+    await click('Aigua');
+    await click('Continua');
     const input = (openFormModal() ?? element).querySelector<HTMLInputElement>('#water')!;
     input.value = '10,24';
     input.dispatchEvent(new Event('input'));
+    await click('Continua');
     post.mockRejectedValueOnce({ status: 409 });
     await click('Desa l’esborrany');
     expect((openFormModal() ?? element).querySelector('[role=alert]')?.textContent).toContain(
       'versió ha canviat',
     );
-    expect(input.value).toBe('10,24');
+    await click('Enrere');
+    expect(openFormModal()?.querySelector<HTMLInputElement>('#water')?.value).toBe('10,24');
+  });
+
+  it('distinguishes missing and zero amounts and keeps values across steps and removal', async () => {
+    const { click, fixture, post } = await setup();
+    await click('Nou exercici');
+    await click('Afegeix-les totes');
+    await click('Continua');
+    const fill = (id: string, value: string) => {
+      const field = openFormModal()!.querySelector<HTMLInputElement>('#' + id)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    fill('water', '0');
+    await click('Continua');
+    expect(openFormModal()?.textContent).toContain('Completa els imports');
+    fill('energy', '100.005');
+    await click('Continua');
+    expect(openFormModal()?.textContent).toContain('màxim de dos decimals');
+    fill('energy', '100,05');
+    await click('Enrere');
+    openFormModal()
+      ?.querySelector<HTMLButtonElement>('[aria-label="Treu Llum del pressupost"]')!
+      .click();
+    await click('Llum');
+    await click('Continua');
+    expect(openFormModal()?.querySelector<HTMLInputElement>('#energy')?.value).toBe('100,05');
+    await click('Continua');
+    expect(openFormModal()?.textContent).toContain('100,05 €');
+    expect(post).not.toHaveBeenCalled();
+    await click('Desa l’esborrany');
+    expect(post).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({
+        lines: [
+          { id: 'water', amount: '0' },
+          { id: 'energy', amount: '100.05' },
+        ],
+      }),
+      'PUT',
+    );
   });
 });

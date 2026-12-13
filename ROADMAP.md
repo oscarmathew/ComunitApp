@@ -750,3 +750,9 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 - [x] Assignar un càrrec a una o diverses despeses i pagar una despesa en diversos terminis.
 - [x] Consultar el pendent i l’historial, amb anul·lació individual motivada i protecció contra doble ús del càrrec ([ADR 0036](docs/adr/0036-pagaments-despeses.md)).
 - [ ] Tresoreria i saldos per compte a partir dels extractes.
+
+## Pressupost · preparació guiada
+
+- [x] Triar l’inici de l’exercici i incloure les categories amb un toc, per arrossegament o en bloc.
+- [x] Introduir els imports anuals, distingir el zero explícit de les partides pendents i calcular la reserva opcional.
+- [x] Revisar la composició gràfica abans de desar. L’assistent conserva els imports en tornar enrere dins de la mateixa edició. L’aprovació continua separada segons l’ADR 0026.

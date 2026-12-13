@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { BudgetPartPicker } from './budget-part-picker';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { ReactiveFormsModule, FormControl } from '@angular/forms';
@@ -25,6 +26,7 @@ interface BudgetEntry {
 @Component({
   selector: 'app-budget-preview',
   imports: [
+    BudgetPartPicker,
     NgTemplateOutlet,
     CivilDatePipe,
     ReactiveFormsModule,
@@ -70,7 +72,48 @@ export class BudgetPreview implements OnInit {
   protected readonly approved = computed(() =>
     this.entries().find((row) => row.start === this.selected()?.start && row.approved),
   );
-  private categories: BudgetPart[] = [];
+  protected categories: BudgetPart[] = [];
+  protected readonly steps = [$localize`Partides`, $localize`Imports`, $localize`Resum`];
+  protected readonly step = signal(0);
+  protected readonly missing = computed(() => this.parts().filter((part) => !part.amount).length);
+  private readonly removedAmounts = new Map<string, string>();
+
+  protected add(parts: BudgetPart[]) {
+    const existing = new Set(this.parts().map((part) => part.id));
+    const additions = parts
+      .filter((part) => !existing.has(part.id))
+      .map((part) => ({ ...part, amount: this.removedAmounts.get(part.id) ?? '' }));
+    this.parts.update((current) => [...current, ...additions]);
+    this.feedback.set('');
+  }
+
+  protected remove(id: string) {
+    const part = this.parts().find((part) => part.id === id);
+    if (!part) return;
+    this.removedAmounts.set(id, part.amount);
+    this.parts.update((parts) => parts.filter((item) => item.id !== id));
+  }
+
+  protected move(direction: 1 | -1) {
+    this.feedback.set('');
+    if (direction === 1) {
+      if (!this.start.value || !this.parts().length) {
+        this.feedback.set($localize`Indica la data d’inici i tria almenys una categoria.`);
+        return;
+      }
+      if (this.step() === 1) {
+        if (this.result().error) return;
+        if (this.missing()) {
+          this.feedback.set(
+            $localize`Completa els imports pendents o torna a Partides per treure una categoria.`,
+          );
+          return;
+        }
+      }
+    }
+    this.step.update((step) => step + direction);
+  }
+
   private get path() {
     return `/api/communities/${this.communityId()}/budgets`;
   }
@@ -106,8 +149,9 @@ export class BudgetPreview implements OnInit {
     this.feedback.set('');
     this.selected.set(entry);
     this.start.setValue(entry?.start ?? `${new Date().getFullYear()}-01-01`);
-    const existing = new Map((entry ? this.parts() : []).map((row) => [row.id, row.amount]));
-    this.parts.set(this.categories.map((row) => ({ ...row, amount: existing.get(row.id) ?? '' })));
+    this.step.set(0);
+    this.removedAmounts.clear();
+    if (!entry) this.parts.set([]);
     this.enabled.setValue(entry?.reserveRate != null);
     this.rate.setValue(entry?.reserveRate ?? '');
     this.mode.set('edit');
@@ -167,7 +211,7 @@ export class BudgetPreview implements OnInit {
     const lines = this.parts()
       .filter((row) => row.amount !== '')
       .map((row) => ({ id: row.id, amount: row.amount.replace(',', '.') }));
-    if (!approve && (!lines.length || this.result().error)) {
+    if (!approve && (this.step() !== 2 || this.missing() || !lines.length || this.result().error)) {
       this.feedback.set($localize`Revisa les partides i la reserva.`);
       return;
     }
@@ -218,6 +262,7 @@ export class BudgetPreview implements OnInit {
   }
 
   protected change(id: string, amount: string) {
+    this.feedback.set('');
     this.parts.update((parts) => parts.map((p) => (p.id === id ? { ...p, amount } : p)));
   }
 

@@ -48,6 +48,7 @@
   } @else if (mode() === 'edit') {
     <app-form-modal
       [open]="true"
+      [wide]="true"
       [title]="selected() ? editTitle : createTitle"
       [busy]="busy()"
       (closed)="cancelEdit()"
@@ -87,43 +88,85 @@
       <p i18n>Última versió aprovada: v{{ active.version }}</p>
     }
   }
-  @if (mode() === 'edit' && !selected()) {
-    <z-field
-      ><label z-field-label for="budget-start" i18n>Inici de l’exercici anual</label>
-      <input z-input type="date" id="budget-start" [formControl]="start"
-    /></z-field>
+  @if (mode() === 'edit') {
+    <ol class="grid grid-cols-3 gap-2" aria-label="Preparació del pressupost" i18n-aria-label>
+      @for (label of steps; track label; let i = $index) {
+        <li
+          class="border-b-2 pb-2 text-sm font-medium"
+          [attr.aria-current]="step() === i ? 'step' : null"
+          [class.border-primary]="step() === i"
+          [class.text-muted-foreground]="step() !== i"
+        >
+          {{ i + 1 }} · {{ label }}
+        </li>
+      }
+    </ol>
   }
-  <div class="grid gap-5 lg:grid-cols-2">
-    @if (mode() === 'edit') {
-      <z-card
-        ><z-card-header><h3 class="font-semibold" i18n>Despesa prevista</h3></z-card-header>
-        <z-card-content class="grid gap-3">
-          @for (part of parts(); track part.id) {
-            <z-field
-              ><label z-field-label [for]="part.id">{{ part.name }} (€)</label>
-              <input
-                z-input
-                [id]="part.id"
-                inputmode="decimal"
-                placeholder="0,00"
-                [value]="part.amount"
-                (input)="change(part.id, $any($event.target).value)"
-            /></z-field>
-          } @empty {
-            <p i18n>Afegeix una categoria de despesa per preparar el pressupost.</p>
-          }
-          <z-checkbox [formControl]="enabled"
-            ><span i18n>Inclou el fons de reserva</span></z-checkbox
-          >
+  @if (mode() === 'edit' && step() === 0) {
+    @if (!selected()) {
+      <z-field>
+        <label z-field-label for="budget-start" i18n>Inici de l’exercici anual</label>
+        <input z-input type="date" id="budget-start" [formControl]="start" />
+      </z-field>
+    }
+    <app-budget-part-picker
+      [categories]="categories"
+      [selected]="parts()"
+      (added)="add($event)"
+      (removed)="remove($event)"
+    />
+  } @else if (mode() === 'edit' && step() === 1) {
+    <div class="rounded-xl bg-muted p-4" aria-live="polite">
+      <p class="text-sm text-muted-foreground" i18n>Total anual previst</p>
+      @if (result(); as summary) {
+        @if (summary.error === 'amount') {
+          <p role="alert" i18n>Indica imports positius o zero amb un màxim de dos decimals.</p>
+        } @else if (summary.error === 'rate') {
+          <p role="alert" i18n>Indica un percentatge entre 0 i 100 amb un màxim de sis decimals.</p>
+        } @else if (summary.total !== undefined) {
+          <p class="text-2xl font-semibold tabular-nums break-all">{{ euros(summary.total) }}</p>
           @if (enabled.value) {
-            <z-field
-              ><label z-field-label for="reserve-rate" i18n
-                >Reserva sobre la despesa prevista (%)</label
-              >
-              <input z-input id="reserve-rate" inputmode="decimal" [formControl]="rate"
-            /></z-field>
-          }</z-card-content
-      ></z-card>
+            <p class="text-sm" i18n>
+              Despeses {{ euros(summary.subtotal) }} · Reserva {{ euros(summary.reserve) }}
+            </p>
+          }
+        }
+      }
+      @if (missing()) {
+        <p class="text-sm text-muted-foreground" i18n>Imports pendents · {{ missing() }}</p>
+      }
+    </div>
+    <z-card
+      ><z-card-header><h3 class="font-semibold" i18n>Despesa anual prevista</h3></z-card-header>
+      <z-card-content class="grid gap-3">
+        @for (part of parts(); track part.id) {
+          <z-field
+            ><label z-field-label [for]="part.id">{{ part.name }} (€)</label>
+            <input
+              z-input
+              [id]="part.id"
+              inputmode="decimal"
+              placeholder="0,00"
+              [value]="part.amount"
+              (input)="change(part.id, $any($event.target).value)"
+          /></z-field>
+        }
+        <z-checkbox [formControl]="enabled"><span i18n>Inclou el fons de reserva</span></z-checkbox>
+        @if (enabled.value) {
+          <z-field
+            ><label z-field-label for="reserve-rate" i18n
+              >Reserva sobre la despesa prevista (%)</label
+            >
+            <input z-input id="reserve-rate" inputmode="decimal" [formControl]="rate"
+          /></z-field>
+        }</z-card-content
+    ></z-card>
+  } @else {
+    @if (mode() === 'edit') {
+      <p i18n>
+        Exercici a partir del {{ start.value | civilDate }}. Desar l’esborrany no aprova el
+        pressupost.
+      </p>
     }
     <z-card
       ><z-card-header><h3 class="font-semibold" i18n>Composició del pressupost</h3></z-card-header>
@@ -169,14 +212,30 @@
         }
       </z-card-content></z-card
     >
-  </div>
+  }
 
   @if (mode() === 'edit') {
-    <div class="mt-4 flex flex-wrap gap-2">
-      <button z-button [zDisabled]="busy()" (click)="write(false)" i18n>Desa l’esborrany</button>
-      <button z-button zType="outline" [zDisabled]="busy()" (click)="cancelEdit()" i18n>
+    <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+      <button
+        z-button
+        zType="ghost"
+        class="mr-auto"
+        [zDisabled]="busy()"
+        (click)="cancelEdit()"
+        i18n
+      >
         Cancel·la
       </button>
+      @if (step() > 0) {
+        <button z-button zType="outline" [zDisabled]="busy()" (click)="move(-1)" i18n>
+          Enrere
+        </button>
+      }
+      @if (step() < 2) {
+        <button z-button (click)="move(1)" i18n>Continua</button>
+      } @else {
+        <button z-button [zDisabled]="busy()" (click)="write(false)" i18n>Desa l’esborrany</button>
+      }
     </div>
   } @else if (selected(); as entry) {
     @if (current()?.version === entry.version) {

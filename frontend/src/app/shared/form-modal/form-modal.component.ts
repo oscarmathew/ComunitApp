@@ -26,7 +26,7 @@ const DESKTOP_QUERY = '(min-width: 768px)';
         [zDismissible]="!busy()"
         (zVisibleChange)="visibleChange($event)"
         zWidth="min(42rem, calc(100vw - 2rem))"
-        class="max-h-[90vh] overflow-y-auto"
+        [class]="wide() ? 'max-h-[90vh] overflow-y-auto sm:max-w-2xl' : 'max-h-[90vh] overflow-y-auto'"
       >
         <z-dialog-header>
           <z-dialog-title>{{ title() }}</z-dialog-title>
@@ -60,6 +60,7 @@ const DESKTOP_QUERY = '(min-width: 768px)';
 export class FormModalComponent {
   readonly open = input(false);
   readonly busy = input(false);
+  readonly wide = input(false);
   readonly title = input.required<string>();
   readonly description = input<string>('');
   /** Emitted when the user dismisses the modal (Escape, mask or close button). */

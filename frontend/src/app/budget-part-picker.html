@@ -1,0 +1,91 @@
+@if (categories().length) {
+  <p class="mb-3 text-sm text-muted-foreground" i18n>
+    Toca les categories o arrossega-les al pressupost. Al pas següent hi posaràs els imports.
+  </p>
+  <div class="grid gap-4 sm:grid-cols-2">
+    <section class="min-w-0 space-y-2">
+      <div class="flex min-h-9 flex-wrap items-center justify-between gap-1">
+        <h3 class="text-sm font-semibold" i18n>Categories</h3>
+        @if (matches().length > 1) {
+          <button z-button zSize="sm" zType="ghost" (click)="added.emit(matches())" i18n>
+            Afegeix-les totes
+          </button>
+        }
+      </div>
+      @if (categories().length > 6) {
+        <input
+          z-input
+          type="search"
+          [formControl]="search"
+          placeholder="Cerca una categoria"
+          aria-label="Cerca una categoria"
+          i18n-placeholder
+          i18n-aria-label
+        />
+      }
+      <div
+        cdkDropList
+        [cdkDropListConnectedTo]="[target]"
+        cdkDropListSortingDisabled
+        class="max-h-44 space-y-2 overflow-auto p-1 sm:max-h-64"
+      >
+        @for (part of matches(); track part.id) {
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            cdkDrag
+            [cdkDragData]="part"
+            [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+            class="h-auto min-h-10 w-full cursor-grab justify-between whitespace-normal text-left active:cursor-grabbing"
+            (click)="added.emit([part])"
+          >
+            <span class="min-w-0 break-words">{{ part.name }}</span>
+            <ng-icon name="lucidePlus" aria-hidden="true" />
+          </button>
+        } @empty {
+          @if (available().length) {
+            <p class="text-sm text-muted-foreground" i18n>Cap coincidència.</p>
+          } @else {
+            <p class="text-sm text-muted-foreground" i18n>Ja hi són totes.</p>
+          }
+        }
+      </div>
+    </section>
+    <section class="min-w-0 space-y-2">
+      <h3 class="flex min-h-9 items-center gap-2 text-sm font-semibold" aria-live="polite" i18n>
+        Al pressupost <z-badge zType="secondary">{{ selected().length }}</z-badge>
+      </h3>
+      <div
+        cdkDropList
+        #target="cdkDropList"
+        cdkDropListSortingDisabled
+        (cdkDropListDropped)="$event.isPointerOverContainer && added.emit([$event.item.data])"
+        class="min-h-28 max-h-64 space-y-2 overflow-auto rounded-xl border border-dashed bg-muted/40 p-2 [&.cdk-drop-list-receiving]:border-primary [&.cdk-drop-list-dragging]:bg-accent"
+      >
+        @for (part of selected(); track part.id) {
+          <div
+            class="flex items-center justify-between gap-2 rounded-lg border bg-background pl-3 text-sm"
+          >
+            <span class="min-w-0 break-words">{{ part.name }}</span>
+            <button
+              z-button
+              zType="ghost"
+              zSize="icon"
+              (click)="removed.emit(part.id)"
+              [attr.aria-label]="removeLabel(part.name)"
+            >
+              <ng-icon name="lucideX" aria-hidden="true" />
+            </button>
+          </div>
+        } @empty {
+          <p class="px-3 py-6 text-center text-sm text-muted-foreground" i18n>
+            Deixa aquí les categories que vulguis incloure.
+          </p>
+        }
+      </div>
+    </section>
+  </div>
+} @else {
+  <p i18n>Crea primer una categoria a Despeses → Categories.</p>
+}

@@ -199,3 +199,10 @@ El subratllat identifica la selecció tant a la navegació principal com a les
 pestanyes secundàries de Despeses i Banc. Cada grup té un nom accessible i
 un panell propi. En pantalles estretes el desplaçament horitzontal queda
 dins de cada grup.
+
+## Assistent de pressupost
+
+El diàleg de formulari admet una amplada opcional de 42 rem en escriptori
+per mostrar les categories disponibles i les seleccionades en dues columnes.
+Al mòbil es manté el full inferior. La selecció utilitza botons ZardUI i
+Angular CDK Drag & Drop. Sempre es pot completar amb un toc o amb el teclat.
