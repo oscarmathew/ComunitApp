@@ -1,0 +1,15 @@
+[
+  {
+	"Name": "Api + Frontend",
+	"Projects": [
+	  {
+		"Path": "src\\Api\\Api.csproj",
+		"Action": "Start"
+	  },
+	  {
+		"Path": "frontend\\frontend.esproj",
+		"Action": "Start"
+	  }
+	]
+  }
+]

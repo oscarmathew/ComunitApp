@@ -21,7 +21,7 @@ public sealed class EmailOptions
     public string? Password { get; set; }
     public string FromAddress { get; set; } = "no-reply@comunitapp.local";
     public string FromName { get; set; } = "ComunitAPP";
-    public string PublicBaseUrl { get; set; } = "https://localhost:4200";
+    public string PublicBaseUrl { get; set; } = "https://localhost:4290";
 }
 
 public static class EmailDeliveryConfiguration

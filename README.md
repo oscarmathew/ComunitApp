@@ -18,12 +18,18 @@ export ConnectionStrings__Postgres='Host=127.0.0.1;Port=5432;Database=comunitapp
 dotnet tool restore
 dotnet ef database update --project src/Infrastructure --startup-project src/Api
 dotnet dev-certs https --trust
-ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=https://localhost:5001 dotnet run --project src/Api
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=https://localhost:5002 dotnet run --project src/Api
 ```
 
-Pots consultar [l'estat de l'API](https://localhost:5001/health), [la connexió a PostgreSQL](https://localhost:5001/health/ready) i [OpenAPI](https://localhost:5001/openapi/v1.json).
+Per depurar des de Visual Studio (F5), que no hereta l'`export` anterior, desa la cadena de connexió als secrets d'usuari (queden fora de Git i es carreguen en Development):
 
-En una segona terminal, arrenca el client i obre [ComunitAPP](https://localhost:4200).
+```sh
+dotnet user-secrets set "ConnectionStrings:Postgres" "Host=127.0.0.1;Port=5432;Database=comunitapp;Username=comunitapp;Password=<contrasenya local>" --project src/Api
+```
+
+Pots consultar [l'estat de l'API](https://localhost:5002/health), [la connexió a PostgreSQL](https://localhost:5002/health/ready) i [OpenAPI](https://localhost:5002/openapi/v1.json).
+
+En una segona terminal, arrenca el client i obre [ComunitAPP](https://localhost:4290).
 
 ```sh
 cd frontend
@@ -59,7 +65,8 @@ Amb la mateixa cadena de connexió exportada, pots arrencar l'API localment via 
 
 ```sh
 dotnet dev-certs https --trust
-ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=https://localhost:5001 dotnet run --project src/Api
+ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=https://localhost:5002 dotnet run --project src/Api
+
 ```
 
 La cookie de sessió i la d'antifalsificació requereixen HTTPS.
@@ -92,8 +99,8 @@ Només un administrador global pot nomenar o retirar administradors de comunitat
 a **Comunitats → Administradors de comunitat**. No es modifiquen rols globals.
 L’acceptació és a **Accepta una invitació**. El servei de correu és pendent.
 
-El client de desenvolupament arrenca amb HTTPS a https://localhost:4200 i redirigeix
-les peticions `/api` al backend HTTPS local del port 5001. Cal acceptar el certificat
+El client de desenvolupament arrenca amb HTTPS a https://localhost:4290 i redirigeix
+les peticions `/api` al backend HTTPS local del port 5002. Cal acceptar el certificat
 local del servidor Angular o configurar-hi un certificat de confiança. El proxy de desenvolupament accepta el certificat autofirmat del backend local. La cookie
 Secure es transmet sobre la connexió HTTPS del navegador. La previsualització
 estàtica anterior necessita un reverse proxy cap a l'API per utilitzar les sessions.
@@ -313,7 +320,7 @@ Requereix un administrador global i una API amb les migracions aplicades.
 
 ```powershell
 $credentials = Get-Credential
-./scripts/seed-pilot.ps1 -Email $credentials.UserName -Password ($credentials.GetNetworkCredential().Password) -BaseUrl 'https://localhost:5001'
+./scripts/seed-pilot.ps1 -Email $credentials.UserName -Password ($credentials.GetNetworkCredential().Password) -BaseUrl 'https://localhost:5002'
 ```
 
 Ajusta BaseUrl al servidor real de proves (el valor per defecte de l’script és
