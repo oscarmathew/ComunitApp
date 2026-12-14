@@ -90,6 +90,13 @@ public sealed class FinanceHttpTests
         Assert.Equal(HttpStatusCode.Conflict, (await Post(client, debitPath, bankReturn)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(creditPath + "/returns")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(root + "/outstanding-receipts?page=0")).StatusCode);
+        var exportPath = root + "/outstanding-receipts/export";
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(exportPath + "?search=" + new string('a', 101))).StatusCode);
+        var export = await client.GetAsync(exportPath);
+        Assert.Equal(HttpStatusCode.OK, export.StatusCode);
+        Assert.True(export.Headers.CacheControl!.NoStore);
+        Assert.Equal("text/csv", export.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("Pendent (EUR)", await export.Content.ReadAsStringAsync());
         var allocationPath = creditPath + "/collections";
         var line = new { id = Guid.NewGuid(), propertyId = Guid.NewGuid(), kind = "Ordinary", version = 1, amount = "0.01", remaining = "0.01" };
         var allocation = new { requestId = Guid.NewGuid(), revision = 0, lines = new[] { line } };
@@ -128,6 +135,7 @@ public sealed class FinanceHttpTests
         Assert.Equal("12.30", (await client.GetFromJsonAsync<JsonElement>(payments)).GetProperty("available").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, allocationPath, allocation)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, reversalPath, new { reason = "Error" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(exportPath)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/outstanding-receipts")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, debitPath, bankReturn)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(matches)).StatusCode);

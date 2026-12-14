@@ -60,6 +60,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 
 - [x] Consulta de despeses per període/concepte, total exacte i exportació CSV acotada.
 - [x] Tauler econòmic global per comunitat ([ADR 0039](docs/adr/0039-tauler-economic.md)).
+- [x] Impagats amb data de consulta, recompte i saldo de tota la cerca, exportació CSV completa fins a 5.000 rebuts ([ADR 0035](docs/adr/0035-devolucions-bancaries.md)).
 - [ ] Altres exportacions i rectificacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
 - [x] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.

@@ -1,3 +1,4 @@
+import { downloadFile } from './shared/download-file';
 /// <reference types="@angular/localize" />
 import {
   Component,
@@ -184,14 +185,7 @@ export class ExpenseReport {
       );
       if (request !== this.downloadRequest || community !== this.communityId() || !this.active())
         return;
-      const url = URL.createObjectURL(file);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'comunitapp-despeses.csv';
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      downloadFile(file, 'comunitapp-despeses.csv');
     } catch (error) {
       if (request === this.downloadRequest && community === this.communityId() && this.active())
         this.message.set(

@@ -29,6 +29,7 @@ public static class DependencyInjection
         services.AddScoped<ComunitApp.Application.Finance.IStatementProfileRepository, ComunitApp.Infrastructure.Finance.StatementProfileRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IExpenseReportReader, ComunitApp.Infrastructure.Finance.ExpenseReportReader>();
         services.AddSingleton<ComunitApp.Application.Finance.IExpenseCsvWriter, ComunitApp.Infrastructure.Finance.ExpenseCsvWriter>();
+        services.AddSingleton<ComunitApp.Application.Finance.IOutstandingCsvWriter, ComunitApp.Infrastructure.Finance.OutstandingCsvWriter>();
         services.AddDbContext<CommunityDbContext>(options => options.UseNpgsql(connectionString));
         services.AddIdentity<ApplicationUser, IdentityRole<Guid>>(options =>
         {

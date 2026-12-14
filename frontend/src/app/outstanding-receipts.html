@@ -12,6 +12,52 @@
     </form>
     @if (data(); as result) {
       <div
+        class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-muted/30 p-4"
+      >
+        <div aria-live="polite">
+          <p class="text-sm font-medium" i18n>Total pendent de la cerca</p>
+          <p
+            class="text-2xl font-semibold tabular-nums tracking-tight"
+            [class.text-destructive]="result.count > 0"
+          >
+            {{ formatAmount(result.total) }}
+          </p>
+          <p class="text-sm text-muted-foreground" i18n>
+            {{ result.count }} {result.count, plural, =1 {rebut} other {rebuts}} ·
+            {{ result.asOf | civilDate }}
+          </p>
+        </div>
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          (click)="download()"
+          [zDisabled]="
+            !result.count || result.count > maxRows || downloading() || search.value.trim() !== term
+          "
+        >
+          <ng-icon name="lucideDownload" aria-hidden="true" />
+          @if (downloading()) {
+            <span i18n>Exportant…</span>
+          } @else {
+            <span i18n>Exporta CSV</span>
+          }
+        </button>
+      </div>
+      @if (search.value.trim() !== term) {
+        <p class="text-sm text-muted-foreground" i18n>
+          Aplica la cerca per actualitzar el total i l’exportació.
+        </p>
+      } @else if (result.count > maxRows) {
+        <p class="text-sm text-muted-foreground" i18n>
+          Limita la cerca a 5.000 rebuts per exportar el CSV.
+        </p>
+      } @else if (exportFailed()) {
+        <p role="alert" i18n>
+          No s’ha pogut exportar el CSV. Actualitza la cerca i torna-ho a provar.
+        </p>
+      }
+      <div
         class="overflow-x-auto"
         role="region"
         aria-label="Rebuts impagats"
@@ -37,7 +83,7 @@
                   {{ r.payerName }}
                 </td>
                 <td z-table-cell class="whitespace-nowrap font-medium tabular-nums">
-                  {{ r.remaining.replace('.', ',') }} €
+                  {{ formatAmount(r.remaining) }}
                 </td>
                 <td z-table-cell>
                   @if (r.returned) {
@@ -50,7 +96,7 @@
                 <td z-table-cell>{{ r.dueDate | civilDate }}</td>
                 <td z-table-cell>{{ r.reference || ordinary }}</td>
                 <td z-table-cell class="whitespace-nowrap tabular-nums">
-                  {{ r.amount.replace('.', ',') }} €
+                  {{ formatAmount(r.amount) }}
                 </td>
               </tr>
             } @empty {

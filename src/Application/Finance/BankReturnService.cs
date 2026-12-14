@@ -15,15 +15,23 @@ public sealed record ReturnReview(IReadOnlyList<ReturnOption> Options, IReadOnly
 public sealed record OutstandingReceipt(Guid Id, Guid Property, string Kind, string PropertyName, string PayerName,
     DateOnly DueDate, string? Reference, string Amount, string Remaining, bool Returned, bool Overdue);
 
+public sealed record OutstandingReport(IReadOnlyList<OutstandingReceipt> Items, int Page, int PageSize,
+    bool HasNext, long Count, string Total, DateOnly AsOf);
+
+public interface IOutstandingCsvWriter
+{
+    byte[] Write(OutstandingReport report);
+}
+
 public interface IBankReturnRepository
 {
     Task<Outcome<ReturnReview>> ReviewAsync(DebitKey key, Guid actor, PageQuery page, CancellationToken ct);
     Task<Outcome<Guid>> RegisterAsync(DebitKey key, Guid actor, ReturnInput input, CancellationToken ct);
     Task<Outcome<Guid>> CancelAsync(DebitKey key, Guid actor, Guid id, string reason, CancellationToken ct);
-    Task<Outcome<PageWindow<OutstandingReceipt>>> OutstandingAsync(Guid community, Guid actor, PageQuery page, CancellationToken ct);
+    Task<Outcome<OutstandingReport>> OutstandingAsync(Guid community, Guid actor, PageQuery page, CancellationToken ct);
 }
 
-public sealed class BankReturnService(ICurrentAccount current, IBankReturnRepository repository) : BaseLogic(current)
+public sealed class BankReturnService(ICurrentAccount current, IBankReturnRepository repository, IOutstandingCsvWriter writer) : BaseLogic(current)
 {
     public Task<Outcome<ReturnReview>> ReviewAsync(DebitKey key, PageQuery page, CancellationToken ct)
     {
@@ -49,10 +57,26 @@ public sealed class BankReturnService(ICurrentAccount current, IBankReturnReposi
         return repository.CancelAsync(key, actor, id, input.Reason.Trim(), ct);
     }
 
-    public Task<Outcome<PageWindow<OutstandingReceipt>>> OutstandingAsync(Guid community, PageQuery page, CancellationToken ct)
+    public Task<Outcome<OutstandingReport>> OutstandingAsync(Guid community, PageQuery page, CancellationToken ct)
     {
-        if (CurrentUserId is not Guid actor) return Task.FromResult(Outcome<PageWindow<OutstandingReceipt>>.Fail(Failure.Unauthorized));
-        var error = Validation.Check<PageWindow<OutstandingReceipt>, PageQuery>(new PageQueryValidator(), page);
+        if (CurrentUserId is not Guid actor) return Task.FromResult(Outcome<OutstandingReport>.Fail(Failure.Unauthorized));
+        var error = Validation.Check<OutstandingReport, PageQuery>(new PageQueryValidator(), page);
         return error is null ? repository.OutstandingAsync(community, actor, page, ct) : Task.FromResult(error);
+    }
+
+    public const int MaximumExportRows = 5000;
+
+    public async Task<Outcome<byte[]>> ExportOutstandingAsync(Guid community, string? search, CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid actor) return Outcome<byte[]>.Fail(Failure.Unauthorized);
+        var page = new PageQuery(Search: search);
+        var error = Validation.Check<byte[], PageQuery>(new PageQueryValidator(), page);
+        if (error is not null) return error;
+        var result = await repository.OutstandingAsync(community, actor, page with { PageSize = MaximumExportRows }, ct);
+        if (result.Error is { } failure) return Outcome<byte[]>.Fail(failure);
+        var report = result.Value!;
+        if (report.Count > MaximumExportRows || report.Count != report.Items.Count)
+            return Outcome<byte[]>.Invalid("search", "report.export.tooMany");
+        return Outcome<byte[]>.Success(writer.Write(report));
     }
 }

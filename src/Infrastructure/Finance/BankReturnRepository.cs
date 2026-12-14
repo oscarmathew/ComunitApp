@@ -119,17 +119,18 @@ public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clo
         return Outcome<Guid>.Success(id);
     }
 
-    public async Task<Outcome<PageWindow<OutstandingReceipt>>> OutstandingAsync(Guid community, Guid actor,
+    public async Task<Outcome<OutstandingReport>> OutstandingAsync(Guid community, Guid actor,
         PageQuery page, CancellationToken ct)
     {
+        await using var tx = await Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         var zone = await Context.Communities.Where(c => c.Id == community && Context.CanAdminister(community, actor))
             .Select(c => c.TimeZoneId).SingleOrDefaultAsync(ct);
-        if (zone is null) return Outcome<PageWindow<OutstandingReceipt>>.Fail(Failure.NotFound);
+        if (zone is null) return Outcome<OutstandingReport>.Fail(Failure.NotFound);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), TimeZoneInfo.FindSystemTimeZoneById(zone)).DateTime);
-        var query = Context.Database.SqlQuery<OutstandingReceipt>($"""
+        var query = Context.Database.SqlQuery<BalanceRow>($"""
             SELECT r.id AS "Id",r.property AS "Property",r.kind AS "Kind",r.property_name AS "PropertyName",
-                r.payer_name AS "PayerName",r.due_date AS "DueDate",r.reference AS "Reference",r.amount::text AS "Amount",
-                r.remaining::text AS "Remaining",r.due_date<{today} AS "Overdue",
+                r.payer_name AS "PayerName",r.due_date AS "DueDate",r.reference AS "Reference",r.amount AS "Amount",
+                r.remaining AS "Remaining",r.due_date<{today} AS "Overdue",
                 EXISTS(SELECT 1 FROM current_returns t JOIN payment_allocations p ON p.community=t.community AND p.id=t.allocation
                     WHERE p.community=r.community AND p.property=r.property AND COALESCE(p.ordinary,p.assessment)=r.id
                     AND (p.ordinary IS NOT NULL)=(r.kind='Ordinary')) AS "Returned"
@@ -140,8 +141,20 @@ public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clo
             var term = text.ToLowerInvariant();
             query = query.Where(r => r.PropertyName.ToLower().Contains(term) || r.PayerName.ToLower().Contains(term));
         }
+        var summary = await query.GroupBy(_ => 1)
+            .Select(g => new { Count = g.LongCount(), Total = g.Sum(r => r.Remaining) }).SingleOrDefaultAsync(ct);
         var rows = await query.OrderBy(r => r.DueDate).ThenBy(r => r.PropertyName).ThenBy(r => r.Property)
-            .ThenBy(r => r.Kind).ThenBy(r => r.Id).Skip(page.Offset).Take(page.PageSize + 1).ToListAsync(ct);
-        return Outcome<PageWindow<OutstandingReceipt>>.Success(PageWindow<OutstandingReceipt>.From(rows, page.Page, page.PageSize));
+            .ThenBy(r => r.Kind).ThenBy(r => r.Id).Skip(page.Offset).Take(page.PageSize).ToListAsync(ct);
+        await tx.CommitAsync(ct);
+        var items = rows.Select(r => new OutstandingReceipt(r.Id, r.Property, r.Kind, r.PropertyName, r.PayerName,
+            r.DueDate, r.Reference, Euros(r.Amount), Euros(r.Remaining), r.Returned, r.Overdue)).ToArray();
+        var count = summary?.Count ?? 0;
+        return Outcome<OutstandingReport>.Success(new(items, page.Page, page.PageSize,
+            count > page.Offset + items.Length, count, Euros(summary?.Total ?? 0), today));
     }
+
+    private static string Euros(decimal amount) => amount.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+
+    private sealed record BalanceRow(Guid Id, Guid Property, string Kind, string PropertyName, string PayerName,
+        DateOnly DueDate, string? Reference, decimal Amount, decimal Remaining, bool Returned, bool Overdue);
 }

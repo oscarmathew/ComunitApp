@@ -214,6 +214,13 @@ public sealed class MonthlyDuesTests
         Assert.Empty((await todayOnly.OutstandingAsync(community, admin, new(), default)).Value!.Items);
         var tomorrow = new BankReturnRepository(db, new AsOf(6));
         var overdue = Assert.Single((await tomorrow.OutstandingAsync(community, admin, new(Search: "1-1"), default)).Value!.Items);
+        var filtered = (await tomorrow.OutstandingAsync(community, admin, new(Page: 2, PageSize: 1, Search: "1-1"), default)).Value!;
+        Assert.Empty(filtered.Items);
+        Assert.Equal(1, filtered.Count);
+        Assert.Equal("9.99", filtered.Total);
+        var service = new BankReturnService(new SignedIn(admin), tomorrow, new OutstandingCsvWriter());
+        var csv = await service.ExportOutstandingAsync(community, "1-1", default);
+        Assert.Contains("\"9,99\";\"Sí\";\"No\"", System.Text.Encoding.UTF8.GetString(csv.Value!));
         Assert.True(overdue.Overdue);
         Assert.False(overdue.Returned);
         Assert.Equal("9.99", overdue.Remaining);
@@ -259,6 +266,9 @@ public sealed class MonthlyDuesTests
         Assert.Equal("100.01", totals.Returned);
         Assert.Equal("9.99", totals.Net);
         var unpaid = Assert.Single((await returns.OutstandingAsync(community, admin, new(), default)).Value!.Items);
+        var both = (await tomorrow.OutstandingAsync(community, admin, new(Search: "1-1"), default)).Value!;
+        Assert.True(Assert.Single(both.Items).Overdue && both.Items[0].Returned);
+        Assert.Equal("100.01", both.Total);
         Assert.True(unpaid.Returned);
         Assert.False(unpaid.Overdue);
         var replacement = await CollectionFixtures.ImportAsync(db, bank, "100.01", "Nou cobrament");

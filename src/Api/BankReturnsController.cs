@@ -24,6 +24,18 @@ public sealed class BankReturnsController(BankReturnService service, IAntiforger
         ExecuteWriteAsync(() => service.CancelAsync(new(community, batch, row), id, input, ct));
 
     [HttpGet("outstanding-receipts")]
-    public async Task<IResult> Outstanding(Guid community, CancellationToken ct, int page = 1, string? search = null) =>
-        Respond(await service.OutstandingAsync(community, new(page, 20, search), ct));
+    public async Task<IResult> Outstanding(Guid community, CancellationToken ct, int page = 1, string? search = null)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Respond(await service.OutstandingAsync(community, new(page, 20, search), ct));
+    }
+
+    [HttpGet("outstanding-receipts/export")]
+    public async Task<IResult> Export(Guid community, CancellationToken ct, string? search = null)
+    {
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+        return Respond(await service.ExportOutstandingAsync(community, search, ct),
+            bytes => TypedResults.File(bytes, "text/csv; charset=utf-8", "comunitapp-impagats.csv"));
+    }
 }

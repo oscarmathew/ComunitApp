@@ -35,6 +35,21 @@ una devolució vigent o un venciment anterior a la data civil de la comunitat.
 S’hi distingeixen les dues condicions. La llista és operativa i no determina
 la situació jurídica del titular.
 
+## Consulta i exportació d’impagats
+
+La cerca per finca o pagador retorna el nombre de rebuts, el saldo pendent
+total en EUR i la data civil de la comunitat. El total inclou totes les pàgines.
+El servidor calcula la suma decimal i llegeix les files sota la mateixa
+instantània de PostgreSQL (Repeatable Read). Un rebut vençut i retornat
+compta una vegada i conserva els dos indicadors.
+
+L’exportació torna a consultar el saldo vigent amb el filtre aplicat i els
+mateixos permisos d’administració. Pot reflectir cobraments posteriors a la
+consulta en pantalla. El CSV inclou finca, pagador i dades del rebut. S’evita
+la memòria cau HTTP i es protegeixen els textos davant fórmules de full de
+càlcul. Si hi ha més de 5.000 resultats cal acotar la cerca. No es lliuren
+fitxers parcials.
+
 ## Límits
 
 Queden pendents els càrrecs que agrupen diverses devolucions, els que
