@@ -71,11 +71,13 @@ async function setup() {
     if (url.includes('/bank-accounts?'))
       return { items: [{ id: 'account-a', name: 'Compte', currency: 'EUR' }], hasNext: false };
     if (url.endsWith('/expenses/expense-new')) return expense;
-    if (url.includes('/rows/row-a/expense-payments?'))
+    if (url.includes('/expense-payments?'))
       return {
         available: '12.30', revision: 0, duplicate: false, linkedExpense: 'row-a',
         history: [], options: { items: [], page: 1, hasNext: false },
       };
+    if (url.endsWith('/statements/batch-b/rows/row-b')) return { ...row, id: 'row-b', status: 'Paid' };
+    if (url.endsWith('/statements/batch-b')) return { ...batch, id: 'batch-b' };
     if (url.endsWith('/statements/batch-a/rows/row-a'))
       return { ...row, categorySuggestion: { id: 'category-a', name: 'Aigua', source: 'Rule' } };
     if (url.endsWith('/statements/batch-a')) return batch;
@@ -366,4 +368,22 @@ it('groups economic views under primary tabs and keeps the selected tab on child
   expect(active()).toBeUndefined();
   expect(panel()).toBeNull();
   expect(root.querySelector('app-allocation-rules')).not.toBeNull();
+});
+
+it('opens linked evidence and payment debits independently without writing to the bank statement', async () => {
+  const { fixture, get, click, post } = await setup();
+  const detail = {
+    ...expense,
+    statementLinks: [{ batch: 'batch-a', row: 'row-a', date: row.date, account: 'Compte', rowNumber: 2 }],
+    payments: [{ id: 'payment', batch: 'batch-b', debit: 'row-b', account: 'Compte', date: row.date,
+      amount: '2.30', recordedAt: expense.createdAt }],
+  };
+  for (const [label, batchId, rowId] of [['Veure moviment', 'batch-a', 'row-a'], ['Veure càrrec', 'batch-b', 'row-b']]) {
+    get.mockResolvedValueOnce(detail);
+    fixture.componentInstance['go']('expense-view', expense.id);
+    await fixture.whenStable();
+    await click(label);
+    expect(get).toHaveBeenCalledWith('/api/communities/community-a/statements/' + batchId + '/rows/' + rowId);
+  }
+  expect(post).not.toHaveBeenCalled();
 });

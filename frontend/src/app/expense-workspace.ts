@@ -47,6 +47,7 @@ interface Expense {
   correction?: Correction;
   remaining: string;
   payments?: ExpensePayment[];
+  statementLinks?: { batch: string; row: string; date: string; account: string; rowNumber: number }[];
   id: string;
   categoryId: string;
   categoryName: string;
@@ -388,6 +389,10 @@ export class ExpenseWorkspace {
   protected back(view = 'list', record = '') {
     if (this.history) this.history.up(view, record);
     else this.apply(view, record, '');
+  }
+  protected openMovement(batch: string, row: string) {
+    if (this.history) this.history.statementRow(batch, row);
+    else this.apply('import-review', batch, row);
   }
   protected openRow(row: Review) {
     if (this.history) this.history.panel(row.id);

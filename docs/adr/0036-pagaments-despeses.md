@@ -32,3 +32,10 @@ El resum d’assemblea continua comptant les despeses per data de registre
 econòmic, independentment de quan es paguin. Les despeses anteriors es
 mostren pendents fins que se’n conciliï el pagament. Aquesta operació
 no ordena transferències ni calcula el saldo del compte bancari.
+
+## Consulta des de la despesa
+
+La fitxa separa els moviments vinculats documentalment dels càrrecs assignats
+a pagaments. Cada accés obre la fila concreta de l’extracte del mateix compte
+i comunitat. Els pagaments desfets conserven l’enllaç per consultar l’historial.
+Obrir una fila no canvia el saldo ni la conciliació.

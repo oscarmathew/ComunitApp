@@ -805,6 +805,7 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 
 - [x] Protegir els originals manuals i d’extracte contra modificacions i esborrats directes a PostgreSQL ([ADR 0017](docs/adr/0017-registre-despeses-eur.md)).
 - [x] Rectificar i anul·lar despeses manuals sense pagaments actius ni vincles bancaris, amb motiu, autor, instant i historial immutable. El registre, els informes, les exportacions, la conciliació, el pressupost i el tauler utilitzen la versió vigent ([ADR 0040](docs/adr/0040-rectificacions-despeses.md)).
+- [x] Accés des de la fitxa de la despesa als moviments vinculats i al càrrec de cada pagament, inclosos els pagaments desfets. Proves de bloqueig de canvis d’import amb pagaments totals o parcials.
 - [ ] Definir el tractament de despeses pagades o vinculades, abonaments de proveïdors i exercicis tancats.
 
 ## Economia · revisió agrupada d’extractes

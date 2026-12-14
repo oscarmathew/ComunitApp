@@ -44,6 +44,8 @@ interface Expense {
 }
 
 export interface ExpensePayment {
+  batch: string;
+  debit: string;
   id: string;
   description: string;
   date: string;

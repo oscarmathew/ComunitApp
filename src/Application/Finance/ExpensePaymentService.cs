@@ -7,7 +7,7 @@ namespace ComunitApp.Application.Finance;
 public sealed record ExpensePaymentLine(Guid Expense, string Amount, string Remaining);
 public sealed record ExpensePaymentInput(Guid RequestId, int Revision, ExpensePaymentLine[] Lines, bool AcknowledgeDuplicate);
 public sealed record ExpenseOption(Guid Id, string Description, DateOnly Date, string Category, string Remaining);
-public sealed record ExpensePaymentEntry(Guid Id, Guid Expense, Guid Debit, string Description, string Amount, DateOnly Date,
+public sealed record ExpensePaymentEntry(Guid Id, Guid Expense, Guid Debit, Guid Batch, string Description, string Amount, DateOnly Date,
     string Account, DateTimeOffset RecordedAt, string? Reason, DateTimeOffset? ReversedAt);
 public sealed record ExpensePaymentReview(string Available, int Revision, bool Duplicate, Guid? LinkedExpense,
     PageWindow<ExpenseOption> Options, IReadOnlyList<ExpensePaymentEntry> History);

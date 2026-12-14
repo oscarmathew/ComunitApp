@@ -279,6 +279,18 @@
           } @else if (!e.correction && e.canCorrect === false) {
             <p class="text-sm text-muted-foreground" i18n>Només es poden rectificar o anul·lar despeses manuals sense pagaments actius ni vincles amb extractes.</p>
           }
+          @if (e.statementLinks?.length) {
+            <section class="space-y-2 border-t pt-4">
+              <h4 class="font-semibold" i18n>Moviments vinculats</h4>
+              <p class="text-sm text-muted-foreground" i18n>El vincle documenta l’origen. Els pagaments es confirmen per separat.</p>
+              @for (link of e.statementLinks; track link.row) {
+                <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+                  <span class="min-w-0 break-words" i18n>{{ link.date | civilDate }} · {{ link.account }} · Fila {{ link.rowNumber }}</span>
+                  <button z-button zType="outline" zSize="sm" type="button" (click)="openMovement(link.batch, link.row)" i18n>Veure moviment</button>
+                </div>
+              }
+            </section>
+          }
           @if (e.remaining || e.payments?.length) {
             <section class="space-y-3 border-t pt-4">
               <h4 class="font-semibold" i18n>Pagaments</h4>
@@ -292,6 +304,8 @@
                 <div class="rounded-lg border p-3 text-sm break-words">
                   <p>{{ payment.date | civilDate }} · {{ payment.account }} · {{ amount(payment.amount) }} EUR</p>
                   <p class="text-muted-foreground" i18n>Registrat el {{ instant(payment.recordedAt) }}</p>
+                  <button z-button zType="outline" zSize="sm" type="button" class="mt-2"
+                    (click)="openMovement(payment.batch, payment.debit)" i18n>Veure càrrec</button>
                   @if (payment.reversedAt) {
                     <p i18n>Anul·lat el {{ instant(payment.reversedAt) }} · {{ payment.reason }}</p>
                   }

@@ -34,7 +34,7 @@ public sealed class ExpensePaymentRepository(CommunityDbContext db)
 
     internal static IQueryable<ExpensePaymentEntry> History(CommunityDbContext db, Guid community, Guid actor) =>
         db.Database.SqlQuery<ExpensePaymentEntry>($"""
-            SELECT p.id AS "Id",p.expense AS "Expense",p.debit AS "Debit",e."Description",
+            SELECT p.id AS "Id",p.expense AS "Expense",p.debit AS "Debit",s."BatchId" AS "Batch",e."Description",
                 p.amount::numeric(28,2)::text AS "Amount",s."Date",a."Name" AS "Account",
                 p.recorded_at AS "RecordedAt",v.reason AS "Reason",v.recorded_at AS "ReversedAt"
             FROM expense_payments p JOIN "Expenses" e ON e."CommunityId"=p.community AND e."Id"=p.expense

@@ -198,6 +198,17 @@ public sealed class FinanceRepositoryTests
         var winner = Assert.Single(attempts, a => a.Error is null);
         Assert.Single(attempts, a => a.Error == Failure.Conflict);
         Assert.Null((await repo.PayAsync(key, s.User, input with { RequestId = winner.Value }, default)).Error);
+        foreach (var expenseId in new[] { first, second })
+        {
+            var detail = (await expenses.GetAsync(s.Community, expenseId, s.User, default))!;
+            Assert.False(detail.CanCorrect);
+            var proposed = new Expense(s.Community, Guid.NewGuid(), s.Category, detail.Date, detail.Description,
+                "11.00", s.User, Now, "Manual");
+            var blocked = await new ExpenseCorrectionRepository(db).RecordAsync(s.Community, expenseId,
+                s.User, proposed.Id, "Import incorrecte", proposed, default);
+            Assert.Equal(Failure.Conflict, blocked.Error);
+            Assert.Null(await expenses.GetAsync(s.Community, proposed.Id, s.User, default));
+        }
         var reconciled = await Summary();
         Assert.Equal(Failure.Conflict, (await new ExpenseCorrectionRepository(db).RecordAsync(s.Community, second, s.User, Guid.NewGuid(), "Error", null, default)).Error);
         Assert.Equal(new DateOnly(2026, 12, 10), reconciled.LastMovement);
@@ -206,6 +217,8 @@ public sealed class FinanceRepositoryTests
         var paid = (await repo.ReadAsync(key, s.User, new(), default)).Value!;
         Assert.Equal("0.00", paid.Available);
         Assert.Equal(2, paid.History.Count);
+        Assert.All(paid.History, entry => Assert.Equal(batch, entry.Batch));
+        Assert.Empty((await expenses.GetAsync(s.Community, first, s.User, default))!.StatementLinks!);
         Assert.Equal("Paid", (await service.RowAsync(s.Community, batch, key.Row, default)).Value!.Status);
         Assert.Equal("0.00", (await expenses.GetAsync(s.Community, first, s.User, default))!.Remaining);
         Assert.Equal("5.00", (await expenses.GetAsync(s.Community, second, s.User, default))!.Remaining);
@@ -223,6 +236,11 @@ public sealed class FinanceRepositoryTests
         Assert.Null((await repo.ReverseAsync(key, s.User, payment.Id, "Error", default)).Error);
         var reopened = (await expenses.GetAsync(s.Community, second, s.User, default))!;
         Assert.Equal("5.00", reopened.Remaining);
+        var origin = Assert.Single(reopened.StatementLinks!);
+        Assert.Equal(last.Batch, origin.Batch);
+        Assert.Equal(last.Row, origin.Row);
+        Assert.Null(await expenses.GetAsync(s.Community, second, s.Member, default));
+        Assert.Null(await expenses.GetAsync(s.Other, second, s.User, default));
         Assert.Single(reopened.Payments!, h => h.Reason == "Error");
         Assert.Equal("PartPaid", (await service.RowAsync(s.Community, batch, key.Row, default)).Value!.Status);
         Assert.Equal("5.00", (await repo.ReadAsync(key, s.User, new(), default)).Value!.Available);

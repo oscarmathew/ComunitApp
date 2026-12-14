@@ -79,12 +79,18 @@ public sealed class ExpenseRepository(CommunityDbContext db) : BaseRepository<Ex
         if (details is null) return null;
         var history = await ExpensePaymentRepository.History(Context, community, user)
             .Where(p => p.Expense == expense).OrderByDescending(p => p.RecordedAt).ToListAsync(ct);
+        var links = await (from row in Context.StatementRows.AsNoTracking()
+            join batch in Context.StatementBatches on new { row.CommunityId, Id = row.BatchId } equals new { batch.CommunityId, batch.Id }
+            join account in Context.BankAccounts on new { batch.CommunityId, Id = batch.AccountId } equals new { account.CommunityId, account.Id }
+            where row.CommunityId == community && row.ExpenseId == expense && Context.CanAdminister(community, user)
+            orderby row.Date descending, row.Id
+            select new ExpenseStatementLink(row.BatchId, row.Id, row.Date, account.Name, row.RowNumber)).ToListAsync(ct);
         var changes = await ExpenseCorrectionRepository.History(Context, community, user)
             .Where(c => c.Original == expense || c.Replacement == expense).ToListAsync(ct);
         var correction = changes.SingleOrDefault(c => c.Original == expense);
         return details with
         {
-            Payments = history, Correction = correction, Remaining = correction is null ? details.Remaining : null,
+            StatementLinks = links, Payments = history, Correction = correction, Remaining = correction is null ? details.Remaining : null,
             Previous = changes.SingleOrDefault(c => c.Replacement == expense),
             CanCorrect = await ExpenseCorrectionRepository.Eligible(Context, community, user).AnyAsync(e => e.Id == expense, ct)
         };
