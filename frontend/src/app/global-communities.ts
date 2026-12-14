@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { CategoryCatalog } from './category-catalog';
 import { CommunityAdministrators } from './community-administrators';
 import { AppNavigation } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -14,6 +15,7 @@ import { PageWindow, TableView } from './shared/table-view';
   viewProviders: [provideIcons({ lucideArrowRight, lucideShield })],
   selector: 'app-global-communities',
   imports: [
+    CategoryCatalog,
     CommunityAdministrators,
     NgIcon,
     ReactiveFormsModule,
@@ -125,6 +127,7 @@ export class GlobalCommunities {
     void this.load();
   }
   protected create() {
+    this.createdId.set('');
     ++this.request;
     this.loading.set(false);
     this.message.set('');
@@ -136,7 +139,15 @@ export class GlobalCommunities {
     this.creating.set(false);
     void this.load();
   }
-  protected saved() {
+  protected readonly catalog = signal<'global' | 'initial' | null>(null);
+  protected readonly createdId = signal('');
+  protected finishImport(result: { created: number; skipped: number }) {
+    this.catalog.set(null);
+    this.createdId.set('');
+    this.message.set($localize`Categories creades: ${result.created}. Omeses: ${result.skipped}.`);
+  }
+  protected saved(id: string) {
+    this.createdId.set(id);
     this.navigation?.up();
     this.creating.set(false);
     this.changed.emit();

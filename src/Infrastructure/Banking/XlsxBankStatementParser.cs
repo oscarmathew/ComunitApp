@@ -31,6 +31,15 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
         var records = await ReadSheetAsync(package, sheet.Path, strings, book.Date1904, mapping, ct);
         return StatementRowNormalizer.Normalize(records, mapping, amountScale, package.Hash, true, ct);
     });
+    internal static Task<List<StatementRecord>> ReadTextColumnsAsync(Stream file, CancellationToken ct) => Protect(async () =>
+    {
+        using var package = await XlsxStatementPackage.OpenAsync(file, ct);
+        var book = await ReadWorkbookAsync(package, ct);
+        if (book.Sheets.Count != 1) throw new StatementParseException("category.file.singleSheet");
+        var strings = book.SharedStrings is null ? [] : await ReadStringsAsync(package, book.SharedStrings, ct);
+        return await ReadSheetAsync(package, book.Sheets.Single().Path, strings, book.Date1904, null, ct);
+    });
+
     private static async Task<T> Protect<T>(Func<Task<T>> read)
     {
         try { return await read(); }
@@ -114,13 +123,13 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
         return text.ToString();
     }
     private static async Task<List<StatementRecord>> ReadSheetAsync(XlsxStatementPackage package, string path,
-        IReadOnlyList<string> strings, bool date1904, StatementMapping mapping, CancellationToken ct)
+        IReadOnlyList<string> strings, bool date1904, StatementMapping? mapping, CancellationToken ct)
     {
         using var reader = package.Reader(path);
         await reader.MoveToContentAsync(); var ns = XNamespace.Get(reader.NamespaceURI);
         if (reader.LocalName != "worksheet" || !XlsxStatementPackage.SpreadsheetNamespace(ns)) throw XlsxStatementPackage.Invalid();
         var records = new List<StatementRecord>(); var lastRow = 0; var rowElements = 0; var cells = 0; var inData = false; var dataSeen = false;
-        var mapped = new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn, mapping.DebitColumn, mapping.CreditColumn,
+        var mapped = mapping is null ? new HashSet<int>() : new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn, mapping.DebitColumn, mapping.CreditColumn,
             mapping.ReferenceColumn, mapping.ValueDateColumn, mapping.CurrencyColumn, mapping.EmitterColumn }.Where(c => c.HasValue).Select(c => c!.Value).ToHashSet();
         while (await reader.ReadAsync())
         {
@@ -143,7 +152,7 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
             if (rowNumber <= lastRow || rowNumber > 1_048_576) throw XlsxStatementPackage.Invalid();
             lastRow = rowNumber;
             var values = new SortedDictionary<int, string>(); var errors = new HashSet<string>(); var lastColumn = -1;
-            var header = mapping.HasHeader && records.Count == 0;
+            var header = mapping?.HasHeader == true && records.Count == 0;
             foreach (var cell in row.Elements(ns + "c"))
             {
                 ct.ThrowIfCancellationRequested();
@@ -167,8 +176,8 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
                     if (value.Length > 0 || error.Length > 0) throw new StatementParseException("statement.columns.tooMany");
                     continue;
                 }
-                if (mapped.Contains(column) && error.Length > 0) errors.Add(error);
-                if (!header && value.Length > 0 && mapped.Contains(column))
+                if ((mapping is null || mapped.Contains(column)) && error.Length > 0) errors.Add(error);
+                if (mapping is not null && !header && value.Length > 0 && mapped.Contains(column))
                 {
                     var date = column == mapping.DateColumn || column == mapping.ValueDateColumn;
                     if (type is null or "n")
@@ -187,7 +196,7 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
             var fields = new string[values.Count == 0 ? 0 : values.Keys.Max() + 1]; Array.Fill(fields, "");
             foreach (var (column, value) in values) fields[column] = value;
             records.Add(new(rowNumber, fields, errors.ToArray()));
-            if (records.Count > CsvBankStatementParser.MaximumRows + (mapping.HasHeader ? 1 : 0)) throw new StatementParseException("statement.rows.tooMany");
+            if (records.Count > CsvBankStatementParser.MaximumRows + (mapping?.HasHeader == true ? 1 : 0)) throw new StatementParseException("statement.rows.tooMany");
         }
         return records;
     }

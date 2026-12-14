@@ -215,6 +215,15 @@ versions i escriptures transaccionals. Taula ZardUI en totes les amplades amb
 cerca, ordre, densitat i paginació. Les categories preparen les regles per
 conceptes com serveis comuns; encara no registren imports ni reparteixen diners.
 
+L’administració global gestiona plantilles agrupades. Després de crear una
+comunitat o des d’Economia → Despeses → Categories, es poden revisar i
+importar plantilles o un fitxer Excel o CSV. Cada comunitat conserva còpies
+independents. Es pot començar sense categories.
+
+Al final de la fase 2, l’alta de comunitats noves incorporarà un assistent
+obligatori a pantalla completa amb desament del progrés, passos opcionals i
+resum abans de l'activació ([ADR 0042](docs/adr/0042-onboarding-i-categories.md)).
+
 ## Patró compacte de les taules · 7 de desembre de 2026
 
 A petició de l'usuari, s'elimina el bloc redundant «Relació de finques» i

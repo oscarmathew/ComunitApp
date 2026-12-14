@@ -58,6 +58,7 @@ builder.Services.AddScoped<ComunitApp.Application.Coefficients.CoefficientPolicy
 builder.Services.AddScoped<ComunitApp.Application.Coefficients.PropertyCoefficientService>();
 builder.Services.AddScoped<ComunitApp.Application.Coefficients.CoefficientReviewService>();
 builder.Services.AddScoped<ComunitApp.Application.Expenses.ExpenseCategoryService>();
+builder.Services.AddScoped<ComunitApp.Application.Expenses.CategoryCatalogService>();
 builder.Services.AddScoped<ComunitApp.Application.Allocation.AllocationRuleService>();
 builder.Services.AddScoped<ComunitApp.Application.Budgets.BudgetService>();
 builder.Services.AddScoped<ComunitApp.Application.Dues.DuesPreviewService>();

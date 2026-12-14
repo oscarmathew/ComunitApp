@@ -13,8 +13,10 @@ async function setup() {
   const get = vi.fn().mockResolvedValue({ items: [row], page: 1, pageSize: 50, hasNext: false });
   const post = vi.fn().mockResolvedValue({ id: 'new-community' });
   TestBed.configureTestingModule({
+    imports: [GlobalCommunities],
     providers: [{ provide: SessionService, useValue: { get, post } }],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(GlobalCommunities);
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;

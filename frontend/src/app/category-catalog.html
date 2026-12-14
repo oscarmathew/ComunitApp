@@ -1,0 +1,227 @@
+<app-form-modal
+  [open]="true"
+  [wide]="true"
+  [busy]="busy()"
+  [title]="title()"
+  (closed)="closed.emit()"
+>
+  <div class="mt-4 space-y-4">
+    @if (error()) {
+      <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+    }
+    @if (busy()) {
+      <p role="status" class="text-sm text-muted-foreground" i18n>Processant…</p>
+    }
+    @if (editing()) {
+      <form class="space-y-4" (submit)="$event.preventDefault(); save()">
+        <z-field
+          ><label z-field-label for="catalog-name" i18n>Nom</label
+          ><input z-input id="catalog-name" [formControl]="name" maxlength="100" required
+        /></z-field>
+        <z-checkbox [formControl]="active"><span i18n>Disponible per importar</span></z-checkbox>
+        <p class="text-sm text-muted-foreground" i18n>
+          Els canvis només afecten les importacions futures. Desactivar un grup amaga totes les
+          seves plantilles.
+        </p>
+        <div class="flex justify-end gap-2">
+          <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back()" i18n>
+            Cancel·la</button
+          ><button z-button type="submit" [zDisabled]="busy() || !name.value.trim()" i18n>
+            Desa
+          </button>
+        </div>
+      </form>
+    } @else if (communityId() && ready()) {
+      <z-tab-group
+        zExternalPanel
+        zLabel="Origen de les categories"
+        i18n-zLabel
+        [zSelectedIndex]="tab()"
+        (zTabChange)="tab.set($event.index); error.set('')"
+      >
+        <z-tab label="Catàleg" i18n-label /><z-tab label="Excel o CSV" i18n-label />
+      </z-tab-group>
+      @if (tab() === 1) {
+        <z-field
+          ><label z-field-label for="category-file" i18n>Fitxer de categories</label>
+          <input
+            z-input
+            id="category-file"
+            type="file"
+            accept=".csv,.xlsx"
+            [disabled]="busy()"
+            (change)="preview($any($event.target))"
+          />
+          <p z-field-description i18n>
+            Capçaleres «Nom» i, opcionalment, «Descripció». Excel d’un sol full o CSV UTF-8 amb coma
+            o punt i coma. Màxim 2 MB i 200 files de dades.
+          </p></z-field
+        >
+      }
+      @if (rows().length) {
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm text-muted-foreground" i18n>
+            Marca les categories i adapta’n els noms.
+          </p>
+          <button
+            z-button
+            zType="outline"
+            zSize="sm"
+            type="button"
+            (click)="toggle(rows())"
+            [zDisabled]="busy()"
+            i18n
+          >
+            Marca o desmarca totes
+          </button>
+        </div>
+        <div class="max-h-[42vh] space-y-3 overflow-y-auto pr-1">
+          @for (section of sections(); track section.group) {
+            <section class="rounded-xl border">
+              <header
+                class="flex items-center justify-between gap-2 rounded-t-xl bg-muted/60 px-3 py-2"
+              >
+                <h3 class="break-words text-sm font-semibold">{{ section.group }}</h3>
+                <button
+                  z-button
+                  zSize="sm"
+                  zType="ghost"
+                  type="button"
+                  (click)="toggle(section.lines)"
+                  [zDisabled]="busy()"
+                  i18n
+                >
+                  Tot el grup
+                </button>
+              </header>
+              <div class="divide-y px-3">
+                @for (line of section.lines; track line) {
+                  <div class="space-y-2 py-2">
+                    <div class="flex flex-wrap items-center justify-between gap-1">
+                      <z-checkbox [formControl]="line.selected" [zDisabled]="busy()"
+                        ><span class="break-all">{{ line.copy.name }}</span></z-checkbox
+                      >
+                      @if (exists(line)) {
+                        <z-badge zType="secondary" i18n>Ja existeix</z-badge>
+                      }
+                    </div>
+                    @if (line.selected.value) {
+                      <z-field
+                        ><label z-field-label [for]="'copy-' + rows().indexOf(line)" i18n
+                          >Nom a la comunitat</label
+                        ><input
+                          z-input
+                          [id]="'copy-' + rows().indexOf(line)"
+                          [formControl]="line.name"
+                          maxlength="100"
+                          required
+                      /></z-field>
+                    }
+                    @if (line.copy.description) {
+                      <p class="text-xs text-muted-foreground break-words">
+                        {{ line.copy.description }}
+                      </p>
+                    }
+                  </div>
+                }
+              </div>
+            </section>
+          }
+        </div>
+      } @else if (tab() === 0) {
+        <p i18n>Encara no hi ha plantilles disponibles.</p>
+      }
+      @let summary = selection;
+      @if (summary.skipped) {
+        <p class="text-sm text-muted-foreground" i18n>
+          S’ometran {{ summary.skipped }} noms repetits. Es conservaran les categories existents.
+        </p>
+      }
+      @if (summary.invalid || summary.copies.length > 200) {
+        <p role="alert" i18n>Cal indicar un nom per categoria i seleccionar-ne com a màxim 200.</p>
+      }
+      <div class="flex flex-wrap items-center justify-end gap-2 border-t pt-3">
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          [zDisabled]="busy()"
+          (click)="closed.emit()"
+          i18n
+        >
+          Cancel·la
+        </button>
+        <button
+          z-button
+          type="button"
+          [zDisabled]="
+            busy() || !summary.copies.length || summary.invalid || summary.copies.length > 200
+          "
+          (click)="submit()"
+          i18n
+        >
+          Importa ({{ summary.copies.length }})
+        </button>
+      </div>
+    } @else if (ready()) {
+      <div class="flex items-center justify-between gap-2">
+        <p class="text-sm text-muted-foreground" i18n>
+          Plantilles disponibles per a totes les comunitats.
+        </p>
+        <button z-button type="button" (click)="edit({})" i18n>Nou grup</button>
+      </div>
+      <div class="max-h-[55vh] space-y-3 overflow-y-auto">
+        @for (group of groups(); track group.id) {
+          <section class="rounded-xl border">
+            <header class="flex flex-wrap items-center gap-2 bg-muted/60 p-2">
+              <h3 class="min-w-0 flex-1 break-words text-sm font-semibold">{{ group.name }}</h3>
+              @if (!group.active) {
+                <z-badge zType="outline" i18n>Inactiu</z-badge>
+              }
+              <button
+                z-button
+                zType="ghost"
+                zSize="icon"
+                aria-label="Edita el grup"
+                i18n-aria-label
+                (click)="edit(group)"
+              >
+                <ng-icon name="lucidePencil" />
+              </button>
+              <button
+                z-button
+                zType="outline"
+                zSize="sm"
+                (click)="edit({ groupId: group.id })"
+                i18n
+              >
+                <ng-icon name="lucidePlus" /> Plantilla
+              </button>
+            </header>
+            @for (item of group.items; track item.id) {
+              <div class="flex items-center gap-2 px-3 py-1 text-sm">
+                <span class="min-w-0 flex-1 break-words">{{ item.name }}</span>
+                @if (!item.active) {
+                  <z-badge zType="outline" i18n>Inactiva</z-badge>
+                }
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="icon"
+                  aria-label="Edita la plantilla"
+                  i18n-aria-label
+                  (click)="edit(item)"
+                >
+                  <ng-icon name="lucidePencil" />
+                </button>
+              </div>
+            }
+          </section>
+        }
+      </div>
+      <div class="flex justify-end">
+        <button z-button zType="outline" type="button" (click)="closed.emit()" i18n>Tanca</button>
+      </div>
+    }
+  </div>
+</app-form-modal>

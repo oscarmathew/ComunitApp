@@ -40,7 +40,7 @@ public sealed class CsvBankStatementParser : IBankStatementParser
             throw new StatementParseException("statement.mapping.invalid");
     }
 
-    private static List<StatementRecord> ReadRecords(string text, char delimiter, CancellationToken cancellationToken)
+    internal static List<StatementRecord> ReadRecords(string text, char delimiter, CancellationToken cancellationToken)
     {
         var records = new List<StatementRecord>(); var recordNumber = 0; var fields = new List<string>(); var field = new StringBuilder();
         var quoted = false; var closedQuote = false; var started = false;

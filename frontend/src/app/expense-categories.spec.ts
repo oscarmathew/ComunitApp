@@ -9,8 +9,10 @@ async function setup() {
   const get = vi.fn().mockResolvedValue(page);
   const post = vi.fn().mockResolvedValue(null);
   TestBed.configureTestingModule({
+    imports: [ExpenseCategories],
     providers: [{ provide: SessionService, useValue: { get, post } }],
   });
+  await TestBed.compileComponents();
   const fixture = TestBed.createComponent(ExpenseCategories);
   fixture.componentRef.setInput('communityId', 'community-a');
   await fixture.whenStable();

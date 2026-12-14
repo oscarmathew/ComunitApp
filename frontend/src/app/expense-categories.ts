@@ -1,4 +1,5 @@
 /// <reference types="@angular/localize" />
+import { CategoryCatalog } from './category-catalog';
 import { DestroyRef } from '@angular/core';
 import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -34,7 +35,7 @@ interface Revision extends Category {
 @Component({
   viewProviders: [provideIcons({ lucideHistory, lucidePencil })],
   selector: 'app-expense-categories',
-  imports: [NgIcon, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
+  imports: [CategoryCatalog, NgIcon, ReactiveFormsModule, ...LIST_IMPORTS, ...UI_IMPORTS],
   templateUrl: './expense-categories.html',
 })
 export class ExpenseCategories {
@@ -90,6 +91,7 @@ export class ExpenseCategories {
         this.editing = null;
         this.historyCategory.set(null);
         this.history.set([]);
+        this.importing.set(false);
         this.form.reset({ name: '', description: '', reason: '' });
         this.search.reset();
         this.appliedSearch = '';
@@ -173,6 +175,17 @@ export class ExpenseCategories {
     } finally {
       if (request === this.request) this.loading.set(false);
     }
+  }
+  protected readonly importing = signal(false);
+  protected async imported(result: { created: number; skipped: number }) {
+    const community = this.communityId();
+    this.importing.set(false);
+    this.search.reset();
+    this.appliedSearch = '';
+    this.page.set(1);
+    await this.load();
+    if (community === this.communityId() && !this.message())
+      this.message.set($localize`Categories creades: ${result.created}. Omeses: ${result.skipped}.`);
   }
   protected applySearch() {
     this.appliedSearch = this.search.value.trim();

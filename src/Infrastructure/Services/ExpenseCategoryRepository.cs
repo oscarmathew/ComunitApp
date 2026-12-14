@@ -41,7 +41,7 @@ public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepos
                 WHERE comunitapp_can_administer({category.CommunityId}, {userId})
                 """, cancellationToken);
             if (inserted == 0) return ExpenseCategoryWriteStatus.NotFound;
-            await InsertRevisionAsync(revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated;
+            await InsertRevisionAsync(Context, revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated;
         }
         catch (PostgresException exception) when (IsNameConflict(exception)) { return ExpenseCategoryWriteStatus.DuplicateName; }
     }
@@ -59,12 +59,12 @@ public sealed class ExpenseCategoryRepository(CommunityDbContext db) : BaseRepos
                 AND comunitapp_can_administer({revision.CommunityId}, {userId})
                 AND NOT EXISTS (SELECT 1 FROM "ExpenseCategoryRevisions" WHERE "CommunityId" = {revision.CommunityId} AND "CategoryId" = {revision.CategoryId} AND "ChangedAt" > {revision.ChangedAt})
                 """, cancellationToken);
-            if (updated > 0) { await InsertRevisionAsync(revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated; }
+            if (updated > 0) { await InsertRevisionAsync(Context, revision, cancellationToken); await transaction.CommitAsync(cancellationToken); return ExpenseCategoryWriteStatus.Updated; }
         }
         catch (PostgresException exception) when (IsNameConflict(exception)) { return ExpenseCategoryWriteStatus.DuplicateName; }
         return await GetAsAdministratorAsync(revision.CommunityId, revision.CategoryId, userId, cancellationToken) is null ? ExpenseCategoryWriteStatus.NotFound : ExpenseCategoryWriteStatus.Conflict;
     }
-    private Task<int> InsertRevisionAsync(ExpenseCategoryRevision revision, CancellationToken cancellationToken) => Context.Database.ExecuteSqlInterpolatedAsync($"""
+    internal static Task<int> InsertRevisionAsync(CommunityDbContext db, ExpenseCategoryRevision revision, CancellationToken cancellationToken) => db.Database.ExecuteSqlInterpolatedAsync($"""
         INSERT INTO "ExpenseCategoryRevisions" ("CommunityId", "CategoryId", "Id", "Name", "Description", "Version", "Reason", "ChangedByUserId", "ChangedAt")
         VALUES ({revision.CommunityId}, {revision.CategoryId}, {revision.Id}, {revision.Name}, {revision.Description}, {revision.Version}, {revision.Reason}, {revision.ChangedByUserId}, {revision.ChangedAt})
         """, cancellationToken);

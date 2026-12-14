@@ -4,11 +4,19 @@
   }
   @switch (mode() === 'history' ? 'history' : 'list') {
     @case ('list') {
-      <header class="flex items-start justify-between gap-3">
+      <header class="flex flex-wrap items-start justify-between gap-3">
         <button z-button type="button" [zDisabled]="busy()" (click)="create()" i18n>
           Afegeix una categoria
         </button>
+        <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="importing.set(true)" i18n>Importa categories</button>
       </header>
+      @if (importing()) {
+        @for (id of [communityId()]; track id) {
+          @defer (on immediate) {
+            <app-category-catalog [communityId]="id" (closed)="importing.set(false)" (imported)="imported($event)" />
+          }
+        }
+      }
       <z-card>
         <z-card-content
           ><form

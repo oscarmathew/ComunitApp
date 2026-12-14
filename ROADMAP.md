@@ -45,6 +45,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] En gestionar càrrecs i accessos, preveure la vigència dels nomenaments, la zona horària de la comunitat i la comprovació dels permisos vigents dels destinataris.
 
 ## Fase 2 — Economia
+- [x] Catàleg global de plantilles i importació revisada de categories des del catàleg, Excel o CSV durant l'alta i des d'Economia (ADR 0042).
 - [x] Catàleg de categories per comunitat amb historial i control de versions.
 - [x] Regles de repartiment per coeficient o parts iguals, participants explícits, historial i previsualització exacta (ADR 0025).
 - [ ] Pressupost, reserva, quotes, derrames i consolidació de repartiments.
@@ -63,6 +64,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Tests de precisió, totals, exempcions i històric.
 - [x] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
+- [ ] Al final de la fase 2, assistent obligatori a pantalla completa per a comunitats noves. Desar i reprendre el progrés, reutilitzar els mòduls, validar pendents i activar explícitament ([ADR 0042](docs/adr/0042-onboarding-i-categories.md)).
 
 ## Fase 3 — Remeses
 - [ ] Preveure el període, la data prevista de cobrament i l’estat del lot per identificar les remeses pendents de preparar i les devolucions pendents de revisar.
