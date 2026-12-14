@@ -78,6 +78,10 @@
         <app-finance-dashboard [communityId]="id" (navigate)="go($event)" />
       } @placeholder { <p role="status" i18n>Carregant la visió general…</p> }
     }
+  } @else if (view() === 'import-groups') {
+    @for (id of [communityId()]; track id) {
+      @defer (on immediate) { <app-statement-groups [communityId]="id" /> }
+    }
   } @else if (view() === 'treasury') {
     @for (id of [communityId()]; track id) {
       @defer (on immediate) {

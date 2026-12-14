@@ -1,0 +1,295 @@
+<div class="space-y-4">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold" i18n>Revisió per grups</h2>
+      <p class="mt-1 text-sm text-muted-foreground" i18n>
+        Moviments pendents dels extractes del compte, agrupats per emissor i concepte.
+      </p>
+    </div>
+    @if (accounts().length) {
+      <z-field class="w-full sm:max-w-60">
+        <label z-field-label for="group-account" i18n>Compte bancari</label>
+        <select
+          z-native-select
+          id="group-account"
+          [formControl]="account"
+          (change)="load()"
+          [attr.disabled]="loading() || saving() ? true : null"
+        >
+          @for (item of accounts(); track item.id) {
+            <option [value]="item.id">{{ item.name }}</option>
+          }
+        </select></z-field
+      >
+    }
+  </header>
+  @if (message()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @if (error()) {
+    <p role="alert" class="text-destructive">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p role="status" i18n>Carregant els moviments…</p>
+  } @else if (page(); as data) {
+    <z-card
+      ><z-card-content class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm font-medium" i18n>
+            {{ groups().length }} grups · {{ data.items.length }} moviments
+          </p>
+          <input
+            z-input
+            type="search"
+            class="w-full sm:max-w-80"
+            aria-label="Cerca grups"
+            i18n-aria-label
+            placeholder="Cerca grups o propostes"
+            i18n-placeholder
+            [value]="filter()"
+            (input)="filter.set($any($event.target).value)"
+            [disabled]="saving()"
+          />
+        </div>
+        @if (data.hasNext || data.page > 1) {
+          <p class="text-sm text-muted-foreground" i18n>
+            Els grups i la cerca corresponen a aquesta pàgina de fins a 500 moviments.
+          </p>
+        }
+        <div class="divide-y border-y">
+          @for (group of filtered(); track group.key) {
+            @let first = group.first;
+            @let expanded = active() === group;
+            <section>
+              <button
+                type="button"
+                class="flex w-full items-center gap-3 rounded-lg px-2 py-4 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                [class.bg-muted]="expanded"
+                [attr.aria-expanded]="expanded"
+                (click)="open(group)"
+                [disabled]="saving()"
+              >
+                <div class="min-w-0 flex-1 space-y-1">
+                  <p class="break-words text-sm font-semibold">
+                    {{ first.emitter || first.description }}
+                  </p>
+                  <div class="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                    @if (first.hint) {
+                      <z-badge zType="secondary">{{ first.hint }}</z-badge>
+                    }
+                    <span i18n>{{ group.rows.length }} mov.</span>
+                    @if (!group.eligible.length) {
+                      <span class="text-amber-800 dark:text-amber-300" i18n
+                        >Revisió individual</span
+                      >
+                    }
+                  </div>
+                </div>
+                <span
+                  class="text-sm font-semibold tabular-nums"
+                  [class.text-emerald-600]="group.total > 0"
+                  >{{ money(group.total) }}</span
+                >
+                <ng-icon
+                  name="lucideChevronDown"
+                  class="shrink-0 transition-transform"
+                  [class.rotate-180]="expanded"
+                  aria-hidden="true"
+                />
+              </button>
+              @if (expanded) {
+                <div class="space-y-4 px-2 py-4">
+                  @if (first.emitter) {
+                    <p class="break-words text-sm">{{ first.description }}</p>
+                  }
+                  @if (first.guidance) {
+                    <p class="text-sm font-medium">{{ first.guidance }}</p>
+                  }
+                  @if (group.eligible.length) {
+                    <p class="text-sm text-muted-foreground" i18n>
+                      Selecciona fins a 100 càrrecs de la mateixa categoria. Les coincidències es
+                      revisen individualment.
+                    </p>
+                    <button
+                      type="button"
+                      z-button
+                      zType="outline"
+                      zSize="sm"
+                      (click)="selectAll(group)"
+                      [zDisabled]="saving()"
+                    >
+                      @if (selected().length) {
+                        <span i18n>Desmarca’ls tots</span>
+                      } @else if (group.eligible.length > 100) {
+                        <span i18n>Selecciona els primers 100</span>
+                      } @else {
+                        <span i18n>Selecciona els disponibles</span>
+                      }
+                    </button>
+                  } @else {
+                    <p class="text-sm text-muted-foreground" i18n>
+                      Obre cada moviment per comprovar-ne l’origen i les possibles coincidències.
+                    </p>
+                  }
+                  <div class="max-h-72 divide-y overflow-auto rounded-lg border px-3">
+                    @for (row of group.rows; track row.id) {
+                      <div class="flex flex-wrap items-center gap-2 py-2 text-sm">
+                        @if (row.canGroup) {
+                          <z-checkbox
+                            [formControl]="checks.get(row)!"
+                            [zDisabled]="
+                              saving() || (selected().length >= 100 && !selected().includes(row))
+                            "
+                            (checkChange)="toggle(row, $event)"
+                          >
+                            <span>{{ row.date | civilDate }}</span>
+                          </z-checkbox>
+                        } @else {
+                          <span>{{ row.date | civilDate }}</span>
+                        }
+                        @if (row.possibleMatch) {
+                          <z-badge zType="outline" i18n>Coincidència</z-badge>
+                        }
+                        <span class="ml-auto tabular-nums">{{ money(amount(row)) }}</span>
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          [attr.aria-label]="
+                            openLabel + (row.date | civilDate) + space + money(amount(row))
+                          "
+                          (click)="navigation.statementRow(row.batchId, row.id)"
+                          [zDisabled]="saving()"
+                        >
+                          <ng-icon name="lucideArrowUpRight" aria-hidden="true" />
+                        </button>
+                      </div>
+                    }
+                  </div>
+                  @if (group.eligible.length) {
+                    <z-field>
+                      <label z-field-label for="group-category" i18n>Categoria de despesa</label>
+                      <select
+                        z-native-select
+                        id="group-category"
+                        (change)="choose($any($event.target).value)"
+                        [disabled]="saving()"
+                      >
+                        <option value="" [selected]="!category()" i18n>Tria una categoria</option>
+                        @for (cat of categories(); track cat.id) {
+                          <option [value]="cat.id" [selected]="category() === cat.id">
+                            {{ cat.name }}
+                          </option>
+                        }
+                      </select>
+                      @if (suggestion()) {
+                        <p z-field-description i18n>Proposta · {{ suggestion() }}</p>
+                      }
+                    </z-field>
+                    @if (missingHint(); as label) {
+                      <button
+                        z-button
+                        zType="outline"
+                        type="button"
+                        [zDisabled]="saving()"
+                        (click)="addCategory(label)"
+                        i18n
+                      >
+                        Crea la categoria «{{ label }}»
+                      </button>
+                    }
+                    <div
+                      class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted p-3"
+                    >
+                      <span class="text-sm font-semibold tabular-nums" i18n
+                        >{{ selected().length }} seleccionats · {{ money(total()) }}</span
+                      >
+                      <button
+                        z-button
+                        type="button"
+                        [zDisabled]="saving() || !categoryName() || !selected().length"
+                        (click)="confirm()"
+                        i18n
+                      >
+                        Revisa la selecció
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </section>
+          } @empty {
+            <p class="py-6 text-sm text-muted-foreground" i18n>
+              Cap moviment disponible. Consulta els extractes per revisar errors o pagaments
+              parcials.
+            </p>
+          }
+        </div>
+      </z-card-content></z-card
+    >
+  } @else if (!error()) {
+    <p i18n>Cal afegir un compte bancari per revisar els moviments.</p>
+  }
+  <footer class="flex items-center justify-end gap-2">
+    @if (page(); as data) {
+      @if (data.page > 1) {
+        <button z-button zType="outline" (click)="load(data.page - 1)" [zDisabled]="saving()" i18n>
+          Anterior
+        </button>
+      }
+      @if (data.hasNext) {
+        <button z-button zType="outline" (click)="load(data.page + 1)" [zDisabled]="saving()" i18n>
+          Següent
+        </button>
+      }
+    }
+    <button
+      z-button
+      zType="ghost"
+      zSize="icon"
+      aria-label="Actualitza els grups"
+      i18n-aria-label
+      (click)="load(page()?.page)"
+      [zDisabled]="saving() || loading()"
+    >
+      <ng-icon name="lucideRefreshCw" aria-hidden="true" />
+    </button>
+  </footer>
+</div>
+@if (confirming()) {
+  <app-form-modal [title]="title" [open]="true" [busy]="saving()" (closed)="confirming.set(false)">
+    <div class="mt-4 space-y-4">
+      <div class="rounded-lg bg-muted p-4">
+        <p class="text-sm">{{ categoryName() }} · {{ active()?.first?.description }}</p>
+        <p class="text-2xl font-semibold tabular-nums">{{ money(total()) }}</p>
+      </div>
+      <p class="text-sm" i18n>
+        Es crearan {{ selected().length }} despeses, una per càrrec. Comprova els imports repetits.
+        Els pagaments quedaran pendents de conciliació.
+      </p>
+      <div class="max-h-48 divide-y overflow-auto">
+        @for (row of selected(); track row.id) {
+          <p class="flex justify-between py-2 text-sm tabular-nums">
+            <span>{{ row.date | civilDate }}</span><span>{{ money(amount(row)) }}</span>
+          </p>
+        }
+      </div>
+      @if (modalError()) {
+        <p role="alert" class="text-sm text-destructive">{{ modalError() }}</p>
+      }
+      <div class="flex flex-wrap justify-end gap-2">
+        <button
+          z-button
+          zType="outline"
+          [zDisabled]="saving()"
+          (click)="confirming.set(false)"
+          i18n
+        >
+          Torna
+        </button>
+        <button z-button [zDisabled]="saving()" (click)="save()" i18n>Confirma i registra</button>
+      </div>
+    </div>
+  </app-form-modal>
+}

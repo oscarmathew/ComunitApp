@@ -68,6 +68,14 @@ public sealed class FinanceHttpTests
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         var rows = await client.GetFromJsonAsync<JsonElement>(root + $"/statements/{batch}/rows"); var row = rows.GetProperty("items")[0]; Assert.True(row.GetProperty("possibleMatch").GetBoolean()); var rowId = row.GetProperty("id").GetGuid();
         var income = rows.GetProperty("items")[1];
+        var groups = root + $"/bank-accounts/{account}/statement-groups";
+        var proposed = (await client.GetFromJsonAsync<JsonElement>(groups)).GetProperty("items");
+        Assert.Equal(3, proposed.GetArrayLength());
+        Assert.All(proposed.EnumerateArray(), item => Assert.False(item.GetProperty("canGroup").GetBoolean()));
+        var groupRequest = new { requestId = Guid.NewGuid(), categoryId = category, rows = new[] { new { id = rowId, version = 1 } } };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(groups, groupRequest)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await Post(client, groups, groupRequest)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/bank-accounts/{account}/statement-groups")).StatusCode);
         Assert.True(income.GetProperty("canMatchReceipts").GetBoolean());
         Assert.False(row.GetProperty("canMatchReceipts").GetBoolean());
         var creditPath = root + $"/statements/{batch}/rows/{income.GetProperty("id").GetGuid()}";
@@ -99,6 +107,8 @@ public sealed class FinanceHttpTests
         var linked = await Post(client, root + $"/statements/{batch}/rows/{rowId}/review", new { version = 1, action = "Link", expenseId = expense }); linked.EnsureSuccessStatusCode(); Assert.Equal("Linked", (await linked.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("status").GetString());
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(reportPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(groups)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, groups, groupRequest)).StatusCode);
         var payments = root + $"/statements/{batch}/rows/{rowId}/expense-payments";
         var paymentLine = new { expense, amount = "12.30", remaining = "12.30" };
         var payment = new { requestId = Guid.NewGuid(), revision = 0, lines = new[] { paymentLine }, acknowledgeDuplicate = false };

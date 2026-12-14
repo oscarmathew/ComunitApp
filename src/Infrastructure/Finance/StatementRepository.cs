@@ -193,15 +193,19 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         }
         row.Review(input.Action switch{"Create"=>"Created","Link"=>"Linked",_=>"Ignored"},expenseId,user,at,note);
         // Recheck authorisation in the write itself; the surrounding transaction also covers the expense insert.
-        var written=await Context.Database.ExecuteSqlInterpolatedAsync($"""
-            UPDATE "StatementRows" SET "Status"={row.Status},"ExpenseId"={row.ExpenseId},"Version"={row.Version},"ReviewedByUserId"={user},"ReviewedAt"={at},"ReviewNote"={row.ReviewNote}
-            WHERE "CommunityId"={community} AND "Id"={row.Id} AND "Version"={input.Version} AND "Status"='Pending'
-            AND comunitapp_can_administer({community}, {user})
-            """,ct);
+        var written = await WriteReviewAsync(Context, row, user, input.Version, at, ct);
         if(written==0)return new(FinancialWriteStatus.Conflict);
         if (input.RememberCategory &&
             await RememberCategoryAsync(community, row.Id, input.CategoryId!.Value, user, at, ct) != 1)
             return new(FinancialWriteStatus.Conflict);
         await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,await ReviewDetailsAsync(row,user,ct));
     }
+
+    internal static Task<int> WriteReviewAsync(CommunityDbContext db, StatementImportRow row, Guid user,
+        long version, DateTimeOffset at, CancellationToken ct) =>
+        db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "StatementRows" SET "Status"={row.Status},"ExpenseId"={row.ExpenseId},"Version"={row.Version},"ReviewedByUserId"={user},"ReviewedAt"={at},"ReviewNote"={row.ReviewNote}
+            WHERE "CommunityId"={row.CommunityId} AND "Id"={row.Id} AND "Version"={version} AND "Status"='Pending'
+            AND comunitapp_can_administer({row.CommunityId}, {user})
+            """,ct);
 }

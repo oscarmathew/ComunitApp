@@ -98,6 +98,9 @@ export class AppNavigation {
     if (current.view === view && current.record === record) return;
     this.go({ ...current, view, record, panel: '' }, replaceUrl);
   }
+  statementRow(batch: string, row: string): void {
+    this.go({ ...this.state(), view: 'import-review', record: batch, panel: row });
+  }
   panel(panel: string): void {
     this.go({ ...this.state(), panel });
   }

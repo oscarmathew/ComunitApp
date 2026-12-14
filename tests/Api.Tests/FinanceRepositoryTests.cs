@@ -38,6 +38,61 @@ public sealed class FinanceRepositoryTests
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
     [PostgresFact]
+    public async Task StatementGroupValidatesAllRowsBeforeCommitAndReplaysOnlyTheSameSelection()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var import = Service(db, s);
+        var repo = new StatementGroupRepository(db);
+        var service = new StatementGroupService(repo, new Access(s.Community), new Current(s.User), new Clock());
+        async Task Upload(string data) =>
+            Assert.Null((await import.UploadAsync(s.Community, s.Account, Csv(data), Mapping, default)).Error);
+        await Upload("2026-02-01;Supply;-10.50;X;EUR\n2026-02-01;Supply;20;Y;EUR\n2026-02-01;Other;-15;Z;EUR\n");
+        await Upload("2026-03-01;Supply;-10.50;A;EUR\n2026-03-01;IMPAGADOS;-9;B;EUR\n2026-03-02;Supply;-17;C;EUR\n");
+        var items = (await service.PendingAsync(s.Community, s.Account, 1, default)).Value!.Items;
+        Assert.Equal(6, items.Count);
+        Assert.Null(await repo.PendingAsync(s.Community, s.Account, s.Member, 1, default));
+        Assert.Null(await repo.PendingAsync(s.Other, s.Account, s.User, 1, default));
+        var first = items.First(r => r.Amount == "-10.5");
+        var last = items.Last(r => r.Amount == "-10.5");
+        Assert.NotEqual(first.BatchId, last.BatchId);
+        GroupReviewInput Request(GroupCandidate second) => new(Guid.NewGuid(), s.Category,
+            [new(first.Id, first.Version), new(second.Id, second.Version)]);
+        var input = Request(last);
+        Task<Outcome<int>> Submit(GroupReviewInput request) => service.CreateAsync(s.Community, s.Account, request, default);
+        Assert.Equal(Failure.Invalid, (await Submit(Request(first))).Error);
+        Assert.Equal(Failure.NotFound, (await repo.CreateAsync(s.Community, s.Account, s.Member, input, Now, default)).Error);
+        Assert.Equal(Failure.NotFound, (await Submit(input with { CategoryId = s.ForeignCategory })).Error);
+        foreach (var row in items.Where(r => !r.CanGroup || r.Description == "Other"))
+            Assert.Equal(Failure.Conflict, (await Submit(Request(row))).Error);
+        var stale = input.Rows.MaxBy(r => r.Id)!;
+        Assert.Equal(Failure.Conflict, (await Submit(input with {
+            Rows = input.Rows.Select(r => r == stale ? r with { Version = 99 } : r).ToArray() })).Error);
+        Assert.Empty(await db.Expenses.ToListAsync());
+        Assert.All(await db.StatementRows.ToListAsync(), r => Assert.Equal("Pending", r.Status));
+        async Task<Outcome<int>> Concurrent(GroupReviewInput request)
+        {
+            await using var context = fixture.Context();
+            return await new StatementGroupRepository(context).CreateAsync(s.Community, s.Account, s.User, request, Now, default);
+        }
+        var competing = Request(last);
+        var attempts = await Task.WhenAll(Concurrent(input), Concurrent(competing));
+        Assert.Single(attempts, a => a.Error == Failure.Conflict);
+        var winner = attempts[0].Error is null ? input : competing;
+        Assert.Equal(2, (await Submit(winner with { Rows = winner.Rows.Reverse().ToArray() })).Value);
+        Assert.Equal(Failure.Conflict, (await Submit(winner with { Rows = [winner.Rows[0]] })).Error);
+        Assert.Equal(21m, await db.Expenses.SumAsync(e => e.Amount));
+        Assert.Equal(2, await db.StatementRows.CountAsync(r => r.Status == "Created" && r.ReviewedByUserId == s.User));
+        Assert.Equal(4, (await service.PendingAsync(s.Community, s.Account, 1, default)).Value!.Items.Count);
+        await Upload("2026-04-01;Supply;-10.50;D;EUR\n2026-04-02;Supply;-4;E;EUR\n2026-04-02;Supply;-4;E;EUR\n");
+        var matches = (await service.PendingAsync(s.Community, s.Account, 1, default)).Value!.Items.Where(r => r.PossibleMatch).ToList();
+        Assert.Equal(3, matches.Count);
+        foreach (var match in matches)
+            Assert.Equal(Failure.Conflict, (await Submit(new(Guid.NewGuid(), s.Category, [new(match.Id, match.Version)]))).Error);
+    }
+
+    [PostgresFact]
     public async Task CorrectionsPreserveHistoryAndOnlyCurrentExpensesAffectReportsAndDashboard()
     {
         await using var fixture = await ContractDatabase.CreateAsync();
