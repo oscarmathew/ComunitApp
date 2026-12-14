@@ -5,15 +5,18 @@ using ComunitApp.Domain.Expenses;
 
 namespace ComunitApp.Application.Finance;
 
-public sealed record ExpenseCorrectionInput(Guid RequestId, string Action, string Reason, ExpenseInput? Replacement = null);
+public sealed record ExpenseClassification(Guid CategoryId, string Description);
+public sealed record ExpenseCorrectionInput(Guid RequestId, string Action, string Reason, ExpenseInput? Replacement = null,
+    int Revision = 0, ExpenseClassification? Classification = null);
 public sealed record ExpenseCorrection(Guid Original, string Description, string Amount, Guid? Replacement,
-    string Reason, Guid Actor, DateTimeOffset RecordedAt);
+    string Reason, Guid Actor, DateTimeOffset RecordedAt, int Revision = 0,
+    string? PreviousCategory = null, string? Category = null, string? NewDescription = null);
 
 public interface IExpenseCorrectionRepository
 {
     Task<IReadOnlyList<ExpenseCorrection>> HistoryAsync(Guid community, Guid actor, PageQuery page, CancellationToken ct);
     Task<Outcome<Guid>> RecordAsync(Guid community, Guid original, Guid actor, Guid requestId,
-        string reason, Expense? replacement, CancellationToken ct);
+        string reason, Expense? replacement, CancellationToken ct, int revision = 0, ExpenseClassification? classification = null);
 }
 
 public sealed class ExpenseCorrectionService(IExpenseCorrectionRepository repository, ICommunityAccessPolicy access,
@@ -34,12 +37,21 @@ public sealed class ExpenseCorrectionService(IExpenseCorrectionRepository reposi
     {
         if (CurrentUserId is not Guid actor || !await access.CanAdministerAsync(community, ct))
             return Outcome<Guid>.Fail(Failure.NotFound);
-        if (input.RequestId == Guid.Empty || original == Guid.Empty || input.Action is not ("Replace" or "Cancel") ||
+        if (input.RequestId == Guid.Empty || original == Guid.Empty || input.Revision is < 0 or int.MaxValue ||
+            input.Action is not ("Replace" or "Cancel" or "Classify") ||
+            (input.Action == "Classify") != (input.Classification is not null) ||
             (input.Action == "Replace") != (input.Replacement is not null))
             return Outcome<Guid>.Invalid("action", "expense.correction.invalid");
         if (!Expense.ValidDescription(input.Reason))
             return Outcome<Guid>.Invalid("reason", "expense.reason.invalid");
 
+        var classification = input.Classification;
+        if (classification is not null)
+        {
+            if (classification.CategoryId == Guid.Empty || !Expense.ValidDescription(classification.Description))
+                return Outcome<Guid>.Invalid("classification", "expense.correction.invalid");
+            classification = classification with { Description = classification.Description.Trim() };
+        }
         Expense? replacement = null;
         if (input.Replacement is { } data)
         {
@@ -50,6 +62,6 @@ public sealed class ExpenseCorrectionService(IExpenseCorrectionRepository reposi
             replacement = new Expense(community, input.RequestId, data.CategoryId, data.Date, data.Description,
                 data.Amount, actor, time.GetUtcNow(), "Manual");
         }
-        return await repository.RecordAsync(community, original, actor, input.RequestId, input.Reason.Trim(), replacement, ct);
+        return await repository.RecordAsync(community, original, actor, input.RequestId, input.Reason.Trim(), replacement, ct, input.Revision, classification);
     }
 }

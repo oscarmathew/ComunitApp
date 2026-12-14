@@ -9,6 +9,10 @@ import { CivilDatePipe } from './shared/civil-date.pipe';
 import { communityClock } from './shared/community-clock';
 
 export interface Correction {
+  revision: number;
+  previousCategory: string | null;
+  category: string | null;
+  newDescription: string | null;
   original: string;
   description: string;
   amount: string;
@@ -18,6 +22,8 @@ export interface Correction {
   recordedAt: string;
 }
 interface Source {
+  canClassify?: boolean;
+  classifications?: Correction[];
   id: string;
   description: string;
   amount: string;
@@ -61,6 +67,7 @@ export class ExpenseCorrections {
     categoryId: ['', Validators.required],
     amount: ['', [Validators.required, Validators.pattern(/^(?=.*[1-9])\d{1,26}([.,]\d{1,2})?$/)]],
   });
+  protected readonly classifyTitle = $localize`Rectifica el concepte o la categoria`;
   protected readonly replaceTitle = $localize`Rectifica la despesa`;
   protected readonly cancelTitle = $localize`Anul·la la despesa`;
   private requestId = '';
@@ -88,7 +95,7 @@ export class ExpenseCorrections {
 
   protected async open(action: 'Replace' | 'Cancel') {
     const source = this.expense();
-    if (!source || this.busy()) return;
+    if (!source || this.busy() || (source.canClassify && action === 'Cancel')) return;
     this.requestId = crypto.randomUUID();
     this.error.set('');
     this.reason.reset();
@@ -137,11 +144,14 @@ export class ExpenseCorrections {
       this.reason.invalid ||
       !action ||
       action === 'History' ||
+      (source.canClassify && action === 'Cancel') ||
       (action === 'Replace' && (this.form.invalid || this.unchanged()))
     )
       return;
     const data = this.form.getRawValue();
     const requestId = this.requestId;
+    const revision = source.classifications?.[0]?.revision ?? 0;
+    const reason = this.reason.value.trim();
     const replacement =
       action === 'Cancel'
         ? null
@@ -157,13 +167,21 @@ export class ExpenseCorrections {
     try {
       const id = await this.session.post<string>(
         this.base() + '/expenses/' + source.id + '/corrections',
-        { requestId, action, reason: this.reason.value.trim(), replacement },
+        source.canClassify
+          ? {
+              requestId,
+              action: 'Classify',
+              reason,
+              revision,
+              classification: { categoryId: data.categoryId, description: data.description.trim() },
+            }
+          : { requestId, action, reason, revision, replacement },
       );
       this.mode.set(null);
       this.saved.emit(id);
     } catch {
       this.error.set(
-        $localize`No s’ha pogut confirmar el canvi. Revisa les dades i comprova si la despesa continua vigent i sense pagaments.`,
+        $localize`No s’ha pogut confirmar el canvi. Revisa les dades i torna a obrir la fitxa per veure si ha canviat.`,
       );
     } finally {
       this.busy.set(false);

@@ -32,7 +32,7 @@ public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clo
 
     private IQueryable<FeeOption> Fees(FinancialPersistence.Debit d, Guid actor) => Context.Database.SqlQuery<FeeOption>($"""
         SELECT e."Id", e."Description", e."Date", e."Amount"::text AS "Amount"
-        FROM "Expenses" e WHERE e."CommunityId"={d.Community} AND comunitapp_can_administer({d.Community},{actor})
+        FROM classified_expenses e WHERE e."CommunityId"={d.Community} AND comunitapp_can_administer({d.Community},{actor})
             AND EXISTS (SELECT 1 FROM "StatementRows" s JOIN "StatementBatches" b
                 ON b."CommunityId"=s."CommunityId" AND b."Id"=s."BatchId"
                 WHERE s."CommunityId"=e."CommunityId" AND s."ExpenseId"=e."Id" AND b."AccountId"={d.Account}
@@ -55,7 +55,7 @@ public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clo
             LEFT JOIN assessment_receipts a ON a.community=p.community AND a.property=p.property
                 AND a.id=p.assessment AND a.version=p.assessment_version
             JOIN "StatementRows" s ON s."CommunityId"=p.community AND s."Id"=p.source_row
-            LEFT JOIN "Expenses" e ON e."CommunityId"=t.community AND e."Id"=t.fee
+            LEFT JOIN classified_expenses e ON e."CommunityId"=t.community AND e."Id"=t.fee
             WHERE t.community={key.Community} AND t.debit={key.Row} AND comunitapp_can_administer({key.Community},{actor})
             ORDER BY t.recorded_at DESC
             """).ToListAsync(ct);

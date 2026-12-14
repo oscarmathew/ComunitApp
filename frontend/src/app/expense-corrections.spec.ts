@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { ExpenseCorrections } from './expense-corrections';
 import { SessionService } from './session.service';
 
-async function setup() {
+async function setup(canClassify = false) {
   const post = vi.fn().mockResolvedValue('new');
   const get = vi.fn().mockResolvedValue({ items: [{ id: 'one', name: 'Aigua' }], hasNext: false });
   await TestBed.configureTestingModule({
@@ -14,6 +14,8 @@ async function setup() {
   fixture.componentRef.setInput('timeZone', 'Europe/Madrid');
   fixture.componentRef.setInput('expense', {
     id: 'original',
+    canClassify,
+    classifications: canClassify ? [{ revision: 2 }] : [],
     description: 'Rebut',
     amount: '12.30',
     date: '2026-03-04',
@@ -60,5 +62,24 @@ it('cancels explicitly without sending a replacement or loading categories', asy
     action: 'Cancel',
     reason: 'Duplicada',
     replacement: null,
+  });
+});
+
+it('only sends versioned description and category edits for linked or paid expenses', async () => {
+  const { component, post } = await setup(true);
+  await component['open']('Cancel');
+  expect(component['mode']()).toBeNull();
+  await component['open']('Replace');
+  component['reason'].setValue('Correcció');
+  await component['submit']();
+  expect(post).not.toHaveBeenCalled();
+  component['form'].controls.description.setValue(' Factura de març ');
+  await component['submit']();
+  expect(post).toHaveBeenCalledExactlyOnceWith('/api/communities/a/expenses/original/corrections', {
+    requestId: expect.any(String),
+    revision: 2,
+    action: 'Classify',
+    reason: 'Correcció',
+    classification: { categoryId: 'one', description: 'Factura de març' },
   });
 });

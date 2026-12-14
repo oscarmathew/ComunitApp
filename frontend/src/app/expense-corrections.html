@@ -3,16 +3,18 @@
     <button z-button zType="outline" type="button" (click)="open('Replace')" i18n>
       <ng-icon name="lucidePencil" aria-hidden="true" /> Rectifica
     </button>
-    <button z-button zType="destructive" type="button" (click)="open('Cancel')" i18n>
-      <ng-icon name="lucideBan" aria-hidden="true" /> Anul·la
-    </button>
+    @if (!e.canClassify) {
+      <button z-button zType="destructive" type="button" (click)="open('Cancel')" i18n>
+        <ng-icon name="lucideBan" aria-hidden="true" /> Anul·la
+      </button>
+    }
   </div>
   @if (mode() === 'Replace' || mode() === 'Cancel') {
     <app-form-modal
       [open]="true"
       [busy]="busy()"
       (closed)="mode.set(null)"
-      [title]="mode() === 'Replace' ? replaceTitle : cancelTitle"
+      [title]="e.canClassify ? classifyTitle : mode() === 'Replace' ? replaceTitle : cancelTitle"
     >
       <form [formGroup]="form" (ngSubmit)="submit()" class="mt-4 space-y-4">
         <div class="rounded-lg bg-muted p-3 text-sm break-words">
@@ -20,10 +22,17 @@
           <p class="text-muted-foreground">{{ e.categoryName }} · {{ e.date | civilDate }}</p>
         </div>
         @if (mode() === 'Replace') {
-          <p class="text-sm" i18n>
-            Només la nova versió comptarà als informes, amb la data que indiquis. L’original es
-            conservarà a l’historial.
-          </p>
+          @if (e.canClassify) {
+            <p class="text-sm" i18n>
+              Es conservaran la data, l’import, els pagaments i els vincles bancaris. Els informes
+              mostraran el concepte i la categoria nous.
+            </p>
+          } @else {
+            <p class="text-sm" i18n>
+              Només la nova versió comptarà als informes, amb la data que indiquis. L’original es
+              conservarà a l’historial.
+            </p>
+          }
           <z-field
             ><label z-field-label for="correct-description" i18n>Concepte</label
             ><input
@@ -33,25 +42,27 @@
               maxlength="1000"
               required
           /></z-field>
-          <div class="grid gap-3 sm:grid-cols-2">
-            <z-field
-              ><label z-field-label for="correct-date" i18n>Data</label
-              ><input z-input id="correct-date" type="date" formControlName="date" required
-            /></z-field>
-            <z-field
-              ><label z-field-label for="correct-amount" i18n>Import (EUR)</label
-              ><input
-                z-input
-                id="correct-amount"
-                formControlName="amount"
-                inputmode="decimal"
-                required
-              />
-              @if (form.controls.amount.invalid) {
-                <p z-field-error i18n>Import positiu amb un màxim de dos decimals.</p>
-              }
-            </z-field>
-          </div>
+          @if (!e.canClassify) {
+            <div class="grid gap-3 sm:grid-cols-2">
+              <z-field
+                ><label z-field-label for="correct-date" i18n>Data</label
+                ><input z-input id="correct-date" type="date" formControlName="date" required
+              /></z-field>
+              <z-field
+                ><label z-field-label for="correct-amount" i18n>Import (EUR)</label
+                ><input
+                  z-input
+                  id="correct-amount"
+                  formControlName="amount"
+                  inputmode="decimal"
+                  required
+                />
+                @if (form.controls.amount.invalid) {
+                  <p z-field-error i18n>Import positiu amb un màxim de dos decimals.</p>
+                }
+              </z-field>
+            </div>
+          }
           <z-field
             ><label z-field-label for="correct-category" i18n>Categoria</label
             ><select z-native-select id="correct-category" formControlName="categoryId">
@@ -133,10 +144,12 @@
         <p role="status" i18n>Carregant…</p>
       } @else if (entries(); as items) {
         <div class="mt-4 divide-y">
-          @for (item of items.items; track item.original) {
+          @for (item of items.items; track item.original + ':' + item.revision) {
             <article class="space-y-2 py-3 text-sm break-words">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                @if (item.replacement) {
+                @if (item.revision) {
+                  <z-badge zType="outline" i18n>Concepte o categoria</z-badge>
+                } @else if (item.replacement) {
                   <z-badge zType="outline" i18n>Rectificada</z-badge>
                 } @else {
                   <z-badge zType="secondary" i18n>Anul·lada</z-badge>
@@ -146,15 +159,22 @@
               <p class="font-medium">
                 {{ item.description }} · {{ item.amount.replace('.', ',') }} EUR
               </p>
+              @if (item.revision) {
+                <p>{{ item.previousCategory }} → {{ item.category }}</p>
+                <p>{{ item.newDescription }}</p>
+              }
               <p>{{ item.reason }}</p>
               <button
                 z-button
                 zType="outline"
                 type="button"
                 (click)="mode.set(null); selected.emit(item.original)"
-                i18n
               >
-                Veure original
+                @if (item.revision) {
+                  <span i18n>Veure despesa</span>
+                } @else {
+                  <span i18n>Veure original</span>
+                }
               </button>
             </article>
           } @empty {

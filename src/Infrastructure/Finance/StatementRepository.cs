@@ -83,7 +83,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
                 ORDER BY sequence DESC LIMIT 1
             ), history AS (
                 SELECT DISTINCT e."CategoryId" AS category FROM "StatementRows" s
-                JOIN "Expenses" e ON e."CommunityId"=s."CommunityId" AND e."Id"=s."ExpenseId"
+                JOIN classified_expenses e ON e."CommunityId"=s."CommunityId" AND e."Id"=s."ExpenseId"
                 WHERE s."CommunityId"={community} AND s."Status" IN ('Created','Linked')
                     AND (s."Emitter" IS NOT NULL)={byEmitter}
                     AND comunitapp_statement_concept_key(COALESCE(s."Emitter",s."Description"))=comunitapp_statement_concept_key({key})

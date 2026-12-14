@@ -36,6 +36,9 @@ internal static class FinancialPersistence
     public static IQueryable<Expense> Expenses(CommunityDbContext db, Guid community, Guid user) =>
         db.Expenses.FromSqlRaw("SELECT * FROM current_expenses").AsNoTracking()
             .Where(e => e.CommunityId == community && db.CanAdminister(community, user));
+    public static IQueryable<Expense> ClassifiedExpenses(CommunityDbContext db, Guid community, Guid user) =>
+        db.Expenses.FromSqlRaw("SELECT * FROM classified_expenses").AsNoTracking()
+            .Where(e => e.CommunityId == community && db.CanAdminister(community, user));
     public static IQueryable<Expense> AllExpenses(CommunityDbContext db, Guid community, Guid user) => db.Expenses.AsNoTracking().Where(e => e.CommunityId == community &&
         db.CanAdminister(community, user));
     public static Task<int> InsertExpenseAsync(CommunityDbContext db, Expense e, CancellationToken ct) => db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -75,7 +78,7 @@ public sealed class ExpenseRepository(CommunityDbContext db) : BaseRepository<Ex
     {
         await using var tx = await Context.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         var details = (await FinancialPersistence.DetailsAsync(Context,
-            FinancialPersistence.AllExpenses(Context, community, user).Where(e => e.Id == expense), ct)).SingleOrDefault();
+            FinancialPersistence.ClassifiedExpenses(Context, community, user).Where(e => e.Id == expense), ct)).SingleOrDefault();
         if (details is null) return null;
         var history = await ExpensePaymentRepository.History(Context, community, user)
             .Where(p => p.Expense == expense).OrderByDescending(p => p.RecordedAt).ToListAsync(ct);
@@ -87,12 +90,14 @@ public sealed class ExpenseRepository(CommunityDbContext db) : BaseRepository<Ex
             select new ExpenseStatementLink(row.BatchId, row.Id, row.Date, account.Name, row.RowNumber)).ToListAsync(ct);
         var changes = await ExpenseCorrectionRepository.History(Context, community, user)
             .Where(c => c.Original == expense || c.Replacement == expense).ToListAsync(ct);
-        var correction = changes.SingleOrDefault(c => c.Original == expense);
+        var correction = changes.SingleOrDefault(c => c.Original == expense && c.Revision == 0);
+        var canCorrect = await ExpenseCorrectionRepository.Eligible(Context, community, user).AnyAsync(e => e.Id == expense, ct);
         return details with
         {
             StatementLinks = links, Payments = history, Correction = correction, Remaining = correction is null ? details.Remaining : null,
             Previous = changes.SingleOrDefault(c => c.Replacement == expense),
-            CanCorrect = await ExpenseCorrectionRepository.Eligible(Context, community, user).AnyAsync(e => e.Id == expense, ct)
+            CanCorrect = canCorrect, CanClassify = !canCorrect && correction is null,
+            Classifications = changes.Where(c => c.Revision > 0).OrderByDescending(c => c.Revision).ToArray()
         };
     }
     public async Task<FinancialWrite<ExpenseDetails>> CreateAsync(Expense expense, CancellationToken ct)

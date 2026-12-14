@@ -38,6 +38,57 @@ public sealed class FinanceRepositoryTests
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
     [PostgresFact]
+    public async Task ClassificationKeepsTheOriginalAndBankEvidenceAndRejectsStaleOrForeignChanges()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var category = Guid.NewGuid();
+        db.ExpenseCategories.Add(new ExpenseCategory(s.Community, category, "Manteniment", null));
+        await db.SaveChangesAsync();
+        var import = Service(db, s);
+        var batch = (await import.UploadAsync(s.Community, s.Account,
+            Csv("2026-12-01;Factura;-20.00;A;EUR\n"), Mapping, default)).Value!.BatchId;
+        var row = Assert.Single((await import.RowsAsync(s.Community, batch, new(), default)).Value!.Items);
+        var created = await import.ReviewAsync(s.Community, batch, row.Id, new(1, "Create", s.Category, null, false, null), default);
+        var expense = created.Value!.ExpenseId!.Value;
+        var changes = new ExpenseCorrectionRepository(db);
+        var service = new ExpenseCorrectionService(changes, new Access(s.Community), new Current(s.User), new Clock());
+        Task<Outcome<Guid>> Save(ExpenseCorrectionInput input) => service.RecordAsync(s.Community, expense, input, default);
+        var edit = new ExpenseCorrectionInput(Guid.NewGuid(), "Classify", " Error ", Classification: new(category, " Ascensor "));
+        Assert.Equal(Failure.Invalid, (await Save(edit with { Reason = " " })).Error);
+        Assert.Equal(Failure.Invalid, (await Save(edit with { Replacement = new(Guid.NewGuid(), category, new(2026,1,1), "X", "5") })).Error);
+        Assert.Equal(Failure.Conflict, (await Save(edit with { Classification = new(s.ForeignCategory, "Altra") })).Error);
+        Assert.Equal(Failure.Conflict, (await Save(edit with { Classification = new(s.Category, "Factura") })).Error);
+        foreach (var (community, actor) in new[] { (s.Other, s.User), (s.Community, s.Member) })
+            Assert.Equal(Failure.NotFound, (await changes.RecordAsync(community, expense, actor, edit.RequestId,
+                "Error", null, default, 0, edit.Classification)).Error);
+        Assert.Equal(expense, (await Save(edit)).Value);
+        Assert.Equal(expense, (await Save(edit)).Value);
+        Assert.Equal(Failure.Conflict, (await Save(edit with { Reason = "Canvi" })).Error);
+        var next = edit with { RequestId = Guid.NewGuid(), Classification = new(category, "Ascensor 2") };
+        Assert.Equal(Failure.Conflict, (await Save(next)).Error);
+        Assert.Equal(expense, (await Save(next with { Revision = 1 })).Value);
+        Assert.Equal(expense, (await Save(edit)).Value);
+        var detail = (await new ExpenseRepository(db).GetAsync(s.Community, expense, s.User, default))!;
+        Assert.True(detail.CanClassify);
+        Assert.False(detail.CanCorrect);
+        Assert.Equal(row.Id, Assert.Single(detail.StatementLinks!).Row);
+        Assert.Equal("20.00", detail.Remaining);
+        Assert.Equal("Ascensor 2", detail.Description);
+        Assert.Equal("Ascensor", detail.Classifications![0].Description);
+        Assert.Equal("Aigua", detail.Classifications[1].PreviousCategory);
+        Assert.Equal(2, (await service.HistoryAsync(s.Community, 1, default)).Value!.Items.Count);
+        Assert.Equal("Factura", (await db.Expenses.SingleAsync()).Description);
+        var reports = new ExpenseReportReader(db);
+        Assert.Equal("20.00", (await reports.ReadAsync(s.Community, s.User, new(CategoryId:category), default))!.Total);
+        Assert.Equal(0, (await reports.ReadAsync(s.Community, s.User, new(CategoryId:s.Category), default))!.Count);
+        Assert.Equal("Ascensor 2", Assert.Single((await reports.ReadExportAsync(s.Community,s.User,new(),10,default))!).Description);
+        await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM expense_classifications WHERE community={s.Community}"));
+    }
+
+    [PostgresFact]
     public async Task StatementGroupValidatesAllRowsBeforeCommitAndReplaysOnlyTheSameSelection()
     {
         await using var fixture = await ContractDatabase.CreateAsync();
@@ -208,6 +259,17 @@ public sealed class FinanceRepositoryTests
                 s.User, proposed.Id, "Import incorrecte", proposed, default);
             Assert.Equal(Failure.Conflict, blocked.Error);
             Assert.Null(await expenses.GetAsync(s.Community, proposed.Id, s.User, default));
+        }
+        foreach (var expenseId in new[] { first, second })
+        {
+            var classified = await new ExpenseCorrectionRepository(db).RecordAsync(s.Community, expenseId,
+                s.User, Guid.NewGuid(), "Concepte", null, default, 0, new(s.Category, "Aigua de desembre"));
+            Assert.Equal(expenseId, classified.Value);
+            var revised = (await expenses.GetAsync(s.Community, expenseId, s.User, default))!;
+            Assert.Equal("Aigua de desembre", revised.Description);
+            Assert.Equal(new DateOnly(2026, 12, 1), revised.Date);
+            Assert.Equal("10.00", revised.Amount);
+            Assert.Single(revised.Payments!);
         }
         var reconciled = await Summary();
         Assert.Equal(Failure.Conflict, (await new ExpenseCorrectionRepository(db).RecordAsync(s.Community, second, s.User, Guid.NewGuid(), "Error", null, default)).Error);

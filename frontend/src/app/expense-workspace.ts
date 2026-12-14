@@ -43,6 +43,8 @@ import { CivilDatePipe } from './shared/civil-date.pipe';
 import { communityClock } from './shared/community-clock';
 interface Expense {
   canCorrect?: boolean;
+  canClassify?: boolean;
+  classifications?: Correction[];
   previous?: Correction;
   correction?: Correction;
   remaining: string;
