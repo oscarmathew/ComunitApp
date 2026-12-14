@@ -1,7 +1,15 @@
 /// <reference types="@angular/localize" />
 import { Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
+import { A11yModule } from '@angular/cdk/a11y';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideCircleQuestionMark } from '@ng-icons/lucide';
 import { SessionService } from './session.service';
+import {
+  ZardPopoverComponent,
+  ZardPopoverDirective,
+  ZardPopoverTitleComponent,
+} from './shared/popover';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 export interface TwoFactorStatus {
@@ -12,7 +20,16 @@ export interface TwoFactorStatus {
 
 @Component({
   selector: 'app-account-security',
-  imports: [ReactiveFormsModule, ...UI_IMPORTS],
+  imports: [
+    ReactiveFormsModule,
+    A11yModule,
+    NgIcon,
+    ZardPopoverDirective,
+    ZardPopoverComponent,
+    ZardPopoverTitleComponent,
+    ...UI_IMPORTS,
+  ],
+  viewProviders: [provideIcons({ lucideCircleQuestionMark })],
   templateUrl: './account-security.html',
 })
 export class AccountSecurity {
@@ -50,10 +67,14 @@ export class AccountSecurity {
   }
 
   protected async begin() {
-    await this.run(async () => {
-      this.setup.set(await this.session.post('/api/session/two-factor/setup', {}));
-      this.code.reset();
-    }, '', $localize`No s’ha pogut preparar l’aplicació d’autenticació.`);
+    await this.run(
+      async () => {
+        this.setup.set(await this.session.post('/api/session/two-factor/setup', {}));
+        this.code.reset();
+      },
+      '',
+      $localize`No s’ha pogut preparar l’aplicació d’autenticació.`,
+    );
   }
 
   protected async enable() {

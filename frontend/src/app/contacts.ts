@@ -71,7 +71,7 @@ export class Contacts {
     this.loading.set(true);
     try {
       const rows = await this.session.get<ContactDetails[]>(
-        `/api/communities/${communityId}/contacts?pageSize=200&sortBy=trade&search=` +
+        `/api/communities/${communityId}/contacts?pageSize=100&sortBy=trade&search=` +
           encodeURIComponent(this.search.value.trim()) +
           '&includeArchived=' +
           this.includeArchived.value,

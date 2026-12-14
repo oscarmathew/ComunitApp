@@ -28,7 +28,7 @@ export class PreferredContacts {
     this.failed.set(false);
     try {
       const rows = await this.session.get<ContactDetails[]>(
-        `/api/communities/${communityId}/contacts?pageSize=200&sortBy=trade&preferredOnly=true`,
+        `/api/communities/${communityId}/contacts?pageSize=100&sortBy=trade&preferredOnly=true`,
       );
       if (request === this.request) this.contacts.set(rows);
     } catch {

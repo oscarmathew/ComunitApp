@@ -2,7 +2,7 @@
 import { DestroyRef } from '@angular/core';
 import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideHouse, lucideKeyRound, lucidePencil } from '@ng-icons/lucide';
+import { lucideHouse, lucideKeyRound, lucidePencil, lucidePlus } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -24,7 +24,7 @@ interface PersonDetails {
 }
 
 @Component({
-  viewProviders: [provideIcons({ lucideHouse, lucideKeyRound, lucidePencil })],
+  viewProviders: [provideIcons({ lucideHouse, lucideKeyRound, lucidePencil, lucidePlus })],
   selector: 'app-people',
   imports: [
     ZardCheckboxComponent,
