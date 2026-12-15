@@ -18,7 +18,7 @@ No hi ha edició/esborrat, assentaments, saldos, repartiments, devolucions,
 cancel·lacions ni consolidació en aquest increment. Les rectificacions futures
 hauran de conservar la traçabilitat; no s'afegeix un UPDATE econòmic genèric.
 L'únic esborrat permès és el d'un extracte totalment pendent i sense dependències
-([ADR 0044](0044-eliminacio-extractes-pendents.md)).
+([ADR 0045](0045-eliminacio-extractes-pendents.md)).
 
 BankAccount és ara una referència de compte amb nom únic per comunitat,
 moneda EUR i actor/instant d'alta. No emmagatzema IBAN ni saldo, i no executa

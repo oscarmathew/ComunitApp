@@ -1,0 +1,300 @@
+<div class="space-y-4">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold tracking-tight" i18n>Rebuts emesos</h2>
+      @if (report(); as r) {
+        <p class="text-sm text-muted-foreground" aria-live="polite" i18n>
+          {{ r.count }} {r.count, plural, =1 {rebut} other {rebuts}} · Saldos a
+          {{ r.asOf | civilDate }}
+        </p>
+      }
+    </div>
+    <button
+      z-button
+      zType="outline"
+      type="button"
+      (click)="download()"
+      [zDisabled]="
+        filters.dirty || downloading() || !report()?.count || (report()?.count ?? 0) > 5000
+      "
+    >
+      <ng-icon name="lucideDownload" aria-hidden="true" /> <span i18n>Exporta CSV</span>
+    </button>
+  </header>
+  <form
+    [formGroup]="filters"
+    (ngSubmit)="apply()"
+    class="grid grid-cols-2 items-end gap-3 md:grid-cols-4 xl:grid-cols-7"
+  >
+    <z-field class="col-span-2 min-w-0"
+      ><label z-field-label for="receipt-search" i18n>Finca o pagador</label
+      ><input id="receipt-search" z-input type="search" formControlName="search" maxlength="100"
+    /></z-field>
+    <z-field class="min-w-0"
+      ><label z-field-label for="receipt-kind" i18n>Tipus</label
+      ><select z-native-select id="receipt-kind" formControlName="kind">
+        <option value="" i18n>Tots</option>
+        <option value="Ordinary" i18n>Quotes</option>
+        <option value="Assessment" i18n>Derrames</option>
+      </select></z-field
+    >
+    <z-field class="min-w-0"
+      ><label z-field-label for="receipt-status" i18n>Estat</label
+      ><select z-native-select id="receipt-status" formControlName="status">
+        <option value="" i18n>Tots</option>
+        <option value="paid" i18n>Cobrat</option>
+        <option value="pending" i18n>Amb pendent</option>
+        <option value="partial" i18n>Parcial</option>
+        <option value="overdue" i18n>Vençut</option>
+        <option value="returned" i18n>Retornat</option>
+      </select></z-field
+    >
+    <z-field class="min-w-0"
+      ><label z-field-label for="receipt-from" i18n>Venciment des de</label
+      ><input z-input type="date" id="receipt-from" formControlName="from" class="min-w-0 w-full"
+    /></z-field>
+    <z-field class="min-w-0"
+      ><label z-field-label for="receipt-to" i18n>Fins a</label
+      ><input z-input type="date" id="receipt-to" formControlName="to" class="min-w-0 w-full"
+    /></z-field>
+    <div class="col-span-2 flex gap-1 xl:col-span-1">
+      <button z-button type="submit" [zDisabled]="loading()" i18n>Filtra</button
+      ><button z-button type="button" zType="ghost" (click)="apply(true)" i18n>Neteja</button>
+    </div>
+  </form>
+  @if (error()) {
+    <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+  }
+  @if (loading()) {
+    <p role="status" i18n>Carregant rebuts…</p>
+  }
+  @if (report(); as r) {
+    @if (filters.dirty) {
+      <p class="text-sm text-muted-foreground" i18n>
+        Aplica els filtres per actualitzar les dades i l’exportació.
+      </p>
+    } @else if (r.count > 5000) {
+      <p class="text-sm text-muted-foreground" i18n>
+        Limita la cerca a 5.000 rebuts per exportar el CSV.
+      </p>
+    }
+    <z-card
+      ><z-card-content class="space-y-4">
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <div class="col-span-2 sm:col-span-1">
+            <p class="text-sm text-muted-foreground" i18n>Total emès</p>
+            <p class="text-xl sm:text-2xl font-semibold tabular-nums break-all">
+              {{ eur(r.issued) }}
+            </p>
+          </div>
+          <div>
+            <p class="text-sm text-muted-foreground" i18n>Cobrat</p>
+            <p
+              class="text-xl sm:text-2xl font-semibold tabular-nums break-all text-emerald-700 dark:text-emerald-400"
+            >
+              {{ eur(r.paid) }}
+            </p>
+          </div>
+          <div>
+            <p class="text-sm text-muted-foreground" i18n>Pendent</p>
+            <p class="text-xl sm:text-2xl font-semibold tabular-nums break-all">
+              {{ eur(r.remaining) }}
+            </p>
+          </div>
+        </div>
+        <div class="flex items-center gap-3" dir="ltr">
+          <div class="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+            <div class="h-full bg-emerald-600" [style.width.%]="percent(r)"></div>
+          </div>
+          <span class="text-sm font-medium" i18n
+            >{{ percent(r).toString().replace('.', ',') }} % cobrat</span
+          >
+        </div>
+        <div class="flex flex-wrap gap-2 text-sm">
+          <z-badge
+            zType="outline"
+            [class]="
+              r.overdue === '0.00' ? 'text-muted-foreground' : 'text-amber-700 dark:text-amber-400'
+            "
+            i18n
+            >Vençut · {{ eur(r.overdue) }}</z-badge
+          >
+          <z-badge
+            zType="outline"
+            [class]="r.returned === '0.00' ? 'text-muted-foreground' : 'text-destructive'"
+            i18n
+            >Retornat · {{ eur(r.returned) }}</z-badge
+          >
+        </div>
+        @if (r.overdue !== '0.00' && r.returned !== '0.00') {
+          <p class="text-xs text-muted-foreground" i18n>
+            Un rebut pot estar vençut i retornat alhora. El pendent només el compta una vegada.
+          </p>
+        }
+      </z-card-content></z-card
+    >
+    <z-card
+      ><z-card-content class="min-w-0">
+        <div
+          class="overflow-x-auto rounded-lg border"
+          role="region"
+          aria-label="Rebuts emesos"
+          i18n-aria-label
+          tabindex="0"
+        >
+          <table z-table [zSize]="table.preferences.tableDensity()">
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Finca i pagador</th>
+                <th z-table-head i18n>Venciment</th>
+                <th z-table-head i18n>Tipus</th>
+                <th z-table-head i18n>Estat</th>
+                <th z-table-head class="text-right" i18n>Emès</th>
+                <th z-table-head class="text-right" i18n>Cobrat</th>
+                <th z-table-head class="text-right" i18n>Pendent</th>
+                <th z-table-head class="text-right">
+                  <app-list-controls
+                    [options]="options"
+                    [sorting]="true"
+                    [sortBy]="table.sortBy()"
+                    [descending]="table.descending()"
+                    [density]="table.preferences.tableDensity()"
+                    (sortChange)="sort($event, false)"
+                    (directionChange)="sort(table.sortBy(), $event)"
+                    (densityChange)="table.preferences.setTableDensity($event)"
+                  />
+                </th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (row of r.items; track row.kind + row.property + row.id) {
+                <tr z-table-row>
+                  <td z-table-cell>
+                    <button
+                      type="button"
+                      class="font-medium underline-offset-4 hover:underline"
+                      (click)="open(row)"
+                    >
+                      {{ row.propertyName }}
+                    </button>
+                    <p class="text-xs text-muted-foreground">{{ row.payerName }}</p>
+                  </td>
+                  <td z-table-cell>{{ row.dueDate | civilDate }}</td>
+                  <td z-table-cell>
+                    @if (row.kind === 'Ordinary') {
+                      <span i18n>Quota</span>
+                    } @else {
+                      <span i18n>Derrama</span>
+                      <p class="text-xs text-muted-foreground">{{ row.reference }}</p>
+                    }
+                  </td>
+                  <td z-table-cell>
+                    <div class="flex flex-wrap gap-1">
+                      @if (row.remaining === '0.00') {
+                        <z-badge zType="outline" class="text-emerald-700 dark:text-emerald-400" i18n
+                          >Cobrat</z-badge
+                        >
+                      } @else {
+                        @if (row.remaining !== row.amount) {
+                          <z-badge zType="secondary" i18n>Parcial</z-badge>
+                        } @else if (!row.overdue && !row.returned) {
+                          <z-badge zType="secondary" i18n>Pendent</z-badge>
+                        }
+                        @if (row.overdue) {
+                          <z-badge zType="outline" class="text-amber-700 dark:text-amber-400" i18n
+                            >Vençut</z-badge
+                          >
+                        }
+                        @if (row.returned) {
+                          <z-badge zType="outline" class="text-destructive" i18n>Retornat</z-badge>
+                        }
+                      }
+                    </div>
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
+                    {{ eur(row.amount) }}
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
+                    {{ paid(row) }}
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap text-right font-medium tabular-nums">
+                    {{ eur(row.remaining) }}
+                  </td>
+                  <td z-table-cell class="text-right">
+                    <button
+                      z-button
+                      zType="ghost"
+                      zSize="icon"
+                      aria-label="Veure rebut"
+                      i18n-aria-label
+                      (click)="open(row)"
+                    >
+                      <ng-icon name="lucideEye" aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row>
+                  <td z-table-cell colspan="8" class="h-24 text-center text-muted-foreground" i18n>
+                    Cap rebut amb aquests filtres.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div></z-card-content
+      ><z-card-footer class="border-t py-4"
+        ><app-table-pager
+          [page]="r.page"
+          [pageSize]="r.pageSize"
+          [count]="r.items.length"
+          [hasNext]="r.hasNext"
+          [disabled]="loading()"
+          (refresh)="load(r.page)"
+          (pageChange)="load($event)"
+          (sizeChange)="resize($event)" /></z-card-footer
+    ></z-card>
+  }
+</div>
+@if (selected(); as row) {
+  <app-form-modal [open]="true" title="Detall del rebut" i18n-title (closed)="selected.set(null)">
+    <div class="mt-4 space-y-4 text-sm break-words">
+      <div>
+        <h3 class="font-semibold">{{ row.propertyName }} · {{ row.payerName }}</h3>
+        <p class="text-muted-foreground" i18n>Venciment · {{ row.dueDate | civilDate }}</p>
+        @if (row.kind === 'Ordinary') {
+          <p i18n>Quota ordinària</p>
+        } @else {
+          <p i18n>Derrama · {{ row.reference }}</p>
+        }
+      </div>
+      <div class="rounded-lg bg-muted p-3">
+        <p i18n>Emès · {{ eur(row.amount) }}</p>
+        <p i18n>Cobrat · {{ paid(row) }}</p>
+        <p class="font-semibold" i18n>Pendent · {{ eur(row.remaining) }}</p>
+      </div>
+      <h3 class="font-semibold" i18n>Historial de cobraments</h3>
+      @if (historyFailed()) {
+        <p role="alert" i18n>No s’ha pogut carregar l’historial.</p>
+        <button z-button zType="outline" (click)="open(row)" i18n>Torna-ho a provar</button>
+      } @else if (history(); as events) {
+        @for (event of events; track $index) {
+          <div class="border-t pt-3">
+            <p class="font-medium">{{ actions[event.action] }} · {{ eur(event.amount) }}</p>
+            <p class="text-muted-foreground" i18n>
+              Moviment del {{ event.date | civilDate }} · Registrat el
+              {{ recorded(event.recordedAt) }}
+            </p>
+            @if (event.reason) {
+              <p>{{ event.reason }}</p>
+            }
+          </div>
+        } @empty {
+          <p class="text-muted-foreground" i18n>Encara no s’ha registrat cap cobrament.</p>
+        }
+      } @else {
+        <p role="status" i18n>Carregant historial…</p>
+      }
+    </div></app-form-modal
+  >
+}

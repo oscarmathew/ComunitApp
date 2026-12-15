@@ -1,3 +1,4 @@
+import { ReceiptRegister } from './receipt-register';
 import { StatementGroups } from './statement-groups';
 import { ExpenseCorrections, type Correction } from './expense-corrections';
 import { BankReturn } from './bank-return';
@@ -122,6 +123,7 @@ interface Choice {
     StatementGroups,
     ReceiptMatches,
     BankReturn,
+    ReceiptRegister,
     OutstandingReceipts,
     Treasury,
     FinanceDashboard,
@@ -261,6 +263,7 @@ export class ExpenseWorkspace {
     { id: 'budget', label: $localize`Pressupost` },
     { id: 'dues', label: $localize`Quotes` },
     { id: 'assessments', label: $localize`Derrames` },
+    { id: 'receipts', label: $localize`Rebuts` },
     { id: 'imports', label: $localize`Banc` },
   ] as const;
   protected readonly budgetViews = [
@@ -282,23 +285,24 @@ export class ExpenseWorkspace {
   ] as const;
   protected readonly economyTab = computed(() => {
     const view = this.view();
-    if (
-      view === 'dashboard' ||
-      view === 'budget' ||
-      view === 'dues' ||
-      view === 'assessments' ||
-      view === 'allocations'
-    )
-      return view;
-    if (
-      view === 'treasury' ||
-      view === 'outstanding' ||
-      view === 'imports' ||
-      view.startsWith('import-') ||
-      view === 'accounts' ||
-      view === 'account-create'
-    )
-      return 'imports';
+if (
+  view === 'receipts' ||
+  view === 'dashboard' ||
+  view === 'budget' ||
+  view === 'dues' ||
+  view === 'assessments' ||
+  view === 'allocations'
+)
+  return view;
+if (
+  view === 'treasury' ||
+  view === 'outstanding' ||
+  view === 'imports' ||
+  view.startsWith('import-') ||
+  view === 'accounts' ||
+  view === 'account-create'
+)
+  return 'imports';
     return 'list';
   });
   protected readonly secondaryGroup = viewChild<ZardTabGroupComponent>('secondaryTabs');
@@ -467,6 +471,7 @@ export class ExpenseWorkspace {
       'accounts',
       'account-create',
       'imports',
+      'receipts',
       'outstanding',
       'treasury',
       'import-upload',
@@ -522,9 +527,10 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (
-      view !== 'import-groups' &&
-      view !== 'dashboard' &&
+} else if (
+  view !== 'receipts' &&
+  view !== 'import-groups' &&
+  view !== 'dashboard' &&
       view !== 'treasury' &&
       view !== 'outstanding' &&
       !this.categoriesView() &&

@@ -1,4 +1,4 @@
-# ADR 0043 · Detecció assistida del format dels extractes
+# ADR 0044 · Detecció assistida del format dels extractes
 
 Estat: implementat. 15 de desembre de 2026.
 

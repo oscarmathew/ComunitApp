@@ -1,4 +1,4 @@
-# ADR 0044 · Eliminació d'extractes totalment pendents
+# ADR 0045 · Eliminació d'extractes totalment pendents
 
 Estat: implementat. 15 de desembre de 2026.
 
