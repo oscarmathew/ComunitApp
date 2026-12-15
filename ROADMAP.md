@@ -77,6 +77,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 ### Revisió comptable de la fase 2 · [ADR 0047](docs/adr/0047-tracabilitat-economica.md)
 
 - [x] Protegir els historials d’accés comunitari, titularitats corregides, coeficients, categories i perfils d’importació davant de modificacions i esborrats directes. Preservar les dades dels extractes durant la revisió i exigir traça d’eliminació.
+- [x] Revisió bancària prèvia des de Pressupost → Seguiment amb període fiscal, saldo exacte de final d’exercici, pendents, errors i files sense data separades. Consulta sense bloqueig ni aprovació.
 - [ ] Definir el tancament abans dels abonaments entre exercicis. Conservar i reproduir la versió aprovada després de canvis posteriors. Validar bloquejos, ajustos i reobertures.
 - [ ] Mostrar indicadors per exercici amb data de tall, cobertura, diferències bancàries, pendents, errors i possibles duplicats. Permetre consultar els moviments que expliquen cada resultat.
 - [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.

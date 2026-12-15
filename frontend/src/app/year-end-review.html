@@ -1,0 +1,81 @@
+<z-card>
+  <z-card-content class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h3 class="font-semibold" i18n>Revisió bancària de l’exercici</h3>
+      <button
+        z-button
+        zSize="sm"
+        zType="outline"
+        type="button"
+        [disabled]="loading()"
+        (click)="load()"
+        i18n
+      >
+        Actualitza la revisió
+      </button>
+    </div>
+    @if (loading()) {
+      <p role="status" i18n>Consultant els comptes…</p>
+    } @else if (failed()) {
+      <p role="alert" i18n>No s’ha pogut consultar l’exercici. Torna-ho a provar.</p>
+    } @else if (review(); as data) {
+      <div class="space-y-1 text-sm text-muted-foreground">
+        <p i18n>
+          {{ data.start | civilDate }} – {{ data.end | civilDate }} · Consulta del
+          {{ data.today | civilDate }}
+        </p>
+        @if (data.today <= data.end) {
+          <p i18n>L’exercici encara no ha acabat.</p>
+        }
+        @if (data.approvedVersion !== data.latestVersion) {
+          <p i18n>Hi ha un pressupost pendent d’aprovació.</p>
+        }
+      </div>
+      <div class="grid gap-3 lg:grid-cols-2">
+        @for (account of data.accounts; track account.id) {
+          <section class="min-w-0 space-y-3 rounded-lg border p-4">
+            <h4 class="font-medium break-words">{{ account.name }}</h4>
+            <div>
+              <p class="text-xs text-muted-foreground" i18n>
+                Saldo confirmat el {{ data.end | civilDate }}
+              </p>
+              @if (account.confirmedBalance !== null) {
+                <p class="text-lg font-semibold tabular-nums break-all">
+                  {{ account.confirmedBalance.replace('.', ',') }} €
+                </p>
+              } @else {
+                <p class="text-sm font-medium" i18n>Sense confirmació per a aquesta data</p>
+              }
+            </div>
+            <dl class="space-y-1 text-sm tabular-nums">
+              <div class="flex justify-between gap-2">
+                <dt i18n>Moviments vàlids</dt>
+                <dd>{{ account.movements }}</dd>
+              </div>
+              <div class="flex justify-between gap-2" [class.font-semibold]="account.pending > 0">
+                <dt i18n>Pendents o parcials</dt>
+                <dd>{{ account.pending }}</dd>
+              </div>
+              <div class="flex justify-between gap-2" [class.text-destructive]="account.errors > 0">
+                <dt i18n>Files amb errors</dt>
+                <dd>{{ account.errors }}</dd>
+              </div>
+            </dl>
+            @if (account.undatedErrors) {
+              <p class="text-sm text-destructive" i18n>
+                Files sense data del compte per revisar fora del recompte anual ·
+                {{ account.undatedErrors }}
+              </p>
+            }
+          </section>
+        } @empty {
+          <p i18n>La comunitat no té comptes bancaris registrats.</p>
+        }
+      </div>
+      <p class="text-xs text-muted-foreground" i18n>
+        La revisió inclou tot l’exercici. Només compta els moviments importats i no ignorats. Un
+        recompte de zero pendents no garanteix que hi hagi tots els extractes.
+      </p>
+    }
+  </z-card-content>
+</z-card>

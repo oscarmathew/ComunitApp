@@ -18,6 +18,12 @@ L’[ADR 0045](0045-eliminacio-extractes-pendents.md) manté l’excepció per a
 
 Aquests controls cobreixen les operacions UPDATE i DELETE ordinàries. No proven la integritat anterior a la migració ni protegeixen contra un administrador de la base de dades que pugui desactivar els controls. Abans del pilot cal separar els privilegis de migració dels de l’aplicació, restringir TRUNCATE i verificar restauracions.
 
+## Revisió bancària prèvia
+
+L’administrador de la comunitat pot consultar `GET /api/communities/{community}/financial-years/{start}/review`. El servidor resol les dates a partir del pressupost i llegeix les dades en una instantània consistent. A Pressupost → Seguiment es mostra l’exercici aprovat seleccionat complet, independentment de la data de tall de la comparativa pressupostària.
+
+Per a cada compte registrat es mostra la darrera revisió del saldo del dia exacte de fi d’exercici. Un saldo de zero és una confirmació vàlida. Es compten les files vàlides no ignorades per data d’operació inclusiva, els pendents totals o parcials i els errors del període. Les files sense data es mostren separadament a escala de compte perquè no es poden atribuir a cap exercici. Els recomptes reflecteixen la conciliació vigent en el moment de la consulta. No acrediten cobertura bancària completa ni reprodueixen un estat històric aprovat.
+
 ## Criteris pendents per al tancament anual
 
 - Separar el tancament de l’exercici de la confirmació d’un saldo bancari per compte. Conservar el període, la data de tall, la versió de l’informe i les dades necessàries per reproduir els totals aprovats encara que canviïn els noms de les categories.
