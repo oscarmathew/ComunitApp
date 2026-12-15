@@ -3,6 +3,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 export function apiErrorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof HttpErrorResponse)) return fallback;
+  if (error.error?.code === 'yearEnd.closed')
+    return $localize`Aquesta operació afecta un exercici tancat i no es pot desar.`;
   if (error.status === 409 || error.error?.code === 'resource.conflict') {
     return $localize`Les dades han canviat. Recarrega-les abans de tornar a desar.`;
   }

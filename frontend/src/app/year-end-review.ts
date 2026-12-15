@@ -1,3 +1,5 @@
+import { ZardCheckboxComponent } from './shared/checkbox';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Component, input, OnChanges, signal } from '@angular/core';
 import { SessionService } from './session.service';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -9,6 +11,10 @@ interface Review {
   today: string;
   latestVersion: number;
   approvedVersion: number | null;
+  totals: { expenses: string; payable: string; issued: string; receivable: string };
+  closure: { agreement: string; recordedAt: string } | null;
+  fingerprint: string;
+  canClose: boolean;
   accounts: {
     id: string;
     name: string;
@@ -22,7 +28,7 @@ interface Review {
 
 @Component({
   selector: 'app-year-end-review',
-  imports: [CivilDatePipe, ...UI_IMPORTS],
+  imports: [ZardCheckboxComponent, ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
   templateUrl: './year-end-review.html',
 })
 export class YearEndReview implements OnChanges {
@@ -32,6 +38,61 @@ export class YearEndReview implements OnChanges {
   protected readonly failed = signal(false);
   protected readonly loading = signal(false);
   private request = 0;
+  protected readonly confirming = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal(false);
+  protected readonly form = new FormGroup({
+    agreement: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/\S/), Validators.maxLength(500)],
+    }),
+    coverage: new FormControl(false, { nonNullable: true, validators: [Validators.requiredTrue] }),
+  });
+  private retry?: { agreement: string; requestId: string };
+
+  protected money(value: string) {
+    return value.replace('.', ',') + ' €';
+  }
+
+  protected missingBalance(data: Review) {
+    return !data.accounts.length || data.accounts.some((a) => a.confirmedBalance === null);
+  }
+
+  protected hasIssues(data: Review) {
+    return data.accounts.some((a) => a.pending || a.errors || a.undatedErrors);
+  }
+
+  protected cancel() {
+    this.confirming.set(false);
+    this.saveError.set(false);
+    this.form.reset();
+    this.retry = undefined;
+  }
+
+  protected async close() {
+    const data = this.review();
+    if (!data?.canClose || data.closure || !this.confirming() || this.saving() || this.form.invalid)
+      return;
+    const agreement = this.form.controls.agreement.value.trim();
+    if (this.retry?.agreement !== agreement)
+      this.retry = { agreement, requestId: crypto.randomUUID() };
+    const current = this.request;
+    this.saving.set(true);
+    this.saveError.set(false);
+    try {
+      const result = await this.session.post<Review>(
+        `/api/communities/${this.communityId()}/financial-years/${data.start}/close`,
+        { ...this.retry, coverageConfirmed: true, fingerprint: data.fingerprint },
+      );
+      if (current !== this.request) return;
+      this.review.set(result);
+      this.cancel();
+    } catch {
+      if (current === this.request) this.saveError.set(true);
+    } finally {
+      if (current === this.request) this.saving.set(false);
+    }
+  }
 
   constructor(private readonly session: SessionService) {}
 
@@ -41,6 +102,8 @@ export class YearEndReview implements OnChanges {
 
   protected async load() {
     const current = ++this.request;
+    this.saving.set(false);
+    this.cancel();
     this.review.set(null);
     this.failed.set(false);
     this.loading.set(true);

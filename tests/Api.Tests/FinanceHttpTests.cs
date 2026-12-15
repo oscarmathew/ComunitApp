@@ -33,6 +33,10 @@ public sealed class FinanceHttpTests
         Assert.Equal(HttpStatusCode.BadRequest, (await Post(client, root + "/expenses", input with { amount = "12.301" })).StatusCode);
         var expenseResponse = await Post(client, root + "/expenses", input); expenseResponse.EnsureSuccessStatusCode(); var expense = (await expenseResponse.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("id").GetGuid();
         (await Post(client, root + "/expenses", input)).EnsureSuccessStatusCode(); Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
+        var closingPath = root + "/financial-years/2025-01-01/close";
+        var close = new { requestId = Guid.NewGuid(), fingerprint = new string('A', 64), agreement = "Acta", coverageConfirmed = true };
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync(closingPath, close)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await Post(client, closingPath, close)).StatusCode);
         var reportPath = root + "/expense-report?from=2026-12-07&to=2026-12-07&search=Fictional&pageSize=1";
         var report = await client.GetFromJsonAsync<JsonElement>(reportPath);
         var filtered = await client.GetFromJsonAsync<JsonElement>(reportPath + $"&categoryId={category}");

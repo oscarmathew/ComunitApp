@@ -1,4 +1,4 @@
-# ADR 0048 · Estat d'alta de la comunitat
+# ADR 0049 · Estat d'alta de la comunitat
 
 Estat: backend implementat. Interfície de l'assistent pendent. 15 de desembre de 2026.
 

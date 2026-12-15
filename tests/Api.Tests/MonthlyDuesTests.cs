@@ -244,6 +244,10 @@ public sealed class MonthlyDuesTests
         Assert.Equal(Failure.Conflict, (await Change(blocked)).Error);
         Assert.Equal(Failure.Conflict, (await Change(correct with { Version = 4, RequestId = Guid.NewGuid() })).Error);
         var partial = (await collections.CandidatesAsync(credit, admin, new(), default)).Value!;
+        var year = (await new YearEndRepository(db, new AsOf(6)).ReviewAsync(community, admin, start, default))!;
+        Assert.Equal("110.00", year.Totals.Issued);
+        Assert.Equal("9.99", year.Totals.Receivable);
+        Assert.False(year.CanClose);
         Assert.Equal("9.99", partial.Available);
         Assert.Equal("9.99", Assert.Single(partial.Items).Remaining);
         var register = new ReceiptRegisterRepository(db, new AsOf(6));

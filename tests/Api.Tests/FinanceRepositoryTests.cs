@@ -39,6 +39,82 @@ public sealed class FinanceRepositoryTests
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
     [PostgresFact]
+    public async Task ClosingRequiresReconciliationAndPreservesOpenInvoicesAcrossLaterPayments()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        DateOnly start = new(2025, 1, 1), end = new(2025, 12, 31);
+        var budgets = new BudgetRepository(db);
+        var service = new YearEndService(new Current(s.User), new YearEndRepository(db, new TreasuryClock()));
+        async Task<YearEndReview> Review() => (await service.ReviewAsync(s.Community, start, default)).Value!;
+        Task<Outcome<YearEndReview>> Close(CloseYear input) => service.CloseAsync(s.Community, start, input, default);
+        await budgets.SaveAsync(s.Community, start, new(end, 0, null, [new(s.Category, "100.00")]), s.User, default);
+        Assert.False((await Review()).CanClose);
+        await budgets.ApproveAsync(s.Community, start, new(1, start, start, "Acta", null), s.User, default);
+        var before = await Review();
+        var input = new CloseYear(Guid.NewGuid(), before.Fingerprint, "Acta 2026", true);
+        Assert.Equal(Failure.Invalid, (await Close(input with { Agreement = " " })).Error);
+        Assert.Equal(Failure.Invalid, (await Close(input with { CoverageConfirmed = false })).Error);
+        var member = new YearEndService(new Current(s.Member), new YearEndRepository(db, new TreasuryClock()));
+        Assert.Equal(Failure.NotFound, (await member.CloseAsync(s.Community, start, input, default)).Error);
+        var expenses = new ExpenseRepository(db);
+        var id = Guid.NewGuid();
+        await expenses.CreateAsync(new(s.Community, id, s.Category, end, "Aigua", "20.00", s.User, Now, "Manual"), default);
+        Assert.Equal(Failure.Conflict, (await Close(input)).Error);
+        var import = Service(db, s);
+        var batch = (await import.UploadAsync(s.Community, s.Account,
+            Csv("2025-12-31;Desembre;-10.00;A;EUR\n2026-01-01;Gener;-10.00;B;EUR\n"), Mapping, default)).Value!.BatchId;
+        var rows = (await import.RowsAsync(s.Community, batch, new(), default)).Value!.Items;
+        var payments = new ExpensePaymentRepository(db);
+        var december = new DebitKey(s.Community, batch, rows[0].Id);
+        var january = new DebitKey(s.Community, batch, rows[1].Id);
+        var pending = await Review();
+        Assert.False(pending.CanClose);
+        Assert.Equal(Failure.Conflict, (await Close(input with { Fingerprint = pending.Fingerprint })).Error);
+        Assert.Null((await payments.PayAsync(december, s.User,
+            new(Guid.NewGuid(), 0, [new(id, "5.00", "20.00")], false), default)).Error);
+        var partial = await Review();
+        Assert.Equal(1, Assert.Single(partial.Accounts).Pending);
+        Assert.Equal(Failure.Conflict, (await Close(input with { Fingerprint = partial.Fingerprint })).Error);
+        Assert.Null((await payments.PayAsync(december, s.User,
+            new(Guid.NewGuid(), 1, [new(id, "5.00", "15.00")], false), default)).Error);
+        var ready = await Review();
+        Assert.True(ready.CanClose);
+        Assert.Equal("10.00", ready.Totals.Payable);
+        input = input with { Fingerprint = ready.Fingerprint };
+        async Task<Outcome<YearEndReview>> ConcurrentClose()
+        {
+            await using var connection = fixture.Context();
+            return await new YearEndService(new Current(s.User), new YearEndRepository(connection, new TreasuryClock()))
+                .CloseAsync(s.Community, start, input, default);
+        }
+        var attempts = await Task.WhenAll(ConcurrentClose(), ConcurrentClose());
+        Assert.All(attempts, attempt => Assert.Null(attempt.Error));
+        var closed = attempts[0].Value!;
+        Assert.Equal(closed.Closure, attempts[1].Value!.Closure);
+        Assert.False(closed.CanClose);
+        Assert.Equal(s.User, closed.Closure!.Actor);
+        Assert.Equal(closed.Closure, (await Close(input)).Value!.Closure);
+        Assert.Equal(Failure.Conflict, (await Close(input with { RequestId = Guid.NewGuid() })).Error);
+        Assert.Equal(Failure.Conflict, (await Close(input with { Agreement = "Different" })).Error);
+        Assert.Null((await payments.PayAsync(january, s.User,
+            new(Guid.NewGuid(), 0, [new(id, "10.00", "10.00")], false), default)).Error);
+        Assert.Equal("10.00", (await Review()).Totals.Payable);
+        Assert.Equal("0.00", Assert.Single(await expenses.ListAsync(s.Community, s.User, new(), default)).Remaining);
+        var blocked = await Assert.ThrowsAsync<PostgresException>(() => expenses.CreateAsync(
+            new(s.Community, Guid.NewGuid(), s.Category, end, "Tard", "1.00", s.User, Now, "Manual"), default));
+        Assert.Equal("P4701", blocked.SqlState);
+        var reversal = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO expense_payment_reversals(community,payment,actor,reason)
+            SELECT community,id,actor,'Mistake' FROM expense_payments WHERE community={s.Community} AND debit={december.Row}
+            """));
+        Assert.Equal("P4701", reversal.SqlState);
+        await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlRawAsync("DELETE FROM financial_year_closures"));
+        Assert.Equal(closed.Closure, (await Review()).Closure);
+    }
+
+    [PostgresFact]
     public async Task YearEndReviewUsesFiscalBoundariesAndTheExactHistoricalBalanceWithoutClosingTheYear()
     {
         await using var fixture = await ContractDatabase.CreateAsync();
@@ -76,6 +152,9 @@ public sealed class FinanceRepositoryTests
         Assert.Equal(2, account.Pending);
         Assert.Equal(1, account.Errors);
         Assert.Equal(1, account.UndatedErrors);
+        Assert.False(result.CanClose);
+        Assert.Equal(Failure.Conflict, (await review.CloseAsync(s.Community, start,
+            new(Guid.NewGuid(), result.Fingerprint, "Acta", true), default)).Error);
         var member = new YearEndService(new Current(s.Member), new YearEndRepository(db, new Clock()));
         Assert.Equal(Failure.NotFound, (await member.ReviewAsync(s.Community, start, default)).Error);
         Assert.Equal(Failure.NotFound, (await review.ReviewAsync(s.Other, start, default)).Error);

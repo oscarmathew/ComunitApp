@@ -28,7 +28,8 @@ Estat vigent revisat el 8 de desembre de 2026.
 | [0045 · Eliminació d'extractes pendents](0045-eliminacio-extractes-pendents.md) | Només extractes totalment pendents i sense dependències, amb registre d'auditoria immutable |
 | [0046 · Rectificació de rebuts ordinaris](0046-rectificacio-rebuts-ordinaris.md) | Pagador, anul·lació i reemissió explícita amb historial i bloquejos financers |
 | [0047 · Traçabilitat econòmica](0047-tracabilitat-economica.md) | Evidència bancària, historials protegits i criteris per revisar exercicis |
-| [0048 · Estat d'alta de la comunitat](0048-estat-alta-comunitat.md) | Progrés desat al servidor, mínims d'activació calculats i activació explícita i definitiva |
+| [0048 · Tancament de l’exercici](0048-tancament-exercici.md) | Conciliació completa, pendents identificats, revisió immutable i bloqueig retroactiu |
+| [0049 · Estat d'alta de la comunitat](0049-estat-alta-comunitat.md) | Progrés desat al servidor, mínims d'activació calculats i activació explícita i definitiva |
 | [0020 · Consulta i exportació de despeses](0020-consulta-exportacio-despeses.md) | Període, totals exactes i CSV acotat, només lectura |
 | [0021 · Usuaris vinculats a persones](0021-usuaris-vinculats-persones.md) | Accés local opcional de persona, invitacions i baixa auditades |
 | [0022 · Càrrecs de junta](0022-carrecs-junta-i-historial.md) | President obligatori, esborranys, fotografies immutables i renovacions |
