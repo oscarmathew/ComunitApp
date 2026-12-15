@@ -36,6 +36,7 @@ public sealed class CommunityUserRepositoryTests
         Assert.Equal(WriteStatus.Conflict, await repository.ChangeAsync(community, a.PersonId, admin, new(1, false, null, "Self removal"), At, default));
         Assert.Equal(WriteStatus.Updated, await repository.ChangeAsync(community, b.PersonId, admin, new(1, false, null, "Disable locally"), At, default));
         Assert.Equal(1, await db.CommunityAccessAudits.CountAsync()); Assert.Equal(4, await db.CommunityMemberships.IgnoreQueryFilters().CountAsync());
+        await AuditAssertions.AssertAppendOnlyAsync(db.CommunityAccessAudits);
         Assert.Equal(0, await db.CommunityMemberships.CountAsync(x => x.CommunityId == community && x.UserId == target));
         Assert.True(await db.CommunityMemberships.AnyAsync(x => x.CommunityId == other && x.UserId == target));
         Assert.Equal(5, await db.People.CountAsync()); Assert.Equal(3, await db.Users.CountAsync());

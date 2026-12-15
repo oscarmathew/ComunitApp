@@ -74,11 +74,18 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
 - [ ] Al final de la fase 2, assistent obligatori a pantalla completa per a comunitats noves. Desar i reprendre el progrés, reutilitzar els mòduls, validar pendents i activar explícitament ([ADR 0042](docs/adr/0042-onboarding-i-categories.md)).
 
+### Revisió comptable de la fase 2 · [ADR 0047](docs/adr/0047-tracabilitat-economica.md)
+
+- [x] Protegir els historials d’accés comunitari, titularitats corregides, coeficients, categories i perfils d’importació davant de modificacions i esborrats directes. Preservar les dades dels extractes durant la revisió i exigir traça d’eliminació.
+- [ ] Definir el tancament abans dels abonaments entre exercicis. Conservar i reproduir la versió aprovada després de canvis posteriors. Validar bloquejos, ajustos i reobertures.
+- [ ] Mostrar indicadors per exercici amb data de tall, cobertura, diferències bancàries, pendents, errors i possibles duplicats. Permetre consultar els moviments que expliquen cada resultat.
+- [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.
+
 ### Pla de tancament de la fase 2
 
 1. Completat el circuit de rectificació de rebuts ordinaris i la integració dels ADR 0044 i 0045.
-2. Revisar ingressos sense rebut, abonaments, comissions incloses i devolucions agrupades o parcials.
-3. Definir el tancament d’exercici, els bloquejos i la reobertura. Validar l’informe anual i els pendents que passen a l’exercici següent.
+2. Definir el tancament d’exercici, els bloquejos i la reobertura. Validar l’informe anual i els pendents que passen a l’exercici següent.
+3. Revisar ingressos sense rebut, abonaments, comissions incloses i devolucions agrupades o parcials.
 4. Completar l’assistent d’alta (ADR 0042) després de confirmar els mínims d’activació.
 5. Fer una prova d’exercici complet amb dades fictícies. Quadrar imports per finca, període i comunitat, tornar a generar informes, verificar permisos, historial i absència de duplicats. Revisar els pendents amb el responsable del pilot abans de passar a remeses.
 
@@ -86,7 +93,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 
 - Distingir el cobrament de rebuts, l’ingrés sense rebut i l’abonament d’un proveïdor. Una transferència interna entre comptes requereix un tractament separat.
 - Provar un ingrés de 150 € amb 100 € aplicats a un rebut i 50 € pendents. Si es confirmen els 50 € com a altre ingrés, Tresoreria ha de reflectir 150 € conciliats i el registre de rebuts només 100 € cobrats.
-- Provar una factura de 300 € pagada amb un abonament posterior de 40 €. Conservar la factura i el pagament originals. Mostrar l’abonament a la categoria de la despesa en la data de l’abonament i una despesa neta de 260 € si el període inclou tots dos moviments.
+- Provar, dins d’un mateix exercici obert, una factura pagada de 300 € amb un abonament posterior de 40 €. Conservar la factura i el pagament originals. Mostrar l’abonament a la categoria de la despesa en la data de l’abonament i una despesa neta de 260 € si el període inclou tots dos moviments.
 - Verificar conciliacions parcials, límits acumulats, reintents, anul·lacions amb motiu, aïllament per comunitat i informes entre dates. Comprovar que una assignació i la seva anul·lació no alterin el saldo bancari confirmat.
 
 ## Fase 3 — Remeses
@@ -97,6 +104,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Proves amb dades fictícies i validació bancària abans de cobrament real.
 
 ## Fase 4 — Operativa
+- [ ] Vincular justificants i actes als registres i informes aprovats. Afegir els justificants absents als indicadors i als recordatoris configurables.
+- [ ] Validar els permisos per a una revisió externa temporal de només lectura per comunitat i exercici, amb caducitat, revocació i traça de consultes i descàrregues.
 - [ ] Documents privats, proveïdors, pressupostos, contractes i assegurances.
 - [ ] Incidències de tipus tiquet amb estat, historial, fotos i seguiment des del portal.
 - [x] Agenda de contactes de professionals i contacte preferit per comunitat (ADR 0032).
@@ -111,6 +120,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Comunicacions i correu transaccional.
 
 ## Fase 5 — Pilot de producció
+- [ ] Verificar que el rol PostgreSQL de l’aplicació no pugui truncar taules, desactivar proteccions ni executar migracions. Restaurar una còpia i comprovar els historials.
 - [ ] Revisió de seguretat i RGPD, MFA, backups i restauració, monitoratge.
 - [ ] Desplegament controlat i importació autoritzada de dades reals.
 - [ ] Validar processos amb la comunitat abans de substituir l'administració externa.

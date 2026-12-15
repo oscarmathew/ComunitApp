@@ -38,6 +38,43 @@ public sealed class FinanceRepositoryTests
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
     [PostgresFact]
+    public async Task StatementEvidenceSurvivesReviewAndRejectsUnrecordedDeletion()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var import = Service(db, s);
+        var batch = (await import.UploadAsync(s.Community, s.Account,
+            Csv("2026-12-01;Factura;-20.00;A;EUR\n"), Mapping, default)).Value!.BatchId;
+        var row = Assert.Single((await import.RowsAsync(s.Community, batch, new(), default)).Value!.Items);
+
+        async Task Reject(FormattableString command)
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(command));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+            Assert.Contains("immutable", error.MessageText);
+        }
+
+        await Reject($"""UPDATE "StatementBatches" SET "CreatedAt"=now() WHERE "Id"={batch}""");
+        await Reject($"""DELETE FROM "StatementRows" WHERE "Id"={row.Id}""");
+        await Reject($"""UPDATE "StatementRows" SET "SignedAmount"='-10.00' WHERE "Id"={row.Id}""");
+        await Reject($"""
+            UPDATE "StatementRows" SET "Status"='Ignored',"Version"=2,"ReviewedAt"=now(),
+                "ReviewedByUserId"={s.User},"Reference"=NULL WHERE "Id"={row.Id}
+            """);
+        var result = await import.ReviewAsync(s.Community, batch, row.Id,
+            new(1, "Create", s.Category, null, false, null), default);
+        Assert.NotNull(result.Value!.ExpenseId);
+        await Reject($"""UPDATE "StatementRows" SET "ReviewedByUserId"={s.Member} WHERE "Id"={row.Id}""");
+        await Reject($"""DELETE FROM "StatementRows" WHERE "Id"={row.Id}""");
+        await Reject($"""DELETE FROM "StatementBatches" WHERE "Id"={batch}""");
+        var saved = await db.StatementRows.AsNoTracking().SingleAsync(r => r.Id == row.Id);
+        Assert.Equal(s.User, saved.ReviewedByUserId);
+        Assert.Equal("A", saved.Reference);
+        Assert.Equal(result.Value.ExpenseId, saved.ExpenseId);
+    }
+
+    [PostgresFact]
     public async Task ClassificationKeepsTheOriginalAndBankEvidenceAndRejectsStaleOrForeignChanges()
     {
         await using var fixture = await ContractDatabase.CreateAsync();

@@ -53,6 +53,7 @@ public sealed class StatementProfileRepositoryTests
         Assert.Empty(await repository.ListAsync(community, account, admin, new(Search: "absent"), default));
         Assert.Empty(await repository.ListAsync(community, account, admin, new(Page: 2, PageSize: 1), default));
         Assert.Equal(0, await db.Expenses.CountAsync()); Assert.Equal(0, await db.StatementBatches.CountAsync());
+        await AuditAssertions.AssertAppendOnlyAsync(db.StatementImportProfiles);
         var concurrent = new StatementImportProfile(community, account, Guid.NewGuid(), "Concurrent", mapping.ToLayout(), admin, Now);
         async Task<FinancialWrite<StatementProfileDetails>> CreateConcurrently()
         {

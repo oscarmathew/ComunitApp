@@ -73,6 +73,10 @@ La conciliació manual permet assignar ingressos a rebuts i càrrecs a
 despeses, amb pagaments parcials i agrupats, historial i anul·lació amb motiu
 (ADR 0033 i 0036). Les devolucions es gestionen per separat (ADR 0035).
 
+## Traçabilitat econòmica
+
+Cada operació econòmica nova ha de poder-se reconstruir des de l’informe fins al registre d’origen, amb comunitat, autor, instant i historial de canvis. L’[ADR 0047](docs/adr/0047-tracabilitat-economica.md) defineix els controls vigents i les proves exigibles per al tancament anual. La confirmació d’un saldo bancari no tanca l’exercici.
+
 ## Consulta de despeses registrades
 
 Resum per període i concepte amb total exacte del conjunt filtrat, ordenació,
