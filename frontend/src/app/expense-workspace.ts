@@ -285,24 +285,24 @@ export class ExpenseWorkspace {
   ] as const;
   protected readonly economyTab = computed(() => {
     const view = this.view();
-if (
-  view === 'receipts' ||
-  view === 'dashboard' ||
-  view === 'budget' ||
-  view === 'dues' ||
-  view === 'assessments' ||
-  view === 'allocations'
-)
-  return view;
-if (
-  view === 'treasury' ||
-  view === 'outstanding' ||
-  view === 'imports' ||
-  view.startsWith('import-') ||
-  view === 'accounts' ||
-  view === 'account-create'
-)
-  return 'imports';
+    if (
+      view === 'receipts' ||
+      view === 'dashboard' ||
+      view === 'budget' ||
+      view === 'dues' ||
+      view === 'assessments' ||
+      view === 'allocations'
+    )
+      return view;
+    if (
+      view === 'treasury' ||
+      view === 'outstanding' ||
+      view === 'imports' ||
+      view.startsWith('import-') ||
+      view === 'accounts' ||
+      view === 'account-create'
+    )
+      return 'imports';
     return 'list';
   });
   protected readonly secondaryGroup = viewChild<ZardTabGroupComponent>('secondaryTabs');
@@ -527,10 +527,10 @@ if (
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-} else if (
-  view !== 'receipts' &&
-  view !== 'import-groups' &&
-  view !== 'dashboard' &&
+    } else if (
+      view !== 'receipts' &&
+      view !== 'import-groups' &&
+      view !== 'dashboard' &&
       view !== 'treasury' &&
       view !== 'outstanding' &&
       !this.categoriesView() &&

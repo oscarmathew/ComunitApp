@@ -23,6 +23,7 @@ Estat vigent revisat el 8 de desembre de 2026.
 | [0017 · Registre EUR i revisió](0017-registre-despeses-eur.md) | Imports exactes, permisos, idempotència i confirmació atòmica |
 | [0018 · Perfils CSV per compte](0018-perfils-importacio-csv.md) | Configuració immutable reutilitzable, sense altes automàtiques |
 | [0019 · Importació Excel](0019-importacio-xlsx.md) | Lector OOXML acotat, full explícit i normalització compartida |
+| [0043 · Registre de rebuts emesos](0043-registre-rebuts.md) | Quotes i derrames amb saldos filtrats, historial de cobraments i CSV acotat |
 | [0044 · Detecció assistida d'extractes](0044-importacio-extracte-assistida.md) | Proposta editable de format, files a ignorar i plantilla CSV de reserva |
 | [0045 · Eliminació d'extractes pendents](0045-eliminacio-extractes-pendents.md) | Només extractes totalment pendents i sense dependències, amb registre d'auditoria immutable |
 | [0020 · Consulta i exportació de despeses](0020-consulta-exportacio-despeses.md) | Període, totals exactes i CSV acotat, només lectura |
