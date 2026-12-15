@@ -4,7 +4,95 @@
   i18n
   >Ves al contingut</a
 >
-@if (signedIn()) {
+@if (setupCommunity(); as setupTarget) {
+  @if (setupTarget.canInvite) {
+    @defer (on immediate) {
+      <app-community-setup
+        [community]="setupTarget"
+        (activated)="setupActivated()"
+        (communitySaved)="restore()"
+      >
+        @if (communities().length > 1) {
+          <label for="setup-community" class="sr-only" i18n>Comunitat activa</label>
+          <select
+            z-native-select
+            id="setup-community"
+            class="max-w-56 bg-background"
+            [formControl]="community"
+          >
+            @for (option of communities(); track option.id) {
+              <option [value]="option.id">{{ option.name }}</option>
+            }
+          </select>
+        }
+        @if (canCreateCommunity()) {
+          <button z-button zType="outline" type="button" (click)="navigate('communities')" i18n>
+            Surt al llistat
+          </button>
+        }
+        <button
+          z-button
+          zType="ghost"
+          zSize="icon"
+          type="button"
+          [zDisabled]="busy()"
+          (click)="logout()"
+          aria-label="Tanca la sessió"
+          i18n-aria-label
+          title="Tanca la sessió"
+          i18n-title
+        >
+          <ng-icon name="lucideLogOut" size="18" aria-hidden="true" />
+        </button>
+      </app-community-setup>
+    } @placeholder {
+      <p role="status" class="py-16 text-center text-sm text-muted-foreground" i18n>
+        Carregant l’assistent…
+      </p>
+    } @error {
+      <z-alert
+        zDescription="No s’ha pogut carregar l’assistent. Recarrega la pàgina."
+        i18n-zDescription
+      />
+    }
+  } @else {
+    <main id="main" class="flex min-h-dvh items-center justify-center bg-muted/20 px-4 py-12">
+      <z-card class="w-full max-w-lg">
+        <z-card-header class="space-y-3">
+          <span
+            class="flex size-10 items-center justify-center rounded-xl bg-muted text-muted-foreground"
+            ><ng-icon name="lucideHourglass" aria-hidden="true"
+          /></span>
+          <h1 class="text-xl font-semibold">{{ setupTarget.name }}</h1>
+          <p class="text-sm leading-6 text-muted-foreground" i18n>
+            Aquesta comunitat encara s’està configurant. Hi podràs accedir quan l’administració
+            l’activi.
+          </p>
+        </z-card-header>
+        @if (communities().length > 1) {
+          <z-card-content>
+            <z-field
+              ><label z-field-label for="pending-community" i18n>Canvia de comunitat</label
+              ><select z-native-select id="pending-community" [formControl]="community">
+                @for (option of communities(); track option.id) {
+                  <option [value]="option.id">{{ option.name }}</option>
+                }
+              </select></z-field
+            >
+          </z-card-content>
+        }
+        <z-card-footer class="flex flex-wrap gap-2">
+          <button z-button zType="outline" type="button" (click)="navigate('invitations')">
+            {{ invitationLabel }}
+          </button>
+          <button z-button zType="ghost" type="button" [zDisabled]="busy()" (click)="logout()" i18n>
+            Tanca la sessió
+          </button>
+        </z-card-footer>
+      </z-card>
+    </main>
+  }
+} @else if (signedIn()) {
   <div class="min-h-dvh lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
     <aside
       class="border-b bg-sidebar text-sidebar-foreground lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0"
@@ -165,6 +253,9 @@
       >
         @if (error()) {
           <z-alert zType="destructive" [zDescription]="error()" />
+        }
+        @if (notice()) {
+          <z-alert zRole="status" [zDescription]="notice()" />
         }
         <div class="space-y-2">
           <p class="text-xs font-medium tracking-widest text-muted-foreground">

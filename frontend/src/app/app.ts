@@ -1,4 +1,5 @@
 import { CommunitySettings } from './community-settings';
+import { CommunitySetup } from './community-setup';
 import { CommunityUsers } from './community-users';
 /// <reference types="@angular/localize" />
 import { GlobalCommunities } from './global-communities';
@@ -38,6 +39,7 @@ import {
   lucideWallet,
   lucideUserPlus,
   lucideContact,
+  lucideHourglass,
 } from '@ng-icons/lucide';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { UiPreferencesStore } from './ui-preferences.store';
@@ -53,6 +55,7 @@ import { AppNavigation, Section } from './app-navigation';
     ...UI_IMPORTS,
     Invitations,
     CommunitySettings,
+    CommunitySetup,
     PasswordRecovery,
     AccountSecurity,
     CommunityUsers,
@@ -78,6 +81,7 @@ import { AppNavigation, Section } from './app-navigation';
       lucideWallet,
       lucideUserPlus,
       lucideContact,
+      lucideHourglass,
     }),
   ],
   templateUrl: './app.html',
@@ -100,6 +104,7 @@ export class App {
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(true);
   protected readonly error = signal('');
+  protected readonly notice = signal('');
   protected readonly entryPanel = signal<'recovery' | 'invitation' | null>(
     new URLSearchParams(window.location.search).has('password-reset') ? 'recovery' : null,
   );
@@ -121,6 +126,19 @@ export class App {
   protected readonly communityName = computed(() => this.selectedCommunity()?.name);
   protected readonly menuOpen = signal(false);
   protected readonly activeSection = signal<Section>('overview');
+  // A community in setup opens the onboarding wizard instead of its sections (ADR 0042/0049).
+  // Global catalog and invitation acceptance stay reachable so users can leave it.
+  protected readonly setupCommunity = computed(() => {
+    const selected = this.selectedCommunity();
+    const section = this.activeSection();
+    return this.signedIn() &&
+      !this.twoFactorSetupRequired() &&
+      selected?.setupStatus === 'Configuring' &&
+      section !== 'communities' &&
+      section !== 'invitations'
+      ? selected
+      : undefined;
+  });
   protected readonly communityMode = signal<
     'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board'
   >('view');
@@ -211,6 +229,7 @@ export class App {
 
   protected navigate(section: Section): void {
     if (!this.navigation().some((item) => item.id === section)) return;
+    this.notice.set('');
     this.communityMode.set('view');
     this.activeSection.set(section);
     this.menuOpen.set(false);
@@ -331,6 +350,12 @@ export class App {
     await this.restore();
     this.communityMode.set('view');
     this.history.up();
+  }
+
+  protected async setupActivated(): Promise<void> {
+    await this.restore();
+    this.history.section('overview', this.selectedCommunity()?.id ?? '', true);
+    this.notice.set($localize`Comunitat activada. Ja és accessible per als seus membres.`);
   }
 
   protected async login(): Promise<void> {

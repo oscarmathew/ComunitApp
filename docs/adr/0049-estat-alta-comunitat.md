@@ -1,6 +1,7 @@
 # ADR 0049 · Estat d'alta de la comunitat
 
-Estat: backend implementat. Interfície de l'assistent pendent. 15 de desembre de 2026.
+Estat: backend i interfície implementats. 15 de desembre de 2026. Pendent de
+validar els mínims d'activació amb el pilot.
 
 ## Context
 
@@ -63,6 +64,20 @@ hi falta, sense que l'Angular decideixi res.
 	canvi de `CommunityId` o `IsLegacy`.
 - El bloqueig de navegació de l'assistent és només d'experiència d'usuari. Els
   permisos de cada mòdul continuen validant-se al servidor.
+- Interfície:
+  - Si la comunitat seleccionada és `Configuring`, el shell mostra l'assistent
+    a pantalla completa en lloc de la navegació habitual. Les excepcions són el
+    llistat de comunitats i les invitacions.
+  - L'administració reprèn l'assistent al pas desat. Només pot continuar un pas
+    obligatori quan està fet. Els passos opcionals pendents s'ajornen en
+    continuar.
+  - Les sortides són canviar de comunitat, tornar al llistat (administradors
+    globals) i tancar la sessió.
+  - Un 409 recarrega l'estat i n'informa. Activar demana confirmació i retorna
+    al resum de la comunitat.
+  - La resta de membres veu un avís que la comunitat s'està configurant. L'avís
+    permet canviar de comunitat, acceptar una invitació o tancar la sessió.
+  - En crear una comunitat, el botó «Obre l'assistent» hi porta directament.
 
 ## Conseqüències
 

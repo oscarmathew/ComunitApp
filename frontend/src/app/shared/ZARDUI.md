@@ -206,3 +206,24 @@ El diàleg de formulari admet una amplada opcional de 42 rem en escriptori
 per mostrar les categories disponibles i les seleccionades en dues columnes.
 Al mòbil es manté el full inferior. La selecció utilitza botons ZardUI i
 Angular CDK Drag & Drop. Sempre es pot completar amb un toc o amb el teclat.
+
+## Assistent d’alta de comunitat
+
+L’assistent (`community-setup`) és una composició de components ZardUI ja
+presents: button, card, badge, alert, field i native-select. No s’hi ha copiat
+cap component nou ni s’hi ha afegit cap dependència.
+
+- Capçalera fixa amb el nom de la comunitat, accions projectades i una barra
+  de progrés amb `role="progressbar"`.
+- En escriptori, una llista vertical de passos feta amb botons `ghost` o
+  `secondary` i `aria-current="step"`.
+- Al mòbil, un `z-native-select` amb el text «Pas X de N».
+- Cada pas incrusta el mòdul existent dins d’un `@defer`. El component
+  proporciona `AppNavigation` nul perquè els mòduls funcionin en mode autònom
+  i no modifiquin l’URL del shell.
+- El peu fix conté «Enrere» i «Continua» (o «Ajorna i continua» en un pas
+  opcional pendent).
+- El pas de comptes (`setup-bank-accounts`) és una vista compacta sobre la
+  mateixa API d’Economia.
+
+Pendent: verificar captures a 1440/390 px amb dades de prova.

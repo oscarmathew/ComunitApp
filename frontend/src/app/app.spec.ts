@@ -3,7 +3,7 @@ import { provideLocationMocks } from '@angular/common/testing';
 import { Router, provideRouter } from '@angular/router';
 import { routes } from './app.routes';
 import { SessionService } from './session.service';
-import { TestBed } from '@angular/core/testing';
+import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
 import { App } from './app';
 
 beforeEach(() =>
@@ -211,4 +211,77 @@ it('separates community viewing, editing and creation into exclusive modes', asy
     (openFormModal() ?? root).querySelector<HTMLInputElement>('#create-community-name')?.value,
   ).toBe('');
   expect((openFormModal() ?? root).querySelector('#edit-community-name')).toBeNull();
+});
+
+describe('Community setup gate', () => {
+  const configure = (canInvite: boolean) =>
+    TestBed.configureTestingModule({
+      imports: [App],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
+      providers: [
+        {
+          provide: SessionService,
+          useValue: {
+            communities: async () => [
+              {
+                id: 'new',
+                name: 'Comunitat nova',
+                canInvite,
+                timeZoneId: 'Europe/Madrid',
+                version: 1,
+                setupStatus: 'Configuring',
+              },
+            ],
+            capabilities: async () => ({ canCreateCommunity: false }),
+            get: async (path: string) =>
+              path === '/api/communities/new/setup'
+                ? {
+                    communityId: 'new',
+                    status: 'Configuring',
+                    currentStep: 'general',
+                    skipped: [],
+                    version: 1,
+                    activatedAt: null,
+                    canActivate: false,
+                    steps: [
+                      {
+                        id: 'general',
+                        required: true,
+                        state: 'Done',
+                        count: 1,
+                        missing: 0,
+                        detail: null,
+                      },
+                    ],
+                  }
+                : [],
+          },
+        },
+      ],
+    });
+
+  it('shows the onboarding wizard instead of the shell to administrators', async () => {
+    configure(true);
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const [wizard] = await fixture.getDeferBlocks();
+    await wizard.render(DeferBlockState.Complete);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('app-community-setup')?.textContent).toContain('Comunitat nova');
+    expect(root.querySelector('h1')?.textContent?.trim()).toBe('Dades generals');
+    expect(root.querySelector('nav[aria-label="Navegació de la comunitat"]')).toBeNull();
+  });
+
+  it('tells members that the community is still being set up', async () => {
+    configure(false);
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(App);
+    await fixture.whenStable();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('app-community-setup')).toBeNull();
+    expect(root.textContent).toContain('Aquesta comunitat encara s’està configurant.');
+    expect(root.querySelector('nav[aria-label="Navegació de la comunitat"]')).toBeNull();
+  });
 });

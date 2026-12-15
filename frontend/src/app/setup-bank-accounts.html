@@ -1,0 +1,61 @@
+<div class="grid gap-6 xl:grid-cols-2">
+  <z-card>
+    <z-card-header
+      ><h2 class="font-semibold" i18n>Afegeix un compte</h2>
+      <p class="text-sm text-muted-foreground" i18n>
+        Identifica el compte dels extractes. La moneda és EUR; no cal introduir cap IBAN.
+      </p></z-card-header
+    >
+    <z-card-content>
+      <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+        <z-field
+          ><label z-field-label for="setup-bank-account-name" i18n>Nom del compte</label
+          ><input
+            z-input
+            id="setup-bank-account-name"
+            formControlName="name"
+            maxlength="100"
+            required
+        /></z-field>
+        <button
+          z-button
+          type="submit"
+          [zLoading]="busy()"
+          [zDisabled]="busy() || form.invalid"
+          i18n
+        >
+          Desa el compte
+        </button>
+      </form>
+    </z-card-content>
+  </z-card>
+  <z-card>
+    <z-card-header><h2 class="font-semibold" i18n>Comptes de la comunitat</h2></z-card-header>
+    <z-card-content class="space-y-3">
+      @if (message()) {
+        <z-alert zType="destructive" [zDescription]="message()" />
+      }
+      @if (loading()) {
+        <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+      } @else if (!accounts().length) {
+        <p class="text-sm text-muted-foreground" i18n>Encara no hi ha cap compte bancari.</p>
+      } @else {
+        <ul class="divide-y rounded-lg border">
+          @for (account of accounts(); track account.id) {
+            <li class="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+              <span class="min-w-0 truncate font-medium">{{ account.name }}</span><z-badge
+                zType="outline"
+                >{{ account.currency }}</z-badge
+              >
+            </li>
+          }
+        </ul>
+        @if (hasMore()) {
+          <p class="text-sm text-muted-foreground" i18n>
+            Es mostren els 50 primers comptes. La resta es gestionen des d’Economia.
+          </p>
+        }
+      }
+    </z-card-content>
+  </z-card>
+</div>

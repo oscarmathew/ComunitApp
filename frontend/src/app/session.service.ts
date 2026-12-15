@@ -8,6 +8,7 @@ export interface CommunitySummary {
   timeZoneId: string;
   canInvite: boolean;
   version: number;
+  setupStatus?: 'Configuring' | 'Active';
 }
 
 @Injectable({ providedIn: 'root' })
@@ -22,8 +23,12 @@ export class SessionService {
     return firstValueFrom(this.http.get(path, { responseType: 'blob' }));
   }
 
-  communities(page = 1, search = ""): Promise<CommunitySummary[]> {
-    return firstValueFrom(this.http.get<CommunitySummary[]>('/api/session/communities', { params: { page, pageSize: 50, search } }));
+  communities(page = 1, search = ''): Promise<CommunitySummary[]> {
+    return firstValueFrom(
+      this.http.get<CommunitySummary[]>('/api/session/communities', {
+        params: { page, pageSize: 50, search },
+      }),
+    );
   }
 
   capabilities(): Promise<{ canCreateCommunity: boolean; twoFactorSetupRequired?: boolean }> {
@@ -45,9 +50,11 @@ export class SessionService {
 
   async post<T>(path: string, body: object, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
     const { token } = await firstValueFrom(this.http.get<{ token: string }>('/api/session/csrf'));
-    return firstValueFrom(this.http.request<T>(method, path, {
-      body,
-      headers: { 'X-CSRF-TOKEN': token },
-    }));
+    return firstValueFrom(
+      this.http.request<T>(method, path, {
+        body,
+        headers: { 'X-CSRF-TOKEN': token },
+      }),
+    );
   }
 }

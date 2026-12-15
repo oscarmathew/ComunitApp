@@ -1,0 +1,502 @@
+<div class="flex min-h-dvh flex-col bg-muted/20">
+  <header class="sticky top-0 z-30 border-b bg-background">
+    <div
+      class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8"
+    >
+      <div class="flex min-w-0 items-center gap-3">
+        <span
+          class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground"
+          ><ng-icon name="lucideBuilding2" aria-hidden="true"
+        /></span>
+        <div class="min-w-0">
+          <p class="text-xs font-medium tracking-widest text-muted-foreground" i18n>
+            ALTA DE COMUNITAT
+          </p>
+          <p class="truncate font-semibold">{{ community().name }}</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2"><ng-content /></div>
+    </div>
+    <div
+      class="h-1 bg-muted"
+      role="progressbar"
+      aria-label="Progrés de l’alta"
+      i18n-aria-label
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="progress()"
+    >
+      <div
+        class="h-full bg-primary transition-[width] duration-300 motion-reduce:transition-none"
+        [style.width.%]="progress()"
+      ></div>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <p role="status" class="py-16 text-center text-sm text-muted-foreground" i18n>
+      Carregant l’assistent…
+    </p>
+  } @else if (setup(); as state) {
+    <div
+      class="mx-auto grid w-full max-w-7xl flex-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:px-8 lg:py-8"
+    >
+      <nav class="hidden lg:block" aria-label="Passos de l’alta" i18n-aria-label>
+        <div class="sticky top-24 space-y-4">
+          <div class="space-y-1 px-2">
+            <p class="text-sm font-medium" i18n>
+              {{ completed() }} de {{ state.steps.length }} passos fets
+            </p>
+            <p class="text-xs text-muted-foreground" i18n>El progrés es desa automàticament.</p>
+          </div>
+          <ol class="space-y-1">
+            @for (id of order(); track id; let i = $index) {
+              @let item = state.steps[i];
+              <li>
+                <button
+                  z-button
+                  type="button"
+                  class="h-auto w-full justify-start gap-3 py-2 text-left"
+                  [zType]="id === current() ? 'secondary' : 'ghost'"
+                  [zDisabled]="busy()"
+                  [attr.aria-current]="id === current() ? 'step' : null"
+                  (click)="goTo(id)"
+                >
+                  <span
+                    class="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium"
+                    [class.bg-primary]="item?.state === 'Done'"
+                    [class.text-primary-foreground]="item?.state === 'Done'"
+                    [class.border-primary]="item?.state === 'Done' || id === current()"
+                    aria-hidden="true"
+                  >
+                    @if (item?.state === 'Done') {
+                      <ng-icon name="lucideCheck" size="14" />
+                    } @else {
+                      {{ i + 1 }}
+                    }
+                  </span>
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-medium">{{ labels[id].title }}</span>
+                    @if (item) {
+                      <span class="block text-xs font-normal text-muted-foreground"
+                        >{{ stateLabels[item.state] }}
+                        @if (item.required) {
+                          · {{ requiredLabel }}
+                        }
+                      </span>
+                    }
+                  </span>
+                </button>
+              </li>
+            }
+          </ol>
+        </div>
+      </nav>
+
+      <main id="main" tabindex="-1" class="min-w-0 space-y-6 outline-none">
+        <div class="space-y-2 lg:hidden">
+          <label z-field-label for="setup-step" class="text-xs text-muted-foreground" i18n
+            >Pas {{ index() + 1 }} de {{ order().length }}</label
+          >
+          <select
+            z-native-select
+            id="setup-step"
+            class="w-full bg-background"
+            [value]="current()"
+            [disabled]="busy()"
+            (change)="stepChanged($event)"
+          >
+            @for (id of order(); track id; let i = $index) {
+              <option [value]="id" [selected]="id === current()">
+                {{ i + 1 }}. {{ labels[id].title }}
+                @if (state.steps[i]; as item) {
+                  ({{ stateLabels[item.state] }})
+                }
+              </option>
+            }
+          </select>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-2xl font-semibold tracking-tight sm:text-3xl">
+              {{ labels[current()].title }}
+            </h1>
+            @if (step(); as item) {
+              <z-badge [zType]="item.required ? 'default' : 'outline'">{{
+                item.required ? requiredLabel : optionalLabel
+              }}</z-badge>
+              <z-badge [zType]="item.state === 'Done' ? 'secondary' : 'outline'">{{
+                stateLabels[item.state]
+              }}</z-badge>
+            }
+          </div>
+          <p class="max-w-2xl text-sm leading-6 text-muted-foreground">
+            {{ labels[current()].description }}
+          </p>
+        </div>
+
+        @if (message()) {
+          <z-alert zType="destructive" [zDescription]="message()" />
+        }
+        @if (notice()) {
+          <z-alert zRole="status" [zDescription]="notice()" />
+        }
+        @if (hint()) {
+          <z-alert zRole="status" [zDescription]="hint()" />
+        }
+
+        @switch (current()) {
+          @case ('general') {
+            @defer (on immediate) {
+              <app-community-form
+                class="block max-w-2xl"
+                [community]="community()"
+                (saved)="communitySaved.emit($event)"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+            }
+          }
+          @case ('properties') {
+            @defer (on immediate) {
+              <app-properties
+                [communityId]="community().id"
+                [canEdit]="true"
+                [timeZone]="community().timeZoneId"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant finques…</p>
+            }
+          }
+          @case ('people') {
+            @defer (on immediate) {
+              <app-people
+                [communityId]="community().id"
+                [canEdit]="true"
+                [timeZone]="community().timeZoneId"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant persones…</p>
+            }
+          }
+          @case ('coefficients') {
+            <div class="flex flex-wrap gap-2" role="group" aria-label="Coeficients" i18n-aria-label>
+              <button
+                z-button
+                type="button"
+                [zType]="coefficientView() === 'policy' ? 'secondary' : 'ghost'"
+                [attr.aria-pressed]="coefficientView() === 'policy'"
+                (click)="coefficientView.set('policy')"
+                i18n
+              >
+                Model
+              </button>
+              <button
+                z-button
+                type="button"
+                [zType]="coefficientView() === 'review' ? 'secondary' : 'ghost'"
+                [attr.aria-pressed]="coefficientView() === 'review'"
+                (click)="coefficientView.set('review')"
+                i18n
+              >
+                Valors per finca
+              </button>
+            </div>
+            @if (coefficientView() === 'policy') {
+              @defer (on immediate) {
+                <app-coefficient-policy
+                  [communityId]="community().id"
+                  [timeZone]="community().timeZoneId"
+                  (back)="coefficientView.set('review'); refresh()"
+                />
+              } @placeholder {
+                <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+              }
+            } @else {
+              @defer (on immediate) {
+                <app-coefficient-review
+                  [communityId]="community().id"
+                  [timeZone]="community().timeZoneId"
+                  (back)="refresh()"
+                />
+              } @placeholder {
+                <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+              }
+            }
+          }
+          @case ('board') {
+            @defer (on immediate) {
+              <app-community-board
+                [communityId]="community().id"
+                [timeZone]="community().timeZoneId"
+                (back)="refresh()"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant càrrecs…</p>
+            }
+          }
+          @case ('accounts') {
+            @defer (on immediate) {
+              <app-setup-bank-accounts [communityId]="community().id" (changed)="refresh()" />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+            }
+          }
+          @case ('categories') {
+            @if (categoryImport()) {
+              @defer (on immediate) {
+                <app-category-catalog
+                  [communityId]="community().id"
+                  (closed)="categoryImport.set(false)"
+                  (imported)="categoryImport.set(false); refresh()"
+                />
+              } @placeholder {
+                <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+              }
+            } @else {
+              <div
+                class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-background p-4"
+              >
+                <p class="text-sm text-muted-foreground" i18n>
+                  Comença amb les plantilles del catàleg o importa un Excel o un CSV.
+                </p>
+                <button
+                  z-button
+                  zType="outline"
+                  type="button"
+                  (click)="categoryImport.set(true)"
+                  i18n
+                >
+                  Importa categories
+                </button>
+              </div>
+              @defer (on immediate) {
+                <app-expense-categories
+                  [communityId]="community().id"
+                  [timeZone]="community().timeZoneId"
+                />
+              } @placeholder {
+                <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+              }
+            }
+          }
+          @case ('rules') {
+            @defer (on immediate) {
+              <app-allocation-rules
+                [communityId]="community().id"
+                [timeZone]="community().timeZoneId"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+            }
+          }
+          @case ('budget') {
+            @defer (on immediate) {
+              <app-budget-preview
+                [communityId]="community().id"
+                [communityName]="community().name"
+                [timeZone]="community().timeZoneId"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+            }
+          }
+          @case ('dues') {
+            @defer (on immediate) {
+              <app-dues-preview
+                [communityId]="community().id"
+                [timeZone]="community().timeZoneId"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+            }
+          }
+          @case ('invitations') {
+            @defer (on immediate) {
+              <app-community-users
+                [communityId]="community().id"
+                [timeZone]="community().timeZoneId"
+              />
+            } @placeholder {
+              <p role="status" class="text-sm text-muted-foreground" i18n>Carregant…</p>
+            }
+          }
+          @case ('summary') {
+            <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_22rem]">
+              <z-card>
+                <z-card-header class="flex flex-row items-start justify-between gap-3">
+                  <div>
+                    <h2 class="font-semibold" i18n>Estat de cada pas</h2>
+                    <p class="text-sm text-muted-foreground" i18n>
+                      Els passos ajornats es poden completar després des de cada mòdul.
+                    </p>
+                  </div>
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="icon"
+                    type="button"
+                    [zDisabled]="busy()"
+                    (click)="refresh()"
+                    aria-label="Actualitza l’estat"
+                    i18n-aria-label
+                    title="Actualitza l’estat"
+                    i18n-title
+                  >
+                    <ng-icon name="lucideRefreshCw" size="18" aria-hidden="true" />
+                  </button>
+                </z-card-header>
+                <z-card-content>
+                  <ul class="divide-y rounded-lg border">
+                    @for (item of state.steps; track item.id) {
+                      <li class="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                        <div class="min-w-0">
+                          <p class="text-sm font-medium">
+                            {{ labels[item.id].title }}
+                            @if (item.required) {
+                              <span class="text-xs font-normal text-muted-foreground">
+                                · {{ requiredLabel }}</span
+                              >
+                            }
+                          </p>
+                          @if (item.count > 0 && item.id !== 'general') {
+                            <p class="text-xs text-muted-foreground" i18n>
+                              Registres: {{ item.count }}
+                            </p>
+                          }
+                        </div>
+                        <div class="flex items-center gap-2">
+                          <z-badge
+                            [zType]="
+                              item.state === 'Done'
+                                ? 'secondary'
+                                : item.required
+                                  ? 'destructive'
+                                  : 'outline'
+                            "
+                            >{{ stateLabels[item.state] }}</z-badge
+                          >
+                          @if (item.state !== 'Done') {
+                            <button
+                              z-button
+                              zType="link"
+                              zSize="sm"
+                              type="button"
+                              [zDisabled]="busy()"
+                              (click)="goTo(item.id)"
+                              i18n
+                            >
+                              Revisa
+                            </button>
+                          }
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                </z-card-content>
+              </z-card>
+              <z-card class="h-fit">
+                <z-card-header><h2 class="font-semibold" i18n>Activació</h2></z-card-header>
+                <z-card-content class="space-y-4">
+                  @if (state.canActivate) {
+                    <p class="text-sm leading-6 text-muted-foreground" i18n>
+                      Els mínims obligatoris estan complets. En activar la comunitat, els membres hi
+                      podran accedir i l’assistent es tancarà de manera definitiva.
+                    </p>
+                    @if (confirming()) {
+                      <z-alert
+                        zRole="status"
+                        zDescription="L’activació no es pot desfer. Vols continuar?"
+                        i18n-zDescription
+                      />
+                      <div class="flex flex-wrap gap-2">
+                        <button
+                          z-button
+                          type="button"
+                          [zLoading]="busy()"
+                          [zDisabled]="busy()"
+                          (click)="activate()"
+                          i18n
+                        >
+                          Confirma l’activació
+                        </button>
+                        <button
+                          z-button
+                          zType="outline"
+                          type="button"
+                          [zDisabled]="busy()"
+                          (click)="confirming.set(false)"
+                          i18n
+                        >
+                          Cancel·la
+                        </button>
+                      </div>
+                    } @else {
+                      <button
+                        z-button
+                        type="button"
+                        class="w-full gap-2"
+                        [zDisabled]="busy()"
+                        (click)="confirming.set(true)"
+                      >
+                        <ng-icon name="lucideRocket" aria-hidden="true" /><span i18n
+                          >Activa la comunitat</span
+                        >
+                      </button>
+                    }
+                  } @else {
+                    <p class="text-sm leading-6 text-muted-foreground" i18n>
+                      Per activar la comunitat cal completar aquests passos obligatoris:
+                    </p>
+                    <ul class="list-inside list-disc text-sm">
+                      @for (item of missingRequired(); track item.id) {
+                        <li>{{ labels[item.id].title }}</li>
+                      }
+                    </ul>
+                  }
+                </z-card-content>
+              </z-card>
+            </div>
+          }
+        }
+
+        <footer
+          class="sticky bottom-0 z-20 -mx-4 flex flex-wrap items-center justify-between gap-3 border-t bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:mx-0 lg:rounded-xl lg:border"
+        >
+          <button
+            z-button
+            zType="outline"
+            type="button"
+            class="gap-2"
+            [zDisabled]="busy() || index() === 0"
+            (click)="back()"
+          >
+            <ng-icon name="lucideChevronLeft" aria-hidden="true" /><span i18n>Enrere</span>
+          </button>
+          @if (current() !== 'summary') {
+            <button
+              z-button
+              type="button"
+              class="gap-2"
+              [zLoading]="busy()"
+              [zDisabled]="busy()"
+              (click)="next()"
+            >
+              @if (step()?.state === 'Pending' && !step()?.required) {
+                <span i18n>Ajorna i continua</span>
+              } @else {
+                <span i18n>Continua</span>
+              }
+              <ng-icon name="lucideChevronRight" aria-hidden="true" />
+            </button>
+          }
+        </footer>
+      </main>
+    </div>
+  } @else if (message()) {
+    <div class="mx-auto w-full max-w-2xl space-y-4 px-4 py-10">
+      <z-alert zType="destructive" [zDescription]="message()" />
+    </div>
+  }
+</div>

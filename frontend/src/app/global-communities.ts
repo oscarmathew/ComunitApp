@@ -139,12 +139,22 @@ export class GlobalCommunities {
     this.creating.set(false);
     void this.load();
   }
-  protected readonly catalog = signal<'global' | 'initial' | null>(null);
+  protected readonly catalog = signal(false);
   protected readonly createdId = signal('');
   protected finishImport(result: { created: number; skipped: number }) {
-    this.catalog.set(null);
-    this.createdId.set('');
+    this.catalog.set(false);
     this.message.set($localize`Categories creades: ${result.created}. Omeses: ${result.skipped}.`);
+  }
+  protected async openCreated() {
+    const id = this.createdId();
+    if (!id) return;
+    try {
+      const community = await this.session.get<CommunitySummary>('/api/communities/' + id);
+      this.createdId.set('');
+      this.opened.emit(community);
+    } catch {
+      this.message.set($localize`No s’ha pogut carregar la comunitat.`);
+    }
   }
   protected saved(id: string) {
     this.createdId.set(id);
