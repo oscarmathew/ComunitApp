@@ -86,7 +86,6 @@ public static partial class StatementLayoutSuggester
         if (!datesOk) warnings.Add("statement.suggest.dateFormatUnknown");
         var amountsOk = amountValues.Length > 0 && (double)amountValues.Count(IsAmountLike) / amountValues.Length >= 0.8;
         if (!amountsOk) warnings.Add("statement.suggest.amountFormatUnknown");
-        if (amountValues.Any(value => ThousandsPattern().IsMatch(value))) warnings.Add("statement.suggest.thousandsSeparator");
 
         var commas = amountValues.Count(value => CommaDecimalPattern().IsMatch(value));
         var dots = amountValues.Count(value => DotDecimalPattern().IsMatch(value));

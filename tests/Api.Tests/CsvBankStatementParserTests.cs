@@ -18,13 +18,35 @@ public sealed class CsvBankStatementParserTests
         Assert.Equal("0", result.Rows[1].Amount); Assert.Null(result.Rows[1].Reference);
     }
     [Theory]
-    [InlineData("-1,001")][InlineData("1.234,56")][InlineData("1e2")][InlineData("1,234")][InlineData("NaN")]
+    [InlineData("-1,001")][InlineData("1.234")][InlineData("1e2")][InlineData("1,234")][InlineData("NaN")]
+    [InlineData("1.23,45")][InlineData("1.2345,67")][InlineData("1..234,56")][InlineData("1.234,56,7")][InlineData(".234,56")]
     [InlineData("12345678901234567890123456789")]
     public async Task RejectsExcessDecimalsGroupingExponentsAndSilentDecimalRounding(string amount)
     {
         var row = Assert.Single((await Parse("Date;Description;Amount;Reference\n08/12/2026;Test;" + amount + ";\n")).Rows);
         Assert.Null(row.Amount); Assert.Contains("statement.amount.invalid", row.Errors);
     }
+    [Theory]
+    [InlineData(',', "1.234,56", "1234.56")][InlineData(',', "-1.234,56", "-1234.56")][InlineData(',', "+12.345.678,9", "12345678.9")]
+    [InlineData(',', "1.234.567", "1234567")][InlineData('.', "1,234.56", "1234.56")][InlineData('.', "-1,234,567.50", "-1234567.5")]
+    public async Task AcceptsStrictThousandsGroupingOfTheOppositeSeparator(char decimalSeparator, string amount, string expected)
+    {
+        var row = Assert.Single((await Parse("Date;Description;Amount;Reference\n08/12/2026;Test;" + amount + ";\n", Mapping with { DecimalSeparator = decimalSeparator })).Rows);
+        Assert.Empty(row.Errors); Assert.Equal(expected, row.Amount);
+    }
+
+    [Fact]
+    public async Task FallsBackToWindows1252ButStillRejectsUndefinedBytes()
+    {
+        var encoding = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+        var bytes = encoding.GetBytes("Data;Concepte;Import;Refer\u00e8ncia\n08/12/2026;Comunitat \u00e7\u00f1 \u20ac;-1.234,50;R\n");
+        var result = await new CsvBankStatementParser().ParseAsync(new MemoryStream(bytes), Mapping, 2, default);
+        var row = Assert.Single(result.Rows);
+        Assert.Equal("Refer\u00e8ncia", result.Headers[3]); Assert.Equal("Comunitat \u00e7\u00f1 \u20ac", row.Description); Assert.Equal("-1234.5", row.Amount);
+        var undefined = await Assert.ThrowsAsync<StatementParseException>(() => new CsvBankStatementParser().ParseAsync(new MemoryStream([0x41, 0x81, 0x3b]), Mapping, 2, default));
+        Assert.Equal("statement.encoding.invalid", undefined.Code);
+    }
+
     [Fact]
     public async Task DateOrderIsExplicitAndInvalidRowsDoNotPreventReviewOfOtherRows()
     {
@@ -76,7 +98,7 @@ public sealed class CsvBankStatementParserTests
         var data = string.Concat(Enumerable.Repeat("08/12/2026;Test;-1;R\n", CsvBankStatementParser.MaximumRows));
         Assert.Equal(CsvBankStatementParser.MaximumRows, (await Parse(data, Mapping with { HasHeader = false })).Rows.Count);
         Assert.Equal("statement.rows.tooMany", (await Assert.ThrowsAsync<StatementParseException>(() => Parse(data + "08/12/2026;Test;-1;R\n", Mapping with { HasHeader = false }))).Code);
-        var invalid = await Assert.ThrowsAsync<StatementParseException>(() => new CsvBankStatementParser().ParseAsync(new MemoryStream([0xc3, 0x28]), Mapping, 2, default));
+        var invalid = await Assert.ThrowsAsync<StatementParseException>(() => new CsvBankStatementParser().ParseAsync(new MemoryStream([0xc3, 0x28, 0x00]), Mapping, 2, default));
         Assert.Equal("statement.encoding.invalid", invalid.Code);
     }
     [Fact]

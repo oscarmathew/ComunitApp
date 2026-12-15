@@ -61,7 +61,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Detecció assistida del format de CSV i Excel (capçaleres, data, decimals, càrrec/abonament, files de títol a ignorar) com a proposta editable, amb plantilla CSV de format fix com a reserva ([ADR 0044](docs/adr/0044-importacio-extracte-assistida.md)).
 - [x] Eliminació d'extractes totalment pendents (sense despeses, pagaments, devolucions ni regles associades), amb confirmació i registre d'auditoria immutable ([ADR 0045](docs/adr/0045-eliminacio-extractes-pendents.md)).
 - [x] Desar les files inicials a ignorar en perfils de versió 2 i admetre perfils de versió 1 ([ADR 0018](docs/adr/0018-perfils-importacio-csv.md)).
-- [ ] Admetre extractes amb codificació Windows-1252 i imports amb separadors de milers.
+- [x] Admetre extractes amb codificació Windows-1252 i imports amb separadors de milers estrictes ([ADR 0044](docs/adr/0044-importacio-extracte-assistida.md)).
 - [x] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
 - [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 

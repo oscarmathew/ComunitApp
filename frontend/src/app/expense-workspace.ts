@@ -858,8 +858,6 @@ export class ExpenseWorkspace {
         return $localize`Les dates no segueixen cap format conegut. Comprova el format de data.`;
       case 'statement.suggest.amountFormatUnknown':
         return $localize`Alguns imports no tenen un format numèric reconegut.`;
-      case 'statement.suggest.thousandsSeparator':
-        return $localize`Hi ha imports amb separador de milers (per exemple 1.234,56), que no s’accepten. Treu-los del fitxer o utilitza la plantilla.`;
       case 'statement.suggest.signUnknown':
         return $localize`Cap import és negatiu. Si el banc indica les sortides amb un altre signe, revisa l’opció de signe o les columnes de càrrec i abonament.`;
       default:

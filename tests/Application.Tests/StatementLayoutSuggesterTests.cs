@@ -73,15 +73,15 @@ public sealed class StatementLayoutSuggesterTests
     }
 
     [Fact]
-    public void WarnsAboutThousandsSeparators()
+    public void AcceptsThousandsSeparatorsWithoutWarning()
     {
         var result = StatementLayoutSuggester.Suggest(Sample(
             ["Data", "Concepte", "Import"],
             ["02/01/2025", "Quota", "-1.234,50"],
             ["03/01/2025", "Rebut", "-20,00"]));
 
-        Assert.Contains("statement.suggest.thousandsSeparator", result.Warnings);
-        Assert.NotEqual("high", result.Confidence);
+        Assert.DoesNotContain("statement.suggest.thousandsSeparator", result.Warnings);
+        Assert.Equal(',', result.Mapping!.DecimalSeparator);
     }
 
     [Fact]

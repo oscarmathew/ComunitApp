@@ -432,7 +432,7 @@ const detected = {
   confidence: 'medium',
   headers: ['Data', 'Concepte', 'Import'],
   previewRows: [['08/12/2026', 'Aigua', '-12,30']],
-  warnings: ['statement.suggest.thousandsSeparator'],
+  warnings: ['statement.suggest.amountFormatUnknown'],
 };
 async function openImport(setupResult: Awaited<ReturnType<typeof setup>>) {
   const { fixture, root, click, fill } = setupResult;
@@ -462,7 +462,7 @@ it('fills the import form from a detected layout, shows warnings and sends the s
     '/api/communities/community-a/bank-accounts/account-a/statement-layout',
   );
   expect(root.textContent).toContain('Detecció probable');
-  expect(root.textContent).toContain('separador de milers');
+  expect(root.textContent).toContain('format numèric');
   expect(root.textContent).toContain('Aigua');
   expect(root.querySelector<HTMLInputElement>('#csv-date-col')!.value).toBe('3');
   expect(root.querySelector<HTMLInputElement>('#csv-skip-rows')!.value).toBe('3');

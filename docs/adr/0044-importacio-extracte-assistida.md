@@ -43,9 +43,11 @@ sempre totes les columnes a mà és feixuc. Els ADR 0018 i 0019 descartaven la
 ## Límits i pendents
 
 - Els perfils de versió 2 conserven les files inicials ignorades. Per recuperar aquest valor en un perfil antic cal desar un perfil nou.
-- No s'accepten separadors de milers als imports (`1.234,56`); la detecció només ho
-  adverteix.
-- El CSV ha de ser UTF-8; un fallback a Windows-1252 requeriria revisar el rebuig actual.
+- Els separadors de milers s'accepten només en forma estricta (`1.234,56`, `1,234.56`, `1.234.567`):
+  grups de 3 xifres amb el separador contrari al decimal. Un sol grup sense decimals (`1.234`) és
+  ambigu i es rebutja per fila.
+- El CSV es llegeix com a UTF-8 (amb BOM opcional). Si no és UTF-8 vàlid es reintenta com a
+  Windows-1252; els bytes no definits d'aquesta codificació es rebutgen amb `statement.encoding.invalid`.
 - No hi ha interpretació de format visual d'Excel ni detecció de diverses taules per full.
 
 ## Verificació

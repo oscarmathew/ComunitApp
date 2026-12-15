@@ -78,6 +78,9 @@ internal static class StatementRowNormalizer
         if (text.Length == 0) return null;
         var digits = text.AsSpan();
         if (digits[0] is '-' or '+') digits = digits[1..];
+        text = RemoveGrouping(text, digits.ToString(), separator);
+        digits = text.AsSpan();
+        if (digits.Length > 0 && digits[0] is '-' or '+') digits = digits[1..];
         var parts = digits.ToString().Split(separator);
         if (parts.Length is < 1 or > 2 || parts[0].Length == 0 || parts.Any(part => part.Length == 0 || part.Any(c => c is < '0' or > '9'))) return null;
         if (parts.Length == 2 && parts[1].Length > scale) return null;
@@ -86,6 +89,22 @@ internal static class StatementRowNormalizer
         var normalized = separator == ',' ? text.Replace(',', '.') : text;
         return decimal.TryParse(normalized, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
             CultureInfo.InvariantCulture, out var value) ? value : null;
+    }
+
+    // Accepts the opposite separator as thousands grouping only in strict 1.234.567,89 form. A single group
+    // without decimals (1.234) stays ambiguous, so it is left untouched and rejected later.
+    private static string RemoveGrouping(string text, string unsigned, char separator)
+    {
+        var grouping = separator == ',' ? '.' : ',';
+        if (!unsigned.Contains(grouping)) return text;
+        var halves = unsigned.Split(separator);
+        if (halves.Length > 2) return text;
+        var groups = halves[0].Split(grouping);
+        var strict = groups[0].Length is >= 1 and <= 3 && groups[0].All(char.IsAsciiDigit) &&
+            groups.Skip(1).All(group => group.Length == 3 && group.All(char.IsAsciiDigit));
+        if (!strict || (halves.Length == 1 && groups.Length < 3)) return text;
+        var sign = text.Length > unsigned.Length ? text[..1] : "";
+        return sign + string.Concat(groups) + (halves.Length == 2 ? separator + halves[1] : "");
     }
 
 }

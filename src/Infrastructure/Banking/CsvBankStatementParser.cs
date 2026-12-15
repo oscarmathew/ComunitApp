@@ -49,13 +49,26 @@ public sealed class CsvBankStatementParser : IBankStatementParser
             await content.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
         }
         if (content.Length == 0) throw new StatementParseException("statement.file.empty");
-        content.Position = 0;
-        using var reader = new StreamReader(content, new UTF8Encoding(false, true), true);
         string text;
-        try { text = await reader.ReadToEndAsync(cancellationToken); }
-        catch (DecoderFallbackException) { throw new StatementParseException("statement.encoding.invalid"); }
+        try { text = await Decode(content, new UTF8Encoding(false, true), true, cancellationToken); }
+        catch (DecoderFallbackException)
+        {
+            // Spanish bank exports are often Windows-1252. Undefined bytes still fail instead of being replaced.
+            var legacy = CodePagesEncodingProvider.Instance.GetEncoding(1252, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback)!;
+            try { text = await Decode(content, legacy, false, cancellationToken); }
+            catch (DecoderFallbackException) { throw new StatementParseException("statement.encoding.invalid"); }
+            // .NET maps the five undefined bytes (0x81, 0x8D, 0x8F, 0x90, 0x9D) to C1 controls, which signal binary data.
+            if (text.Any(c => c is >= '\u0080' and <= '\u009f')) throw new StatementParseException("statement.encoding.invalid");
+        }
         if (text.Contains('\0')) throw new StatementParseException("statement.encoding.invalid");
         return (text, Convert.ToHexString(SHA256.HashData(content.GetBuffer().AsSpan(0, (int)content.Length))));
+    }
+
+    private static async Task<string> Decode(MemoryStream content, Encoding encoding, bool detectBom, CancellationToken cancellationToken)
+    {
+        content.Position = 0;
+        using var reader = new StreamReader(content, encoding, detectBom, leaveOpen: true);
+        return await reader.ReadToEndAsync(cancellationToken);
     }
 
     private static void ValidateMapping(StatementMapping mapping, int scale)
