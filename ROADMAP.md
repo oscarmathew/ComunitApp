@@ -60,7 +60,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Adaptador XLSX amb selecció expressa de full, normalització comuna, imports exactes i límits de lectura.
 - [x] Detecció assistida del format de CSV i Excel (capçaleres, data, decimals, càrrec/abonament, files de títol a ignorar) com a proposta editable, amb plantilla CSV de format fix com a reserva ([ADR 0044](docs/adr/0044-importacio-extracte-assistida.md)).
 - [x] Eliminació d'extractes totalment pendents (sense despeses, pagaments, devolucions ni regles associades), amb confirmació i registre d'auditoria immutable ([ADR 0045](docs/adr/0045-eliminacio-extractes-pendents.md)).
-- [ ] Extractes: fallback de codificació Windows-1252, separadors de milers i desar les files a ignorar en perfils (versió nova).
+- [x] Desar les files inicials a ignorar en perfils de versió 2 i admetre perfils de versió 1 ([ADR 0018](docs/adr/0018-perfils-importacio-csv.md)).
+- [ ] Admetre extractes amb codificació Windows-1252 i imports amb separadors de milers.
 - [x] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
 - [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 
@@ -80,6 +81,13 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 3. Definir el tancament d’exercici, els bloquejos i la reobertura. Validar l’informe anual i els pendents que passen a l’exercici següent.
 4. Completar l’assistent d’alta (ADR 0042) després de confirmar els mínims d’activació.
 5. Fer una prova d’exercici complet amb dades fictícies. Quadrar imports per finca, període i comunitat, tornar a generar informes, verificar permisos, historial i absència de duplicats. Revisar els pendents amb el responsable del pilot abans de passar a remeses.
+
+### Ingressos d’extracte · proposta pendent de validació
+
+- Distingir el cobrament de rebuts, l’ingrés sense rebut i l’abonament d’un proveïdor. Una transferència interna entre comptes requereix un tractament separat.
+- Provar un ingrés de 150 € amb 100 € aplicats a un rebut i 50 € pendents. Si es confirmen els 50 € com a altre ingrés, Tresoreria ha de reflectir 150 € conciliats i el registre de rebuts només 100 € cobrats.
+- Provar una factura de 300 € pagada amb un abonament posterior de 40 €. Conservar la factura i el pagament originals. Mostrar l’abonament a la categoria de la despesa en la data de l’abonament i una despesa neta de 260 € si el període inclou tots dos moviments.
+- Verificar conciliacions parcials, límits acumulats, reintents, anul·lacions amb motiu, aïllament per comunitat i informes entre dates. Comprovar que una assignació i la seva anul·lació no alterin el saldo bancari confirmat.
 
 ## Fase 3 — Remeses
 - [ ] Preveure el període, la data prevista de cobrament i l’estat del lot per identificar les remeses pendents de preparar i les devolucions pendents de revisar.
