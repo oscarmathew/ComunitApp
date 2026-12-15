@@ -53,7 +53,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Registre inicial immutable de despeses i comptes de referència en EUR, amb auditoria i altes idempotents.
 - [x] Conciliació manual de cobraments i pagaments parcials i agrupats, devolucions individuals i anul·lacions d’assignacions.
 - [x] Corregir el pagador, anul·lar i tornar a emetre rebuts ordinaris amb historial i bloqueig per cobraments o devolucions vigents ([ADR 0046](docs/adr/0046-rectificacio-rebuts-ordinaris.md)).
-- [ ] Revisar ingressos sense rebut i abonaments de proveïdors.
+- [x] Abonaments totals i parcials sobre factures pagades, conciliació, historial, anul·lació, ajustos entre exercicis, informe i exportació ([ADR 0049](docs/adr/0049-abonaments-proveidors.md)).
+- [ ] Definir altres ingressos sense rebut i transferències entre comptes propis.
 - [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
 - [x] Importació CSV amb columnes explícites, revisió persistent i errors per fila (ADR 0016/0017).
 - [x] Perfils CSV de columnes persistents per compte, amb cerca i aplicació explícita.
@@ -68,7 +69,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Consulta de despeses per període/concepte, total exacte i exportació CSV acotada.
 - [x] Tauler econòmic global per comunitat ([ADR 0039](docs/adr/0039-tauler-economic.md)).
 - [x] Impagats amb data de consulta, recompte i saldo de tota la cerca, exportació CSV completa fins a 5.000 rebuts ([ADR 0035](docs/adr/0035-devolucions-bancaries.md)).
-- [ ] Validar amb el pilot si falten exportacions. Definir els abonaments totals i parcials de proveïdors.
+- [ ] Validar amb el pilot si falten exportacions.
 - [ ] Tests de precisió, totals, exempcions i històric.
 - [x] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
@@ -79,7 +80,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Protegir els historials d’accés comunitari, titularitats corregides, coeficients, categories i perfils d’importació davant de modificacions i esborrats directes. Preservar les dades dels extractes durant la revisió i exigir traça d’eliminació.
 - [x] Revisió bancària prèvia des de Pressupost → Seguiment amb període fiscal, saldo exacte de final d’exercici, pendents, errors i files sense data separades. Consulta sense bloqueig ni aprovació.
 - [x] Tancament amb conciliació completa, conservació dels imports i pendents de l’exercici, acord, auditoria i bloqueig retroactiu ([ADR 0048](docs/adr/0048-tancament-exercici.md)).
-- [ ] Definir els ajustos entre exercicis i les condicions per a una reobertura excepcional.
+- [ ] Definir les condicions per a una reobertura excepcional i altres ajustos entre exercicis.
 - [ ] Mostrar indicadors per exercici amb data de tall, cobertura, diferències bancàries, pendents, errors i possibles duplicats. Permetre consultar els moviments que expliquen cada resultat.
 - [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.
 
@@ -87,11 +88,11 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 
 1. Completat el circuit de rectificació de rebuts ordinaris i la integració dels ADR 0044 i 0045.
 2. Validar amb el pilot el tancament, l’informe anual i els pendents que passen a l’exercici següent. Definir la reobertura excepcional.
-3. Revisar ingressos sense rebut, abonaments, comissions incloses i devolucions agrupades o parcials.
+3. Revisar altres ingressos sense rebut, comissions incloses i devolucions agrupades o parcials.
 4. Completar l’assistent d’alta (ADR 0042) després de confirmar els mínims d’activació.
 5. Fer una prova d’exercici complet amb dades fictícies. Quadrar imports per finca, període i comunitat, tornar a generar informes, verificar permisos, historial i absència de duplicats. Revisar els pendents amb el responsable del pilot abans de passar a remeses.
 
-### Ingressos d’extracte · proposta pendent de validació
+### Ingressos d’extracte · casos de validació
 
 - Distingir el cobrament de rebuts, l’ingrés sense rebut i l’abonament d’un proveïdor. Una transferència interna entre comptes requereix un tractament separat.
 - Provar un ingrés de 150 € amb 100 € aplicats a un rebut i 50 € pendents. Si es confirmen els 50 € com a altre ingrés, Tresoreria ha de reflectir 150 € conciliats i el registre de rebuts només 100 € cobrats.
@@ -840,7 +841,7 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 - [x] Rectificar i anul·lar despeses manuals sense pagaments actius ni vincles bancaris, amb motiu, autor, instant i historial immutable. El registre, els informes, les exportacions, la conciliació, el pressupost i el tauler utilitzen la versió vigent ([ADR 0040](docs/adr/0040-rectificacions-despeses.md)).
 - [x] Accés des de la fitxa de la despesa als moviments vinculats i al càrrec de cada pagament, inclosos els pagaments desfets. Proves de bloqueig de canvis d’import amb pagaments totals o parcials.
 - [x] Rectificar concepte i categoria de despeses pagades parcialment o totalment i de despeses vinculades a extractes. Conservar import, data, vincles i pagaments amb historial de revisions ([ADR 0040](docs/adr/0040-rectificacions-despeses.md)).
-- [ ] Definir el tractament dels abonaments de proveïdors i dels exercicis tancats.
+- [x] Distingir els abonaments de proveïdors dins de l’exercici i els ajustos d’exercicis anteriors (ADR 0049).
 
 ## Economia · revisió agrupada d’extractes
 

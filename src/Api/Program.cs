@@ -78,6 +78,7 @@ builder.Services.AddScoped<ComunitApp.Application.Finance.ExpenseCorrectionServi
 builder.Services.AddScoped<ComunitApp.Application.Finance.StatementGroupService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.StatementImportService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.CollectionService>();
+builder.Services.AddScoped<ComunitApp.Application.Finance.SupplierCreditService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.BankReturnService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.ReceiptRegisterService>();
 builder.Services.AddScoped<ComunitApp.Application.Finance.OrdinaryChangeService>();

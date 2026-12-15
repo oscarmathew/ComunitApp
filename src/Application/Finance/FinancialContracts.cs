@@ -10,7 +10,7 @@ public sealed record ExpenseDetails(Guid Id, Guid CategoryId, string CategoryNam
     string Currency, string Origin, DateTimeOffset CreatedAt, string? Remaining = null, IReadOnlyList<ExpensePaymentEntry>? Payments = null,
     bool CanCorrect = false, ExpenseCorrection? Previous = null, ExpenseCorrection? Correction = null,
     IReadOnlyList<ExpenseStatementLink>? StatementLinks = null, IReadOnlyList<ExpenseCorrection>? Classifications = null,
-    bool CanClassify = false);
+    bool CanClassify = false, Guid? OriginalExpense = null, IReadOnlyList<SupplierCreditEntry>? SupplierCredits = null);
 public sealed record ExpenseInput(Guid RequestId, Guid CategoryId, DateOnly Date, string Description, string Amount, string Currency = "EUR");
 public sealed record BatchDetails(Guid Id, Guid AccountId, string AccountName, DateTimeOffset CreatedAt, int RowCount, int PendingCount, int InvalidCount, bool CanDelete = false);
 public sealed record DeletedBatch(Guid BatchId, int RowCount);

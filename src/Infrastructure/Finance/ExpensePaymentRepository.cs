@@ -124,6 +124,7 @@ public sealed class ExpensePaymentRepository(CommunityDbContext db)
             INSERT INTO expense_payment_reversals(community,payment,reason,actor)
             SELECT community,id,{reason},{actor} FROM expense_payments
             WHERE community={key.Community} AND debit={key.Row} AND id={payment}
+                AND NOT EXISTS (SELECT 1 FROM active_supplier_credits c WHERE c.community={key.Community} AND c.expense=expense_payments.expense)
                 AND comunitapp_can_administer({key.Community},{actor})
             ON CONFLICT DO NOTHING
             """, ct);

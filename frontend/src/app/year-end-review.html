@@ -33,10 +33,13 @@
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="rounded-lg bg-muted/60 p-4">
-          <p class="text-sm text-muted-foreground" i18n>Despeses de l’exercici</p>
+          <p class="text-sm text-muted-foreground" i18n>Despesa neta de l’exercici</p>
           <p class="text-xl font-semibold tabular-nums break-all">
             {{ money(data.totals.expenses) }}
           </p>
+          @if (data.totals.priorAdjustments && data.totals.priorAdjustments !== '0.00') {
+            <p class="text-sm" i18n>Ajustos d’exercicis anteriors inclosos · {{ money(data.totals.priorAdjustments) }}</p>
+          }
           <p class="text-sm" i18n>Pendent de pagar · {{ money(data.totals.payable) }}</p>
         </div>
         <div class="rounded-lg bg-muted/60 p-4">

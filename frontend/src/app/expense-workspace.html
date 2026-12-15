@@ -344,6 +344,21 @@
               }
             </section>
           }
+          @if (e.supplierCredits?.length) {
+            <section class="space-y-3 border-t pt-4">
+              <h4 class="font-semibold" i18n>Abonaments de proveïdors</h4>
+              @for (credit of e.supplierCredits; track credit.id) {
+                <div class="space-y-1 rounded-lg border p-3 text-sm break-words">
+                  <p class="font-medium">{{ credit.date | civilDate }} · {{ amount(credit.amount) }} EUR</p>
+                  @if (credit.priorYear) { <p i18n>Ajust d’exercicis anteriors</p> }
+                  <p>{{ credit.reason }}</p>
+                  @if (credit.reversal) { <p i18n>Anul·lat · {{ credit.reversal }}</p> }
+                  <button z-button zType="outline" zSize="sm" type="button"
+                    (click)="creditRow.set(credit.row); openMovement(credit.batch, credit.row)" i18n>Veure ingrés</button>
+                </div>
+              }
+            </section>
+          }
           @if (e.remaining || e.payments?.length) {
             <section class="space-y-3 border-t pt-4">
               <h4 class="font-semibold" i18n>Pagaments</h4>
@@ -760,8 +775,21 @@
             @if (item.similarRows.length) {
               <z-alert zDescription="Possible ingrés duplicat. Hi ha un altre moviment al mateix compte amb data, import, concepte i referència iguals." i18n-zDescription />
             }
-            @defer (on immediate) {
-              <app-receipt-matches [timeZone]="timeZone()" (changed)="reload()" [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/collections'" />
+            <z-tab-group zExternalPanel zLabel="Destinació de l’ingrés" i18n-zLabel
+              [zSelectedIndex]="creditRow() === item.id ? 1 : 0"
+              (zTabChange)="creditRow.set($event.index === 1 ? item.id : '')">
+              <z-tab label="Rebuts" i18n-label />
+              <z-tab label="Abonaments de proveïdors" i18n-label />
+            </z-tab-group>
+            @if (creditRow() === item.id) {
+              @defer (on immediate) {
+                <app-supplier-credits [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/supplier-credits'"
+                  (changed)="reload()" (viewExpense)="go('expense-view', $event)" />
+              }
+            } @else {
+              @defer (on immediate) {
+                <app-receipt-matches [timeZone]="timeZone()" (changed)="reload()" [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/collections'" />
+              }
             }
           }
           @if (item.status !== 'Pending') {

@@ -29,6 +29,7 @@ Estat vigent revisat el 8 de desembre de 2026.
 | [0046 · Rectificació de rebuts ordinaris](0046-rectificacio-rebuts-ordinaris.md) | Pagador, anul·lació i reemissió explícita amb historial i bloquejos financers |
 | [0047 · Traçabilitat econòmica](0047-tracabilitat-economica.md) | Evidència bancària, historials protegits i criteris per revisar exercicis |
 | [0048 · Tancament de l’exercici](0048-tancament-exercici.md) | Conciliació completa, pendents identificats, revisió immutable i bloqueig retroactiu |
+| [0049 · Abonaments de proveïdors](0049-abonaments-proveidors.md) | Conciliació d’ingressos amb factures pagades i ajustos entre exercicis |
 | [0020 · Consulta i exportació de despeses](0020-consulta-exportacio-despeses.md) | Període, totals exactes i CSV acotat, només lectura |
 | [0021 · Usuaris vinculats a persones](0021-usuaris-vinculats-persones.md) | Accés local opcional de persona, invitacions i baixa auditades |
 | [0022 · Càrrecs de junta](0022-carrecs-junta-i-historial.md) | President obligatori, esborranys, fotografies immutables i renovacions |

@@ -143,9 +143,13 @@
                           </div>
                           <div class="text-right tabular-nums">
                             <p>{{ expense.amount.replace('.', ',') }} €</p>
-                            <p class="text-xs text-muted-foreground" i18n>
-                              Pendent de pagament avui · {{ expense.remaining.replace('.', ',') }} €
-                            </p>
+                            @if (expense.amount.startsWith('-')) {
+                              <p class="text-xs text-muted-foreground" i18n>Abonament de proveïdor</p>
+                            } @else {
+                              <p class="text-xs text-muted-foreground" i18n>
+                                Pendent de pagament avui · {{ expense.remaining.replace('.', ',') }} €
+                              </p>
+                            }
                           </div>
                         </div>
                       } @empty {

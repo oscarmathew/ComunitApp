@@ -82,6 +82,8 @@ public sealed class ExpenseRepository(CommunityDbContext db) : BaseRepository<Ex
         if (details is null) return null;
         var history = await ExpensePaymentRepository.History(Context, community, user)
             .Where(p => p.Expense == expense).OrderByDescending(p => p.RecordedAt).ToListAsync(ct);
+        var credits = await SupplierCreditRepository.History(Context, community, user)
+            .Where(c => c.Expense == expense).OrderByDescending(c => c.Date).ThenBy(c => c.Id).ToListAsync(ct);
         var links = await (from row in Context.StatementRows.AsNoTracking()
             join batch in Context.StatementBatches on new { row.CommunityId, Id = row.BatchId } equals new { batch.CommunityId, batch.Id }
             join account in Context.BankAccounts on new { batch.CommunityId, Id = batch.AccountId } equals new { account.CommunityId, account.Id }
@@ -94,7 +96,7 @@ public sealed class ExpenseRepository(CommunityDbContext db) : BaseRepository<Ex
         var canCorrect = await ExpenseCorrectionRepository.Eligible(Context, community, user).AnyAsync(e => e.Id == expense, ct);
         return details with
         {
-            StatementLinks = links, Payments = history, Correction = correction, Remaining = correction is null ? details.Remaining : null,
+            StatementLinks = links, Payments = history, SupplierCredits = credits, Correction = correction, Remaining = correction is null ? details.Remaining : null,
             Previous = changes.SingleOrDefault(c => c.Replacement == expense),
             CanCorrect = canCorrect, CanClassify = !canCorrect && correction is null,
             Classifications = changes.Where(c => c.Revision > 0).OrderByDescending(c => c.Revision).ToArray()
