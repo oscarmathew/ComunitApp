@@ -134,6 +134,16 @@ if (args.Contains("--setup-administrator"))
 
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
+app.Use(async (context, next) =>
+{
+    try { await next(context); }
+    catch (Exception error) when (!context.Response.HasStarted &&
+        error.GetBaseException() is Npgsql.PostgresException { SqlState: "P4701" })
+    {
+        await Results.Problem(statusCode: StatusCodes.Status409Conflict,
+            extensions: new Dictionary<string, object?> { ["code"] = "yearEnd.closed" }).ExecuteAsync(context);
+    }
+});
 app.UseStatusCodePages();
 app.UseAuthentication();
 app.UseAuthorization();

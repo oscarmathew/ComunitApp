@@ -8,6 +8,10 @@ const result = {
   today: '2026-05-01',
   latestVersion: 2,
   approvedVersion: 2,
+  totals: { expenses: '10.00', payable: '1.00', issued: '20.00', receivable: '2.00' },
+  canClose: false,
+  closure: null,
+  fingerprint: 'abc',
   accounts: [
     {
       id: 'a',
@@ -21,10 +25,10 @@ const result = {
   ],
 };
 
-async function setup(get: ReturnType<typeof vi.fn>) {
+async function setup(get: ReturnType<typeof vi.fn>, post = vi.fn()) {
   await TestBed.configureTestingModule({
     imports: [YearEndReview],
-    providers: [{ provide: SessionService, useValue: { get } }],
+    providers: [{ provide: SessionService, useValue: { get, post } }],
   }).compileComponents();
   const fixture = TestBed.createComponent(YearEndReview);
   fixture.componentRef.setInput('communityId', 'a');
@@ -49,7 +53,7 @@ it('keeps the selected period when earlier results arrive late', async () => {
   fixture.detectChanges();
   expect(get).toHaveBeenLastCalledWith('/api/communities/a/financial-years/2026-04-01/review');
   expect(fixture.nativeElement.textContent).toContain('no té comptes');
-  expect(fixture.nativeElement.textContent).not.toContain('0,00 €');
+  expect(fixture.nativeElement.textContent).not.toContain('Files sense data');
 });
 
 it('allows retry and displays confirmed zero separately from missing evidence', async () => {
@@ -65,4 +69,49 @@ it('allows retry and displays confirmed zero separately from missing evidence', 
   expect(fixture.nativeElement.textContent).toContain('0,00 €');
   expect(fixture.nativeElement.textContent).toContain('Files sense data');
   expect(fixture.nativeElement.textContent).not.toContain('Sense confirmació');
+});
+
+it('requires confirmation and reuses the same request after a failed close', async () => {
+  const ready = { ...result, canClose: true, accounts: [] };
+  const post = vi
+    .fn()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValueOnce({
+      ...ready,
+      canClose: false,
+      closure: { agreement: 'Acta 1', recordedAt: '2026-05-01T10:00:00Z' },
+    });
+  const fixture = await setup(vi.fn().mockResolvedValue(ready), post);
+  await fixture.whenStable();
+  const component = fixture.componentInstance;
+  component['confirming'].set(true);
+  fixture.detectChanges();
+  expect(fixture.nativeElement.querySelector('button[type=submit]').disabled).toBe(true);
+  component['form'].patchValue({ agreement: 'Acta 1' });
+  await component['close']();
+  expect(post).not.toHaveBeenCalled();
+  component['form'].patchValue({ coverage: true });
+  await component['close']();
+  expect(component['saveError']()).toBe(true);
+  await component['close']();
+  expect(post.mock.calls[0]).toEqual(post.mock.calls[1]);
+  expect(post).toHaveBeenCalledWith('/api/communities/a/financial-years/2025-04-01/close', {
+    agreement: 'Acta 1',
+    coverageConfirmed: true,
+    requestId: expect.any(String),
+    fingerprint: 'abc',
+  });
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('Exercici tancat');
+  expect(fixture.nativeElement.textContent).not.toContain('Tanca l’exercici');
+});
+
+it('does not offer closing when reconciliation is incomplete', async () => {
+  const post = vi.fn();
+  const fixture = await setup(vi.fn().mockResolvedValue(result), post);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('Resol els moviments');
+  expect(fixture.nativeElement.textContent).not.toContain('Tanca l’exercici');
+  expect(post).not.toHaveBeenCalled();
 });

@@ -1,13 +1,13 @@
 <z-card>
   <z-card-content class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <h3 class="font-semibold" i18n>Revisió bancària de l’exercici</h3>
+      <h3 class="font-semibold" i18n>Tancament de l’exercici</h3>
       <button
         z-button
         zSize="sm"
         zType="outline"
         type="button"
-        [disabled]="loading()"
+        [zDisabled]="loading() || saving()"
         (click)="load()"
         i18n
       >
@@ -21,7 +21,7 @@
     } @else if (review(); as data) {
       <div class="space-y-1 text-sm text-muted-foreground">
         <p i18n>
-          {{ data.start | civilDate }} – {{ data.end | civilDate }} · Consulta del
+          {{ data.start | civilDate }} – {{ data.end | civilDate }} · Revisió del
           {{ data.today | civilDate }}
         </p>
         @if (data.today <= data.end) {
@@ -30,6 +30,22 @@
         @if (data.approvedVersion !== data.latestVersion) {
           <p i18n>Hi ha un pressupost pendent d’aprovació.</p>
         }
+      </div>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <div class="rounded-lg bg-muted/60 p-4">
+          <p class="text-sm text-muted-foreground" i18n>Despeses de l’exercici</p>
+          <p class="text-xl font-semibold tabular-nums break-all">
+            {{ money(data.totals.expenses) }}
+          </p>
+          <p class="text-sm" i18n>Pendent de pagar · {{ money(data.totals.payable) }}</p>
+        </div>
+        <div class="rounded-lg bg-muted/60 p-4">
+          <p class="text-sm text-muted-foreground" i18n>Rebuts amb venciment a l’exercici</p>
+          <p class="text-xl font-semibold tabular-nums break-all">
+            {{ money(data.totals.issued) }}
+          </p>
+          <p class="text-sm" i18n>Pendent de cobrar · {{ money(data.totals.receivable) }}</p>
+        </div>
       </div>
       <div class="grid gap-3 lg:grid-cols-2">
         @for (account of data.accounts; track account.id) {
@@ -76,6 +92,81 @@
         La revisió inclou tot l’exercici. Només compta els moviments importats i no ignorats. Un
         recompte de zero pendents no garanteix que hi hagi tots els extractes.
       </p>
+      @if (data.closure; as closure) {
+        <div class="space-y-1 rounded-lg bg-muted p-4" role="status">
+          <h4 class="font-semibold" i18n>Exercici tancat</h4>
+          <p class="break-words text-sm" i18n>Acord · {{ closure.agreement }}</p>
+          <p class="text-sm text-muted-foreground" i18n>
+            Els imports i els pendents corresponen al final de l’exercici. Els cobraments i
+            pagaments posteriors es consulten al registre vigent.
+          </p>
+        </div>
+      } @else if (data.canClose) {
+        @if (confirming()) {
+          <form class="space-y-4 rounded-lg border p-4" [formGroup]="form" (ngSubmit)="close()">
+            <h4 class="font-semibold" i18n>Confirma el tancament definitiu</h4>
+            <p class="text-sm" i18n>
+              Es bloquejaran els canvis retroactius i les importacions d’aquest període. Podràs
+              cobrar i pagar els pendents amb moviments posteriors. No es pot reobrir des de
+              l’aplicació.
+            </p>
+            @if (missingBalance(data)) {
+              <p class="text-sm font-medium" i18n>
+                Falta la confirmació del saldo final d’algun compte o no hi ha comptes registrats.
+                No es podrà verificar aquest saldo amb la informació desada.
+              </p>
+            }
+            <z-field>
+              <label z-field-label for="closing-agreement" i18n
+                >Referència de l’acord d’aprovació dels comptes</label
+              >
+              <input
+                z-input
+                id="closing-agreement"
+                formControlName="agreement"
+                maxlength="500"
+                required
+              />
+            </z-field>
+            <z-checkbox zId="closing-coverage" [formControl]="form.controls.coverage">
+              <span i18n
+                >He revisat tots els comptes i confirmo que els extractes cobreixen l’exercici
+                complet.</span
+              >
+            </z-checkbox>
+            @if (saveError()) {
+              <p role="alert" class="text-sm text-destructive" i18n>
+                No s’ha pogut confirmar el tancament. Actualitza la revisió per comprovar l’estat i
+                els imports.
+              </p>
+            }
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                type="button"
+                zType="outline"
+                [zDisabled]="saving()"
+                (click)="cancel()"
+                i18n
+              >
+                Cancel·la
+              </button>
+              <button z-button type="submit" [zDisabled]="form.invalid || saving()" i18n>
+                Confirma el tancament
+              </button>
+            </div>
+          </form>
+        } @else {
+          <button z-button type="button" (click)="confirming.set(true)" i18n>
+            Tanca l’exercici
+          </button>
+        }
+      } @else if (hasIssues(data)) {
+        <p role="status" class="text-sm font-medium" i18n>
+          Resol els moviments pendents, les conciliacions parcials i els errors abans de tancar.
+          Revisa també les files sense data.
+        </p>
+      }
     }
   </z-card-content>
 </z-card>

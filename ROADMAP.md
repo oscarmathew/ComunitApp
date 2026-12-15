@@ -68,7 +68,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Consulta de despeses per període/concepte, total exacte i exportació CSV acotada.
 - [x] Tauler econòmic global per comunitat ([ADR 0039](docs/adr/0039-tauler-economic.md)).
 - [x] Impagats amb data de consulta, recompte i saldo de tota la cerca, exportació CSV completa fins a 5.000 rebuts ([ADR 0035](docs/adr/0035-devolucions-bancaries.md)).
-- [ ] Validar amb el pilot si falten exportacions. Definir els abonaments totals i parcials de proveïdors i el tancament d’exercici.
+- [ ] Validar amb el pilot si falten exportacions. Definir els abonaments totals i parcials de proveïdors.
 - [ ] Tests de precisió, totals, exempcions i històric.
 - [x] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
@@ -78,14 +78,15 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 
 - [x] Protegir els historials d’accés comunitari, titularitats corregides, coeficients, categories i perfils d’importació davant de modificacions i esborrats directes. Preservar les dades dels extractes durant la revisió i exigir traça d’eliminació.
 - [x] Revisió bancària prèvia des de Pressupost → Seguiment amb període fiscal, saldo exacte de final d’exercici, pendents, errors i files sense data separades. Consulta sense bloqueig ni aprovació.
-- [ ] Definir el tancament abans dels abonaments entre exercicis. Conservar i reproduir la versió aprovada després de canvis posteriors. Validar bloquejos, ajustos i reobertures.
+- [x] Tancament amb conciliació completa, conservació dels imports i pendents de l’exercici, acord, auditoria i bloqueig retroactiu ([ADR 0048](docs/adr/0048-tancament-exercici.md)).
+- [ ] Definir els ajustos entre exercicis i les condicions per a una reobertura excepcional.
 - [ ] Mostrar indicadors per exercici amb data de tall, cobertura, diferències bancàries, pendents, errors i possibles duplicats. Permetre consultar els moviments que expliquen cada resultat.
 - [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.
 
 ### Pla de tancament de la fase 2
 
 1. Completat el circuit de rectificació de rebuts ordinaris i la integració dels ADR 0044 i 0045.
-2. Definir el tancament d’exercici, els bloquejos i la reobertura. Validar l’informe anual i els pendents que passen a l’exercici següent.
+2. Validar amb el pilot el tancament, l’informe anual i els pendents que passen a l’exercici següent. Definir la reobertura excepcional.
 3. Revisar ingressos sense rebut, abonaments, comissions incloses i devolucions agrupades o parcials.
 4. Completar l’assistent d’alta (ADR 0042) després de confirmar els mínims d’activació.
 5. Fer una prova d’exercici complet amb dades fictícies. Quadrar imports per finca, període i comunitat, tornar a generar informes, verificar permisos, historial i absència de duplicats. Revisar els pendents amb el responsable del pilot abans de passar a remeses.
