@@ -37,6 +37,8 @@ public sealed class FinanceController(ExpenseService expenses, ExpenseCorrection
     public async Task<IResult> Row(Guid communityId, Guid batchId, Guid rowId, CancellationToken ct) => Respond(await statements.RowAsync(communityId, batchId, rowId, ct));
     [HttpPost("statements/{batchId:guid}/rows/{rowId:guid}/review")]
     public Task<IResult> Review(Guid communityId, Guid batchId, Guid rowId, ReviewInput input, CancellationToken ct) => ExecuteWriteAsync(() => statements.ReviewAsync(communityId, batchId, rowId, input, ct));
+    [HttpDelete("statements/{batchId:guid}")]
+    public Task<IResult> DeleteBatch(Guid communityId, Guid batchId, CancellationToken ct) => ExecuteWriteAsync(() => statements.DeleteAsync(communityId, batchId, ct));
     [HttpPost("bank-accounts/{accountId:guid}/statements")]
     [RequestSizeLimit(2162688)]
     [RequestFormLimits(MultipartBodyLengthLimit = 2162688, ValueLengthLimit = 8192)]
@@ -54,6 +56,18 @@ public sealed class FinanceController(ExpenseService expenses, ExpenseCorrection
         return extension == ".xlsx"
             ? Respond(await statements.UploadWorkbookAsync(communityId, accountId, stream, sheetId ?? "", options, ct))
             : Respond(await statements.UploadAsync(communityId, accountId, stream, options, ct));
+    }
+
+    [HttpPost("bank-accounts/{accountId:guid}/statement-layout")]
+    [RequestSizeLimit(2162688)]
+    [RequestFormLimits(MultipartBodyLengthLimit = 2162688, ValueLengthLimit = 8192)]
+    public async Task<IResult> SuggestLayout(Guid communityId, Guid accountId, [FromForm] IFormFile file, CancellationToken ct, [FromForm] string? sheetId = null)
+    {
+        if (!await IsCsrfValidAsync()) return TypedResults.Problem(statusCode: 400);
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (file.Length is < 1 or > 2097152 || extension is not (".csv" or ".xlsx")) return Respond(Outcome<StatementLayoutSuggestion>.Invalid("file", "statement.file.invalid"));
+        await using var stream = file.OpenReadStream();
+        return Respond(await statements.SuggestLayoutAsync(communityId, accountId, stream, sheetId, extension == ".xlsx", ct));
     }
 
     [HttpPost("bank-accounts/{accountId:guid}/statement-workbook")]

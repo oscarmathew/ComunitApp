@@ -13,7 +13,34 @@ export interface StatementMapping {
   emitterColumn?: number | null;
   outflowsAreNegative: boolean;
   hasHeader: boolean;
+  skipRows?: number;
 }
+export interface StatementLayoutSuggestion {
+  mapping: StatementMapping | null;
+  confidence: 'high' | 'medium' | 'low' | 'none';
+  headers: string[];
+  previewRows: string[][];
+  warnings: string[];
+}
+// Fixed layout offered when a bank file cannot be read automatically.
+export const STATEMENT_TEMPLATE_FILE = 'plantilla-extracte.csv';
+export const STATEMENT_TEMPLATE_CSV =
+  '\uFEFFData;Concepte;Import;Referència\r\n2025-01-31;Exemple de concepte;-120.50;REF-001\r\n';
+export const STATEMENT_TEMPLATE_MAPPING: StatementMapping = {
+  delimiter: ';',
+  dateFormat: 'yyyy-MM-dd',
+  decimalSeparator: '.',
+  dateColumn: 0,
+  descriptionColumn: 1,
+  amountColumn: 2,
+  debitColumn: null,
+  creditColumn: null,
+  referenceColumn: 3,
+  valueDateColumn: null,
+  currencyColumn: null,
+  outflowsAreNegative: true,
+  hasHeader: true,
+};
 export function validStatementMapping(m: StatementMapping): boolean {
   const columns = [
     m.dateColumn,
@@ -26,7 +53,11 @@ export function validStatementMapping(m: StatementMapping): boolean {
     m.currencyColumn,
     m.emitterColumn ?? null,
   ].filter((c): c is number => c !== null);
+  const skipRows = m.skipRows ?? 0;
   return (
+    Number.isInteger(skipRows) &&
+    skipRows >= 0 &&
+    skipRows <= 1000 &&
     [';', ',', '\t'].includes(m.delimiter) &&
     ['.', ','].includes(m.decimalSeparator) &&
     ['dd/MM/yyyy', 'yyyy-MM-dd', 'MM/dd/yyyy', 'dd-MM-yyyy'].includes(m.dateFormat) &&

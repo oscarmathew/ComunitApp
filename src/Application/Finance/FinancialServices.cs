@@ -100,6 +100,16 @@ public sealed class StatementImportService(IStatementRepository repository, IBan
         catch (StatementParseException error) { return Outcome<UploadResult>.Invalid("file", error.Code); }
         return await StorePreparedAsync(community, account, parsed, mapping with { Delimiter = ';' }, "xlsx-v1|EUR|2|" + JsonSerializer.Serialize(sheetId) + "|", ct);
     }
+    public async Task<Outcome<StatementLayoutSuggestion>> SuggestLayoutAsync(Guid community, Guid account, Stream file, string? sheetId, bool workbook, CancellationToken ct)
+    {
+        if (!CurrentUserId.HasValue || await accounts.GetAsync(community, account, CurrentUserId.Value, ct) is null) return Outcome<StatementLayoutSuggestion>.Fail(Failure.NotFound);
+        try
+        {
+            var sample = workbook ? await workbookParser.SampleAsync(file, sheetId ?? "", ct) : await parser.SampleAsync(file, ct);
+            return Outcome<StatementLayoutSuggestion>.Success(StatementLayoutSuggester.Suggest(sample));
+        }
+        catch (StatementParseException error) { return Outcome<StatementLayoutSuggestion>.Invalid("file", error.Code); }
+    }
     private async Task<Outcome<UploadResult>> StorePreparedAsync(Guid community, Guid account, StatementPreview parsed,
         StatementMapping mapping, string prefix, CancellationToken ct)
     {
@@ -140,6 +150,17 @@ public sealed class StatementImportService(IStatementRepository repository, IBan
             FinancialWriteStatus.Written or FinancialWriteStatus.Existing => Outcome<RowReview>.Success(result.Value!),
             FinancialWriteStatus.Conflict => Outcome<RowReview>.Fail(Failure.Conflict),
             _ => Outcome<RowReview>.Fail(Failure.NotFound),
+        };
+    }
+    public async Task<Outcome<DeletedBatch>> DeleteAsync(Guid community, Guid batch, CancellationToken ct)
+    {
+        if (!CurrentUserId.HasValue || !await access.CanAdministerAsync(community, ct)) return Outcome<DeletedBatch>.Fail(Failure.NotFound);
+        var result = await repository.DeleteAsync(community, batch, CurrentUserId.Value, time.GetUtcNow(), ct);
+        return result.Status switch
+        {
+            FinancialWriteStatus.Written => Outcome<DeletedBatch>.Success(result.Value!),
+            FinancialWriteStatus.Conflict => Outcome<DeletedBatch>.Fail(Failure.Conflict),
+            _ => Outcome<DeletedBatch>.Fail(Failure.NotFound),
         };
     }
 }

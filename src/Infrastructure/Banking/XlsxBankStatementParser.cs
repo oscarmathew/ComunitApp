@@ -31,6 +31,16 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
         var records = await ReadSheetAsync(package, sheet.Path, strings, book.Date1904, mapping, ct);
         return StatementRowNormalizer.Normalize(records, mapping, amountScale, package.Hash, true, ct);
     });
+    public Task<StatementSample> SampleAsync(Stream stream, string sheetId, CancellationToken ct) => Protect(async () =>
+    {
+        using var package = await XlsxStatementPackage.OpenAsync(stream, ct);
+        var book = await ReadWorkbookAsync(package, ct);
+        var sheet = book.Sheets.SingleOrDefault(sheet => sheet.Id == sheetId) ?? throw new StatementParseException("statement.xlsx.sheet.invalid");
+        var strings = book.SharedStrings is null ? [] : await ReadStringsAsync(package, book.SharedStrings, ct);
+        var records = await ReadSheetAsync(package, sheet.Path, strings, book.Date1904, null, ct);
+        return new StatementSample(';', records.Take(StatementLayoutSuggester.SampleRows)
+            .Select(record => (IReadOnlyList<string>)record.Fields).ToArray());
+    });
     internal static Task<List<StatementRecord>> ReadTextColumnsAsync(Stream file, CancellationToken ct) => Protect(async () =>
     {
         using var package = await XlsxStatementPackage.OpenAsync(file, ct);
@@ -152,7 +162,7 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
             if (rowNumber <= lastRow || rowNumber > 1_048_576) throw XlsxStatementPackage.Invalid();
             lastRow = rowNumber;
             var values = new SortedDictionary<int, string>(); var errors = new HashSet<string>(); var lastColumn = -1;
-            var header = mapping?.HasHeader == true && records.Count == 0;
+            var header = mapping?.HasHeader == true && records.Count == mapping.SkipRows;
             foreach (var cell in row.Elements(ns + "c"))
             {
                 ct.ThrowIfCancellationRequested();
@@ -196,7 +206,7 @@ public sealed partial class XlsxBankStatementParser : IWorkbookStatementParser
             var fields = new string[values.Count == 0 ? 0 : values.Keys.Max() + 1]; Array.Fill(fields, "");
             foreach (var (column, value) in values) fields[column] = value;
             records.Add(new(rowNumber, fields, errors.ToArray()));
-            if (records.Count > CsvBankStatementParser.MaximumRows + (mapping?.HasHeader == true ? 1 : 0)) throw new StatementParseException("statement.rows.tooMany");
+            if (records.Count > CsvBankStatementParser.MaximumRows + (mapping?.HasHeader == true ? 1 : 0) + (mapping?.SkipRows ?? 0)) throw new StatementParseException("statement.rows.tooMany");
         }
         return records;
     }

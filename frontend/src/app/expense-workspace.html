@@ -62,6 +62,38 @@
   @if (message()) {
     <z-alert zRole="status" [zDescription]="message()" />
   }
+  @if (deleting(); as target) {
+    <div
+      role="alertdialog"
+      aria-labelledby="delete-batch-title"
+      class="space-y-3 rounded-lg border border-destructive/50 p-4"
+    >
+      <h3 id="delete-batch-title" class="font-semibold" i18n>Vols eliminar aquest extracte?</h3>
+      <p class="text-sm text-muted-foreground">
+        <span i18n>Extracte de {{ target.accountName }} del {{ instant(target.createdAt) }}.</span>
+        <span i18n
+          >Totes les files són pendents de revisar i no s’ha incorporat cap moviment. L’extracte
+          s’eliminarà, se’n conservarà només un registre d’auditoria sense el contingut i podràs
+          tornar a importar el fitxer.</span
+        >
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <button
+          z-button
+          zType="destructive"
+          type="button"
+          [disabled]="busy()"
+          (click)="deleteBatch()"
+          i18n
+        >
+          Elimina l’extracte
+        </button>
+        <button z-button zType="outline" type="button" (click)="cancelDelete()" i18n>
+          Cancel·la
+        </button>
+      </div>
+    </div>
+  }
   @defer (when view() === 'expense-report') {
     <div [class.hidden]="view() !== 'expense-report'">
       <app-expense-report
@@ -426,6 +458,78 @@
               </p>
             </section>
           }
+          <section
+            class="space-y-3 rounded-lg border p-4"
+            aria-label="Detecció del format"
+            i18n-aria-label
+          >
+            @if (layoutBusy()) {
+              <p class="text-sm" role="status" i18n>Analitzant el format del fitxer…</p>
+            }
+            @if (layoutMessage()) {
+              <z-alert zRole="status" [zDescription]="layoutMessage()" />
+            }
+            @if (layoutSuggestion(); as suggestion) {
+              <div class="space-y-2" role="status">
+                <p class="text-sm font-medium">{{ confidenceLabel(suggestion.confidence) }}</p>
+                @if (suggestion.mapping) {
+                  <p class="text-sm text-muted-foreground" i18n>
+                    S’han omplert les opcions següents amb el que s’ha detectat. Revisa-les abans de
+                    preparar la revisió.
+                  </p>
+                }
+                @for (warning of suggestion.warnings; track warning) {
+                  <p class="text-sm">{{ layoutWarning(warning) }}</p>
+                }
+              </div>
+              @if (suggestion.previewRows.length) {
+                <div class="w-full max-w-full overflow-x-auto rounded-lg border">
+                  <table z-table>
+                    <caption class="sr-only" i18n>
+                      Primeres files de dades detectades
+                    </caption>
+                    <tbody z-table-body>
+                      @for (previewRow of suggestion.previewRows; track $index) {
+                        <tr z-table-row>
+                          @for (cell of previewRow; track $index) {
+                            <td z-table-cell class="whitespace-nowrap">{{ cell }}</td>
+                          }
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            }
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                zType="outline"
+                type="button"
+                (click)="suggestLayout()"
+                [zDisabled]="
+                  busy() ||
+                  layoutBusy() ||
+                  !selectedFile() ||
+                  !mapping.controls.accountId.value ||
+                  (isWorkbook() && !worksheet.value)
+                "
+                i18n
+              >
+                Detecta el format
+              </button>
+              <button z-button zType="outline" type="button" (click)="downloadTemplate()" i18n>
+                Descarrega la plantilla CSV
+              </button>
+              <button z-button zType="outline" type="button" (click)="useTemplateLayout()" i18n>
+                Utilitza el format de la plantilla
+              </button>
+            </div>
+            <p class="text-sm text-muted-foreground" i18n>
+              Si el fitxer del banc no es pot llegir, descarrega la plantilla, copia-hi els
+              moviments i importa-la amb el seu format fix.
+            </p>
+          </section>
           <div [class]="isWorkbook() ? 'grid gap-4 sm:grid-cols-2' : 'grid gap-4 sm:grid-cols-3'">
             @if (!isWorkbook()) {
               <z-field
@@ -558,6 +662,20 @@
           </div>
           <z-checkbox formControlName="header" zId="finance-header"
             ><span i18n>La primera fila és la capçalera</span></z-checkbox
+          ><z-field
+            ><label z-field-label for="csv-skip-rows" i18n>Files a ignorar abans de la capçalera</label
+            ><input
+              z-input
+              id="csv-skip-rows"
+              type="number"
+              min="0"
+              max="1000"
+              formControlName="skip"
+            />
+            <p z-field-description i18n>
+              Alguns bancs afegeixen un títol o dades del compte abans de la taula. Compta només les
+              files amb contingut.
+            </p></z-field
           ><z-checkbox formControlName="eur" zId="finance-eur"
             ><span i18n>Confirmo que els imports estan expressats en EUR</span></z-checkbox
           >
@@ -873,6 +991,18 @@
           ><button z-button zType="outline" type="button" (click)="back('imports')" i18n>
             Torna als extractes
           </button>
+          @if (batch()?.canDelete) {
+            <button
+              z-button
+              zType="destructive"
+              type="button"
+              [disabled]="busy()"
+              (click)="askDelete(batch()!)"
+              i18n
+            >
+              Elimina l’extracte
+            </button>
+          }
         </div>
       }
     </header>
@@ -1021,6 +1151,21 @@
                       >
                         <ng-icon name="lucideEye" size="18" aria-hidden="true" />
                       </button>
+                      @if (b.canDelete) {
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          aria-label="Elimina l’extracte"
+                          i18n-aria-label
+                          title="Elimina l’extracte"
+                          i18n-title
+                          (click)="askDelete(b)"
+                        >
+                          <ng-icon name="lucideTrash2" size="18" aria-hidden="true" />
+                        </button>
+                      }
                     </td>
                   </tr>
                 }

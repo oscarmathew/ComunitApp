@@ -63,6 +63,8 @@ l'empremta existent de mapping/versionat/EUR/escala; el nom o ID del perfil
 no altera la identitat d'un mateix fitxer/configuració ni reinicia revisions.
 El parser torna a validar el format contra cada fitxer. No s'afegeixen regles
 específiques d'un banc, detecció silenciosa ni efectes econòmics automàtics.
+L'ADR 0043 afegeix una detecció explícita i editable que només omple el formulari;
+`SkipRows` no forma part dels perfils versió 1.
 
 ## Verificació i pendents
 

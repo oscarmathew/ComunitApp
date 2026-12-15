@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { ExpenseWorkspace } from './expense-workspace';
 import { SessionService } from './session.service';
@@ -20,6 +21,7 @@ const batch = {
   rowCount: 1,
   pendingCount: 1,
   invalidCount: 0,
+  canDelete: true,
 };
 const row = {
   id: 'row-a',
@@ -39,8 +41,15 @@ const row = {
   moreCandidates: false,
   possibleMatch: true,
 };
+const noSuggestion = {
+  mapping: null,
+  confidence: 'none',
+  headers: [],
+  previewRows: [],
+  warnings: [],
+};
 async function setup() {
-  const get = vi.fn(async (url: string) => {
+  const get = vi.fn(async (url: string): Promise<unknown> => {
     if (url.includes('/statement-profiles?'))
       return { items: [{ id: 'profile-a', name: 'Format mensual' }], hasNext: false };
     if (url.endsWith('/statement-profiles/profile-a'))
@@ -77,13 +86,14 @@ async function setup() {
         history: [], options: { items: [], page: 1, hasNext: false },
       };
     if (url.endsWith('/statements/batch-b/rows/row-b')) return { ...row, id: 'row-b', status: 'Paid' };
-    if (url.endsWith('/statements/batch-b')) return { ...batch, id: 'batch-b' };
+    if (url.endsWith('/statements/batch-b')) return { ...batch, id: 'batch-b', canDelete: false };
     if (url.endsWith('/statements/batch-a/rows/row-a'))
       return { ...row, categorySuggestion: { id: 'category-a', name: 'Aigua', source: 'Rule' } };
     if (url.endsWith('/statements/batch-a')) return batch;
     if (url.includes('/statements/batch-a/rows?')) return { items: [row], hasNext: false };
     return { items: [], hasNext: false };
   });
+  const layout = vi.fn(async (_url: string, _body: object): Promise<object> => noSuggestion);
   const post = vi.fn(async (url: string, _body: object) =>
     url.endsWith('/statement-workbook')
       ? {
@@ -98,9 +108,20 @@ async function setup() {
           ? { batchId: 'batch-a', existing: false }
           : expense,
   );
+  const del = vi.fn(async (_url: string): Promise<object> => ({ batchId: 'batch-a', rowCount: 1 }));
   TestBed.configureTestingModule({
     imports: [ExpenseWorkspace],
-    providers: [{ provide: SessionService, useValue: { get, post } }],
+    providers: [
+      {
+        provide: SessionService,
+        useValue: {
+          get,
+          delete: del,
+          post: (url: string, body: object) =>
+            url.endsWith('/statement-layout') ? layout(url, body) : post(url, body),
+        },
+      },
+    ],
   });
   await TestBed.compileComponents();
   const fixture = TestBed.createComponent(ExpenseWorkspace);
@@ -119,7 +140,7 @@ async function setup() {
     e.dispatchEvent(new Event(e.tagName === 'SELECT' ? 'change' : 'input'));
     await fixture.whenStable();
   };
-  return { fixture, root, get, post, click, fill };
+  return { fixture, root, get, post, layout, del, click, fill };
 }
 it('validates cents and keeps the idempotency key across a failed manual submission', async () => {
   const { root, post, click, fill } = await setup();
@@ -386,4 +407,217 @@ it('opens linked evidence and payment debits independently without writing to th
     expect(get).toHaveBeenCalledWith('/api/communities/community-a/statements/' + batchId + '/rows/' + rowId);
   }
   expect(post).not.toHaveBeenCalled();
+});
+
+const detectedMapping = {
+  delimiter: ';',
+  dateFormat: 'dd/MM/yyyy',
+  decimalSeparator: ',',
+  dateColumn: 2,
+  descriptionColumn: 3,
+  amountColumn: 4,
+  debitColumn: null,
+  creditColumn: null,
+  referenceColumn: null,
+  valueDateColumn: null,
+  currencyColumn: null,
+  emitterColumn: null,
+  outflowsAreNegative: true,
+  hasHeader: true,
+  skipRows: 3,
+};
+const detected = {
+  mapping: detectedMapping,
+  confidence: 'medium',
+  headers: ['Data', 'Concepte', 'Import'],
+  previewRows: [['08/12/2026', 'Aigua', '-12,30']],
+  warnings: ['statement.suggest.thousandsSeparator'],
+};
+async function openImport(setupResult: Awaited<ReturnType<typeof setup>>) {
+  const { fixture, root, click, fill } = setupResult;
+  await click('Banc');
+  await click('Importa un extracte');
+  await fill('#statement-account', 'account-a');
+  const select = async (name: string) => {
+    const input = root.querySelector<HTMLInputElement>('#statement-file')!;
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['Date;Description;Amount'], name)],
+    });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+  };
+  return { select };
+}
+
+it('fills the import form from a detected layout, shows warnings and sends the skipped rows only when needed', async () => {
+  const ctx = await setup();
+  const { fixture, root, post, layout, click } = ctx;
+  layout.mockResolvedValueOnce(detected);
+  const { select } = await openImport(ctx);
+  await select('fictional.csv');
+  expect(layout).toHaveBeenCalledTimes(1);
+  expect(layout.mock.calls[0][0]).toBe(
+    '/api/communities/community-a/bank-accounts/account-a/statement-layout',
+  );
+  expect(root.textContent).toContain('Detecció probable');
+  expect(root.textContent).toContain('separador de milers');
+  expect(root.textContent).toContain('Aigua');
+  expect(root.querySelector<HTMLInputElement>('#csv-date-col')!.value).toBe('3');
+  expect(root.querySelector<HTMLInputElement>('#csv-skip-rows')!.value).toBe('3');
+  expect(post).not.toHaveBeenCalled();
+  root.querySelector<HTMLInputElement>('#finance-eur')!.click();
+  await fixture.whenStable();
+  await click('Prepara la revisió');
+  const body = post.mock.calls[0][1] as FormData;
+  expect(JSON.parse(body.get('mapping') as string)).toEqual(
+    expect.objectContaining({ dateColumn: 2, descriptionColumn: 3, amountColumn: 4, skipRows: 3 }),
+  );
+});
+
+it('does not send skipRows when no rows are skipped', async () => {
+  const ctx = await setup();
+  const { fixture, root, post, layout, click } = ctx;
+  layout.mockResolvedValueOnce({ ...detected, mapping: { ...detectedMapping, skipRows: 0 } });
+  const { select } = await openImport(ctx);
+  await select('fictional.csv');
+  root.querySelector<HTMLInputElement>('#finance-eur')!.click();
+  await fixture.whenStable();
+  await click('Prepara la revisió');
+  const body = post.mock.calls[0][1] as FormData;
+  expect(JSON.parse(body.get('mapping') as string)).not.toHaveProperty('skipRows');
+});
+
+it('ignores a layout answer that arrives after the file was replaced', async () => {
+  const ctx = await setup();
+  const { fixture, root, layout } = ctx;
+  let resolve!: (value: object) => void;
+  layout.mockImplementationOnce(
+    () =>
+      new Promise<object>((r) => {
+        resolve = r;
+      }),
+  );
+  const { select } = await openImport(ctx);
+  await select('old.csv');
+  await select('new.csv');
+  resolve(detected);
+  await fixture.whenStable();
+  expect(root.textContent).not.toContain('Detecció probable');
+  expect(root.querySelector<HTMLInputElement>('#csv-date-col')!.value).not.toBe('3');
+});
+
+it('shows a message and keeps the manual form when detection fails', async () => {
+  const ctx = await setup();
+  const { root, layout } = ctx;
+  layout.mockRejectedValueOnce(new Error('boom'));
+  const { select } = await openImport(ctx);
+  await select('fictional.csv');
+  expect(root.textContent).toContain('No s’ha pogut detectar el format');
+  expect(root.querySelector('#csv-date-col')).not.toBeNull();
+});
+
+it('does not run detection after a saved profile was applied but can be requested by hand', async () => {
+  const ctx = await setup();
+  const { root, layout, fill, click } = ctx;
+  const { select } = await openImport(ctx);
+  await select('fictional.csv');
+  expect(layout).toHaveBeenCalledTimes(1);
+  await fill('#statement-profile', 'profile-a');
+  await click('Aplica el perfil');
+  await select('other.csv');
+  expect(layout).toHaveBeenCalledTimes(1);
+  await click('Detecta el format');
+  expect(layout).toHaveBeenCalledTimes(2);
+  expect(root.querySelector('#csv-skip-rows')).not.toBeNull();
+});
+
+it('applies the fixed template layout and offers the template download without importing', async () => {
+  const ctx = await setup();
+  const { root, post, layout, click } = ctx;
+  const { select } = await openImport(ctx);
+  await select('fictional.csv');
+  await click('Utilitza el format de la plantilla');
+  expect(root.querySelector<HTMLInputElement>('#csv-date-col')!.value).toBe('1');
+  expect(root.querySelector<HTMLInputElement>('#csv-skip-rows')!.value).toBe('0');
+  expect(root.querySelector<HTMLInputElement>('#finance-header')!.checked).toBe(true);
+  await select('template.csv');
+  expect(layout).toHaveBeenCalledTimes(1);
+  expect(post).not.toHaveBeenCalled();
+});
+
+describe('deleting a fully pending statement', () => {
+  const deleteLabel = 'Elimina l’extracte';
+  const deleteButtons = (root: HTMLElement) =>
+    [...root.querySelectorAll<HTMLButtonElement>('button')].filter(
+      (b) => (b.getAttribute('aria-label') ?? b.textContent?.trim()) === deleteLabel,
+    );
+  const open = async (ctx: Awaited<ReturnType<typeof setup>>, id = 'batch-a') => {
+    ctx.fixture.componentInstance['go']('import-review', id);
+    await ctx.fixture.whenStable();
+  };
+
+  it('asks for confirmation before sending the DELETE and returns to the list', async () => {
+    const ctx = await setup();
+    const { fixture, root, del, get } = ctx;
+    await open(ctx);
+    await ctx.click(deleteLabel);
+    expect(del).not.toHaveBeenCalled();
+    expect(root.querySelector('[role="alertdialog"]')).not.toBeNull();
+    get.mockResolvedValueOnce({ items: [], hasNext: false });
+    deleteButtons(root)[0].click();
+    await fixture.whenStable();
+    expect(del).toHaveBeenCalledTimes(1);
+    expect(del).toHaveBeenCalledWith('/api/communities/community-a/statements/batch-a');
+    expect(fixture.componentInstance['view']()).toBe('imports');
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(root.textContent).toContain('Extracte eliminat');
+  });
+
+  it('does not delete when the confirmation is cancelled', async () => {
+    const ctx = await setup();
+    const { root, del, click } = ctx;
+    await open(ctx);
+    await click(deleteLabel);
+    await click('Cancel·la');
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(del).not.toHaveBeenCalled();
+  });
+
+  it('offers the action from the list only for deletable statements', async () => {
+    const ctx = await setup();
+    const { fixture, root, get, del } = ctx;
+    get.mockResolvedValueOnce({ items: [batch, { ...batch, id: 'batch-b', canDelete: false }], hasNext: false });
+    fixture.componentInstance['go']('imports');
+    await fixture.whenStable();
+    expect(deleteButtons(root)).toHaveLength(1);
+    get.mockResolvedValueOnce({ items: [{ ...batch, canDelete: false }], hasNext: false });
+    deleteButtons(root)[0].click();
+    await fixture.whenStable();
+    deleteButtons(root)[0].click();
+    await fixture.whenStable();
+    expect(del).toHaveBeenCalledWith('/api/communities/community-a/statements/batch-a');
+    expect(root.textContent).toContain('Extracte eliminat');
+    expect(deleteButtons(root)).toHaveLength(0);
+  });
+
+  it('hides the action when the statement already has reviewed movements', async () => {
+    const ctx = await setup();
+    await open(ctx, 'batch-b');
+    expect(deleteButtons(ctx.root)).toHaveLength(0);
+  });
+
+  it('explains a conflict and refreshes the statement', async () => {
+    const ctx = await setup();
+    const { fixture, root, del, get, click } = ctx;
+    await open(ctx);
+    del.mockRejectedValueOnce(new HttpErrorResponse({ status: 409 }));
+    await click(deleteLabel);
+    get.mockResolvedValueOnce({ ...batch, canDelete: false });
+    deleteButtons(root)[0].click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance['view']()).toBe('import-review');
+    expect(root.textContent).toContain('no es pot eliminar');
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+  });
 });

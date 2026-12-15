@@ -48,7 +48,9 @@ CSV existents preserven el contracte previ, inclòs el hash de mapping.
 Les cel·les absents equivalen a buides; no cal que totes les files continguin
 el mateix nombre de cel·les XML. Es preserva el número de fila real del full.
 Files buides s'ometen; HasHeader decideix si la primera fila no buida és capçalera.
-No hi ha detecció silenciosa de taules ni salt automàtic de títols del banc.
+No hi ha detecció silenciosa de taules ni salt automàtic de títols del banc;
+l'ADR 0043 hi afegeix una proposta explícita i editable (inclosa `SkipRows`) que
+mai importa res per si sola.
 
 ## Límits i contingut admès
 

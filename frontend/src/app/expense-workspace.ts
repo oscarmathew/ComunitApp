@@ -7,7 +7,14 @@ import { OutstandingReceipts } from './outstanding-receipts';
 import { ReceiptMatches, type ExpensePayment } from './receipt-matches';
 import { ExpenseReport } from './expense-report';
 import { StatementImportProfiles } from './statement-import-profiles';
-import { StatementMapping } from './statement-mapping';
+import {
+  STATEMENT_TEMPLATE_CSV,
+  STATEMENT_TEMPLATE_FILE,
+  STATEMENT_TEMPLATE_MAPPING,
+  StatementLayoutSuggestion,
+  StatementMapping,
+} from './statement-mapping';
+import { downloadFile } from './shared/download-file';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { NgTemplateOutlet } from '@angular/common';
 /// <reference types="@angular/localize" />
@@ -26,7 +33,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye, lucideSettings } from '@ng-icons/lucide';
+import { lucideEye, lucideSettings, lucideTrash2 } from '@ng-icons/lucide';
 import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
@@ -49,7 +56,13 @@ interface Expense {
   correction?: Correction;
   remaining: string;
   payments?: ExpensePayment[];
-  statementLinks?: { batch: string; row: string; date: string; account: string; rowNumber: number }[];
+  statementLinks?: {
+    batch: string;
+    row: string;
+    date: string;
+    account: string;
+    rowNumber: number;
+  }[];
   id: string;
   categoryId: string;
   categoryName: string;
@@ -73,6 +86,7 @@ interface Batch {
   rowCount: number;
   pendingCount: number;
   invalidCount: number;
+  canDelete: boolean;
 }
 interface Review {
   id: string;
@@ -125,7 +139,7 @@ interface Choice {
     ...ZardTabsImports,
     ...LIST_IMPORTS,
   ],
-  viewProviders: [provideIcons({ lucideEye, lucideSettings })],
+  viewProviders: [provideIcons({ lucideEye, lucideSettings, lucideTrash2 })],
   templateUrl: './expense-workspace.html',
 })
 export class ExpenseWorkspace {
@@ -150,6 +164,7 @@ export class ExpenseWorkspace {
   protected readonly rows = signal<Review[]>([]);
   protected readonly expense = signal<Expense | null>(null);
   protected readonly batch = signal<Batch | null>(null);
+  protected readonly deleting = signal<Batch | null>(null);
   protected readonly row = signal<Review | null>(null);
   protected readonly lookupRows = signal<Choice[]>([]);
   protected readonly lookupPage = signal(1);
@@ -206,6 +221,10 @@ export class ExpenseWorkspace {
     currency: new FormControl<number | null>(null),
     negative: new FormControl(true, { nonNullable: true }),
     header: new FormControl(true, { nonNullable: true }),
+    skip: new FormControl(0, {
+      nonNullable: true,
+      validators: [Validators.min(0), Validators.max(1000)],
+    }),
     eur: new FormControl(false, { nonNullable: true, validators: Validators.requiredTrue }),
   });
   protected readonly reviewForm = new FormGroup({
@@ -228,6 +247,11 @@ export class ExpenseWorkspace {
     validators: Validators.required,
   });
   private workbookRequest = 0;
+  protected readonly layoutSuggestion = signal<StatementLayoutSuggestion | null>(null);
+  protected readonly layoutBusy = signal(false);
+  protected readonly layoutMessage = signal('');
+  private layoutRequest = 0;
+  private profileApplied = false;
   protected readonly categoriesView = computed(
     () => this.view() === 'categories' || this.view().startsWith('category-'),
   );
@@ -258,22 +282,40 @@ export class ExpenseWorkspace {
   ] as const;
   protected readonly economyTab = computed(() => {
     const view = this.view();
-    if (view === 'dashboard' || view === 'budget' || view === 'dues' || view === 'assessments' || view === 'allocations') return view;
-    if (view === 'treasury' || view === 'outstanding' || view === 'imports' || view.startsWith('import-') || view === 'accounts' || view === 'account-create')
+    if (
+      view === 'dashboard' ||
+      view === 'budget' ||
+      view === 'dues' ||
+      view === 'assessments' ||
+      view === 'allocations'
+    )
+      return view;
+    if (
+      view === 'treasury' ||
+      view === 'outstanding' ||
+      view === 'imports' ||
+      view.startsWith('import-') ||
+      view === 'accounts' ||
+      view === 'account-create'
+    )
       return 'imports';
     return 'list';
   });
   protected readonly secondaryGroup = viewChild<ZardTabGroupComponent>('secondaryTabs');
   protected readonly secondaryViews = computed(() => {
     switch (this.economyTab()) {
-      case 'list': return this.expenseViews;
-      case 'budget': return this.budgetViews;
-      case 'imports': return this.bankViews;
-      default: return [];
+      case 'list':
+        return this.expenseViews;
+      case 'budget':
+        return this.budgetViews;
+      case 'imports':
+        return this.bankViews;
+      default:
+        return [];
     }
   });
   protected readonly secondaryTabIndex = computed(() =>
-    this.secondaryViews().findIndex(entry => entry.id === this.subview()),
+    this.secondaryViews().findIndex((entry) => entry.id === this.subview()),
   );
   protected selectSecondaryTab(index: number) {
     const id = this.secondaryViews()[index]?.id;
@@ -324,8 +366,11 @@ export class ExpenseWorkspace {
   private appliedSearch = '';
   private requestId = '';
   private resumedBatch = '';
+  private deletedNotice = false;
   protected readonly economyTabLabel = $localize`Pestanyes d’economia`;
-  protected readonly economyTabIndex = computed(() => this.economyTabs.findIndex(tab => tab.id === this.economyTab()));
+  protected readonly economyTabIndex = computed(() =>
+    this.economyTabs.findIndex((tab) => tab.id === this.economyTab()),
+  );
   protected selectEconomyTab(index: number) {
     const id = this.economyTabs[index]?.id;
     if (id && id !== this.view()) this.go(id);
@@ -351,6 +396,8 @@ export class ExpenseWorkspace {
           this.lookupRequest++;
           this.selectedFile.set(null);
           this.clearWorkbook();
+          this.clearSuggestion();
+          this.profileApplied = false;
           this.mapping.reset({
             accountId: '',
             delimiter: ';',
@@ -368,6 +415,7 @@ export class ExpenseWorkspace {
             currency: null,
             negative: true,
             header: true,
+            skip: 0,
             eur: false,
           });
           this.routeKey = '';
@@ -442,6 +490,7 @@ export class ExpenseWorkspace {
     const changed = this.view() !== view || this.record() !== record || this.routeKey === '';
     this.routeKey = key;
     this.busy.set(false);
+    this.deleting.set(null);
     this.loading.set(false);
     this.lookupLoading.set(false);
     this.request++;
@@ -473,7 +522,18 @@ export class ExpenseWorkspace {
       this.requestId = crypto.randomUUID();
     } else if (view === 'import-upload') {
       void this.lookup('accounts');
-    } else if (view !== 'import-groups' && view !== 'dashboard' && view !== 'treasury' && view !== 'outstanding' && !this.categoriesView() && view !== 'expense-report' && view !== 'allocations' && view !== 'budget' && view !== 'dues' && view !== 'assessments')
+    } else if (
+      view !== 'import-groups' &&
+      view !== 'dashboard' &&
+      view !== 'treasury' &&
+      view !== 'outstanding' &&
+      !this.categoriesView() &&
+      view !== 'expense-report' &&
+      view !== 'allocations' &&
+      view !== 'budget' &&
+      view !== 'dues' &&
+      view !== 'assessments'
+    )
       void this.reload();
   }
   protected async reload() {
@@ -498,7 +558,10 @@ export class ExpenseWorkspace {
         const data = await this.session.get<PageWindow<Batch>>(
           base + `/statements?page=${page}&pageSize=${size}`,
         );
-        if (request === this.request && key === this.key()) this.batches.set(this.table.read(data));
+        if (request === this.request && key === this.key()) {
+          this.batches.set(this.table.read(data));
+          this.announceDeletion();
+        }
       } else if (this.view() === 'expense-view') {
         const data = await this.session.get<Expense>(
           base + '/expenses/' + encodeURIComponent(this.record()),
@@ -567,7 +630,11 @@ export class ExpenseWorkspace {
     this.page.set(page);
     void this.reload();
   }
-  protected async lookup(kind: 'categories' | 'accounts' | 'expenses', page = 1, useSavedCategory = false) {
+  protected async lookup(
+    kind: 'categories' | 'accounts' | 'expenses',
+    page = 1,
+    useSavedCategory = false,
+  ) {
     if (kind === 'categories') {
       if (this.view() === 'expense-create') this.expenseForm.controls.categoryId.reset();
       else this.reviewForm.controls.categoryId.reset();
@@ -630,7 +697,7 @@ export class ExpenseWorkspace {
   protected reviewCategoryOptions() {
     const rows = this.lookupRows();
     const proposal = this.row()?.categorySuggestion;
-    return proposal && !rows.some(row => row.id === proposal.id) ? [proposal, ...rows] : rows;
+    return proposal && !rows.some((row) => row.id === proposal.id) ? [proposal, ...rows] : rows;
   }
 
   protected applyCategorySuggestion() {
@@ -685,12 +752,16 @@ export class ExpenseWorkspace {
     this.selectedFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
     this.mapping.controls.eur.setValue(false);
     this.clearWorkbook();
+    this.clearSuggestion();
     if (this.isWorkbook() && this.mapping.controls.accountId.value) void this.inspectWorkbook();
+    else this.autoSuggest();
   }
   protected accountChanged() {
     this.mapping.controls.eur.setValue(false);
     this.clearWorkbook();
+    this.clearSuggestion();
     if (this.isWorkbook() && this.mapping.controls.accountId.value) void this.inspectWorkbook();
+    else this.autoSuggest();
   }
   private clearWorkbook() {
     this.workbookRequest++;
@@ -701,6 +772,104 @@ export class ExpenseWorkspace {
   }
   protected sheetChanged() {
     this.mapping.controls.eur.setValue(false);
+    this.clearSuggestion();
+    this.autoSuggest();
+  }
+  private clearSuggestion() {
+    this.layoutRequest++;
+    this.layoutSuggestion.set(null);
+    this.layoutBusy.set(false);
+    this.layoutMessage.set('');
+  }
+  // A saved profile chosen by the operator wins over detection; detection can still be requested by hand.
+  private autoSuggest() {
+    if (!this.profileApplied) void this.suggestLayout();
+  }
+  protected async suggestLayout() {
+    const file = this.selectedFile(),
+      account = this.mapping.controls.accountId.value;
+    if (!file || !account || this.view() !== 'import-upload') return;
+    if (this.isWorkbook() && !this.worksheet.value) return;
+    this.clearSuggestion();
+    if (file.size > 2 * 1024 * 1024) {
+      this.layoutMessage.set($localize`El fitxer supera el límit de 2 MiB.`);
+      return;
+    }
+    const request = ++this.layoutRequest,
+      key = this.key();
+    const current = () =>
+      request === this.layoutRequest &&
+      key === this.key() &&
+      file === this.selectedFile() &&
+      account === this.mapping.controls.accountId.value;
+    this.layoutBusy.set(true);
+    try {
+      const data = new FormData();
+      data.append('file', file);
+      if (this.isWorkbook()) data.append('sheetId', this.worksheet.value);
+      const result = await this.session.post<StatementLayoutSuggestion>(
+        this.base() + '/bank-accounts/' + account + '/statement-layout',
+        data,
+      );
+      if (!current()) return;
+      this.layoutSuggestion.set(result);
+      if (result.mapping) this.applyMapping(result.mapping);
+    } catch (error) {
+      if (current())
+        this.layoutMessage.set(
+          apiErrorMessage(
+            error,
+            $localize`No s’ha pogut detectar el format. Indica les columnes a mà o utilitza la plantilla.`,
+          ),
+        );
+    } finally {
+      if (current()) this.layoutBusy.set(false);
+    }
+  }
+  protected confidenceLabel(confidence: StatementLayoutSuggestion['confidence']) {
+    switch (confidence) {
+      case 'high':
+        return $localize`Detecció fiable`;
+      case 'medium':
+        return $localize`Detecció probable`;
+      case 'low':
+        return $localize`Detecció dubtosa`;
+      default:
+        return $localize`No s’ha reconegut el format`;
+    }
+  }
+  protected layoutWarning(code: string) {
+    switch (code) {
+      case 'statement.suggest.tooFewRows':
+        return $localize`El fitxer té massa poques files per detectar-ne el format.`;
+      case 'statement.suggest.noData':
+        return $localize`No s’han trobat files amb data i import.`;
+      case 'statement.suggest.columnsNotFound':
+        return $localize`No s’han pogut identificar les columnes de data, concepte i import.`;
+      case 'statement.suggest.amountAssumed':
+        return $localize`Hi ha diverses columnes numèriques: s’ha triat la primera com a import. Comprova que no sigui el saldo.`;
+      case 'statement.suggest.dateFormatUnknown':
+        return $localize`Les dates no segueixen cap format conegut. Comprova el format de data.`;
+      case 'statement.suggest.amountFormatUnknown':
+        return $localize`Alguns imports no tenen un format numèric reconegut.`;
+      case 'statement.suggest.thousandsSeparator':
+        return $localize`Hi ha imports amb separador de milers (per exemple 1.234,56), que no s’accepten. Treu-los del fitxer o utilitza la plantilla.`;
+      case 'statement.suggest.signUnknown':
+        return $localize`Cap import és negatiu. Si el banc indica les sortides amb un altre signe, revisa l’opció de signe o les columnes de càrrec i abonament.`;
+      default:
+        return code;
+    }
+  }
+  protected downloadTemplate() {
+    downloadFile(
+      new Blob([STATEMENT_TEMPLATE_CSV], { type: 'text/csv;charset=utf-8' }),
+      STATEMENT_TEMPLATE_FILE,
+    );
+  }
+  protected useTemplateLayout() {
+    this.profileApplied = true;
+    this.clearSuggestion();
+    this.applyMapping(STATEMENT_TEMPLATE_MAPPING);
   }
   protected async inspectWorkbook() {
     const file = this.selectedFile(),
@@ -765,9 +934,15 @@ export class ExpenseWorkspace {
       ...(m.emitter === null ? {} : { emitterColumn: m.emitter - 1 }),
       outflowsAreNegative: m.negative,
       hasHeader: m.header,
+      ...(m.skip > 0 ? { skipRows: m.skip } : {}),
     };
   }
   protected applyProfile(m: StatementMapping) {
+    this.profileApplied = true;
+    this.clearSuggestion();
+    this.applyMapping(m);
+  }
+  private applyMapping(m: StatementMapping) {
     const column = (n: number | null) => (n === null ? null : n + 1);
     this.mapping.patchValue({
       delimiter: m.delimiter,
@@ -785,6 +960,7 @@ export class ExpenseWorkspace {
       emitter: column(m.emitterColumn ?? null),
       negative: m.outflowsAreNegative,
       header: m.hasHeader,
+      skip: m.skipRows ?? 0,
       eur: false,
     });
   }
@@ -828,11 +1004,54 @@ export class ExpenseWorkspace {
     return (
       !r ||
       r.status !== 'Pending' ||
-      f.action === 'Pay' || f.action === 'Return' || this.reviewForm.invalid ||
+      f.action === 'Pay' ||
+      f.action === 'Return' ||
+      this.reviewForm.invalid ||
       ((f.action === 'Create' || f.action === 'Link') && !this.canCreateRow()) ||
       (f.action === 'Create' && (!f.categoryId || (r.possibleMatch && !f.acknowledge))) ||
       (f.action === 'Link' && !f.expenseId)
     );
+  }
+  protected askDelete(target: Batch) {
+    this.message.set('');
+    this.deleting.set(target);
+  }
+  protected cancelDelete() {
+    this.deleting.set(null);
+  }
+  private announceDeletion() {
+    if (!this.deletedNotice) return;
+    this.deletedNotice = false;
+    this.message.set(
+      $localize`Extracte eliminat. No s'ha incorporat cap moviment; pots tornar a importar el fitxer.`,
+    );
+  }
+  protected async deleteBatch() {
+    const target = this.deleting();
+    if (!target || this.busy()) return;
+    const key = this.key();
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      await this.session.delete(this.base() + '/statements/' + encodeURIComponent(target.id));
+      if (key !== this.key()) return;
+      this.deleting.set(null);
+      this.deletedNotice = true;
+      if (this.view() === 'imports') await this.reload();
+      else this.back('imports');
+    } catch (e) {
+      if (key === this.key()) {
+        this.deleting.set(null);
+        if (e instanceof HttpErrorResponse && e.status === 409) {
+          await this.reload();
+          this.message.set(
+            $localize`L'extracte ja té moviments revisats o pagaments associats i no es pot eliminar.`,
+          );
+        } else this.message.set(apiErrorMessage(e, $localize`No s'ha pogut eliminar l'extracte.`));
+      }
+    } finally {
+      if (key === this.key()) this.busy.set(false);
+    }
   }
   protected async confirm() {
     const row = this.row();

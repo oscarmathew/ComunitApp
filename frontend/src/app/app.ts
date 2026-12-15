@@ -226,7 +226,7 @@ export class App {
   }
 
   constructor() {
-    void this.restore();
+    void this.restoreAtStartup();
     effect(() => {
       if (!this.navigation().some((item) => item.id === this.activeSection()))
         this.activeSection.set('overview');
@@ -276,6 +276,18 @@ export class App {
       }
     });
   }
+  // The API may still be starting when the page loads (e.g. both launched together in development).
+  private async restoreAtStartup(): Promise<void> {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await this.restore();
+      if (!this.error()) return;
+      this.error.set('');
+      this.busy.set(true);
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+    await this.restore();
+  }
+
   protected async restore(): Promise<void> {
     try {
       const [communities, capabilities] = await Promise.all([

@@ -38,6 +38,11 @@ export class SessionService {
     await this.post('/api/session/' + action, body);
   }
 
+  async delete<T>(path: string): Promise<T> {
+    const { token } = await firstValueFrom(this.http.get<{ token: string }>('/api/session/csrf'));
+    return firstValueFrom(this.http.delete<T>(path, { headers: { 'X-CSRF-TOKEN': token } }));
+  }
+
   async post<T>(path: string, body: object, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
     const { token } = await firstValueFrom(this.http.get<{ token: string }>('/api/session/csrf'));
     return firstValueFrom(this.http.request<T>(method, path, {

@@ -14,6 +14,32 @@ public sealed class CsvBankStatementParser : IBankStatementParser
     public async Task<StatementPreview> ParseAsync(Stream stream, StatementMapping mapping, int amountScale, CancellationToken cancellationToken)
     {
         ValidateMapping(mapping, amountScale);
+        var (text, hash) = await ReadTextAsync(stream, cancellationToken);
+        var records = ReadRecords(text, mapping.Delimiter, cancellationToken);
+        return StatementRowNormalizer.Normalize(records, mapping, amountScale, hash, false, cancellationToken);
+    }
+
+    public async Task<StatementSample> SampleAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var (text, _) = await ReadTextAsync(stream, cancellationToken);
+        (char Delimiter, List<StatementRecord> Records, int Score)? best = null;
+        foreach (var delimiter in new[] { ';', ',', '\t' })
+        {
+            List<StatementRecord> records;
+            try { records = ReadRecords(text, delimiter, cancellationToken); }
+            catch (StatementParseException) { continue; }
+            var counts = records.Take(StatementLayoutSuggester.SampleRows).GroupBy(record => record.Fields.Length)
+                .Where(group => group.Key >= 3).OrderByDescending(group => group.Count()).FirstOrDefault();
+            var score = counts is null ? 0 : counts.Count() * counts.Key;
+            if (score > 0 && (best is null || score > best.Value.Score)) best = (delimiter, records, score);
+        }
+        if (best is null) throw new StatementParseException("statement.suggest.unreadable");
+        return new StatementSample(best.Value.Delimiter, best.Value.Records.Take(StatementLayoutSuggester.SampleRows)
+            .Select(record => (IReadOnlyList<string>)record.Fields).ToArray());
+    }
+
+    private static async Task<(string Text, string Hash)> ReadTextAsync(Stream stream, CancellationToken cancellationToken)
+    {
         var buffer = new byte[8192];
         using var content = new MemoryStream();
         int read;
@@ -29,9 +55,7 @@ public sealed class CsvBankStatementParser : IBankStatementParser
         try { text = await reader.ReadToEndAsync(cancellationToken); }
         catch (DecoderFallbackException) { throw new StatementParseException("statement.encoding.invalid"); }
         if (text.Contains('\0')) throw new StatementParseException("statement.encoding.invalid");
-        var records = ReadRecords(text, mapping.Delimiter, cancellationToken);
-        var hash = Convert.ToHexString(SHA256.HashData(content.GetBuffer().AsSpan(0, (int)content.Length)));
-        return StatementRowNormalizer.Normalize(records, mapping, amountScale, hash, false, cancellationToken);
+        return (text, Convert.ToHexString(SHA256.HashData(content.GetBuffer().AsSpan(0, (int)content.Length))));
     }
 
     private static void ValidateMapping(StatementMapping mapping, int scale)

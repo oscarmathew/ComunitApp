@@ -10,6 +10,12 @@ internal static class StatementRowNormalizer
         int amountScale, string hash, bool sparse, CancellationToken cancellationToken)
     {
         if (records.Count == 0) throw new StatementParseException("statement.file.empty");
+        if (mapping.SkipRows > 0)
+        {
+            // Leading title/account lines of some bank exports; row numbers keep pointing at the original file.
+            if (records.Count <= mapping.SkipRows) throw new StatementParseException("statement.rows.empty");
+            records = records.Skip(mapping.SkipRows).ToList();
+        }
         var headers = mapping.HasHeader ? records[0].Fields : [];
         var expectedColumns = sparse ? records.Max(record => record.Fields.Length) : records[0].Fields.Length;
         var mappedColumns = new int?[] { mapping.DateColumn, mapping.DescriptionColumn, mapping.AmountColumn,

@@ -15,6 +15,19 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         SELECT source_row AS "Value" FROM credit_totals WHERE community={community} AND complete={complete}
         """);
 
+    // A batch can only be deleted while nothing was decided or recorded against any of its rows.
+    private IQueryable<Guid> DeletableBatches(Guid community) => Context.Database.SqlQuery<Guid>($"""
+        SELECT b."Id" AS "Value" FROM "StatementBatches" b
+        WHERE b."CommunityId"={community} AND NOT EXISTS (
+            SELECT 1 FROM "StatementRows" s WHERE s."CommunityId"=b."CommunityId" AND s."BatchId"=b."Id" AND (
+                s."Status"<>'Pending' OR s."ExpenseId" IS NOT NULL
+                OR EXISTS (SELECT 1 FROM payment_allocations p WHERE p.community=s."CommunityId" AND p.source_row=s."Id")
+                OR EXISTS (SELECT 1 FROM bank_returns r WHERE r.community=s."CommunityId" AND r.debit=s."Id")
+                OR EXISTS (SELECT 1 FROM expense_payments e WHERE e.community=s."CommunityId" AND e.debit=s."Id")
+                OR EXISTS (SELECT 1 FROM statement_category_rules c WHERE c.community=s."CommunityId" AND c.source_row=s."Id")
+                OR EXISTS (SELECT 1 FROM statement_group_reviews g WHERE g.community=s."CommunityId" AND s."Id"=ANY(g.rows))))
+        """);
+
     private IQueryable<StatementBatch> Authorized(Guid community,Guid user)=>ReadOnlyQuery.Where(b=>b.CommunityId==community&&Context.CanAdminister(community, user));
     private IQueryable<BatchDetails> Details(Guid community, Guid user, Guid? id = null, PageQuery? page = null)
     {
@@ -23,11 +36,12 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         var partPaid = FinancialPersistence.SettledDebits(Context, community, false);
         var returned = ReturnedRows(community);
         var paid = PaidRows(community, true);
+        var deletable = DeletableBatches(community);
         if(id.HasValue)query=query.Where(b=>b.Id==id.Value);
         if(page is not null)query=query.OrderByDescending(b=>b.CreatedAt).ThenBy(b=>b.Id).Skip(page.Offset).Take(page.Limit);
         return from b in query join a in Context.BankAccounts.AsNoTracking() on new{b.CommunityId,Id=b.AccountId} equals new{a.CommunityId,a.Id}
             select new BatchDetails(b.Id,b.AccountId,a.Name,b.CreatedAt,Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id),
-                Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&((r.Status=="Pending"&&!paid.Contains(r.Id)&&!returned.Contains(r.Id)&&!settled.Contains(r.Id))||partPaid.Contains(r.Id))),Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.ErrorCodes!=""));
+                Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&((r.Status=="Pending"&&!paid.Contains(r.Id)&&!returned.Contains(r.Id)&&!settled.Contains(r.Id))||partPaid.Contains(r.Id))),Context.StatementRows.Count(r=>r.CommunityId==community&&r.BatchId==b.Id&&r.ErrorCodes!=""),deletable.Contains(b.Id));
     }
     public async Task<IReadOnlyList<BatchDetails>> ListAsync(Guid community,Guid user,PageQuery page,CancellationToken ct)=>await Details(community,user,page:page).ToListAsync(ct);
     public Task<BatchDetails?> GetAsync(Guid community,Guid batch,Guid user,CancellationToken ct)=>Details(community,user,batch).SingleOrDefaultAsync(ct);
@@ -199,6 +213,33 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
             await RememberCategoryAsync(community, row.Id, input.CategoryId!.Value, user, at, ct) != 1)
             return new(FinancialWriteStatus.Conflict);
         await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,await ReviewDetailsAsync(row,user,ct));
+    }
+
+    public async Task<FinancialWrite<DeletedBatch>> DeleteAsync(Guid community,Guid batch,Guid user,DateTimeOffset at,CancellationToken ct)
+    {
+        await using var tx=await Context.Database.BeginTransactionAsync(ct);await FinancialPersistence.LockAsync(Context,community,ct);
+        var found=await Authorized(community,user).Where(b=>b.Id==batch).Select(b=>new{b.AccountId,b.FileHash,b.CreatedAt,b.CreatedByUserId}).SingleOrDefaultAsync(ct);
+        if(found is null)return new(FinancialWriteStatus.NotFound);
+        if(!await DeletableBatches(community).ContainsAsync(batch,ct))return new(FinancialWriteStatus.Conflict);
+        var count=await Context.StatementRows.CountAsync(r=>r.CommunityId==community&&r.BatchId==batch,ct);
+        var recorded=await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO statement_batch_deletions (community,batch,account,file_hash,row_count,imported_by,imported_at,deleted_by,deleted_at)
+            SELECT {community},{batch},{found.AccountId},{found.FileHash},{count},{found.CreatedByUserId},{found.CreatedAt},{user},{at}
+            WHERE {count}>0 AND comunitapp_can_administer({community},{user})
+            """,ct);
+        if(recorded==0)return new(FinancialWriteStatus.Conflict);
+        await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM statement_review_hints h USING "StatementRows" s
+            WHERE s."CommunityId"={community} AND s."BatchId"={batch} AND h.community=s."CommunityId" AND h.source_row=s."Id"
+            """,ct);
+        var rows=await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM "StatementRows" WHERE "CommunityId"={community} AND "BatchId"={batch} AND "Status"='Pending'
+            """,ct);
+        var batches=await Context.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM "StatementBatches" WHERE "CommunityId"={community} AND "Id"={batch}
+            """,ct);
+        if(rows!=count||batches!=1)return new(FinancialWriteStatus.Conflict);
+        await tx.CommitAsync(ct);return new(FinancialWriteStatus.Written,new(batch,count));
     }
 
     internal static Task<int> WriteReviewAsync(CommunityDbContext db, StatementImportRow row, Guid user,

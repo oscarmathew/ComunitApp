@@ -12,7 +12,8 @@ public sealed record ExpenseDetails(Guid Id, Guid CategoryId, string CategoryNam
     IReadOnlyList<ExpenseStatementLink>? StatementLinks = null, IReadOnlyList<ExpenseCorrection>? Classifications = null,
     bool CanClassify = false);
 public sealed record ExpenseInput(Guid RequestId, Guid CategoryId, DateOnly Date, string Description, string Amount, string Currency = "EUR");
-public sealed record BatchDetails(Guid Id, Guid AccountId, string AccountName, DateTimeOffset CreatedAt, int RowCount, int PendingCount, int InvalidCount);
+public sealed record BatchDetails(Guid Id, Guid AccountId, string AccountName, DateTimeOffset CreatedAt, int RowCount, int PendingCount, int InvalidCount, bool CanDelete = false);
+public sealed record DeletedBatch(Guid BatchId, int RowCount);
 public sealed record UploadResult(Guid BatchId, bool Existing);
 public sealed record SimilarStatement(Guid BatchId, Guid RowId, string Status, Guid? ExpenseId);
 public sealed record StatementCategorySuggestion(Guid Id, string Name, string Source);
@@ -42,4 +43,5 @@ public interface IStatementRepository
     Task<IReadOnlyList<RowReview>> RowsAsync(Guid community, Guid batch, Guid user, PageQuery page, CancellationToken ct);
     Task<RowReview?> RowAsync(Guid community, Guid batch, Guid row, Guid user, CancellationToken ct);
     Task<FinancialWrite<RowReview>> ReviewAsync(Guid community, Guid batch, Guid row, Guid user, ReviewInput input, DateTimeOffset at, CancellationToken ct);
+    Task<FinancialWrite<DeletedBatch>> DeleteAsync(Guid community, Guid batch, Guid user, DateTimeOffset at, CancellationToken ct);
 }

@@ -7,13 +7,16 @@ namespace ComunitApp.Application.Banking;
 public sealed record StatementMapping(char Delimiter, string DateFormat, char DecimalSeparator, int DateColumn,
     int DescriptionColumn, int? AmountColumn, int? DebitColumn = null, int? CreditColumn = null,
     int? ValueDateColumn = null, int? ReferenceColumn = null, bool OutflowsAreNegative = true, bool HasHeader = true, int? CurrencyColumn = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EmitterColumn = null)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EmitterColumn = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int SkipRows = 0)
 {
+    public const int MaximumSkipRows = 1000;
     public CsvStatementLayout ToLayout() => new(Delimiter, DateFormat, DecimalSeparator, DateColumn,
         DescriptionColumn, AmountColumn, DebitColumn, CreditColumn, ValueDateColumn, ReferenceColumn,
         OutflowsAreNegative, HasHeader, CurrencyColumn, EmitterColumn);
     public bool IsValid()
     {
+        if (SkipRows is < 0 or > MaximumSkipRows) return false;
         try { _ = ToLayout(); return true; }
         catch (DomainRuleException) { return false; }
     }
@@ -29,9 +32,12 @@ public sealed class StatementParseException(string code) : Exception(code)
 {
     public string Code { get; } = code;
 }
+// First non-empty records of a file as plain text, used only to propose a mapping.
+public sealed record StatementSample(char Delimiter, IReadOnlyList<IReadOnlyList<string>> Rows);
 public interface IBankStatementParser
 {
     Task<StatementPreview> ParseAsync(Stream stream, StatementMapping mapping, int amountScale, CancellationToken cancellationToken);
+    Task<StatementSample> SampleAsync(Stream stream, CancellationToken cancellationToken);
 }
 
 public sealed record WorkbookSheet(string Id, string Name);
@@ -40,4 +46,5 @@ public interface IWorkbookStatementParser
 {
     Task<StatementWorkbook> InspectAsync(Stream stream, CancellationToken cancellationToken);
     Task<StatementPreview> ParseAsync(Stream stream, string sheetId, StatementMapping mapping, int amountScale, CancellationToken cancellationToken);
+    Task<StatementSample> SampleAsync(Stream stream, string sheetId, CancellationToken cancellationToken);
 }
