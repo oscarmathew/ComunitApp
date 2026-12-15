@@ -45,7 +45,7 @@ export interface DueMonthDetails {
   properties: {
     due: PropertyDue;
     payerName: string | null;
-    receipt: { id: string; issuedAt: string; remaining?: string } | null;
+    receipt: { id: string; issuedAt: string; remaining?: string | null; cancelled?: boolean } | null;
   }[];
 }
 
@@ -66,6 +66,7 @@ export class DueMonth {
   readonly busy = input(false);
   readonly confirm = output<DuePayerChoice[]>();
   readonly close = output<void>();
+  readonly manage = output<string>();
   readonly issue = output<string>();
   protected readonly confirmingIssue = signal<string | null>(null);
   protected readonly pendingReceipts = computed(
@@ -74,7 +75,7 @@ export class DueMonth {
         .length ?? 0,
   );
   protected readonly issuedReceipts = computed(
-    () => this.detail()?.properties.filter((row) => row.receipt).length ?? 0,
+    () => this.detail()?.properties.filter((row) => row.receipt && !row.receipt.cancelled).length ?? 0,
   );
   protected readonly selections = signal<Record<string, string | undefined>>({});
   protected readonly incomplete = computed(() =>

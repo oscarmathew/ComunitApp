@@ -196,7 +196,8 @@ it('separates the reserve and loads a category only on demand', async () => {
   });
   expect(element.textContent).toContain('5,00 €');
   expect(element.textContent).not.toContain('Factura 22');
-  element.querySelector<HTMLButtonElement>('[aria-expanded=false]')!.click();
+  Array.from(element.querySelectorAll<HTMLButtonElement>('button[aria-expanded=false]'))
+    .find((button) => button.textContent.includes('Aigua'))!.click();
   await fixture.whenStable();
   expect(get).toHaveBeenLastCalledWith(
     expect.stringContaining('&categoryId=water&pageSize=10&page=1'),

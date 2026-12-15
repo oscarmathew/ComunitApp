@@ -46,11 +46,11 @@ public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clo
         var debit = await FindAsync(key, actor, ct);
         if (debit is null) return Outcome<ReturnReview>.Fail(Failure.NotFound);
         var history = await Context.Database.SqlQuery<ReturnEntry>($"""
-            SELECT t.id AS "Id",r.property_name AS "PropertyName",COALESCE(a.payer_name,r.payer_name) AS "PayerName",
+            SELECT t.id AS "Id",r.property_name AS "PropertyName",COALESCE(a.payer_name,p.ordinary_payer,r.payer_name) AS "PayerName",
                 r.due_date AS "DueDate",r.reference AS "Reference",s."Date" AS "PaidOn",t.reason AS "Reason",
                 e."Description" AS "FeeDescription",e."Amount"::text AS "FeeAmount",t.cancellation AS "Cancellation"
             FROM bank_returns t JOIN payment_allocations p ON p.community=t.community AND p.id=t.allocation
-            JOIN issued_receipts r ON r.community=p.community AND r.property=p.property
+            JOIN original_issued_receipts r ON r.community=p.community AND r.property=p.property
                 AND r.id=COALESCE(p.ordinary,p.assessment) AND (r.kind='Ordinary')=(p.ordinary IS NOT NULL)
             LEFT JOIN assessment_receipts a ON a.community=p.community AND a.property=p.property
                 AND a.id=p.assessment AND a.version=p.assessment_version

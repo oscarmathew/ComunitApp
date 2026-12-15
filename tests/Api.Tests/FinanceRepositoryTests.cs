@@ -1,3 +1,4 @@
+using ComunitApp.Infrastructure.Services;
 using System.Text;
 using ComunitApp.Application.Banking;
 using ComunitApp.Application.Common;
@@ -37,6 +38,87 @@ public sealed class FinanceRepositoryTests
     }
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
+    [PostgresFact]
+    public async Task YearEndReviewUsesFiscalBoundariesAndTheExactHistoricalBalanceWithoutClosingTheYear()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        DateOnly start = new(2024, 4, 1), end = new(2025, 3, 31);
+        var budgets = new BudgetRepository(db);
+        var review = new YearEndService(new Current(s.User), new YearEndRepository(db, new Clock()));
+        Assert.Equal(Failure.NotFound, (await review.ReviewAsync(s.Community, start, default)).Error);
+        Assert.Equal(1, (await budgets.SaveAsync(s.Community, start,
+            new(end, 0, null, [new(s.Category, "100.00")]), s.User, default)).Value);
+        var draft = (await review.ReviewAsync(s.Community, start, default)).Value!;
+        Assert.Null(draft.ApprovedVersion);
+        Assert.Null(Assert.Single(draft.Accounts).ConfirmedBalance);
+        Assert.Equal(2, (await budgets.ApproveAsync(s.Community, start,
+            new(1, start, start, "Acta", null), s.User, default)).Value);
+        var import = Service(db, s);
+        var upload = await import.UploadAsync(s.Community, s.Account,
+            Csv("2024-03-31;Before;1.00;A;EUR\n2024-04-01;First;2.00;B;EUR\n" +
+                "2025-03-31;Last;-3.00;C;EUR\n2025-04-01;After;-4.00;D;EUR\n" +
+                "2025-01-01;Invalid;NA;E;EUR\ninvalid;Undated;6.00;F;EUR\n"), Mapping, default);
+        Assert.Null(upload.Error);
+        var treasury = new TreasuryRepository(db, new Clock());
+        Assert.Equal(1, (await treasury.ConfirmAsync(s.Community, s.Account, s.User, end, 100m, 0, default)).Value);
+        Assert.Equal(2, (await treasury.ConfirmAsync(s.Community, s.Account, s.User, end, 0m, 1, default)).Value);
+        Assert.Equal(3, (await treasury.ConfirmAsync(s.Community, s.Account, s.User, end.AddDays(1), 200m, 2, default)).Value);
+        var result = (await review.ReviewAsync(s.Community, start, default)).Value!;
+        Assert.Equal(end, result.End);
+        Assert.Equal(2, result.ApprovedVersion);
+        Assert.Equal(2, result.LatestVersion);
+        var account = Assert.Single(result.Accounts);
+        Assert.Equal("0.00", account.ConfirmedBalance);
+        Assert.Equal(2, account.BalanceRevision);
+        Assert.Equal(2, account.Movements);
+        Assert.Equal(2, account.Pending);
+        Assert.Equal(1, account.Errors);
+        Assert.Equal(1, account.UndatedErrors);
+        var member = new YearEndService(new Current(s.Member), new YearEndRepository(db, new Clock()));
+        Assert.Equal(Failure.NotFound, (await member.ReviewAsync(s.Community, start, default)).Error);
+        Assert.Equal(Failure.NotFound, (await review.ReviewAsync(s.Other, start, default)).Error);
+        Assert.Equal(Failure.NotFound, (await review.ReviewAsync(s.Community, start.AddDays(1), default)).Error);
+    }
+
+    [PostgresFact]
+    public async Task StatementEvidenceSurvivesReviewAndRejectsUnrecordedDeletion()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var import = Service(db, s);
+        var batch = (await import.UploadAsync(s.Community, s.Account,
+            Csv("2026-12-01;Factura;-20.00;A;EUR\n"), Mapping, default)).Value!.BatchId;
+        var row = Assert.Single((await import.RowsAsync(s.Community, batch, new(), default)).Value!.Items);
+
+        async Task Reject(FormattableString command)
+        {
+            var error = await Assert.ThrowsAsync<PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(command));
+            Assert.Equal(PostgresErrorCodes.CheckViolation, error.SqlState);
+            Assert.Contains("immutable", error.MessageText);
+        }
+
+        await Reject($"""UPDATE "StatementBatches" SET "CreatedAt"=now() WHERE "Id"={batch}""");
+        await Reject($"""DELETE FROM "StatementRows" WHERE "Id"={row.Id}""");
+        await Reject($"""UPDATE "StatementRows" SET "SignedAmount"='-10.00' WHERE "Id"={row.Id}""");
+        await Reject($"""
+            UPDATE "StatementRows" SET "Status"='Ignored',"Version"=2,"ReviewedAt"=now(),
+                "ReviewedByUserId"={s.User},"Reference"=NULL WHERE "Id"={row.Id}
+            """);
+        var result = await import.ReviewAsync(s.Community, batch, row.Id,
+            new(1, "Create", s.Category, null, false, null), default);
+        Assert.NotNull(result.Value!.ExpenseId);
+        await Reject($"""UPDATE "StatementRows" SET "ReviewedByUserId"={s.Member} WHERE "Id"={row.Id}""");
+        await Reject($"""DELETE FROM "StatementRows" WHERE "Id"={row.Id}""");
+        await Reject($"""DELETE FROM "StatementBatches" WHERE "Id"={batch}""");
+        var saved = await db.StatementRows.AsNoTracking().SingleAsync(r => r.Id == row.Id);
+        Assert.Equal(s.User, saved.ReviewedByUserId);
+        Assert.Equal("A", saved.Reference);
+        Assert.Equal(result.Value.ExpenseId, saved.ExpenseId);
+    }
+
     [PostgresFact]
     public async Task ClassificationKeepsTheOriginalAndBankEvidenceAndRejectsStaleOrForeignChanges()
     {

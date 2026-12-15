@@ -42,8 +42,7 @@ sempre totes les columnes a mà és feixuc. Els ADR 0018 i 0019 descartaven la
 
 ## Límits i pendents
 
-- Els perfils de l'ADR 0018 (versió 1, immutables) no desen `SkipRows`; desar un
-  perfil amb files ignorades les omet. Ampliar-lo requeriria una versió nova.
+- Els perfils de versió 2 conserven les files inicials ignorades. Per recuperar aquest valor en un perfil antic cal desar un perfil nou.
 - No s'accepten separadors de milers als imports (`1.234,56`); la detecció només ho
   adverteix.
 - El CSV ha de ser UTF-8; un fallback a Windows-1252 requeriria revisar el rebuig actual.
@@ -56,4 +55,4 @@ serials, càrrec/abonament, avisos), de mostreig CSV/XLSX, de `SkipRows` i de la
 plantilla; prova HTTP/PostgreSQL de CSRF, extensió, full, aïllament entre comunitats
 i que no es desa res; proves Angular d'omplir el formulari, `skipRows` només si és
 major que 0, descart de respostes antigues, errors, perfils i plantilla.
-No s'ha validat en navegador.
+En navegador s’ha verificat la detecció d’un CSV amb dues files de títol, el desament i la reutilització del perfil, la importació i l’eliminació de l’extracte pendent.

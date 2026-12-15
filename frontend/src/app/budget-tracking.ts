@@ -1,3 +1,4 @@
+import { YearEndReview } from './year-end-review';
 import {
   Component,
   computed,
@@ -35,7 +36,7 @@ interface Snapshot {
 
 @Component({
   selector: 'app-budget-tracking',
-  imports: [ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
+  imports: [YearEndReview, ReactiveFormsModule, CivilDatePipe, ...UI_IMPORTS],
   templateUrl: './budget-tracking.html',
 })
 export class BudgetTracking implements OnInit {
@@ -53,6 +54,7 @@ export class BudgetTracking implements OnInit {
     );
     return [...byStart.values()].sort((a, b) => b.start.localeCompare(a.start));
   });
+  protected readonly reviewing = signal(false);
   protected readonly period = signal<Period | null>(null);
   protected readonly cutoff = new FormControl('', { nonNullable: true });
   protected readonly summary = signal<

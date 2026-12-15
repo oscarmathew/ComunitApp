@@ -63,8 +63,8 @@ l'empremta existent de mapping/versionat/EUR/escala; el nom o ID del perfil
 no altera la identitat d'un mateix fitxer/configuració ni reinicia revisions.
 El parser torna a validar el format contra cada fitxer. No s'afegeixen regles
 específiques d'un banc, detecció silenciosa ni efectes econòmics automàtics.
-L'ADR 0044 afegeix una detecció explícita i editable que només omple el formulari;
-`SkipRows` no forma part dels perfils versió 1.
+L'ADR 0044 afegeix una detecció explícita i editable que només omple el formulari.
+Els perfils de versió 1 assumeixen zero files ignorades. Si s’ignoren entre 1 i 1.000 files, es desa la versió 2 amb `SkipRows`. Els perfils existents es mantenen immutables.
 
 ## Verificació i pendents
 

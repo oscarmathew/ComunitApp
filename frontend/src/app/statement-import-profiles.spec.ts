@@ -134,3 +134,13 @@ it('does not replace manual changes made while a profile is loading and resets s
   expect(get).toHaveBeenLastCalledWith(expect.stringContaining('page=2&'));
   expect(root.querySelector<HTMLSelectElement>('#statement-profile')!.value).toBe('');
 });
+
+it('restores skipped title rows from v2 and rejects an invalid count', async () => {
+  const { get, applied, fill, click } = await setup();
+  await fill('#statement-profile', 'profile-a');
+  for (const skipRows of [3, 1001]) {
+    get.mockResolvedValueOnce({ ...profile, formatVersion: 2, mapping: { ...mapping, skipRows } });
+    await click('Aplica el perfil');
+  }
+  expect(applied).toHaveBeenCalledExactlyOnceWith({ ...mapping, skipRows: 3 });
+});

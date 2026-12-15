@@ -24,7 +24,11 @@
         />
       </z-field>
       <button z-button zType="outline" (click)="refresh()" i18n>Actualitza</button>
+      <button z-button zType="outline" type="button" [attr.aria-expanded]="reviewing()" (click)="reviewing.set(!reviewing())" i18n>Revisió de tancament</button>
     </div>
+    @if (reviewing()) {
+      <app-year-end-review [communityId]="communityId()" [start]="year.start" />
+    }
     @if (message()) {
       <p role="alert">{{ message() }}</p>
     } @else if (summary(); as data) {

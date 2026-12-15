@@ -52,14 +52,16 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Economia → Rebuts amb filtres, totals, detall de cobraments i exportació CSV ([ADR 0043](docs/adr/0043-registre-rebuts.md)).
 - [x] Registre inicial immutable de despeses i comptes de referència en EUR, amb auditoria i altes idempotents.
 - [x] Conciliació manual de cobraments i pagaments parcials i agrupats, devolucions individuals i anul·lacions d’assignacions.
-- [ ] Revisar ingressos sense rebut, rectificacions i anul·lacions de rebuts ordinaris i casos amb cobraments previs.
+- [x] Corregir el pagador, anul·lar i tornar a emetre rebuts ordinaris amb historial i bloqueig per cobraments o devolucions vigents ([ADR 0046](docs/adr/0046-rectificacio-rebuts-ordinaris.md)).
+- [ ] Revisar ingressos sense rebut i abonaments de proveïdors.
 - [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
 - [x] Importació CSV amb columnes explícites, revisió persistent i errors per fila (ADR 0016/0017).
 - [x] Perfils CSV de columnes persistents per compte, amb cerca i aplicació explícita.
 - [x] Adaptador XLSX amb selecció expressa de full, normalització comuna, imports exactes i límits de lectura.
 - [x] Detecció assistida del format de CSV i Excel (capçaleres, data, decimals, càrrec/abonament, files de títol a ignorar) com a proposta editable, amb plantilla CSV de format fix com a reserva ([ADR 0044](docs/adr/0044-importacio-extracte-assistida.md)).
 - [x] Eliminació d'extractes totalment pendents (sense despeses, pagaments, devolucions ni regles associades), amb confirmació i registre d'auditoria immutable ([ADR 0045](docs/adr/0045-eliminacio-extractes-pendents.md)).
-- [ ] Extractes: fallback de codificació Windows-1252, separadors de milers i desar les files a ignorar en perfils (versió nova).
+- [x] Desar les files inicials a ignorar en perfils de versió 2 i admetre perfils de versió 1 ([ADR 0018](docs/adr/0018-perfils-importacio-csv.md)).
+- [ ] Admetre extractes amb codificació Windows-1252 i imports amb separadors de milers.
 - [x] Propostes de despesa i coincidències amb despeses existents; distingir ja importat, vinculat i possible duplicat, sense descartar càrrecs idèntics legítims.
 - [x] Selecció i confirmació explícita de crear/vincular/ignorar/deixar pendent; cap alta automàtica. Idempotència, extractes solapats, auditoria i aïllament per compte/comunitat.
 
@@ -72,13 +74,28 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
 - [ ] Al final de la fase 2, assistent obligatori a pantalla completa per a comunitats noves. Desar i reprendre el progrés, reutilitzar els mòduls, validar pendents i activar explícitament ([ADR 0042](docs/adr/0042-onboarding-i-categories.md)).
 
+### Revisió comptable de la fase 2 · [ADR 0047](docs/adr/0047-tracabilitat-economica.md)
+
+- [x] Protegir els historials d’accés comunitari, titularitats corregides, coeficients, categories i perfils d’importació davant de modificacions i esborrats directes. Preservar les dades dels extractes durant la revisió i exigir traça d’eliminació.
+- [x] Revisió bancària prèvia des de Pressupost → Seguiment amb període fiscal, saldo exacte de final d’exercici, pendents, errors i files sense data separades. Consulta sense bloqueig ni aprovació.
+- [ ] Definir el tancament abans dels abonaments entre exercicis. Conservar i reproduir la versió aprovada després de canvis posteriors. Validar bloquejos, ajustos i reobertures.
+- [ ] Mostrar indicadors per exercici amb data de tall, cobertura, diferències bancàries, pendents, errors i possibles duplicats. Permetre consultar els moviments que expliquen cada resultat.
+- [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.
+
 ### Pla de tancament de la fase 2
 
-1. Acordar les regles de rectificació de rebuts pendents, cobrats o retornats. Provar canvis de pagador, versions, conflictes i reintents.
-2. Integrar els canvis d’extractes quan estiguin a GitHub. Revisar ingressos sense rebut, abonaments, comissions incloses i devolucions agrupades o parcials.
-3. Definir el tancament d’exercici, els bloquejos i la reobertura. Validar l’informe anual i els pendents que passen a l’exercici següent.
+1. Completat el circuit de rectificació de rebuts ordinaris i la integració dels ADR 0044 i 0045.
+2. Definir el tancament d’exercici, els bloquejos i la reobertura. Validar l’informe anual i els pendents que passen a l’exercici següent.
+3. Revisar ingressos sense rebut, abonaments, comissions incloses i devolucions agrupades o parcials.
 4. Completar l’assistent d’alta (ADR 0042) després de confirmar els mínims d’activació.
 5. Fer una prova d’exercici complet amb dades fictícies. Quadrar imports per finca, període i comunitat, tornar a generar informes, verificar permisos, historial i absència de duplicats. Revisar els pendents amb el responsable del pilot abans de passar a remeses.
+
+### Ingressos d’extracte · proposta pendent de validació
+
+- Distingir el cobrament de rebuts, l’ingrés sense rebut i l’abonament d’un proveïdor. Una transferència interna entre comptes requereix un tractament separat.
+- Provar un ingrés de 150 € amb 100 € aplicats a un rebut i 50 € pendents. Si es confirmen els 50 € com a altre ingrés, Tresoreria ha de reflectir 150 € conciliats i el registre de rebuts només 100 € cobrats.
+- Provar, dins d’un mateix exercici obert, una factura pagada de 300 € amb un abonament posterior de 40 €. Conservar la factura i el pagament originals. Mostrar l’abonament a la categoria de la despesa en la data de l’abonament i una despesa neta de 260 € si el període inclou tots dos moviments.
+- Verificar conciliacions parcials, límits acumulats, reintents, anul·lacions amb motiu, aïllament per comunitat i informes entre dates. Comprovar que una assignació i la seva anul·lació no alterin el saldo bancari confirmat.
 
 ## Fase 3 — Remeses
 - [ ] Preveure el període, la data prevista de cobrament i l’estat del lot per identificar les remeses pendents de preparar i les devolucions pendents de revisar.
@@ -88,6 +105,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Proves amb dades fictícies i validació bancària abans de cobrament real.
 
 ## Fase 4 — Operativa
+- [ ] Vincular justificants i actes als registres i informes aprovats. Afegir els justificants absents als indicadors i als recordatoris configurables.
+- [ ] Validar els permisos per a una revisió externa temporal de només lectura per comunitat i exercici, amb caducitat, revocació i traça de consultes i descàrregues.
 - [ ] Documents privats, proveïdors, pressupostos, contractes i assegurances.
 - [ ] Incidències de tipus tiquet amb estat, historial, fotos i seguiment des del portal.
 - [x] Agenda de contactes de professionals i contacte preferit per comunitat (ADR 0032).
@@ -102,6 +121,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Comunicacions i correu transaccional.
 
 ## Fase 5 — Pilot de producció
+- [ ] Verificar que el rol PostgreSQL de l’aplicació no pugui truncar taules, desactivar proteccions ni executar migracions. Restaurar una còpia i comprovar els historials.
 - [ ] Revisió de seguretat i RGPD, MFA, backups i restauració, monitoratge.
 - [ ] Desplegament controlat i importació autoritzada de dades reals.
 - [ ] Validar processos amb la comunitat abans de substituir l'administració externa.
@@ -742,15 +762,14 @@ Economia → Quotes permet desar els comptes i les regles després de simular i 
 
 ## Quotes ordinàries · consolidació mensual
 
-Economia → Quotes permet revisar els pagadors, confirmar una única consolidació mensual per comunitat i consultar-ne el detall. La revisió del pressupost preserva allò consolidat i reparteix el saldo pendent per finca. Les situacions amb excés consolidat requereixen una rectificació. Pendents les rectificacions des de la interfície, l’emissió de rebuts ordinaris, els mandats i les remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
+Economia → Quotes permet revisar els pagadors, confirmar una única consolidació mensual per comunitat i consultar-ne el detall. La revisió del pressupost preserva allò consolidat i reparteix el saldo pendent per finca. Les situacions amb excés consolidat requereixen una rectificació. Queden pendents els ajustos de la quota consolidada, els mandats i les remeses. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
 
 ## Rebuts ordinaris · emissió mensual
 
 A Economia → Quotes → Venciments consolidats es pot confirmar l’emissió
 dels rebuts de les finques amb import positiu i consultar-ne l’estat.
 Es conserven el desglossament de reserva i el pagador de la consolidació.
-L’emissió és atòmica i idempotent. Les rectificacions, els mandats,
-els lots SEPA i la conciliació continuen pendents. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
+L’emissió és atòmica i idempotent. Les rectificacions del rebut es regeixen per l’ADR 0046. Els mandats i els lots SEPA continuen pendents. [ADR 0029](docs/adr/0029-simulacio-quotes-ordinaries.md)
 
 ## Extractes · propostes de categoria i resum d’assemblea
 

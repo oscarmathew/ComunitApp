@@ -273,6 +273,9 @@
         <p i18n>Cobrat · {{ paid(row) }}</p>
         <p class="font-semibold" i18n>Pendent · {{ eur(row.remaining) }}</p>
       </div>
+      @if (row.kind === 'Ordinary') {
+        <button z-button zType="outline" type="button" (click)="selected.set(null); manageReceipt.set(row.id)" i18n>Gestiona el rebut</button>
+      }
       <h3 class="font-semibold" i18n>Historial de cobraments</h3>
       @if (historyFailed()) {
         <p role="alert" i18n>No s’ha pogut carregar l’historial.</p>
@@ -297,4 +300,9 @@
       }
     </div></app-form-modal
   >
+}
+
+@if (manageReceipt(); as id) {
+  <app-ordinary-changes [receiptId]="id" [communityId]="communityId()" [timeZone]="timeZone()"
+    (closed)="manageReceipt.set(null)" (saved)="manageReceipt.set(null); load(1)" />
 }

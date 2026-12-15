@@ -41,6 +41,7 @@ public sealed class PropertyCoefficientRepositoryTests
         Assert.Equal(WriteStatus.Conflict,await repository.AppendAsAdministratorAsync(Revision(3,30),2,user,default));
         Assert.Equal(WriteStatus.Updated,await repository.AppendAsAdministratorAsync(new(community,property,Guid.NewGuid(),newPolicy.Id,3,PropertyCoefficientRevision.MaximumValue,CoefficientModel.RelativeWeight,"New model",user,now.AddMinutes(4)),2,user,default));
         var history=await repository.HistoryAsAdministratorAsync(community,property,user,new(),default);Assert.Equal(3,history.Count);
+        await AuditAssertions.AssertAppendOnlyAsync(db.PropertyCoefficientRevisions);
         Assert.Equal("9999999999999999999999.999999",history[0].Value);Assert.Equal("Percentage",history[2].Model);Assert.Equal("12.123456",history[2].Value);Assert.Equal(user,history[2].ChangedByUserId);
         Assert.Single(await repository.HistoryAsAdministratorAsync(community,property,user,new(2,1),default));Assert.Empty(await repository.HistoryAsAdministratorAsync(community,property,member,new(),default));
         await db.CommunityMemberships.Where(m=>m.CommunityId==community&&m.UserId==user).ExecuteUpdateAsync(set=>set.SetProperty(m=>m.IsAdministrator,false));

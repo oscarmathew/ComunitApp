@@ -59,6 +59,12 @@ public sealed class FinanceHttpTests
         (await Post(client, profilesRoot, profileInput)).EnsureSuccessStatusCode();
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(profilesRoot + "?pageSize=1")).GetProperty("items").GetArrayLength());
         Assert.Equal(HttpStatusCode.Conflict, (await Post(client, profilesRoot, profileInput with { name = "Changed request" })).StatusCode);
+        var withTitles = profileInput with { requestId = Guid.NewGuid(), name = "Títols", mapping = profileInput.mapping with { SkipRows = 3 } };
+        (await Post(client, profilesRoot, withTitles)).EnsureSuccessStatusCode();
+        var titles = await client.GetFromJsonAsync<JsonElement>(profilesRoot + "/" + withTitles.requestId);
+        Assert.Equal(2, titles.GetProperty("formatVersion").GetInt32());
+        Assert.Equal(3, titles.GetProperty("mapping").GetProperty("skipRows").GetInt32());
+        Assert.Equal(HttpStatusCode.Conflict, (await Post(client, profilesRoot, withTitles with { mapping = profileInput.mapping })).StatusCode);
         var profile = await client.GetFromJsonAsync<JsonElement>(profilesRoot + "/" + profileInput.requestId);
         Assert.Equal(2, profile.GetProperty("mapping").GetProperty("amountColumn").GetInt32());
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/bank-accounts/{account}/statement-profiles/{profileInput.requestId}")).StatusCode);

@@ -103,7 +103,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             p.ToTable("StatementImportProfiles", table =>
             {
                 table.HasCheckConstraint("CK_StatementImportProfiles_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
-                table.HasCheckConstraint("CK_StatementImportProfiles_Format", "\"FormatVersion\" = 1 AND \"Currency\" = 'EUR'");
+                table.HasCheckConstraint("CK_StatementImportProfiles_Format", "\"FormatVersion\" IN (1, 2) AND \"Currency\" = 'EUR'");
                 table.HasCheckConstraint("CK_StatementImportProfiles_Layout", "jsonb_typeof(\"Layout\") = 'object' AND octet_length(\"Layout\"::text) <= 4096");
             });
         });

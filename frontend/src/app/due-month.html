@@ -114,7 +114,9 @@
                   [ngTemplateOutletContext]="{ $implicit: row.due }"
                 />
                 <td z-table-cell>
-                  @if (row.receipt) {
+                  @if (row.receipt?.cancelled) {
+                    <z-badge zType="outline" i18n>Emissió anul·lada</z-badge>
+                  } @else if (row.receipt) {
                     <z-badge zType="secondary" i18n>Emès</z-badge>
                   @if (row.receipt.remaining; as remaining) {
                     @if (remaining === '0.00') {
@@ -129,6 +131,10 @@
                     <span class="text-muted-foreground" i18n>Pendent d’emetre</span>
                   } @else {
                     <span class="text-muted-foreground" i18n>Sense rebut</span>
+                  }
+                  @if (row.receipt; as receipt) {
+                    <button z-button zType="link" zSize="sm" type="button" class="block px-0"
+                      (click)="manage.emit(receipt.id)" i18n>Gestiona el rebut</button>
                   }
                 </td>
               </tr>

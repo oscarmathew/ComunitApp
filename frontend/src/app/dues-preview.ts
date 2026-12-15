@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { PageWindow } from './shared/table-view';
+import { OrdinaryChanges } from './ordinary-changes';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
 import {
@@ -60,11 +61,13 @@ interface Preview {
 
 @Component({
   selector: 'app-dues-preview',
-  imports: [ReactiveFormsModule, CivilDatePipe, DueMonth, ...UI_IMPORTS],
+  imports: [OrdinaryChanges, ReactiveFormsModule, CivilDatePipe, DueMonth, ...UI_IMPORTS],
   templateUrl: './dues-preview.html',
 })
 export class DuesPreview implements OnInit {
+  readonly timeZone = input('UTC');
   readonly communityId = input.required<string>();
+  protected readonly manageReceipt = signal<string | null>(null);
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   protected readonly entries = signal<BudgetEntry[]>([]);

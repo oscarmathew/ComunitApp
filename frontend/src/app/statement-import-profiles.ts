@@ -137,7 +137,8 @@ export class StatementImportProfiles {
         );
       } else if (
         data.currency === 'EUR' &&
-        data.formatVersion === 1 &&
+        ((data.formatVersion === 1 && !data.mapping.skipRows) ||
+          (data.formatVersion === 2 && (data.mapping.skipRows ?? 0) > 0)) &&
         validStatementMapping(data.mapping)
       ) {
         this.applied.emit(data.mapping);

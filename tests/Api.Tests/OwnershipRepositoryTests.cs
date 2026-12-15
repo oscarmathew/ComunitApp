@@ -184,6 +184,7 @@ public sealed class OwnershipRepositoryTests
         var results = await Task.WhenAll(CorrectAsync(), CorrectAsync());
         Assert.Single(results, item => item == WriteStatus.Updated); Assert.Single(results, item => item == WriteStatus.Conflict);
         await using var read = fixture.Context(); Assert.Equal(2, await read.Ownerships.CountAsync()); Assert.Single(await read.OwnershipCorrections.ToListAsync());
+        await AuditAssertions.AssertAppendOnlyAsync(read.OwnershipCorrections);
     }
 
 

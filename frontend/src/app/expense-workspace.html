@@ -129,7 +129,7 @@
   } @else if (view() === 'assessments') {
     @for (id of [communityId()]; track id) { @defer (on immediate) { <app-assessment-preview [communityId]="id" /> } }
   } @else if (view() === 'dues') {
-    @for (id of [communityId()]; track id) { @defer (on immediate) { <app-dues-preview [communityId]="id" /> } }
+    @for (id of [communityId()]; track id) { @defer (on immediate) { <app-dues-preview [timeZone]="timeZone()" [communityId]="id" /> } }
   } @else if (view() === 'budget') {
     @for (key of [communityId() + subview()]; track key) {
       @defer (on immediate) {
