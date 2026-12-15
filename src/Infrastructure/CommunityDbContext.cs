@@ -24,6 +24,9 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<StatementImportRow> StatementRows => Set<StatementImportRow>();
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
     public DbSet<Community> Communities => Set<Community>();
+    public DbSet<CommunitySetup> CommunitySetups => Set<CommunitySetup>();
+    public DbSet<ComunitApp.Infrastructure.ReadModels.BudgetEntryRecord> BudgetEntries => Set<ComunitApp.Infrastructure.ReadModels.BudgetEntryRecord>();
+    public DbSet<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord> DuesSettings => Set<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord>();
     public DbSet<CommunityAccessAudit> CommunityAccessAudits => Set<CommunityAccessAudit>();
     public DbSet<ArchiveAudit> ArchiveAudits => Set<ArchiveAudit>();
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
@@ -417,6 +420,40 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             membership.ToTable("CommunityMemberships", table => table.HasCheckConstraint("CK_CommunityMemberships_Version", "\"Version\" > 0"));
             membership.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId);
             membership.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UserId);
+        });
+
+        builder.Entity<CommunitySetup>(setup =>
+        {
+            setup.HasKey(item => item.CommunityId);
+            setup.Ignore(item => item.IsActive);
+            setup.Property(item => item.Status).HasMaxLength(20);
+            setup.Property(item => item.CurrentStep).HasMaxLength(20);
+            setup.Property(item => item.Version).IsConcurrencyToken().HasDefaultValue(1L);
+            setup.HasOne<Community>().WithMany().HasForeignKey(item => item.CommunityId).OnDelete(DeleteBehavior.Cascade);
+            setup.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.UpdatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            setup.HasOne<ApplicationUser>().WithMany().HasForeignKey(item => item.ActivatedByUserId).OnDelete(DeleteBehavior.Restrict);
+            setup.ToTable("CommunitySetups", table =>
+            {
+                table.HasCheckConstraint("CK_CommunitySetups_Version", "\"Version\" > 0");
+                table.HasCheckConstraint("CK_CommunitySetups_Step", "\"CurrentStep\" IN ('general','properties','people','coefficients','board','accounts','categories','rules','budget','dues','invitations','summary')");
+                table.HasCheckConstraint("CK_CommunitySetups_Skipped", "\"Skipped\" <@ ARRAY['people','board','accounts','categories','rules','budget','dues','invitations']::text[]");
+                table.HasCheckConstraint("CK_CommunitySetups_Status", "(\"Status\" = 'Configuring' AND \"ActivatedAt\" IS NULL AND \"ActivatedByUserId\" IS NULL AND NOT \"IsLegacy\") OR (\"Status\" = 'Active' AND \"ActivatedAt\" IS NOT NULL AND (\"IsLegacy\" OR \"ActivatedByUserId\" IS NOT NULL))");
+            });
+        });
+        builder.Entity<ComunitApp.Infrastructure.ReadModels.BudgetEntryRecord>(entry =>
+        {
+            entry.HasNoKey();
+            entry.ToTable("budget_entries", table => table.ExcludeFromMigrations());
+            entry.Property(item => item.Community).HasColumnName("community");
+            entry.Property(item => item.StartDate).HasColumnName("start_date");
+            entry.Property(item => item.Approved).HasColumnName("approved");
+        });
+        builder.Entity<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord>(setting =>
+        {
+            setting.HasNoKey();
+            setting.ToTable("dues_settings", table => table.ExcludeFromMigrations());
+            setting.Property(item => item.Community).HasColumnName("community");
+            setting.Property(item => item.StartDate).HasColumnName("start_date");
         });
 
         builder.Entity<CommunityInvitation>(invitation =>

@@ -32,8 +32,9 @@ public sealed class CommunityService(ICommunityRepository communities, ICurrentA
         var invalid = Validation.Check<CommunityDetails, CommunityInput>(new CommunityInputValidator(), input);
         if (invalid is not null) return invalid;
         var community = new Community(Guid.NewGuid(), input.Name.Trim(), input.TimeZoneId);
-        await communities.AddAsync(community, cancellationToken);
-        return Outcome<CommunityDetails>.Success(new(community.Id, community.Name, community.TimeZoneId));
+        await communities.AddAsync(community, new CommunitySetup(community.Id), cancellationToken);
+        return Outcome<CommunityDetails>.Success(new(community.Id, community.Name, community.TimeZoneId,
+            CanInvite: true, SetupStatus: CommunitySetupStatus.Configuring));
     }
 
     public async Task<Outcome<CommunityDetails>> UpdateAsync(Guid id, CommunityInput input, CancellationToken cancellationToken)

@@ -19,19 +19,28 @@ public sealed class CommunityRepository(CommunityDbContext db) : BaseRepository<
         return await ordered.ThenBy(item => item.Id)
             .Skip(page.Offset).Take(page.Limit)
             .Select(item => new CommunitySummary(item.Id, item.Name, item.TimeZoneId,
-                Context.CanAdminister(item.Id, userId), item.Version)).ToListAsync(cancellationToken);
+                Context.CanAdminister(item.Id, userId), item.Version,
+                Context.CommunitySetups.Where(setup => setup.CommunityId == item.Id).Select(setup => setup.Status).FirstOrDefault()
+                    ?? CommunitySetupStatus.Active)).ToListAsync(cancellationToken);
     }
 
     public Task<CommunityDetails?> GetAsync(Guid communityId, Guid userId, bool global, CancellationToken cancellationToken) =>
         ReadOnlyQuery.Where(item => item.Id == communityId &&
             (global || Context.CommunityMemberships.Any(member => member.CommunityId == item.Id && member.UserId == userId)))
         .Select(item => new CommunityDetails(item.Id, item.Name, item.TimeZoneId, item.Version,
-            Context.CanAdminister(item.Id, userId))).SingleOrDefaultAsync(cancellationToken);
+            Context.CanAdminister(item.Id, userId),
+            Context.CommunitySetups.Where(setup => setup.CommunityId == item.Id).Select(setup => setup.Status).FirstOrDefault()
+                ?? CommunitySetupStatus.Active)).SingleOrDefaultAsync(cancellationToken);
 
     public Task<bool> IsAdministratorAsync(Guid communityId, Guid userId, CancellationToken cancellationToken) =>
         Context.Communities.AnyAsync(_ => Context.CanAdminister(communityId, userId), cancellationToken);
 
-    public Task AddAsync(Community community, CancellationToken cancellationToken) => SaveNewAsync(community, cancellationToken);
+    public async Task AddAsync(Community community, CommunitySetup setup, CancellationToken cancellationToken)
+    {
+        Context.Communities.Add(community);
+        Context.CommunitySetups.Add(setup);
+        await Context.SaveChangesAsync(cancellationToken);
+    }
 
     public async Task<WriteStatus> UpdateAsAdministratorAsync(Guid communityId, Guid userId,
         CommunityInput input, CancellationToken cancellationToken)

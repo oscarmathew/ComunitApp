@@ -57,6 +57,7 @@ public static class DependencyInjection
                 options.ExpireTimeSpan = TimeSpan.FromMinutes(5);
             });
         services.AddScoped<ICommunityRepository, CommunityRepository>();
+        services.AddScoped<ICommunitySetupRepository, CommunitySetupRepository>();
         services.AddScoped<ComunitApp.Application.Coefficients.ICoefficientReviewReader, CoefficientReviewReader>();
         services.AddScoped<ComunitApp.Application.Coefficients.IPropertyCoefficientRepository, PropertyCoefficientRepository>();
         services.AddScoped<ComunitApp.Application.Allocation.IAllocationRuleRepository, AllocationRuleRepository>();

@@ -73,6 +73,10 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] A Tresoreria, distingir per compte la data fins a la qual hi ha cobertura bancària confirmada de l’instant de l’última importació. Provar que reimportar un extracte antic o duplicat no fa aparèixer el saldo com a actualitzat.
 - [ ] Per als futurs indicadors, conservar la data de referència del saldo, la desviació per partida, els venciments i el pendent real dels rebuts després de cobraments parcials, devolucions i anul·lacions.
 - [ ] Al final de la fase 2, assistent obligatori a pantalla completa per a comunitats noves. Desar i reprendre el progrés, reutilitzar els mòduls, validar pendents i activar explícitament ([ADR 0042](docs/adr/0042-onboarding-i-categories.md)).
+  - [x] Backend de l'estat d'alta: progrés versionat, estat calculat per pas, mínims d'activació i activació idempotent i definitiva ([ADR 0048](docs/adr/0048-estat-alta-comunitat.md)).
+  - [ ] Assistent ZardUI a pantalla completa, redirecció d'administradors de comunitats en configuració i avís per a la resta de membres.
+  - [ ] Validar amb el pilot els mínims d'activació proposats.
+
 
 ### Revisió comptable de la fase 2 · [ADR 0047](docs/adr/0047-tracabilitat-economica.md)
 

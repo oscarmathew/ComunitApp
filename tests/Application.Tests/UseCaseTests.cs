@@ -52,12 +52,13 @@ public sealed class UseCaseTests
         var service = new CommunityService(communities, current);
         var denied = await service.CreateAsync(new("Example", "Europe/Madrid"), default);
         Assert.Equal(Failure.Forbidden, denied.Error);
-        await communities.DidNotReceive().AddAsync(Arg.Any<Community>(), default);
+        await communities.DidNotReceive().AddAsync(Arg.Any<Community>(), Arg.Any<CommunitySetup>(), default);
         current.GetAsync(default).Returns(new Account(userId, true));
         var created = await service.CreateAsync(new(" Example ", "Europe/Madrid"), default);
         Assert.Null(created.Error);
         Assert.Equal("Example", created.Value!.Name);
-        await communities.Received().AddAsync(Arg.Is<Community>(item => item.Name == "Example"), default);
+        await communities.Received().AddAsync(Arg.Is<Community>(item => item.Name == "Example"),
+            Arg.Is<CommunitySetup>(setup => setup.Status == CommunitySetupStatus.Configuring && setup.CurrentStep == "general"), default);
     }
 
     [Theory]
@@ -68,7 +69,7 @@ public sealed class UseCaseTests
         current.GetAsync(default).Returns(new Account(userId, true));
         var result = await new CommunityService(communities, current).CreateAsync(new(name, zone), default);
         Assert.Equal(Failure.Invalid, result.Error);
-        await communities.DidNotReceive().AddAsync(Arg.Any<Community>(), default);
+        await communities.DidNotReceive().AddAsync(Arg.Any<Community>(), Arg.Any<CommunitySetup>(), default);
     }
 
     [Fact]

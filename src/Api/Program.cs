@@ -49,6 +49,7 @@ builder.Services.AddScoped<ComunitApp.Application.Identity.CommunityUserService>
 builder.Services.AddScoped<ComunitApp.Application.Governance.BoardService>();
 builder.Services.AddScoped<ComunitApp.Application.Identity.CommunityAdministratorService>();
 builder.Services.AddScoped<ComunitApp.Application.Communities.CommunityService>();
+builder.Services.AddScoped<ComunitApp.Application.Communities.CommunitySetupService>();
 builder.Services.AddScoped<ComunitApp.Application.Communities.ICommunityAccessPolicy,
     ComunitApp.Application.Communities.CommunityAccessPolicy>();
 builder.Services.AddScoped<ComunitApp.Application.Properties.PropertyService>();
