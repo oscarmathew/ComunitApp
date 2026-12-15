@@ -271,7 +271,7 @@ namespace ComunitApp.Infrastructure.Migrations
 
                     b.ToTable("StatementImportProfiles", null, t =>
                         {
-                            t.HasCheckConstraint("CK_StatementImportProfiles_Format", "\"FormatVersion\" = 1 AND \"Currency\" = 'EUR'");
+                            t.HasCheckConstraint("CK_StatementImportProfiles_Format", "\"FormatVersion\" IN (1, 2) AND \"Currency\" = 'EUR'");
 
                             t.HasCheckConstraint("CK_StatementImportProfiles_Layout", "jsonb_typeof(\"Layout\") = 'object' AND octet_length(\"Layout\"::text) <= 4096");
 

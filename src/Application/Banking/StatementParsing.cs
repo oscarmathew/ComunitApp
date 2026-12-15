@@ -10,10 +10,10 @@ public sealed record StatementMapping(char Delimiter, string DateFormat, char De
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] int? EmitterColumn = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int SkipRows = 0)
 {
-    public const int MaximumSkipRows = 1000;
+    public const int MaximumSkipRows = CsvStatementLayout.MaximumSkipRows;
     public CsvStatementLayout ToLayout() => new(Delimiter, DateFormat, DecimalSeparator, DateColumn,
         DescriptionColumn, AmountColumn, DebitColumn, CreditColumn, ValueDateColumn, ReferenceColumn,
-        OutflowsAreNegative, HasHeader, CurrencyColumn, EmitterColumn);
+        OutflowsAreNegative, HasHeader, CurrencyColumn, EmitterColumn, SkipRows);
     public bool IsValid()
     {
         if (SkipRows is < 0 or > MaximumSkipRows) return false;
@@ -23,7 +23,7 @@ public sealed record StatementMapping(char Delimiter, string DateFormat, char De
     public static StatementMapping FromLayout(CsvStatementLayout layout) => new(layout.Delimiter,
         layout.DateFormat, layout.DecimalSeparator, layout.DateColumn, layout.DescriptionColumn,
         layout.AmountColumn, layout.DebitColumn, layout.CreditColumn, layout.ValueDateColumn,
-        layout.ReferenceColumn, layout.OutflowsAreNegative, layout.HasHeader, layout.CurrencyColumn, layout.EmitterColumn);
+        layout.ReferenceColumn, layout.OutflowsAreNegative, layout.HasHeader, layout.CurrencyColumn, layout.EmitterColumn, layout.SkipRows);
 }
 public sealed record StatementRow(int RowNumber, DateOnly? Date, DateOnly? ValueDate, string Description,
     string? Amount, string? Reference, IReadOnlyList<string> Errors, string? Currency = null, string? Emitter = null);
