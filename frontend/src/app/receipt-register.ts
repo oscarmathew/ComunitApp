@@ -2,6 +2,7 @@ import { Component, DestroyRef, inject, input, LOCALE_ID, OnInit, signal } from 
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideDownload, lucideEye } from '@ng-icons/lucide';
+import { OrdinaryChanges } from './ordinary-changes';
 import { SessionService } from './session.service';
 import { cents } from './budget-execution';
 import { money } from './finance-overview';
@@ -44,12 +45,13 @@ interface Movement {
 
 @Component({
   selector: 'app-receipt-register',
-  imports: [ReactiveFormsModule, NgIcon, CivilDatePipe, ...UI_IMPORTS, ...LIST_IMPORTS],
+  imports: [OrdinaryChanges, ReactiveFormsModule, NgIcon, CivilDatePipe, ...UI_IMPORTS, ...LIST_IMPORTS],
   viewProviders: [provideIcons({ lucideEye, lucideDownload })],
   templateUrl: './receipt-register.html',
 })
 export class ReceiptRegister implements OnInit {
   readonly communityId = input.required<string>();
+  protected readonly manageReceipt = signal<string | null>(null);
   readonly timeZone = input.required<string>();
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);

@@ -168,8 +168,13 @@
       [detail]="selectedMonth"
       [busy]="busy()"
       (issue)="issueReceipts($event)"
+      (manage)="manageReceipt.set($event)"
       (close)="detail.set(null)"
     />
+    @if (manageReceipt(); as id) {
+      <app-ordinary-changes [receiptId]="id" [communityId]="communityId()" [timeZone]="timeZone()"
+        (closed)="manageReceipt.set(null)" (saved)="manageReceipt.set(null); openMonth(selectedMonth.entry.id)" />
+    }
   } @else if (result(); as preview) {
     <z-card>
       <z-card-header>

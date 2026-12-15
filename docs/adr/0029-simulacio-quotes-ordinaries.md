@@ -28,7 +28,7 @@ identificador propi i registra l’actor i l’instant UTC. La clau composta
 el vincula a la fila immutable que conté el pagador, l’import ordinari i la
 reserva. Les reiteracions recuperen els rebuts emesos i la base de dades
 impedeix duplicats o rebuts d’import zero. El seguiment del cobrament,
-les rectificacions i la remesa són operacions posteriors.
+les rectificacions i la remesa són operacions posteriors. L’[ADR 0046](0046-rectificacio-rebuts-ordinaris.md) regula el canvi de pagador, l’anul·lació i la reemissió sense alterar la quota consolidada.
 
 ## Simulació orientativa durant la preparació del pressupost
 

@@ -45,10 +45,10 @@ public sealed class CollectionRepository(CommunityDbContext db) : BaseRepository
             .ThenBy(r => r.Kind).ThenBy(r => r.PropertyId).ThenBy(r => r.Id)
             .Skip(page.Offset).Take(page.PageSize + 1).ToListAsync(ct);
         var history = await Context.Database.SqlQuery<PaymentHistory>($"""
-            SELECT p.id AS "Id", r.property_name AS "PropertyName", COALESCE(a.payer_name,r.payer_name) AS "PayerName",
+            SELECT p.id AS "Id", r.property_name AS "PropertyName", COALESCE(a.payer_name,p.ordinary_payer,r.payer_name) AS "PayerName",
                 r.due_date AS "DueDate", r.reference AS "Reference", p.amount::numeric(28,2)::text AS "Amount",
                 p.recorded_at AS "RecordedAt", v.reason AS "Reason", v.recorded_at AS "ReversedAt", t.reason AS "ReturnReason"
-            FROM payment_allocations p JOIN issued_receipts r ON r.community=p.community AND r.property=p.property
+            FROM payment_allocations p JOIN original_issued_receipts r ON r.community=p.community AND r.property=p.property
                 AND r.id=COALESCE(p.ordinary,p.assessment) AND (r.kind='Ordinary')=(p.ordinary IS NOT NULL)
             LEFT JOIN assessment_receipts a ON a.community=p.community AND a.property=p.property
                 AND a.id=p.assessment AND a.version=p.assessment_version
@@ -115,10 +115,11 @@ public sealed class CollectionRepository(CommunityDbContext db) : BaseRepository
         var lines = JsonSerializer.Serialize(input.Lines);
         var count = await Context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO payment_allocations(community,source_row,request_id,request_hash,property,ordinary,
-                assessment,assessment_version,amount,actor,duplicate_acknowledged)
+                assessment,assessment_version,amount,actor,duplicate_acknowledged,ordinary_payer)
             SELECT {credit.Community},{credit.Row},{input.RequestId},{hash},r.property,
                 CASE WHEN r.kind='Ordinary' THEN r.id END, CASE WHEN r.kind='Assessment' THEN r.id END,
-                CASE WHEN r.kind='Assessment' THEN r.version END,l."Amount",{actor},{input.AcknowledgeDuplicate}
+                CASE WHEN r.kind='Assessment' THEN r.version END,l."Amount",{actor},{input.AcknowledgeDuplicate},
+                CASE WHEN r.kind='Ordinary' THEN r.payer_name END
             FROM jsonb_to_recordset({lines}::jsonb) l("Id" uuid,"PropertyId" uuid,"Version" int,"Kind" text,"Amount" numeric)
             JOIN receipt_balances r ON r.community={credit.Community} AND r.property=l."PropertyId"
                 AND r.id=l."Id" AND r.kind=l."Kind" AND r.version=l."Version" AND r.remaining>=l."Amount"
