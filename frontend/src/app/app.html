@@ -203,108 +203,89 @@
         @if (twoFactorSetupRequired()) {
           <app-account-security [setupRequired]="true" (enabled)="restore()" />
         } @else {
-        @switch (activeSection()) {
-          @case ('overview') {
-            @defer (on idle) {
-              <app-account-security />
-            }
-            <z-card>
-              <z-card-header
-                ><h2 id="selected" class="text-xl font-semibold">
-                  {{ communityName() || noCommunityLabel }}
-                </h2>
-                <p class="text-sm text-muted-foreground" i18n>
-                  La informació i les eines de la teva comunitat, en un sol lloc.
-                </p></z-card-header
-              >
-              <z-card-content>
-                @if (selectedCommunity(); as selected) {
-                  <div class="flex flex-wrap gap-3 text-sm text-muted-foreground">
-                    <span class="inline-flex items-center gap-2"
-                      ><ng-icon name="lucideGlobe" />{{ selected.timeZoneId }}</span
-                    ><z-badge zType="secondary" i18n>Comunitat activa</z-badge>
-                  </div>
-                } @else {
-                  <p class="text-sm text-muted-foreground" i18n>
-                    Encara no tens cap comunitat assignada. Pots acceptar una invitació des de la
-                    secció d’accés.
-                  </p>
-                }
-              </z-card-content>
-            </z-card>
-            @if (selectedCommunity(); as selected) {
+          @switch (activeSection()) {
+            @case ('overview') {
               @defer (on idle) {
-                <app-preferred-contacts [communityId]="selected.id" />
+                <app-account-security />
               }
-            }
-            <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              @for (item of communityNavigation(); track item.id) {
-                @if (item.id !== 'overview' && item.id !== 'settings') {
-                  <button
-                    type="button"
-                    class="group h-full w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                    [attr.aria-label]="item.label"
-                    [attr.aria-describedby]="'section-description-' + item.id"
-                    (click)="navigate(item.id)"
-                  >
-                    <z-card
-                      class="h-full transition-colors duration-150 group-hover:bg-accent group-focus-visible:bg-accent motion-reduce:transition-none"
+              <z-card>
+                <z-card-header
+                  ><h2 id="selected" class="text-xl font-semibold">
+                    {{ communityName() || noCommunityLabel }}
+                  </h2>
+                  <p class="text-sm text-muted-foreground" i18n>
+                    La informació i les eines de la teva comunitat, en un sol lloc.
+                  </p></z-card-header
+                >
+                <z-card-content>
+                  @if (selectedCommunity(); as selected) {
+                    <div class="flex flex-wrap gap-3 text-sm text-muted-foreground">
+                      <span class="inline-flex items-center gap-2"
+                        ><ng-icon name="lucideGlobe" />{{ selected.timeZoneId }}</span
+                      ><z-badge zType="secondary" i18n>Comunitat activa</z-badge>
+                    </div>
+                  } @else {
+                    <p class="text-sm text-muted-foreground" i18n>
+                      Encara no tens cap comunitat assignada. Pots acceptar una invitació des de la
+                      secció d’accés.
+                    </p>
+                  }
+                </z-card-content>
+              </z-card>
+              @if (selectedCommunity(); as selected) {
+                @defer (on idle) {
+                  <app-preferred-contacts [communityId]="selected.id" />
+                }
+              }
+              <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                @for (item of communityNavigation(); track item.id) {
+                  @if (item.id !== 'overview' && item.id !== 'settings') {
+                    <button
+                      type="button"
+                      class="group h-full w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                      [attr.aria-label]="item.label"
+                      [attr.aria-describedby]="'section-description-' + item.id"
+                      (click)="navigate(item.id)"
                     >
-                      <z-card-header>
-                        <div class="mb-3 flex items-center justify-between gap-3">
-                          <ng-icon
-                            [name]="item.icon"
-                            class="size-5 text-muted-foreground"
-                            aria-hidden="true"
-                          /><ng-icon
-                            name="lucideArrowRight"
-                            class="size-5 -translate-x-1 text-foreground opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
-                            aria-hidden="true"
-                          />
-                        </div>
-                        <h2 class="font-semibold">{{ item.label }}</h2>
-                        <p
-                          [id]="'section-description-' + item.id"
-                          class="text-sm text-muted-foreground"
-                        >
-                          {{ item.description }}
-                        </p>
-                      </z-card-header>
-                    </z-card>
-                  </button>
+                      <z-card
+                        class="h-full transition-colors duration-150 group-hover:bg-accent group-focus-visible:bg-accent motion-reduce:transition-none"
+                      >
+                        <z-card-header>
+                          <div class="mb-3 flex items-center justify-between gap-3">
+                            <ng-icon
+                              [name]="item.icon"
+                              class="size-5 text-muted-foreground"
+                              aria-hidden="true"
+                            /><ng-icon
+                              name="lucideArrowRight"
+                              class="size-5 -translate-x-1 text-foreground opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
+                              aria-hidden="true"
+                            />
+                          </div>
+                          <h2 class="font-semibold">{{ item.label }}</h2>
+                          <p
+                            [id]="'section-description-' + item.id"
+                            class="text-sm text-muted-foreground"
+                          >
+                            {{ item.description }}
+                          </p>
+                        </z-card-header>
+                      </z-card>
+                    </button>
+                  }
                 }
-              }
-            </div>
-          }
-          @case ('properties') {
-            @if (selectedCommunity(); as selected) {
-              @defer (on immediate) {
-                <app-properties
-                  [communityId]="selected.id"
-                  [canEdit]="selected.canInvite"
-                  [timeZone]="selected.timeZoneId"
-                />
-              } @placeholder {
-                <p role="status" i18n>Carregant finques…</p>
-              } @error {
-                <z-alert
-                  zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
-                  i18n-zDescription
-                />
-              }
+              </div>
             }
-          }
-          @case ('people') {
-            @if (selectedCommunity(); as selected) {
-              @if (selected.canInvite) {
+            @case ('properties') {
+              @if (selectedCommunity(); as selected) {
                 @defer (on immediate) {
-                  <app-people
+                  <app-properties
                     [communityId]="selected.id"
+                    [canEdit]="selected.canInvite"
                     [timeZone]="selected.timeZoneId"
-                    [canEdit]="true"
                   />
                 } @placeholder {
-                  <p role="status" i18n>Carregant persones…</p>
+                  <p role="status" i18n>Carregant finques…</p>
                 } @error {
                   <z-alert
                     zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
@@ -313,83 +294,102 @@
                 }
               }
             }
-          }
-          @case ('contacts') {
-            @if (selectedCommunity(); as selected) {
-              @defer (on immediate) {
-                <app-contacts [communityId]="selected.id" [canEdit]="selected.canInvite" />
-              } @placeholder {
-                <p role="status" i18n>Carregant contactes…</p>
+            @case ('people') {
+              @if (selectedCommunity(); as selected) {
+                @if (selected.canInvite) {
+                  @defer (on immediate) {
+                    <app-people
+                      [communityId]="selected.id"
+                      [timeZone]="selected.timeZoneId"
+                      [canEdit]="true"
+                    />
+                  } @placeholder {
+                    <p role="status" i18n>Carregant persones…</p>
+                  } @error {
+                    <z-alert
+                      zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+                      i18n-zDescription
+                    />
+                  }
+                }
               }
             }
-          }
-          @case ('economy') {
-            @if (selectedCommunity(); as selected) {
-              @if (selected.canInvite) {
+            @case ('contacts') {
+              @if (selectedCommunity(); as selected) {
                 @defer (on immediate) {
-                  <app-expense-workspace
-                    [communityName]="selected.name"
-                    [communityId]="selected.id"
-                    [timeZone]="selected.timeZoneId"
-                  />
+                  <app-contacts [communityId]="selected.id" [canEdit]="selected.canInvite" />
                 } @placeholder {
-                  <p role="status" i18n>Carregant economia…</p>
+                  <p role="status" i18n>Carregant contactes…</p>
+                }
+              }
+            }
+            @case ('economy') {
+              @if (selectedCommunity(); as selected) {
+                @if (selected.canInvite) {
+                  @defer (on immediate) {
+                    <app-expense-workspace
+                      [communityName]="selected.name"
+                      [communityId]="selected.id"
+                      [timeZone]="selected.timeZoneId"
+                    />
+                  } @placeholder {
+                    <p role="status" i18n>Carregant economia…</p>
+                  } @error {
+                    <z-alert
+                      zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+                      i18n-zDescription
+                    />
+                  }
+                }
+              }
+            }
+            @case ('communities') {
+              @if (canCreateCommunity()) {
+                @defer (on immediate) {
+                  <app-global-communities (opened)="openCommunity($event)" (changed)="restore()" />
+                } @placeholder {
+                  <p role="status" i18n>Carregant comunitats…</p>
                 } @error {
                   <z-alert
-                    zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+                    zDescription="No s’ha pogut carregar el catàleg de comunitats. Recarrega la pàgina."
                     i18n-zDescription
                   />
                 }
               }
             }
-          }
-          @case ('communities') {
-            @if (canCreateCommunity()) {
+            @case ('settings') {
               @defer (on immediate) {
-                <app-global-communities (opened)="openCommunity($event)" (changed)="restore()" />
-              } @placeholder {
-                <p role="status" i18n>Carregant comunitats…</p>
-              } @error {
-                <z-alert
-                  zDescription="No s’ha pogut carregar el catàleg de comunitats. Recarrega la pàgina."
-                  i18n-zDescription
+                <app-community-settings
+                  [community]="selectedCommunity()"
+                  [view]="communityMode()"
+                  (viewChange)="settingsView($event)"
+                  (saved)="communitySaved($event)"
+                  (refreshRequested)="restore()"
                 />
+              } @placeholder {
+                <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
               }
             }
-          }
-          @case ('settings') {
-            @defer (on immediate) {
-              <app-community-settings
-                [community]="selectedCommunity()"
-                [view]="communityMode()"
-                (viewChange)="settingsView($event)"
-                (saved)="communitySaved($event)"
-                (refreshRequested)="restore()"
-              />
-            } @placeholder {
-              <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
-            }
-          }
-          @case ('users') {
-            @if (selectedCommunity(); as selected) {
-              @if (selected.canInvite) {
-                @defer (on immediate) {
-                  <app-community-users
-                    [communityId]="selected.id"
-                    [timeZone]="selected.timeZoneId"
-                  />
+            @case ('users') {
+              @if (selectedCommunity(); as selected) {
+                @if (selected.canInvite) {
+                  @defer (on immediate) {
+                    <app-community-users
+                      [communityId]="selected.id"
+                      [timeZone]="selected.timeZoneId"
+                    />
+                  }
                 }
               }
             }
-          }
-          @case ('invitations') {
-            @defer (on immediate) {
-              <app-invitations [signedIn]="true" (accepted)="restore()" />
-            } @placeholder {
-              <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+            @case ('invitations') {
+              @defer (on immediate) {
+                <app-invitations [signedIn]="true" (accepted)="restore()" />
+              } @placeholder {
+                <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+              }
             }
           }
-        }
         }
       </main>
     </div>
@@ -483,62 +483,91 @@
                 </div>
               </form>
             } @else {
-            <form [formGroup]="loginForm" (ngSubmit)="login()" class="space-y-5">
-              <z-field
-                ><label z-field-label for="email" i18n>Correu electrònic</label
-                ><input
-                  z-input
-                  id="email"
-                  type="email"
-                  autocomplete="username"
-                  formControlName="email"
-                  placeholder="nom@exemple.cat"
-                  required
-                  [attr.aria-invalid]="
-                    loginForm.controls.email.touched && loginForm.controls.email.invalid
-                  "
-                />
-                @if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
-                  <z-field-error i18n>Introdueix un correu electrònic vàlid.</z-field-error>
+              <form [formGroup]="loginForm" (ngSubmit)="login()" class="space-y-5">
+                <z-field
+                  ><label z-field-label for="email" i18n>Correu electrònic</label
+                  ><input
+                    z-input
+                    id="email"
+                    type="email"
+                    autocomplete="username"
+                    formControlName="email"
+                    placeholder="nom@exemple.cat"
+                    required
+                    [attr.aria-invalid]="
+                      loginForm.controls.email.touched && loginForm.controls.email.invalid
+                    "
+                  />
+                  @if (loginForm.controls.email.touched && loginForm.controls.email.invalid) {
+                    <z-field-error i18n>Introdueix un correu electrònic vàlid.</z-field-error>
+                  }
+                </z-field>
+                <z-field
+                  ><label z-field-label for="password" i18n>Contrasenya</label
+                  ><input
+                    z-input
+                    id="password"
+                    type="password"
+                    autocomplete="current-password"
+                    formControlName="password"
+                    required
+                /></z-field>
+                <button
+                  z-button
+                  type="submit"
+                  class="w-full"
+                  [zLoading]="busy()"
+                  [zDisabled]="busy() || loginForm.invalid"
+                  i18n
+                >
+                  Entra
+                </button>
+                @if (busy()) {
+                  <p role="status" class="text-center text-sm text-muted-foreground" i18n>
+                    Carregant…
+                  </p>
                 }
-              </z-field>
-              <z-field
-                ><label z-field-label for="password" i18n>Contrasenya</label
-                ><input
-                  z-input
-                  id="password"
-                  type="password"
-                  autocomplete="current-password"
-                  formControlName="password"
-                  required
-              /></z-field>
-              <button
-                z-button
-                type="submit"
-                class="w-full"
-                [zLoading]="busy()"
-                [zDisabled]="busy() || loginForm.invalid"
-                i18n
-              >
-                Entra
-              </button>
-              @if (busy()) {
-                <p role="status" class="text-center text-sm text-muted-foreground" i18n>
-                  Carregant…
-                </p>
-              }
-            </form>
+              </form>
             }
           </z-card-content>
-          <z-card-footer
+          <z-card-footer class="flex-col items-start gap-2"
             ><p class="text-sm text-muted-foreground" i18n>
               L’accés a ComunitAPP és per invitació.
-            </p></z-card-footer
+            </p>
+            <div class="flex flex-wrap gap-x-4 text-sm">
+              <button
+                z-button
+                type="button"
+                zType="link"
+                zSize="sm"
+                class="h-auto p-0"
+                [attr.aria-expanded]="entryPanel() === 'recovery'"
+                (click)="entryPanel.set(entryPanel() === 'recovery' ? null : 'recovery')"
+                i18n
+              >
+                Has oblidat la contrasenya?
+              </button>
+              <button
+                z-button
+                type="button"
+                zType="link"
+                zSize="sm"
+                class="h-auto p-0"
+                [attr.aria-expanded]="entryPanel() === 'invitation'"
+                (click)="entryPanel.set(entryPanel() === 'invitation' ? null : 'invitation')"
+                i18n
+              >
+                Tens una invitació?
+              </button>
+            </div></z-card-footer
           >
         </z-card>
         @defer (when !busy()) {
-          <app-password-recovery />
-          <app-invitations />
+          @if (entryPanel() === 'recovery') {
+            <app-password-recovery />
+          } @else if (entryPanel() === 'invitation') {
+            <app-invitations />
+          }
         } @placeholder {
           <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
         }

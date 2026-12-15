@@ -100,6 +100,9 @@ export class App {
   protected readonly signedIn = signal(false);
   protected readonly busy = signal(true);
   protected readonly error = signal('');
+  protected readonly entryPanel = signal<'recovery' | 'invitation' | null>(
+    new URLSearchParams(window.location.search).has('password-reset') ? 'recovery' : null,
+  );
   protected readonly loginForm = new FormGroup({
     email: new FormControl('', {
       nonNullable: true,
