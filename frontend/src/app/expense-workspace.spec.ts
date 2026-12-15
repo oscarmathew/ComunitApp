@@ -343,6 +343,7 @@ it('groups economic views under primary tabs and keeps the selected tab on child
     'Pressupost',
     'Quotes',
     'Derrames',
+    'Rebuts',
     'Banc',
   ]);
   expect(active()).toBe('Despeses');

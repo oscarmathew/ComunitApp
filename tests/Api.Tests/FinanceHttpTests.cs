@@ -90,6 +90,11 @@ public sealed class FinanceHttpTests
         Assert.Equal(HttpStatusCode.Conflict, (await Post(client, debitPath, bankReturn)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync(creditPath + "/returns")).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(root + "/outstanding-receipts?page=0")).StatusCode);
+        var register = await client.GetAsync(root + "/receipts");
+        Assert.Equal(HttpStatusCode.OK, register.StatusCode);
+        Assert.True(register.Headers.CacheControl!.NoStore);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(root + "/receipts?sortBy=unknown")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(root + "/receipts/export?kind=Assessment")).StatusCode);
         var exportPath = root + "/outstanding-receipts/export";
         Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(exportPath + "?search=" + new string('a', 101))).StatusCode);
         var export = await client.GetAsync(exportPath);
@@ -135,6 +140,7 @@ public sealed class FinanceHttpTests
         Assert.Equal("12.30", (await client.GetFromJsonAsync<JsonElement>(payments)).GetProperty("available").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, allocationPath, allocation)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, reversalPath, new { reason = "Error" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/receipts/export")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(exportPath)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(root + "/outstanding-receipts")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, debitPath, bankReturn)).StatusCode);
