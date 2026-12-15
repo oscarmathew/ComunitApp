@@ -38,6 +38,8 @@ sense persona ni pertinença |
 | [0025 · Regles de repartiment](0025-regles-repartiment.md) | Coeficient o parts iguals, participants explícits, residu més gran i exclusió d'arxivades |
 | [0031 · Dos factors](0031-autenticacio-dos-factors.md) | TOTP, codis de recuperació i obligatorietat per als globals |
 
+Proposta pendent de confirmació — [0050 · Desplegament del pilot](0050-desplegament-pilot.md).
+
 Els ADR defineixen les regles vigents. El README del projecte conté les ordres
 operatives. ROADMAP.md identifica la fase activa i els treballs de producte.
 

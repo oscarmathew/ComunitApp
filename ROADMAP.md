@@ -123,6 +123,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Comunicacions i correu transaccional.
 
 ## Fase 5 — Pilot de producció
+- [ ] Confirmar proveïdor, domini i cost del pilot segons la [proposta ADR 0050](docs/adr/0050-desplegament-pilot.md) i validar primer el desplegament amb dades fictícies.
 - [ ] Verificar que el rol PostgreSQL de l’aplicació no pugui truncar taules, desactivar proteccions ni executar migracions. Restaurar una còpia i comprovar els historials.
 - [ ] Revisió de seguretat i RGPD, MFA, backups i restauració, monitoratge.
 - [ ] Desplegament controlat i importació autoritzada de dades reals.
