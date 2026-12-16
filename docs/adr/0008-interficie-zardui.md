@@ -59,17 +59,20 @@ substituir-les per targetes segons l’amplada. Capçalera clara,
 acció principal explícita, estats buits/errors i formularis separats de la llista.
 Les vistes de gestió es carreguen sota demanda, mantenint el pressupost del shell.
 
-## Targetes de navegació de l'inici
+## Pàgina d'inici de la comunitat
 
-La targeta sencera és un botó natiu amb nom de secció i descripció accessible,
-compost amb ZardCard. S'elimina el peu «Obre la secció». Hover i focus visible
-apliquen el color accent i mostren una fletxa decorativa; la navegació també
-funciona amb Enter/Espai i en pantalles tàctils. Transicions breus que respecten
-prefers-reduced-motion. No hi ha controls interactius imbricats a la targeta.
+Actualització del 16 de desembre de 2026: l'inici ja no mostra targetes
+d'accés a les seccions, perquè el menú lateral ja hi porta. Tampoc no mostra
+els contactes preferents ni la seguretat del compte. L'inici es limita a la
+targeta de la comunitat fins que es decideixi el contingut definitiu.
 
-L'inici comunitari mostra accessos a les seves funcions, sense el catàleg
-global de Comunitats. L'administració global té un menú, una capçalera i un
-catàleg propis. La configuració de la comunitat queda al menú local.
+La verificació en dos passos és una dada del compte, no de la comunitat. Es
+gestiona a la secció «Seguretat del compte», al peu del menú lateral, al costat
+d'«Accepta una invitació» i «Tanca la sessió». L'activació obligatòria per als
+perfils globals continua bloquejant el shell fins que es completa.
+
+L'administració global té un menú, una capçalera i un catàleg propis. La
+configuració de la comunitat queda al menú local.
 
 ## Capçalera i peu comuns de les taules
 

@@ -114,6 +114,45 @@ it('only exposes member sections when local administration is unavailable', asyn
   ).toBeNull();
 });
 
+it('keeps the landing page free of section shortcuts and moves account security to its own section', async () => {
+  TestBed.configureTestingModule({
+    imports: [App],
+    providers: [
+      {
+        provide: SessionService,
+        useValue: {
+          communities: async () => [
+            { id: 'admin-community', name: 'Admin community', canInvite: true },
+          ],
+          capabilities: async () => ({ canCreateCommunity: false }),
+          get: async (path: string) =>
+            path === '/api/session/two-factor/status'
+              ? { enabled: false, recoveryCodesLeft: 0 }
+              : [],
+        },
+      },
+    ],
+  });
+  await TestBed.compileComponents();
+  const fixture = TestBed.createComponent(App);
+  await fixture.whenStable();
+  const root: HTMLElement = fixture.nativeElement;
+  const main = root.querySelector('#main')!;
+  expect(root.querySelector('h1')?.textContent).toBe('Inici');
+  expect(main.querySelector('app-account-security')).toBeNull();
+  expect(main.querySelector('app-preferred-contacts')).toBeNull();
+  expect(main.querySelector('button[aria-label="Finques"]')).toBeNull();
+  expect(main.querySelector('button[aria-label="Economia"]')).toBeNull();
+  const scopedNav = root.querySelector('nav[aria-label="Navegació de la comunitat"]')!;
+  expect(scopedNav.textContent).not.toContain('Seguretat del compte');
+  [...root.querySelectorAll<HTMLButtonElement>('aside button')]
+    .find((button) => button.textContent?.trim() === 'Seguretat del compte')!
+    .click();
+  await fixture.whenStable();
+  expect(root.querySelector('h1')?.textContent).toBe('Seguretat del compte');
+  expect(root.querySelector('app-account-security')).not.toBeNull();
+});
+
 it('leaves the people section when switching to a community without administration access', async () => {
   TestBed.configureTestingModule({
     imports: [App],

@@ -220,6 +220,16 @@
           </button>
           <button
             z-button
+            type="button"
+            class="w-full justify-start gap-3"
+            [zType]="activeSection() === 'account' ? 'secondary' : 'ghost'"
+            [attr.aria-current]="activeSection() === 'account' ? 'page' : null"
+            (click)="navigate('account')"
+          >
+            <ng-icon name="lucideShieldCheck" /><span i18n>Seguretat del compte</span>
+          </button>
+          <button
+            z-button
             zType="ghost"
             type="button"
             class="w-full justify-start gap-3"
@@ -296,9 +306,6 @@
         } @else {
           @switch (activeSection()) {
             @case ('overview') {
-              @defer (on idle) {
-                <app-account-security />
-              }
               <z-card>
                 <z-card-header
                   ><h2 id="selected" class="text-xl font-semibold">
@@ -323,49 +330,6 @@
                   }
                 </z-card-content>
               </z-card>
-              @if (selectedCommunity(); as selected) {
-                @defer (on idle) {
-                  <app-preferred-contacts [communityId]="selected.id" />
-                }
-              }
-              <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                @for (item of communityNavigation(); track item.id) {
-                  @if (item.id !== 'overview' && item.id !== 'settings') {
-                    <button
-                      type="button"
-                      class="group h-full w-full cursor-pointer rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                      [attr.aria-label]="item.label"
-                      [attr.aria-describedby]="'section-description-' + item.id"
-                      (click)="navigate(item.id)"
-                    >
-                      <z-card
-                        class="h-full transition-colors duration-150 group-hover:bg-accent group-focus-visible:bg-accent motion-reduce:transition-none"
-                      >
-                        <z-card-header>
-                          <div class="mb-3 flex items-center justify-between gap-3">
-                            <ng-icon
-                              [name]="item.icon"
-                              class="size-5 text-muted-foreground"
-                              aria-hidden="true"
-                            /><ng-icon
-                              name="lucideArrowRight"
-                              class="size-5 -translate-x-1 text-foreground opacity-0 transition-all duration-150 group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100 motion-reduce:transition-none"
-                              aria-hidden="true"
-                            />
-                          </div>
-                          <h2 class="font-semibold">{{ item.label }}</h2>
-                          <p
-                            [id]="'section-description-' + item.id"
-                            class="text-sm text-muted-foreground"
-                          >
-                            {{ item.description }}
-                          </p>
-                        </z-card-header>
-                      </z-card>
-                    </button>
-                  }
-                }
-              </div>
             }
             @case ('properties') {
               @if (selectedCommunity(); as selected) {
@@ -476,6 +440,13 @@
             @case ('invitations') {
               @defer (on immediate) {
                 <app-invitations [signedIn]="true" (accepted)="restore()" />
+              } @placeholder {
+                <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+              }
+            }
+            @case ('account') {
+              @defer (on immediate) {
+                <app-account-security />
               } @placeholder {
                 <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
               }

@@ -6,7 +6,6 @@ import { GlobalCommunities } from './global-communities';
 import { ExpenseWorkspace } from './expense-workspace';
 import { People } from './people';
 import { Contacts } from './contacts';
-import { PreferredContacts } from './preferred-contacts';
 import { Properties } from './properties';
 import { Invitations } from './invitations';
 import { PasswordRecovery } from './password-recovery';
@@ -30,7 +29,6 @@ import {
   lucideMenu,
   lucideLogOut,
   lucideGlobe,
-  lucideArrowRight,
   lucideShieldCheck,
   lucideLayoutDashboard,
   lucideHouse,
@@ -62,7 +60,6 @@ import { AppNavigation, Section } from './app-navigation';
     Properties,
     People,
     Contacts,
-    PreferredContacts,
     ExpenseWorkspace,
     GlobalCommunities,
   ],
@@ -72,7 +69,6 @@ import { AppNavigation, Section } from './app-navigation';
       lucideMenu,
       lucideLogOut,
       lucideGlobe,
-      lucideArrowRight,
       lucideShieldCheck,
       lucideLayoutDashboard,
       lucideHouse,
@@ -197,6 +193,12 @@ export class App {
         description: $localize`Catàleg i administració global de comunitats.`,
       });
     items.push({
+      id: 'account',
+      label: $localize`Seguretat del compte`,
+      icon: 'lucideShieldCheck',
+      description: $localize`Gestiona la verificació en dos passos del teu compte.`,
+    });
+    items.push({
       id: 'invitations',
       label: $localize`Accepta una invitació`,
       icon: 'lucideUserPlus',
@@ -206,7 +208,9 @@ export class App {
   });
   protected readonly invitationLabel = $localize`Accepta una invitació`;
   protected readonly communityNavigation = computed(() =>
-    this.navigation().filter((item) => item.id !== 'communities' && item.id !== 'invitations'),
+    this.navigation().filter(
+      (item) => item.id !== 'communities' && item.id !== 'invitations' && item.id !== 'account',
+    ),
   );
   protected readonly globalLabel = $localize`Administració global`;
   protected readonly sectionTitle = computed(
@@ -214,7 +218,7 @@ export class App {
   );
   protected readonly sectionDescription = computed(() =>
     this.activeSection() === 'overview'
-      ? $localize`Benvingut al teu espai. Tria una secció per començar.`
+      ? $localize`Benvingut al teu espai. Tria una secció del menú per començar.`
       : (this.navigation().find((item) => item.id === this.activeSection())?.description ?? ''),
   );
 

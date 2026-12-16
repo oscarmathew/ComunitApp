@@ -10,6 +10,7 @@ export type Section =
   | 'contacts'
   | 'settings'
   | 'invitations'
+  | 'account'
   | 'economy'
   | 'communities'
   | 'users';
@@ -27,6 +28,7 @@ const sections: Section[] = [
   'contacts',
   'settings',
   'invitations',
+  'account',
   'users',
   'economy',
   'communities',
