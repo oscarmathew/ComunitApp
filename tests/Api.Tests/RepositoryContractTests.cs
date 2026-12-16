@@ -231,6 +231,8 @@ internal sealed class ContractDatabase(string connectionString, string schema) :
 
     public async ValueTask DisposeAsync()
     {
+        // Each schema has its own connection string and therefore its own pool; release it so idle connections do not exhaust the server.
+        await using (var pooled = new NpgsqlConnection(ConnectionString)) NpgsqlConnection.ClearPool(pooled);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var command = new NpgsqlCommand($"DROP SCHEMA {schema} CASCADE", connection);

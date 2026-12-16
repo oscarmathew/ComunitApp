@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { FinanceDashboard } from './finance-dashboard';
 import { SessionService } from './session.service';
@@ -16,9 +17,13 @@ const snapshot = {
   ],
 };
 function setup(get: ReturnType<typeof vi.fn>) {
+  const route = (path: string) =>
+    path.endsWith('/financial-indicators')
+      ? Promise.reject(new HttpErrorResponse({ status: 404 }))
+      : (get as unknown as (path: string) => Promise<unknown>)(path);
   TestBed.configureTestingModule({
     imports: [FinanceDashboard],
-    providers: [{ provide: SessionService, useValue: { get } }],
+    providers: [{ provide: SessionService, useValue: { get: route } }],
   });
   const fixture = TestBed.createComponent(FinanceDashboard);
   fixture.componentRef.setInput('communityId', 'one');
@@ -47,6 +52,9 @@ it('selects a month, resets totals after a period change and opens outstanding r
   await wait('Sense moviments vàlids');
   root.querySelectorAll<HTMLButtonElement>('.metric')[1].click();
   expect(navigate).toHaveBeenCalledWith('outstanding');
+  await wait('Encara no hi ha cap exercici');
+  root.querySelector<HTMLButtonElement>('app-financial-indicators button[z-button]')!.click();
+  expect(navigate).toHaveBeenCalledWith('budget');
 });
 it('does not present a failed request as an empty or zero balance', async () => {
   const get = vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue(snapshot);

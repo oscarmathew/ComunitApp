@@ -200,6 +200,12 @@
       }
     </z-card>
   </div>
+  <app-financial-indicators
+    class="mt-4"
+    [communityId]="communityId()"
+    [timeZone]="timeZone()"
+    (navigate)="navigate.emit($event)"
+  />
 } @else {
   <div role="status" class="space-y-4">
     <span class="sr-only" i18n>Carregant l’estat econòmic…</span>

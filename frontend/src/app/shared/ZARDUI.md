@@ -238,3 +238,13 @@ sota el camp només mentre s’escriu (cerca al servidor amb 200 ms d’espera i
 tabulació; les fletxes, Retorn i Escapada funcionen des del camp. En triar una
 persona, es mostra com a titular seleccionat amb el botó «Canvia» i es pot desar.
 Ja no hi ha paginació de persones dins del diàleg.
+
+## Indicadors de l’exercici
+
+La targeta d’Economia → Resum utilitza `z-card`, `z-table`, `z-badge` i
+`z-alert`, sense components nous. L’estat del saldo bancari és una insígnia:
+`secondary` (Quadra), `destructive` (Diferència) o `outline` (No es pot
+comprovar). La taula té un mínim de 48rem i, al mòbil, es desplaça dins d’una
+regió amb etiqueta i focus de teclat. Es reutilitza el full d’estils del tauler.
+S’ha comprovat el renderitzat a 1366 px i 390 px amb dades fictícies: sense
+desbordament fora de la targeta.

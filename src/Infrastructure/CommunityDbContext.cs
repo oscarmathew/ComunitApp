@@ -27,6 +27,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<CommunitySetup> CommunitySetups => Set<CommunitySetup>();
     public DbSet<ComunitApp.Infrastructure.ReadModels.BudgetEntryRecord> BudgetEntries => Set<ComunitApp.Infrastructure.ReadModels.BudgetEntryRecord>();
     public DbSet<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord> DuesSettings => Set<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord>();
+    public DbSet<ComunitApp.Infrastructure.ReadModels.TreasuryClosingRecord> TreasuryClosings => Set<ComunitApp.Infrastructure.ReadModels.TreasuryClosingRecord>();
     public DbSet<CommunityAccessAudit> CommunityAccessAudits => Set<CommunityAccessAudit>();
     public DbSet<ArchiveAudit> ArchiveAudits => Set<ArchiveAudit>();
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
@@ -454,6 +455,16 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             setting.ToTable("dues_settings", table => table.ExcludeFromMigrations());
             setting.Property(item => item.Community).HasColumnName("community");
             setting.Property(item => item.StartDate).HasColumnName("start_date");
+        });
+        builder.Entity<ComunitApp.Infrastructure.ReadModels.TreasuryClosingRecord>(closing =>
+        {
+            closing.HasNoKey();
+            closing.ToTable("treasury_closings", table => table.ExcludeFromMigrations());
+            closing.Property(item => item.Community).HasColumnName("community");
+            closing.Property(item => item.Account).HasColumnName("account");
+            closing.Property(item => item.Revision).HasColumnName("revision");
+            closing.Property(item => item.ClosingDate).HasColumnName("closing_date");
+            closing.Property(item => item.Amount).HasColumnName("amount");
         });
 
         builder.Entity<CommunityInvitation>(invitation =>

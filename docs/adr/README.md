@@ -31,6 +31,7 @@ Estat vigent revisat el 8 de desembre de 2026.
 | [0048 · Tancament de l’exercici](0048-tancament-exercici.md) | Conciliació completa, pendents identificats, revisió immutable i bloqueig retroactiu |
 | [0049 · Abonaments de proveïdors](0049-abonaments-proveidors.md) | Conciliació d’ingressos amb factures pagades i ajustos entre exercicis |
 | [0051 · Estat d'alta de la comunitat](0051-estat-alta-comunitat.md) | Progrés desat al servidor, mínims d'activació calculats i activació explícita i definitiva |
+| [0052 · Indicadors per exercici](0052-indicadors-exercici.md) | Data de tall, saldo bancari entre saldos confirmats, pendents, errors i possibles duplicats per compte |
 | [0020 · Consulta i exportació de despeses](0020-consulta-exportacio-despeses.md) | Període, totals exactes i CSV acotat, només lectura |
 | [0021 · Usuaris vinculats a persones](0021-usuaris-vinculats-persones.md) | Accés local opcional de persona, invitacions i baixa auditades |
 | [0022 · Càrrecs de junta](0022-carrecs-junta-i-historial.md) | President obligatori, esborranys, fotografies immutables i renovacions |

@@ -89,7 +89,7 @@
   } @else if (view() === 'dashboard') {
     @for (id of [communityId()]; track id) {
       @defer (on immediate) {
-        <app-finance-dashboard [communityId]="id" (navigate)="go($event)" />
+        <app-finance-dashboard [communityId]="id" [timeZone]="timeZone()" (navigate)="go($event)" />
       } @placeholder { <p role="status" i18n>Carregant la visió general…</p> }
     }
   } @else if (view() === 'import-groups') {

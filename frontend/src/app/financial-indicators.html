@@ -1,0 +1,158 @@
+<z-card class="panel indicators">
+  <div class="top">
+    <div class="space-y-1">
+      <h3 i18n>Indicadors de l’exercici</h3>
+      @if (data(); as d) {
+        <p class="muted">
+          {{ d.start | civilDate }} – {{ d.end | civilDate }} ·
+          <span i18n>dades fins al {{ d.cutOff | civilDate }}</span>
+          @if (d.closed) {
+            <z-badge zType="secondary" class="ml-1" i18n>Tancat</z-badge>
+          }
+        </p>
+      }
+    </div>
+    @if (state() === 'ready') {
+      <div class="flex flex-wrap gap-2">
+        <button class="link" (click)="navigate.emit('imports')" i18n>Extractes</button>
+        <button class="link" (click)="navigate.emit('budget')" i18n>Revisió de l’exercici</button>
+      </div>
+    }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <div role="status" class="h-32 rounded-lg bg-muted motion-safe:animate-pulse">
+        <span class="sr-only" i18n>Carregant els indicadors…</span>
+      </div>
+    }
+    @case ('failed') {
+      <z-alert zType="destructive" zRole="alert" [zDescription]="failure" />
+      <button z-button zType="outline" class="self-start" (click)="load()" i18n>
+        Torna-ho a provar
+      </button>
+    }
+    @case ('missing') {
+      <p class="text-sm text-muted-foreground" i18n>
+        Encara no hi ha cap exercici pressupostari en curs. Crea el pressupost per veure’n els
+        indicadors.
+      </p>
+      <button z-button zType="outline" class="self-start" (click)="navigate.emit('budget')" i18n>
+        Obre el pressupost
+      </button>
+    }
+    @case ('ready') {
+      @if (data(); as d) {
+        @if (d.accounts.length) {
+          <div
+            class="w-full overflow-x-auto rounded-lg border"
+            role="region"
+            aria-label="Indicadors per compte"
+            i18n-aria-label
+            tabindex="0"
+          >
+            <table z-table class="min-w-[48rem]">
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head i18n>Compte</th>
+                  <th z-table-head i18n>Moviments fins al</th>
+                  <th z-table-head i18n>Última importació</th>
+                  <th z-table-head class="text-right" i18n>Pendents</th>
+                  <th z-table-head class="text-right" i18n>Errors</th>
+                  <th z-table-head i18n>Saldo bancari</th>
+                  <th z-table-head class="text-right" i18n>Possibles duplicats</th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (account of d.accounts; track account.id) {
+                  <tr z-table-row>
+                    <td z-table-cell class="font-medium">{{ account.name }}</td>
+                    <td z-table-cell>
+                      @if (account.movementsUntil) {
+                        {{ account.movementsUntil | civilDate }}
+                      } @else {
+                        <span class="muted" i18n>Sense moviments</span>
+                      }
+                    </td>
+                    <td z-table-cell>
+                      @if (account.lastImportAt) {
+                        {{ instant(account.lastImportAt) }}
+                      } @else {
+                        <span class="muted" i18n>Mai</span>
+                      }
+                    </td>
+                    <td z-table-cell class="text-right">{{ account.pending }}</td>
+                    <td z-table-cell class="text-right">
+                      {{ account.errors }}
+                      @if (account.undatedErrors) {
+                        <span class="muted block text-xs" i18n
+                          >+{{ account.undatedErrors }} sense data</span
+                        >
+                      }
+                    </td>
+                    <td z-table-cell>
+                      @if (account.difference === '0.00') {
+                        <z-badge zType="secondary" i18n>Quadra</z-badge>
+                      } @else if (account.difference) {
+                        <z-badge zType="destructive"
+                          ><span i18n>Diferència</span> {{ euros(account.difference) }}</z-badge
+                        >
+                      } @else {
+                        <z-badge zType="outline" i18n>No es pot comprovar</z-badge>
+                        <span class="muted block text-xs">
+                          @if (!account.openingBalance) {
+                            <span i18n
+                              >Falta el saldo del {{ openingDate(d.start) | civilDate }}</span
+                            >
+                          } @else {
+                            <span i18n>Falta el saldo del {{ d.end | civilDate }}</span>
+                          }
+                        </span>
+                      }
+                      <span class="muted block text-xs" i18n
+                        >Moviment net importat: {{ euros(account.netMovement) }}</span
+                      >
+                    </td>
+                    <td z-table-cell class="text-right">{{ account.duplicateGroups }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @for (account of d.accounts; track account.id) {
+            @if (account.duplicates.length) {
+              <section class="space-y-2" [attr.aria-label]="account.name">
+                <h4 class="text-sm font-semibold">
+                  <span i18n>Possibles duplicats</span> · {{ account.name }}
+                </h4>
+                <ul class="space-y-1 text-sm">
+                  @for (item of account.duplicates; track $index) {
+                    <li class="flex flex-wrap justify-between gap-2 border-b pb-1">
+                      <span>{{ item.date | civilDate }} · {{ item.description }}</span>
+                      <span
+                        >{{ euros(item.amount) }} · <span i18n>{{ item.rows }} files</span></span
+                      >
+                    </li>
+                  }
+                </ul>
+                @if (account.duplicateGroups > account.duplicates.length) {
+                  <p class="muted" i18n>
+                    Es mostren {{ account.duplicates.length }} de {{ account.duplicateGroups }}
+                    grups.
+                  </p>
+                }
+              </section>
+            }
+          }
+          <p class="text-xs text-muted-foreground" i18n>
+            El saldo bancari compara els saldos confirmats a l’inici i al final de l’exercici amb
+            els moviments vàlids importats i no ignorats. Les files amb errors no hi sumen. No
+            acredita que els extractes siguin complets.
+          </p>
+        } @else {
+          <p class="muted" i18n>No hi ha comptes bancaris registrats.</p>
+        }
+      }
+    }
+  }
+</z-card>

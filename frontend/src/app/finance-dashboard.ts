@@ -14,10 +14,11 @@ import { SessionService } from './session.service';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { money, overview, Overview } from './finance-overview';
+import { FinancialIndicators } from './financial-indicators';
 
 @Component({
   selector: 'app-finance-dashboard',
-  imports: [CashFlowChart, NgIcon, CivilDatePipe, ...UI_IMPORTS],
+  imports: [CashFlowChart, FinancialIndicators, NgIcon, CivilDatePipe, ...UI_IMPORTS],
   providers: [
     provideIcons({
       lucideArrowUpRight,
@@ -34,6 +35,7 @@ import { money, overview, Overview } from './finance-overview';
 })
 export class FinanceDashboard implements OnInit {
   readonly communityId = input.required<string>();
+  readonly timeZone = input<string>();
   readonly navigate = output<
     'treasury' | 'outstanding' | 'list' | 'imports' | 'budget' | 'expense-report' | 'accounts'
   >();
