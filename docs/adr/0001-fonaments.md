@@ -33,7 +33,11 @@ proves repetibles i desplegament controlat.
 - Els errors HTTP utilitzen ProblemDetails amb codis estables.
 - OpenAPI es publica en desenvolupament.
 - GET /health comprova el procés. GET /health/ready comprova PostgreSQL.
-- Les migracions EF es versionen i s'apliquen en un pas controlat.
+- Les migracions EF es versionen i s'apliquen en un pas controlat. Amb
+  `Database:MigrateOnStartup=true` l'API aplica les pendents abans d'escoltar
+  peticions. El perfil local `Api` l'activa; per defecte és fals, i els tests i
+  la producció no migren en arrencar. En producció es manté el pas separat amb
+  credencials pròpies (ADR 0050).
 - La connexió web de desenvolupament utilitza HTTPS i un proxy d'Angular
   cap a l'API HTTPS. La configuració es descriu al README.
 

@@ -128,6 +128,13 @@ builder.Services.AddHealthChecks().AddCheck<PostgresHealthCheck>("postgres", tag
 
 var app = builder.Build();
 
+if (app.Configuration.GetValue(DatabaseMigrations.StartupSetting, false))
+{
+    await DatabaseMigrations.ApplyPendingAsync(app.Services,
+        app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ComunitApp.DatabaseMigrations"),
+        app.Lifetime.ApplicationStopping);
+}
+
 if (args.Contains("--setup-administrator"))
 {
     await AdministratorSetup.RunAsync(app.Services, app.Configuration);

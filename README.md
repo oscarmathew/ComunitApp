@@ -62,6 +62,10 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 ```
 
 Amb la mateixa cadena de connexió exportada, pots arrencar l'API localment via HTTPS.
+El perfil `Api` de `launchSettings.json` (Visual Studio i `dotnet run`) defineix
+`Database__MigrateOnStartup=true` i aplica les migracions pendents en arrencar.
+Fora d'aquest perfil, el valor per defecte és fals i cal executar
+`dotnet ef database update`.
 
 ```sh
 dotnet dev-certs https --trust
