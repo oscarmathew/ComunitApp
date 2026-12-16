@@ -52,14 +52,24 @@ async function setup(rows: object[] = []) {
     input.dispatchEvent(new Event(input.tagName === 'SELECT' ? 'change' : 'input'));
     await fixture.whenStable();
   };
-  return { fixture, root, get, post, click, fill };
+  const choose = async (search: string, name: string) => {
+    await fill('#ownership-person-search', search);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await fixture.whenStable();
+    await click(name);
+  };
+  return { fixture, root, get, post, click, fill, choose };
 }
 
 it('only creates a link after explicit selection of a person and start date', async () => {
-  const { root, click, fill, post } = await setup();
+  const { root, click, fill, post, choose } = await setup();
   expect((openFormModal() ?? root).querySelector('#ownership-person')).toBeNull();
   await click('Afegeix un titular');
-  await click('Anna');
+  await choose('Ann', 'Anna');
+  expect(
+    (openFormModal() ?? root).querySelector('#ownership-selected-person')?.textContent?.trim(),
+  ).toBe('Anna');
+  expect((openFormModal() ?? root).querySelector('[role=listbox]')).toBeNull();
   await fill('#ownership-from', '2026-01-01');
   await click('Desa la titularitat');
   expect(post).toHaveBeenCalledWith(
@@ -108,9 +118,9 @@ it('keeps ownership pagination stable when the page changes', async () => {
 });
 
 it('does not allow a person from a previous community to remain selected', async () => {
-  const { fixture, root, click, fill, post } = await setup();
+  const { fixture, root, click, post, choose } = await setup();
   await click('Afegeix un titular');
-  await click('Anna');
+  await choose('Ann', 'Anna');
   fixture.componentRef.setInput('communityId', 'community-b');
   await fixture.whenStable();
   expect((openFormModal() ?? root).querySelector('#ownership-person')).toBeNull();
@@ -118,9 +128,9 @@ it('does not allow a person from a previous community to remain selected', async
 });
 
 it('registers a closed historical period without a separate finalization request', async () => {
-  const { click, fill, post, root } = await setup([record]);
+  const { click, fill, post, root, choose } = await setup([record]);
   await click('Afegeix un titular');
-  await click('Anna');
+  await choose('Ann', 'Anna');
   await fill('#ownership-from', '2020-01-01');
   await fill('#ownership-until', '2025-12-31');
   await click('Desa la titularitat');
@@ -132,9 +142,9 @@ it('registers a closed historical period without a separate finalization request
 });
 
 it('blocks historical registration with a final date before the initial date', async () => {
-  const { click, fill, post, root } = await setup();
+  const { click, fill, post, root, choose } = await setup();
   await click('Afegeix un titular');
-  await click('Anna');
+  await choose('Ann', 'Anna');
   await fill('#ownership-from', '2020-02-01');
   await fill('#ownership-until', '2020-01-31');
   const save = [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')].find(
@@ -224,38 +234,48 @@ it('shows correction audit snapshots in a read-only history view', async () => {
   expect(post).not.toHaveBeenCalled();
 });
 
-it('loads one bounded page of people and loads the next only on request', async () => {
-  const { click, get, root } = await setup();
-  get.mockImplementation(async (path: string) =>
-    path.includes('/people?')
-      ? {
-          items: path.includes('page=2')
-            ? [{ id: 'person-next', name: 'Next person' }]
-            : [{ id: 'person-a', name: 'Anna' }],
-          hasNext: !path.includes('page=2'),
-        }
-      : [],
-  );
+it('shows no people until the user types and then lists the server matches below the input', async () => {
+  const { click, get, root, choose } = await setup();
   await click('Afegeix un titular');
-  expect(get.mock.calls.filter(([url]) => url.includes('/people?'))).toHaveLength(1);
-  await click('Més persones');
-  expect(get).toHaveBeenLastCalledWith(
-    '/api/communities/community-a/people?window=true&page=2&pageSize=50&sortBy=name&search=',
-  );
-  expect((openFormModal() ?? root).querySelector('[role=listbox]')?.textContent).toContain(
-    'Next person',
+  expect(get.mock.calls.some(([url]) => url.includes('/people?'))).toBe(false);
+  expect((openFormModal() ?? root).querySelector('[role=listbox]')).toBeNull();
+  expect((openFormModal() ?? root).textContent).not.toContain('Més persones');
+  await choose('An', 'Anna');
+  expect(get).toHaveBeenCalledWith(
+    '/api/communities/community-a/people?window=true&page=1&pageSize=10&sortBy=name&search=An',
   );
 });
 
-it('searches live on the server and clears a previous selection after typing', async () => {
-  const { fixture, click, fill, get, root } = await setup();
+it('selects the highlighted person with the keyboard', async () => {
+  const { fixture, click, fill, root } = await setup();
   await click('Afegeix un titular');
-  await click('Anna');
+  await fill('#ownership-person-search', 'Ann');
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  await fixture.whenStable();
+  const input = (openFormModal() ?? root).querySelector<HTMLInputElement>(
+    '#ownership-person-search',
+  )!;
+  expect(input.getAttribute('aria-expanded')).toBe('true');
+  expect(input.getAttribute('aria-activedescendant')).toBe('ownership-person-option-0');
+  input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }));
+  await fixture.whenStable();
+  expect(
+    (openFormModal() ?? root).querySelector('#ownership-selected-person')?.textContent?.trim(),
+  ).toBe('Anna');
+});
+
+it('clears the selection when changing the person and searches again', async () => {
+  const { fixture, click, fill, get, root, choose } = await setup();
+  await click('Afegeix un titular');
+  await choose('Ann', 'Anna');
+  await fill('#ownership-from', '2026-01-01');
+  await click('Canvia la persona titular');
+  expect((openFormModal() ?? root).querySelector('#ownership-selected-person')).toBeNull();
   await fill('#ownership-person-search', 'jose');
   await new Promise((resolve) => setTimeout(resolve, 250));
   await fixture.whenStable();
   expect(get).toHaveBeenLastCalledWith(
-    '/api/communities/community-a/people?window=true&page=1&pageSize=50&sortBy=name&search=jose',
+    '/api/communities/community-a/people?window=true&page=1&pageSize=10&sortBy=name&search=jose',
   );
   const save = [...(openFormModal() ?? root).querySelectorAll<HTMLButtonElement>('button')].find(
     (x) => x.textContent?.trim() === 'Desa la titularitat',

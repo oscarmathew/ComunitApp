@@ -109,11 +109,14 @@ export class Ownerships {
   private request = 0;
   private peopleRequest = 0;
   protected readonly personSearch = new FormControl('', { nonNullable: true });
-  protected readonly filteredPeople = this.people.asReadonly();
-  protected readonly peoplePage = signal(1);
   protected readonly peopleHasNext = signal(false);
+  protected readonly selectedPerson = signal<PersonOption | null>(null);
+  protected readonly activeOption = signal(-1);
+  private readonly peopleSearch = signal('');
+  protected readonly showPeopleOptions = computed(
+    () => !this.selectedPerson() && this.peopleSearch() !== '',
+  );
   private peopleSearchTimer: ReturnType<typeof setTimeout> | undefined;
-  private peopleSearch = '';
   protected readonly createForm = new FormGroup({
     personId: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     validFrom: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -268,51 +271,78 @@ export class Ownerships {
     this.message.set('');
     this.mode.set('create');
     this.navigation?.panel('create');
-    this.personSearch.reset();
-    this.peopleSearch = '';
-    this.peoplePage.set(1);
-    void this.loadPeople();
   }
 
   protected onPersonSearch(): void {
-    clearTimeout(this.peopleSearchTimer);
-    ++this.peopleRequest;
+    this.resetPeopleSearch();
     this.createForm.controls.personId.reset();
-    this.people.set([]);
+    const term = this.personSearch.value.trim();
+    this.peopleSearch.set(term);
+    if (!term) return;
     this.loadingPeople.set(true);
-    this.peopleSearch = this.personSearch.value.trim();
-    this.peoplePage.set(1);
     this.peopleSearchTimer = setTimeout(() => {
       void this.loadPeople();
     }, 200);
   }
+  protected onPersonKeydown(event: KeyboardEvent): void {
+    if (!this.showPeopleOptions()) return;
+    const options = this.people();
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.personSearch.reset();
+      this.resetPeopleSearch();
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      const option = options[this.activeOption()];
+      if (option) this.pickPerson(option);
+      return;
+    }
+    if (!options.length || (event.key !== 'ArrowDown' && event.key !== 'ArrowUp')) return;
+    event.preventDefault();
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    this.activeOption.update(
+      (index) => (Math.max(index, step > 0 ? -1 : 0) + step + options.length) % options.length,
+    );
+  }
   protected pickPerson(person: PersonOption): void {
+    this.resetPeopleSearch();
     this.createForm.controls.personId.setValue(person.id);
+    this.selectedPerson.set(person);
     this.personSearch.setValue(person.name);
   }
-  protected peoplePageTo(page: number): void {
-    clearTimeout(this.peopleSearchTimer);
-    this.peoplePage.set(page);
-    void this.loadPeople();
+  protected changePerson(): void {
+    this.resetPeopleSearch();
+    this.createForm.controls.personId.reset();
+    this.selectedPerson.set(null);
+    this.personSearch.reset();
+    setTimeout(() => document.getElementById('ownership-person-search')?.focus());
   }
-  private async loadPeople(selection?: PersonOption): Promise<void> {
+  private resetPeopleSearch(): void {
+    clearTimeout(this.peopleSearchTimer);
+    ++this.peopleRequest;
+    this.peopleSearch.set('');
+    this.people.set([]);
+    this.peopleHasNext.set(false);
+    this.activeOption.set(-1);
+    this.loadingPeople.set(false);
+  }
+  private async loadPeople(): Promise<void> {
     clearTimeout(this.peopleSearchTimer);
     const request = ++this.peopleRequest;
     const community = this.communityId();
     this.loadingPeople.set(true);
     this.people.set([]);
-    if (!selection) this.createForm.controls.personId.reset();
     try {
       const data = await this.session.get<PageWindow<PersonOption>>(
-        `/api/communities/${community}/people?window=true&page=${this.peoplePage()}&pageSize=50&sortBy=name&search=${encodeURIComponent(this.peopleSearch)}`,
+        `/api/communities/${community}/people?window=true&page=1&pageSize=10&sortBy=name&search=${encodeURIComponent(this.peopleSearch())}`,
       );
       if (request === this.peopleRequest && community === this.communityId()) {
-        this.people.set(
-          selection && !data.items.some((p) => p.id === selection.id)
-            ? [selection, ...data.items]
-            : data.items,
-        );
+        this.people.set(data.items);
         this.peopleHasNext.set(data.hasNext);
+        this.activeOption.set(data.items.length ? 0 : -1);
       }
     } catch {
       if (request === this.peopleRequest)
@@ -331,9 +361,9 @@ export class Ownerships {
   }
 
   protected cancel(): void {
-    clearTimeout(this.peopleSearchTimer);
-    ++this.peopleRequest;
-    this.loadingPeople.set(false);
+    this.resetPeopleSearch();
+    this.selectedPerson.set(null);
+    this.personSearch.reset();
     this.message.set('');
     this.mode.set('list');
     this.ending.set(null);
@@ -342,8 +372,6 @@ export class Ownerships {
     this.corrections.set([]);
     this.createForm.reset();
     this.endForm.reset();
-    ++this.peopleRequest;
-    this.loadingPeople.set(false);
   }
 
   protected get invalidCreatePeriod(): boolean {
@@ -376,10 +404,7 @@ export class Ownerships {
       validFrom: ownership.validFrom,
       validTo: ownership.validTo ?? '',
     });
-    this.personSearch.setValue(ownership.personName);
-    this.peopleSearch = '';
-    this.peoplePage.set(1);
-    void this.loadPeople({ id: ownership.personId, name: ownership.personName });
+    this.pickPerson({ id: ownership.personId, name: ownership.personName });
   }
 
   protected auditTime(value: string): string {

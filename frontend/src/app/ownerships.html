@@ -217,83 +217,104 @@
           <z-alert zRole="status" [zDescription]="message()" />
         }
         <form [formGroup]="createForm" (ngSubmit)="save()" class="space-y-5">
-          <z-field
-            ><label z-field-label for="ownership-person-search" i18n>Persona titular</label
-            ><input
-              z-input
-              id="ownership-person-search"
-              [formControl]="personSearch"
-              (input)="onPersonSearch()"
-              type="search"
-              autocomplete="off"
-              maxlength="100"
-              placeholder="Escriu un nom…"
-              i18n-placeholder
-              aria-controls="ownership-person-options"
-            />
-            <p z-field-description i18n>
-              Els veïns es donen d’alta des de la secció Veïns.
-            </p></z-field
-          >
-          @if (loadingPeople()) {
-            <p role="status" class="text-sm text-muted-foreground" i18n>Carregant persones…</p>
-          } @else {
-            <ul
-              id="ownership-person-options"
-              role="listbox"
-              class="max-h-60 divide-y overflow-y-auto rounded-md border"
+          <z-field>
+            <label
+              z-field-label
+              id="ownership-person-label"
+              [attr.for]="selectedPerson() ? null : 'ownership-person-search'"
+              i18n
+              >Persona titular</label
             >
-              @for (person of filteredPeople(); track person.id) {
-                <li
-                  role="option"
-                  [attr.aria-selected]="createForm.controls.personId.value === person.id"
+            @if (selectedPerson(); as person) {
+              <div
+                role="group"
+                aria-labelledby="ownership-person-label"
+                class="flex items-center justify-between gap-2 rounded-md border bg-muted/40 px-3 py-2"
+              >
+                <span id="ownership-selected-person" class="min-w-0 truncate text-sm font-medium">{{
+                  person.name
+                }}</span>
+                <button
+                  z-button
+                  zType="ghost"
+                  zSize="sm"
+                  type="button"
+                  aria-label="Canvia la persona titular"
+                  i18n-aria-label
+                  (click)="changePerson()"
+                  i18n
                 >
-                  <button
-                    z-button
-                    zType="ghost"
-                    zSize="sm"
-                    type="button"
-                    class="w-full justify-start rounded-none px-3 py-2 text-left text-sm"
-                    [class.bg-muted]="createForm.controls.personId.value === person.id"
-                    [class.font-semibold]="createForm.controls.personId.value === person.id"
-                    (click)="pickPerson(person)"
+                  Canvia
+                </button>
+              </div>
+            } @else {
+              <input
+                z-input
+                id="ownership-person-search"
+                [formControl]="personSearch"
+                (input)="onPersonSearch()"
+                (keydown)="onPersonKeydown($event)"
+                type="search"
+                role="combobox"
+                autocomplete="off"
+                maxlength="100"
+                placeholder="Escriu un nom…"
+                i18n-placeholder
+                aria-autocomplete="list"
+                aria-controls="ownership-person-options"
+                [attr.aria-expanded]="showPeopleOptions()"
+                [attr.aria-activedescendant]="
+                  showPeopleOptions() && activeOption() >= 0
+                    ? 'ownership-person-option-' + activeOption()
+                    : null
+                "
+              />
+              @if (showPeopleOptions()) {
+                @if (loadingPeople()) {
+                  <p role="status" class="text-sm text-muted-foreground" i18n>Cercant persones…</p>
+                } @else {
+                  <ul
+                    id="ownership-person-options"
+                    role="listbox"
+                    aria-label="Persones trobades"
+                    i18n-aria-label
+                    class="max-h-60 divide-y overflow-y-auto rounded-md border"
                   >
-                    {{ person.name }}
-                  </button>
-                </li>
-              } @empty {
-                <li class="px-3 py-2 text-sm text-muted-foreground" i18n>
-                  No s’han trobat persones. Afegeix-ne una a Veïns.
-                </li>
+                    @for (person of people(); track person.id; let index = $index) {
+                      <li
+                        role="option"
+                        [id]="'ownership-person-option-' + index"
+                        [attr.aria-selected]="activeOption() === index"
+                      >
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="sm"
+                          type="button"
+                          tabindex="-1"
+                          class="w-full justify-start rounded-none px-3 py-2 text-left text-sm"
+                          [class.bg-muted]="activeOption() === index"
+                          (mouseenter)="activeOption.set(index)"
+                          (click)="pickPerson(person)"
+                        >
+                          {{ person.name }}
+                        </button>
+                      </li>
+                    } @empty {
+                      <li class="px-3 py-2 text-sm text-muted-foreground" i18n>
+                        No s’han trobat persones. Afegeix-ne una a Veïns.
+                      </li>
+                    }
+                  </ul>
+                  @if (peopleHasNext()) {
+                    <p z-field-description i18n>
+                      Es mostren els primers resultats. Escriu més lletres per afinar la cerca.
+                    </p>
+                  }
+                }
               }
-            </ul>
-          }
-          <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span><span i18n>Pàgina de persones</span> {{ peoplePage() }}</span>
-            <div class="flex gap-2">
-              <button
-                z-button
-                zType="outline"
-                zSize="sm"
-                type="button"
-                [zDisabled]="loadingPeople() || peoplePage() === 1"
-                (click)="peoplePageTo(peoplePage() - 1)"
-                i18n
-              >
-                Persones anteriors</button
-              ><button
-                z-button
-                zType="outline"
-                zSize="sm"
-                type="button"
-                [zDisabled]="loadingPeople() || !peopleHasNext()"
-                (click)="peoplePageTo(peoplePage() + 1)"
-                i18n
-              >
-                Més persones
-              </button>
-            </div>
-          </div>
+            }
+          </z-field>
           <z-field
             ><label z-field-label for="ownership-from" i18n>Data d’inici</label
             ><input z-input id="ownership-from" formControlName="validFrom" type="date" required

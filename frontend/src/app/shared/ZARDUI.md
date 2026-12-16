@@ -228,3 +228,13 @@ cap component nou ni s’hi ha afegit cap dependència.
   mateixa API d’Economia.
 
 Pendent: verificar captures a 1440/390 px amb dades de prova.
+
+## Cerca de titulars
+
+El diàleg «Afegeix un titular» utilitza `z-input` amb el patró combobox de
+WAI-ARIA, sense copiar cap component nou. La llista de coincidències apareix
+sota el camp només mentre s’escriu (cerca al servidor amb 200 ms d’espera i
+10 resultats com a màxim). Les opcions són botons `ghost` fora de l’ordre de
+tabulació; les fletxes, Retorn i Escapada funcionen des del camp. En triar una
+persona, es mostra com a titular seleccionat amb el botó «Canvia» i es pot desar.
+Ja no hi ha paginació de persones dins del diàleg.
