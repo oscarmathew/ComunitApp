@@ -11,7 +11,7 @@ interface Review {
   today: string;
   latestVersion: number;
   approvedVersion: number | null;
-  totals: { expenses: string; payable: string; issued: string; receivable: string };
+  totals: { expenses: string; payable: string; issued: string; receivable: string; priorAdjustments?: string | null };
   closure: { agreement: string; recordedAt: string } | null;
   fingerprint: string;
   canClose: boolean;

@@ -1,3 +1,4 @@
+import { SupplierCredits, type SupplierCreditEntry } from './supplier-credits';
 import { ReceiptRegister } from './receipt-register';
 import { StatementGroups } from './statement-groups';
 import { ExpenseCorrections, type Correction } from './expense-corrections';
@@ -57,6 +58,7 @@ interface Expense {
   correction?: Correction;
   remaining: string;
   payments?: ExpensePayment[];
+  supplierCredits?: SupplierCreditEntry[];
   statementLinks?: {
     batch: string;
     row: string;
@@ -121,6 +123,7 @@ interface Choice {
     ExpenseReport,
     ExpenseCorrections,
     StatementGroups,
+    SupplierCredits,
     ReceiptMatches,
     BankReturn,
     ReceiptRegister,
@@ -167,6 +170,7 @@ export class ExpenseWorkspace {
   protected readonly expense = signal<Expense | null>(null);
   protected readonly batch = signal<Batch | null>(null);
   protected readonly deleting = signal<Batch | null>(null);
+  protected readonly creditRow = signal('');
   protected readonly row = signal<Review | null>(null);
   protected readonly lookupRows = signal<Choice[]>([]);
   protected readonly lookupPage = signal(1);

@@ -5,7 +5,7 @@ namespace ComunitApp.Application.Finance;
 
 public sealed record YearEndAccount(Guid Id, string Name, int Movements, int Pending, int Errors,
     int UndatedErrors, string? ConfirmedBalance, int? BalanceRevision);
-public sealed record YearEndTotals(string Expenses, string Payable, string Issued, string Receivable);
+public sealed record YearEndTotals(string Expenses, string Payable, string Issued, string Receivable, string? PriorAdjustments = null);
 public sealed record YearEndClosure(string Agreement, Guid Actor, DateTimeOffset RecordedAt);
 public sealed record CloseYear(Guid RequestId, string Fingerprint, string Agreement, bool CoverageConfirmed);
 public sealed record YearEndReview(DateOnly Start, DateOnly End, DateOnly Today, int LatestVersion,

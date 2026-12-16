@@ -117,7 +117,7 @@ public sealed class YearEndRepository(CommunityDbContext db, TimeProvider clock)
             ORDER BY a."Name",a."Id"
             """).ToListAsync(ct);
         var ledger = await YearEndLedger.ReadAsync(Context, community, start, period.End, ct);
-        var totals = new YearEndTotals(ledger.Expenses, ledger.Payable, ledger.Issued, ledger.Receivable);
+        var totals = new YearEndTotals(ledger.Expenses, ledger.Payable, ledger.Issued, ledger.Receivable, ledger.PriorAdjustments);
         var fingerprint = Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
             new { community, start, period, accounts, ledger })));
         return (new(start, period.End, today, period.Latest, period.Approved, accounts, totals, fingerprint, null), ledger.Details);

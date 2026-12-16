@@ -39,7 +39,7 @@ export function money(value: bigint) {
 
 // Only chart coordinates use floating point. Monetary calculations stay in cents.
 function scale(value: bigint, max: bigint) {
-  return max > 0n ? Number((value * 10000n) / max) / 100 : 0;
+  return value > 0n && max > 0n ? Number((value * 10000n) / max) / 100 : 0;
 }
 export function overview(data: Overview) {
   const accounts = data.accounts.map((item) => ({
@@ -49,7 +49,7 @@ export function overview(data: Overview) {
   const date = accounts[0]?.date;
   const aligned = date && accounts.every((item) => item.date === date && item.value !== null);
   const total = aligned ? accounts.reduce((sum, item) => sum + item.value!, 0n) : null;
-  const spending = data.spending.map((item) => ({ name: item.name, amount: cents(item.amount) }));
+  const spending = data.spending.map((item) => ({ name: item.name, amount: signed(item.amount) }));
   const spent = spending.reduce((sum, item) => sum + item.amount, 0n);
   const planned = data.budget ? cents(data.budget.planned) : null;
   const categories = spending.slice(0, 5);

@@ -1,0 +1,189 @@
+<section class="space-y-4 pt-3">
+  @if (error()) {
+    <p class="text-sm text-destructive" role="alert">{{ error() }}</p>
+  }
+  @if (busy()) {
+    <p role="status" i18n>Actualitzant…</p>
+  }
+  @if (review(); as data) {
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h4 class="font-semibold" i18n>Disponible · {{ data.available.replace('.', ',') }} €</h4>
+      <button
+        z-button
+        type="button"
+        zType="outline"
+        zSize="sm"
+        [zDisabled]="busy()"
+        (click)="load()"
+        i18n
+      >
+        Actualitza
+      </button>
+    </div>
+    @if (target() || reversing()) {
+      <form class="space-y-3 rounded-lg border p-4" [formGroup]="form" (ngSubmit)="submit()">
+        @if (target(); as expense) {
+          <p class="font-medium break-words">
+            {{ expense.description }} · {{ expense.date | civilDate }}
+          </p>
+          @if (expense.priorYear) {
+            <p class="text-sm" i18n>
+              Ajust d’exercicis anteriors. L’abonament es mostrarà per separat a la data de l’ingrés
+              i conservarà la factura original.
+            </p>
+          } @else {
+            <p class="text-sm" i18n>
+              Reduirà la despesa de {{ expense.category }} a la data de l’ingrés.
+            </p>
+          }
+          <z-field>
+            <label z-field-label for="credit-amount" i18n>Import de l’abonament (€)</label>
+            <input id="credit-amount" z-input inputmode="decimal" formControlName="amount" />
+          </z-field>
+          @if (!validAmount()) {
+            <p role="alert" class="text-sm text-destructive" i18n>
+              Indica un import positiu amb fins a dos decimals dins dels dos saldos disponibles.
+            </p>
+          }
+          @if (data.duplicate) {
+            <z-checkbox formControlName="duplicate" zId="credit-duplicate"
+              ><span i18n>He comprovat que l’ingrés no està duplicat.</span></z-checkbox
+            >
+          }
+        } @else if (reversing(); as entry) {
+          <p i18n>
+            Anul·la l’abonament de {{ entry.amount.replace('.', ',') }} € de
+            {{ entry.description }}. L’import tornarà a quedar disponible a l’ingrés.
+          </p>
+        }
+        <z-field>
+          <label z-field-label for="credit-reason" i18n>Motiu</label>
+          <input z-input id="credit-reason" formControlName="reason" maxlength="1000" required />
+        </z-field>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            z-button
+            zType="outline"
+            [zDisabled]="busy()"
+            (click)="select(null)"
+            i18n
+          >
+            Cancel·la
+          </button>
+          <button
+            z-button
+            type="submit"
+            [zDisabled]="
+              busy() ||
+              form.invalid ||
+              (!reversing() &&
+                (!validAmount() || (data.duplicate && !form.controls.duplicate.value)))
+            "
+          >
+            @if (reversing()) {
+              <span i18n>Confirma l’anul·lació</span>
+            } @else {
+              <span i18n>Confirma l’abonament</span>
+            }
+          </button>
+        </div>
+      </form>
+    } @else {
+      @for (entry of data.history; track entry.id) {
+        <div class="space-y-2 rounded-lg border p-3 text-sm break-words">
+          <p class="font-semibold">
+            {{ entry.description }} · {{ entry.amount.replace('.', ',') }} €
+          </p>
+          @if (entry.priorYear) {
+            <z-badge zType="outline" i18n>Ajust d’exercicis anteriors</z-badge>
+          }
+          <p>{{ entry.reason }}</p>
+          @if (entry.reversal) {
+            <p i18n>Anul·lat · {{ entry.reversal }}</p>
+          }
+          <button
+            type="button"
+            z-button
+            zType="link"
+            zSize="sm"
+            (click)="viewExpense.emit(entry.expense)"
+            i18n
+          >
+            Veure factura
+          </button>
+          @if (!entry.reversal) {
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              zSize="sm"
+              (click)="select(null, entry)"
+              i18n
+            >
+              Anul·la l’abonament
+            </button>
+          }
+        </div>
+      }
+      @if (data.available !== '0.00') {
+        <form class="flex flex-wrap items-end gap-2" (ngSubmit)="load()">
+          <z-field class="min-w-0 flex-auto">
+            <label z-field-label for="credit-search" i18n
+              >Cerca una factura pagada per concepte o categoria</label
+            >
+            <input z-input id="credit-search" [formControl]="search" maxlength="100" />
+          </z-field>
+          <button z-button zType="outline" type="submit" i18n>Cerca</button>
+        </form>
+        <ul class="divide-y">
+          @for (option of data.options.items; track option.id) {
+            <li class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              <div class="min-w-0 break-words">
+                <p class="font-medium">{{ option.description }}</p>
+                <p class="text-muted-foreground">
+                  {{ option.category }} · {{ option.date | civilDate }}
+                </p>
+                <p i18n>Abonable · {{ option.available.replace('.', ',') }} €</p>
+                @if (option.priorYear) {
+                  <z-badge zType="outline" i18n>Exercici anterior</z-badge>
+                }
+              </div>
+              <button z-button type="button" zSize="sm" (click)="select(option)" i18n>
+                Aplica un abonament
+              </button>
+            </li>
+          } @empty {
+            <li class="text-sm text-muted-foreground" i18n>
+              Cap factura amb saldo abonable i pagada íntegrament a la data de l’ingrés.
+            </li>
+          }
+        </ul>
+        @if (data.options.page > 1 || data.options.hasNext) {
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            [zDisabled]="data.options.page === 1"
+            (click)="load(data.options.page - 1)"
+            i18n
+          >
+            Anterior
+          </button>
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            [zDisabled]="!data.options.hasNext"
+            (click)="load(data.options.page + 1)"
+            i18n
+          >
+            Següent
+          </button>
+        }
+      }
+    }
+  } @else if (!busy()) {
+    <button z-button type="button" zType="outline" (click)="load()" i18n>Torna-ho a provar</button>
+  }
+</section>

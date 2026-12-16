@@ -21,6 +21,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         WHERE b."CommunityId"={community} AND NOT EXISTS (
             SELECT 1 FROM "StatementRows" s WHERE s."CommunityId"=b."CommunityId" AND s."BatchId"=b."Id" AND (
                 s."Status"<>'Pending' OR s."ExpenseId" IS NOT NULL
+                OR EXISTS (SELECT 1 FROM supplier_credits p WHERE p.community=s."CommunityId" AND p.source_row=s."Id")
                 OR EXISTS (SELECT 1 FROM payment_allocations p WHERE p.community=s."CommunityId" AND p.source_row=s."Id")
                 OR EXISTS (SELECT 1 FROM bank_returns r WHERE r.community=s."CommunityId" AND r.debit=s."Id")
                 OR EXISTS (SELECT 1 FROM expense_payments e WHERE e.community=s."CommunityId" AND e.debit=s."Id")
@@ -165,7 +166,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         if(row is null)return new(FinancialWriteStatus.NotFound);
         if (await ReturnedRows(community).ContainsAsync(rowId, ct)) return new(FinancialWriteStatus.Conflict);
         if (await Context.Database.SqlQuery<bool>($"""
-            SELECT EXISTS(SELECT 1 FROM active_payments WHERE community={community} AND source_row={rowId}) AS "Value"
+            SELECT EXISTS(SELECT 1 FROM credit_totals WHERE community={community} AND source_row={rowId}) AS "Value"
             """).SingleAsync(ct)) return new(FinancialWriteStatus.Conflict);
         var note=string.IsNullOrWhiteSpace(input.Note)?null:input.Note.Trim();
         if(row.Status!="Pending")

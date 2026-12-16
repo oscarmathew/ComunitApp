@@ -1,4 +1,4 @@
-# ADR 0049 · Estat d'alta de la comunitat
+# ADR 0051 · Estat d'alta de la comunitat
 
 Estat: backend i interfície implementats. 15 de desembre de 2026. Pendent de
 validar els mínims d'activació amb el pilot.

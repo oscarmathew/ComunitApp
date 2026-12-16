@@ -12,7 +12,7 @@ public sealed record ExpenseReportQuery(DateOnly? From = null, DateOnly? To = nu
 }
 public sealed record ExpenseCategoryTotal(Guid Id, string Name, long Count, string Total);
 public sealed record ExpenseReport(long Count, string Total, string Currency, PageWindow<ExpenseDetails> Rows,
-    string CommunityName, IReadOnlyList<ExpenseCategoryTotal> Categories);
+    string CommunityName, IReadOnlyList<ExpenseCategoryTotal> Categories, string PriorAdjustments = "0.00", long PriorCount = 0);
 public sealed record ExpenseExport(byte[] Content, string ContentType, string FileName);
 public interface IExpenseReportReader
 {

@@ -127,7 +127,7 @@
               <thead z-table-header>
                 <tr z-table-row>
                   <th z-table-head scope="col" i18n>Categoria</th>
-                  <th z-table-head scope="col" class="text-right" i18n>Despeses</th>
+                  <th z-table-head scope="col" class="text-right" i18n>Apunts</th>
                   <th z-table-head scope="col" class="text-right" i18n>Import (EUR)</th>
                 </tr>
               </thead>
@@ -141,6 +141,13 @@
                     <td z-table-cell class="text-right tabular-nums">
                       {{ amount(category.total) }}
                     </td>
+                  </tr>
+                }
+                @if (data.priorCount && data.priorAdjustments) {
+                  <tr z-table-row>
+                    <th z-table-cell scope="row" class="text-left font-medium" i18n>Ajustos d’exercicis anteriors</th>
+                    <td z-table-cell class="text-right">{{ data.priorCount }}</td>
+                    <td z-table-cell class="text-right tabular-nums">{{ amount(data.priorAdjustments) }}</td>
                   </tr>
                 }
               </tbody>
@@ -235,6 +242,11 @@
                 <td z-table-cell class="whitespace-nowrap">{{ row.date | civilDate }}</td>
                 <td z-table-cell class="max-w-sm whitespace-normal break-words font-medium">
                   {{ row.description }}
+                  @if (row.origin === 'PriorAdjustment') {
+                    <p class="text-xs text-muted-foreground" i18n>Ajust d’exercicis anteriors</p>
+                  } @else if (row.origin === 'SupplierCredit') {
+                    <p class="text-xs text-muted-foreground" i18n>Abonament de proveïdor</p>
+                  }
                 </td>
                 <td z-table-cell>{{ row.categoryName }}</td>
                 <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
@@ -246,7 +258,7 @@
                     zType="ghost"
                     zSize="icon"
                     type="button"
-                    (click)="viewExpense.emit(row.id)"
+                    (click)="viewExpense.emit(row.originalExpense ?? row.id)"
                     aria-label="Visualitza la despesa"
                     i18n-aria-label
                     title="Visualitza la despesa"

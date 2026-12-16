@@ -39,6 +39,103 @@ public sealed class FinanceRepositoryTests
     private static MemoryStream Csv(string body) => new(Encoding.UTF8.GetBytes("Date;Description;Amount;Reference;Currency\n" + body));
     private static StatementMapping Mapping => new(';', "yyyy-MM-dd", '.', 0, 1, 2, ReferenceColumn: 3, CurrencyColumn: 4);
     [PostgresFact]
+    public async Task SupplierCreditsRespectBothLimitsAndSeparatePriorYearsWithoutChangingTheClosedLedger()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        var budgets = new BudgetRepository(db);
+        var years = new YearEndService(new Current(s.User), new YearEndRepository(db, new TreasuryClock()));
+        DateOnly first = new(2023, 4, 1), second = first.AddYears(1);
+        foreach (var start in new[] { first, second })
+        {
+            await budgets.SaveAsync(s.Community, start, new(start.AddYears(1).AddDays(-1), 0, null,
+                [new(s.Category, "400.00")]), s.User, default);
+            await budgets.ApproveAsync(s.Community, start, new(1, start, start, "Acta", null), s.User, default);
+        }
+        var expenses = new ExpenseRepository(db);
+        var expense = Guid.NewGuid();
+        await expenses.CreateAsync(new(s.Community, expense, s.Category, new(2024, 1, 10),
+            "Aigua", "300.00", s.User, Now, "Manual"), default);
+        var import = Service(db, s);
+        var batch = (await import.UploadAsync(s.Community, s.Account,
+            Csv("2024-01-10;Factura;-300.00;A;EUR\n2024-02-01;Abonament;40.00;B;EUR\n2024-04-01;Ajust;260.00;C;EUR\n"),
+            Mapping, default)).Value!.BatchId;
+        var rows = (await import.RowsAsync(s.Community, batch, new(), default)).Value!.Items;
+        var debit = new DebitKey(s.Community, batch, rows[0].Id);
+        var credit = new StatementCredit(s.Community, batch, rows[1].Id);
+        var later = credit with { Row = rows[2].Id };
+        var service = new SupplierCreditService(new Current(s.User), new SupplierCreditRepository(db));
+        async Task<SupplierCreditReview> Read(StatementCredit key) => (await service.ReviewAsync(key, new(), default)).Value!;
+        Assert.Empty((await Read(credit)).Options.Items);
+        var payments = new ExpensePaymentRepository(db);
+        Assert.Null((await payments.PayAsync(debit, s.User, new(Guid.NewGuid(), 0, [new(expense,"300.00","300.00")],false), default)).Error);
+        var target = Assert.Single((await Read(credit)).Options.Items);
+        Assert.False(target.PriorYear);
+        Assert.Equal("300.00", target.Available);
+        var input = new SupplierCreditInput(Guid.NewGuid(), 0, expense, "40.00", "300.00", false, "Rectificació");
+        Task<Outcome<Guid>> Save(SupplierCreditInput command) => service.RecordAsync(credit, command, default);
+        Assert.Equal(Failure.Invalid, (await Save(input with { Amount = "40.001" })).Error);
+        Assert.Equal(Failure.Invalid, (await Save(input with { Reason = "" })).Error);
+        Assert.Equal(Failure.Conflict, (await Save(input with { Amount = "40.01" })).Error);
+        Assert.Equal(Failure.Conflict, (await Save(input with { Expense = Guid.NewGuid() })).Error);
+        Assert.Equal(Failure.NotFound, (await service.RecordAsync(credit with { Community = s.Other }, input, default)).Error);
+        Assert.Equal(Failure.NotFound, (await new SupplierCreditRepository(db).RecordAsync(credit, s.Member, input, default)).Error);
+        Assert.Equal(input.RequestId, (await Save(input)).Value);
+        Assert.Equal(input.RequestId, (await Save(input)).Value);
+        Assert.Equal(Failure.Conflict, (await Save(input with { Amount = "30" })).Error);
+        var allocations = (await new CollectionRepository(db).CandidatesAsync(credit, s.User, new(), default)).Value!;
+        Assert.Equal("0.00", allocations.Available);
+        Assert.Equal(1, allocations.Revision);
+        var payment = Assert.Single((await payments.ReadAsync(debit, s.User, new(), default)).Value!.History);
+        Assert.Equal(Failure.Conflict, (await payments.ReverseAsync(debit, s.User, payment.Id, "Desfer", default)).Error);
+        var reports = new ExpenseReportReader(db);
+        var same = (await reports.ReadAsync(s.Community, s.User, new(first, second.AddDays(-1)), default))!;
+        Assert.Equal("260.00", same.Total);
+        Assert.Equal("260.00", Assert.Single(same.Categories).Total);
+        Assert.Equal(expense, Assert.Single(same.Rows.Items, e => e.Amount == "-40.00").OriginalExpense);
+        var snapshot = (await years.ReviewAsync(s.Community, first, default)).Value!;
+        Assert.Equal("260.00", snapshot.Totals.Expenses);
+        Assert.Equal("0.00", snapshot.Totals.Payable);
+        Assert.Null((await years.CloseAsync(s.Community, first, new(Guid.NewGuid(), snapshot.Fingerprint, "Acta", true), default)).Error);
+        var rejection = await Assert.ThrowsAsync<PostgresException>(() =>
+            service.ReverseAsync(credit, input.RequestId, new("Error"), default));
+        Assert.Equal("P4701", rejection.SqlState);
+        var prior = Assert.Single((await Read(later)).Options.Items);
+        Assert.True(prior.PriorYear);
+        Assert.Equal("260.00", prior.Available);
+        var adjustment = new SupplierCreditInput(Guid.NewGuid(), 0, expense, "100.00", "260.00", true, "Abonament");
+        Assert.Equal(Failure.Conflict, (await service.RecordAsync(later, adjustment with { PriorYear = false }, default)).Error);
+        Assert.Null((await service.RecordAsync(later, adjustment, default)).Error);
+        Assert.Equal("160.00", (await Read(later)).Available);
+        var last = adjustment with { RequestId = Guid.NewGuid(), Revision = 1, Amount = "160.00", Available = "160.00" };
+        Assert.Null((await service.RecordAsync(later, last, default)).Error);
+        Assert.Empty((await Read(later)).Options.Items);
+        var report = (await reports.ReadAsync(s.Community, s.User, new(second, second.AddYears(1).AddDays(-1)), default))!;
+        Assert.Equal("-260.00", report.Total);
+        Assert.Equal("-260.00", report.PriorAdjustments);
+        Assert.Empty(report.Categories);
+        Assert.Equal("260.00", (await years.ReviewAsync(s.Community, first, default)).Value!.Totals.Expenses);
+        Assert.Equal("-260.00", (await years.ReviewAsync(s.Community, second, default)).Value!.Totals.PriorAdjustments);
+        Assert.Null((await service.ReverseAsync(later, last.RequestId, new("Error"), default)).Error);
+        Assert.Null((await service.ReverseAsync(later, last.RequestId, new("Error"), default)).Error);
+        Assert.Equal("160.00", (await Read(later)).Available);
+        Assert.Equal(2, (await Read(later)).History.Count);
+        var entries = (await expenses.GetAsync(s.Community, expense, s.User, default))!.SupplierCredits!;
+        Assert.Equal(3, entries.Count);
+        Assert.Equal("Error", Assert.Single(entries, item => item.Id == last.RequestId).Reversal);
+        var treasury = new TreasuryRepository(db, new TreasuryClock());
+        var summary = Assert.Single((await treasury.ListAsync(s.Community, s.User, new(), default)).Value!.Items);
+        Assert.Equal("-160.00", summary.Net);
+        Assert.Equal(1, summary.Pending);
+        var csv = await reports.ReadExportAsync(s.Community, s.User, new(), 20, default);
+        Assert.Contains("Ajust d’exercicis anteriors", Encoding.UTF8.GetString(new ExpenseCsvWriter().Write(csv!)));
+        var blocked = await new StatementRepository(db).ReviewAsync(s.Community, later.Batch, later.Row, s.User,
+            new(1, "Ignore", null, null, false, "Error"), Now, default);
+        Assert.Equal(FinancialWriteStatus.Conflict, blocked.Status);
+    }
+
+    [PostgresFact]
     public async Task ClosingRequiresReconciliationAndPreservesOpenInvoicesAcrossLaterPayments()
     {
         await using var fixture = await ContractDatabase.CreateAsync();

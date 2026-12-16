@@ -20,4 +20,4 @@ Es conserva la revisió amb l’autor, l’instant UTC, l’acord, els comptes i
 
 PostgreSQL bloqueja les altes i rectificacions retroactives de despeses, pressupostos, quotes i rebuts, les importacions amb moviments del període, els canvis de saldo confirmat i les modificacions de conciliacions amb data bancària tancada. Una operació bloquejada retorna un conflicte HTTP 409. Un extracte mixt amb files tancades es rebutja dins la mateixa transacció. Les assignacions i devolucions amb moviment bancari posterior són possibles encara que el document sigui anterior.
 
-El tancament és definitiu en aquesta versió. La reobertura excepcional, els ajustos entre exercicis, la vinculació documental i l’exportació completa resten pendents. La referència de l’acord i la revisió conservada no acrediten per si soles una auditoria externa.
+El tancament és definitiu en aquesta versió. L’[ADR 0049](0049-abonaments-proveidors.md) regula els abonaments entre exercicis. La reobertura excepcional, els altres ajustos, la vinculació documental i l’exportació completa resten pendents. La referència de l’acord i la revisió conservada no acrediten per si soles una auditoria externa.

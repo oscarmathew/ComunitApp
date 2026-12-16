@@ -20,6 +20,8 @@ import { LIST_IMPORTS } from './shared/list-controls';
 import { TableView, PageWindow } from './shared/table-view';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 interface ReportRow {
+  originalExpense?: string | null;
+  origin?: string;
   id: string;
   date: string;
   description: string;
@@ -32,6 +34,8 @@ interface Report {
   currency: string;
   rows: PageWindow<ReportRow>;
   communityName: string;
+  priorCount?: number;
+  priorAdjustments?: string;
   categories: { id: string; name: string; count: number; total: string }[];
 }
 @Component({

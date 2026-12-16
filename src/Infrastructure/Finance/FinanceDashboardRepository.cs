@@ -51,9 +51,9 @@ public sealed class FinanceDashboardRepository(CommunityDbContext db, TimeProvid
         var from = budget?.Start ?? new DateOnly(today.Year, 1, 1);
         var spending = await Context.Database.SqlQuery<ExpenseGroup>($"""
             SELECT c."Name",sum(e."Amount")::text AS "Amount"
-            FROM current_expenses e JOIN "ExpenseCategories" c ON c."CommunityId"=e."CommunityId" AND c."Id"=e."CategoryId"
+            FROM expense_report_entries e JOIN "ExpenseCategories" c ON c."CommunityId"=e."CommunityId" AND c."Id"=e."CategoryId"
             WHERE e."CommunityId"={community} AND comunitapp_can_administer(e."CommunityId",{actor})
-                AND e."Date" BETWEEN {from} AND {today}
+                AND e."Origin"<>'PriorAdjustment' AND e."Date" BETWEEN {from} AND {today}
             GROUP BY c."Id",c."Name" ORDER BY sum(e."Amount") DESC,c."Name",c."Id"
             """).ToListAsync(ct);
         await tx.CommitAsync(ct);

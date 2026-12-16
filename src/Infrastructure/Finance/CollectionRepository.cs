@@ -33,7 +33,7 @@ public sealed class CollectionRepository(CommunityDbContext db) : BaseRepository
         if (row is null) return Outcome<CreditReview>.Fail(Failure.NotFound);
         if (row.PendingCredit() is not decimal amount)
             return Outcome<CreditReview>.Fail(Failure.Conflict);
-        var state = await StateAsync(credit, actor, amount, ct);
+        var state = await CreditState.ReadAsync(Context, credit, actor, amount, ct);
         var query = Matching(credit, actor);
         if (page.Search?.Trim() is { Length: > 0 } search)
         {
@@ -62,25 +62,6 @@ public sealed class CollectionRepository(CommunityDbContext db) : BaseRepository
             rows.Count > page.PageSize, EuroMoney.Text(state.Available), state.Revision, history, state.Duplicate));
     }
 
-    private sealed record State(decimal Available, int Revision, bool Duplicate);
-
-    private Task<State> StateAsync(StatementCredit credit, Guid actor, decimal amount, CancellationToken ct) =>
-        Context.Database.SqlQuery<State>($"""
-            SELECT {amount} - COALESCE(t.paid,0) AS "Available",
-                (SELECT (count(*)+count(v.allocation))::int FROM payment_allocations p
-                    LEFT JOIN payment_reversals v ON v.community=p.community AND v.allocation=p.id
-                    WHERE p.community=s."CommunityId" AND p.source_row=s."Id") AS "Revision",
-                EXISTS(SELECT 1 FROM "StatementRows" o JOIN "StatementBatches" x
-                    ON x."CommunityId"=o."CommunityId" AND x."Id"=o."BatchId"
-                    WHERE o."CommunityId"=s."CommunityId" AND o."Id"<>s."Id" AND x."AccountId"=b."AccountId"
-                    AND o."ErrorCodes"='' AND o."Date"=s."Date" AND o."SignedAmount"=s."SignedAmount"
-                    AND o."Description"=s."Description" AND o."Reference" IS NOT DISTINCT FROM s."Reference") AS "Duplicate"
-            FROM "StatementRows" s JOIN "StatementBatches" b ON b."CommunityId"=s."CommunityId" AND b."Id"=s."BatchId"
-            LEFT JOIN credit_totals t ON t.community=s."CommunityId" AND t.source_row=s."Id"
-            WHERE s."CommunityId"={credit.Community} AND s."Id"={credit.Row} AND b."Id"={credit.Batch}
-                AND comunitapp_can_administer({credit.Community},{actor})
-            """).SingleAsync(ct);
-
     public async Task<Outcome<Guid>> AllocateAsync(StatementCredit credit, Guid actor, PaymentInput input, CancellationToken ct)
     {
         await using var tx = await Context.Database.BeginTransactionAsync(ct);
@@ -95,7 +76,7 @@ public sealed class CollectionRepository(CommunityDbContext db) : BaseRepository
         if (previous is not null)
             return previous.SequenceEqual(hash) ? Outcome<Guid>.Success(input.RequestId) : Outcome<Guid>.Fail(Failure.Conflict);
         if (row.PendingCredit() is not decimal amount) return Outcome<Guid>.Fail(Failure.Conflict);
-        var state = await StateAsync(credit, actor, amount, ct);
+        var state = await CreditState.ReadAsync(Context, credit, actor, amount, ct);
         if (state.Revision != input.Revision || (state.Duplicate && !input.AcknowledgeDuplicate))
             return Outcome<Guid>.Fail(Failure.Conflict);
 

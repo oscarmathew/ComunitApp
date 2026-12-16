@@ -59,3 +59,13 @@ it('keeps aggregated cents exact and never divides by zero', () => {
   expect(usage(1n, 32n)).toBe('3,13 %');
   expect(() => execution([{ id: 'd', name: 'Altres', amount: '1.001' }], [])).toThrow();
 });
+
+it('accepts a negative net amount for a filtered period without drawing negative widths', () => {
+  const result = execution(
+    [{ id: 'a', name: 'Aigua', amount: '100.00' }],
+    [{ id: 'a', name: 'Aigua', count: 1, total: '-0.01' }],
+  );
+  expect(result.balance).toBe(10001n);
+  expect(result.rows[0].width).toBe(0);
+  expect(result.percent).toBe('−0,01 %');
+});

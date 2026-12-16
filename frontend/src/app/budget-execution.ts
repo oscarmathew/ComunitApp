@@ -13,8 +13,9 @@ export function cents(value: string) {
   return BigInt(whole + fraction.padEnd(2, '0'));
 }
 
-export function usage(spent: bigint, planned: bigint) {
-  if (!planned) return null;
+export function usage(spent: bigint, planned: bigint): string | null {
+  if (planned <= 0n) return null;
+  if (spent < 0n) return `−${usage(-spent, planned)}`;
   const hundredths = (spent * 10000n + planned / 2n) / planned;
   return (
     new Intl.NumberFormat('ca').format(hundredths / 100n) +
@@ -31,7 +32,8 @@ export function execution(lines: BudgetPart[], actuals: Actual[]) {
     const line = planned.get(id);
     const expense = actual.get(id);
     const budget = cents(line?.amount ?? '0');
-    const spent = cents(expense?.total ?? '0');
+    const value = expense?.total ?? '0';
+    const spent = value.startsWith('-') ? -cents(value.slice(1)) : cents(value);
     return {
       id,
       name: line?.name ?? expense!.name,
@@ -41,7 +43,7 @@ export function execution(lines: BudgetPart[], actuals: Actual[]) {
       spent,
       balance: budget - spent,
       percent: usage(spent, budget),
-      width: spent >= budget ? (spent ? 100 : 0) : Number((spent * 10000n) / budget) / 100,
+      width: spent <= 0n ? 0 : spent >= budget ? 100 : Number((spent * 10000n) / budget) / 100,
     };
   });
   const budget = rows.reduce((sum, row) => sum + row.budget, 0n);
