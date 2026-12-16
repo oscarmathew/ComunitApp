@@ -1,8 +1,7 @@
-import { provideLocationMocks } from '@angular/common/testing';
+import { MockPlatformLocation } from '@angular/common/testing';
+import { PlatformLocation } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
-import { routes } from './app.routes';
 import { SessionService } from './session.service';
 import { App } from './app';
 
@@ -16,8 +15,7 @@ it('asks for the second factor after a valid password and completes the sign-in'
   TestBed.configureTestingModule({
     imports: [App],
     providers: [
-      provideRouter(routes),
-      provideLocationMocks(),
+      { provide: PlatformLocation, useClass: MockPlatformLocation },
       {
         provide: SessionService,
         useValue: {

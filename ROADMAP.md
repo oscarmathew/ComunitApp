@@ -27,6 +27,11 @@ Orientació del 12 de desembre de 2026. Es mantenen les fases tècniques i el re
 
 Verificació local amb .NET SDK 10.0.404, Node.js 24, Angular 21.2.27, Tailwind CSS 4.3.5 i PostgreSQL 17. Han passat 3 proves d'API i 2 de frontend. PostgreSQL ha arrencat amb Compose i l'API ha retornat HTTP 200 a `/health`, `/health/ready` i `/openapi/v1.json` en desenvolupament. El build d'Angular i l'extracció de 9 missatges i18n també han finalitzat correctament. El workflow de CI queda preparat per a la primera execució a GitHub.
 
+### Manteniment de la base tècnica
+
+- [x] Actualitzar ASP.NET Core Identity i el runtime requerit a 10.0.16 pels avisos GHSA-47j5-f64q-w7xc i GHSA-fq9x-gv3c-8fxr.
+- [x] Reduir la càrrega inicial d’Angular de 619 a 468 kB, mantenint el pressupost de 500 kB i la navegació per URL.
+
 ## Preparació dels recordatoris durant les fases 1–3
 
 En revisar cada funcionalitat afectada, comprovar que les seves dades permetin identificar la comunitat, el registre d’origen, quan cal actuar i què resol el pendent. Reutilitzar les dades del mòdul responsable. El motor de regles, les tasques i els avisos es reserven per a la fase 4.

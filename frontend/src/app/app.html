@@ -302,7 +302,16 @@
           </p>
         </div>
         @if (twoFactorSetupRequired()) {
-          <app-account-security [setupRequired]="true" (enabled)="restore()" />
+          @defer (on immediate) {
+            <app-account-security [setupRequired]="true" (enabled)="restore()" />
+          } @placeholder {
+            <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+          } @error {
+            <z-alert
+              zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+              i18n-zDescription
+            />
+          }
         } @else {
           @switch (activeSection()) {
             @case ('overview') {
@@ -624,14 +633,21 @@
             </div></z-card-footer
           >
         </z-card>
-        @defer (when !busy()) {
-          @if (entryPanel() === 'recovery') {
-            <app-password-recovery />
-          } @else if (entryPanel() === 'invitation') {
-            <app-invitations />
+        @if (entryPanel(); as panel) {
+          @defer (when !busy()) {
+            @if (panel === 'recovery') {
+              <app-password-recovery />
+            } @else {
+              <app-invitations />
+            }
+          } @placeholder {
+            <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+          } @error {
+            <z-alert
+              zDescription="No s’ha pogut carregar la vista. Recarrega la pàgina."
+              i18n-zDescription
+            />
           }
-        } @placeholder {
-          <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
         }
       </div>
     </section>

@@ -1,7 +1,5 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
-import { NavigationEnd, Router } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 
 export type Section =
   | 'overview'
@@ -37,52 +35,55 @@ const sections: Section[] = [
 // The shell owns this adapter. Standalone feature tests/embeddings can omit it.
 @Injectable()
 export class AppNavigation {
-  private readonly router = inject(Router);
   private readonly location = inject(Location);
-  private readonly current = signal<NavigationState>(this.read());
+  private readonly current = signal<NavigationState>(this.read(this.location.path(true)));
   readonly state = this.current.asReadonly();
 
   constructor() {
-    this.router.events.pipe(takeUntilDestroyed()).subscribe((event) => {
-      if (event instanceof NavigationEnd) this.current.set(this.read());
-    });
+    const unsubscribe = this.location.onUrlChange((url) => this.current.set(this.read(url)));
+    inject(DestroyRef).onDestroy(unsubscribe);
   }
-  private read(url = this.router.url): NavigationState {
-    const query = this.router.parseUrl(url).queryParams;
-    const section = query['section'] === 'expenses' ? 'economy' : query['section'];
+
+  private read(url: string): NavigationState {
+    const [path] = url.split('#', 1);
+    const queryStart = path.indexOf('?');
+    const query = new URLSearchParams(queryStart === -1 ? '' : path.slice(queryStart + 1));
+    const value = (key: string) => {
+      const values = query.getAll(key);
+      return values.length === 1 ? values[0] : undefined;
+    };
+    const requestedSection = value('section');
+    const section = sections.find((item) => item === requestedSection);
     return {
-      section: sections.includes(section) ? section : 'overview',
-      community: typeof query['community'] === 'string' ? query['community'] : '',
-      view:
-        typeof query['view'] === 'string'
-          ? query['view']
-          : query['section'] === 'economy'
-            ? 'dashboard'
-            : 'list',
-      record: typeof query['record'] === 'string' ? query['record'] : '',
-      panel: typeof query['panel'] === 'string' ? query['panel'] : '',
+      section: requestedSection === 'expenses' ? 'economy' : (section ?? 'overview'),
+      community: value('community') ?? '',
+      view: value('view') ?? (requestedSection === 'economy' ? 'dashboard' : 'list'),
+      record: value('record') ?? '',
+      panel: value('panel') ?? '',
     };
   }
+
   private url(state: NavigationState): string {
-    return this.router.serializeUrl(
-      this.router.createUrlTree(['/'], {
-        queryParams: {
-          section: state.section === 'overview' ? null : state.section,
-          community: state.community || null,
-          view:
-            state.view === (state.section === 'economy' ? 'dashboard' : 'list') ? null : state.view,
-          record: state.record || null,
-          panel: state.panel || null,
-        },
-      }),
-    );
+    const query = new URLSearchParams();
+    if (state.section !== 'overview') query.set('section', state.section);
+    if (state.community) query.set('community', state.community);
+    if (state.view !== (state.section === 'economy' ? 'dashboard' : 'list')) {
+      query.set('view', state.view);
+    }
+    if (state.record) query.set('record', state.record);
+    if (state.panel) query.set('panel', state.panel);
+    return query.size ? `/?${query}` : '/';
   }
+
   private go(next: NavigationState, replaceUrl = false): void {
     const url = this.url(next);
-    if (url === this.router.url) return;
-    const previous = this.router.url;
-    void this.router.navigateByUrl(url, { replaceUrl, state: { comunitappParent: previous } });
+    const previous = this.location.path(true);
+    if (this.location.normalize(url) === this.location.normalize(previous)) return;
+    const historyState = { comunitappParent: previous };
+    if (replaceUrl) this.location.replaceState(url, '', historyState);
+    else this.location.go(url, '', historyState);
   }
+
   section(section: Section, community: string, replaceUrl = false): void {
     this.go(
       {
@@ -108,9 +109,10 @@ export class AppNavigation {
   }
   up(view = 'list', record = '', panel = ''): void {
     const next = { ...this.state(), view, record, panel };
-    if (this.url(next) === this.router.url) return;
+    const currentUrl = this.location.normalize(this.location.path(true));
+    if (this.location.normalize(this.url(next)) === currentUrl) return;
     const parent = (this.location.getState() as { comunitappParent?: string })?.comunitappParent;
-    if (parent && this.url(this.read(parent)) === this.url(next)) this.location.back();
+    if (typeof parent === 'string' && this.url(this.read(parent)) === this.url(next)) this.location.back();
     else this.go(next, true);
   }
   reset(): void {

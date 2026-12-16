@@ -39,7 +39,18 @@ import {
   lucideContact,
   lucideHourglass,
 } from '@ng-icons/lucide';
-import { UI_IMPORTS } from './shared/ui-imports';
+import { ZardAlertComponent } from './shared/alert';
+import { ZardBadgeComponent } from './shared/badge';
+import { ZardButtonComponent } from './shared/button';
+import {
+  ZardCardComponent,
+  ZardCardContentComponent,
+  ZardCardFooterComponent,
+  ZardCardHeaderComponent,
+} from './shared/card';
+import { ZardFieldComponent, ZardFieldErrorComponent } from './shared/field';
+import { ZardInputComponent } from './shared/input';
+import { ZardNativeSelectDirective } from './shared/native-select';
 import { UiPreferencesStore } from './ui-preferences.store';
 
 import { AppNavigation, Section } from './app-navigation';
@@ -50,7 +61,17 @@ import { AppNavigation, Section } from './app-navigation';
   imports: [
     ReactiveFormsModule,
     NgIcon,
-    ...UI_IMPORTS,
+    ZardAlertComponent,
+    ZardBadgeComponent,
+    ZardButtonComponent,
+    ZardCardComponent,
+    ZardCardContentComponent,
+    ZardCardFooterComponent,
+    ZardCardHeaderComponent,
+    ZardFieldComponent,
+    ZardFieldErrorComponent,
+    ZardInputComponent,
+    ZardNativeSelectDirective,
     Invitations,
     CommunitySettings,
     CommunitySetup,

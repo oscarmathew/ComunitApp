@@ -101,11 +101,13 @@ la regió de taula exposa aria-busy sense perdre el menú i el focus.
 
 ## Càrrega inicial i límits dels mòduls
 
-El shell conserva identitat, selecció de comunitat i navegació. Les pantalles de
-configuració es componen dins de CommunitySettings i es carreguen de manera
-diferida, igual que l'editor de comunitat i les invitacions. La restauració de
-sessió acaba abans de decidir si cal mostrar la invitació anònima.
-Els inputs, outputs, permisos i rutes mantenen el contracte existent.
+El shell conserva identitat, selecció de comunitat i navegació. L’adaptador
+`AppNavigation` utilitza `Location` d’Angular per llegir els paràmetres de la URL
+i seguir l’historial del navegador. La configuració de comunitat, la seguretat
+del compte (inclosa l’activació obligatòria del segon factor) i les invitacions
+es carreguen quan s’obren. La restauració de sessió acaba abans de carregar
+la invitació anònima o el panell de recuperació. Els inputs, outputs, permisos i
+enllaços directes mantenen el contracte existent.
 
 La mida es comprova sobre el build de producció i el seu graf d'imports estàtics,
 i les peticions del navegador confirmen la càrrega quan s'obre cada vista.

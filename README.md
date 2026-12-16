@@ -4,7 +4,7 @@ Plataforma web multicomunitat per gestionar comunitats de propietaris. El monòl
 
 ## Arrencada local
 
-Cal l'SDK de .NET 10, Node.js 24 amb npm i Docker amb el connector Compose. Des de l'arrel, crea el fitxer local i assigna un valor a `POSTGRES_PASSWORD` abans d'arrencar PostgreSQL.
+Cal l'SDK de .NET 10.0.405 o posterior de la sèrie 10, amb el runtime ASP.NET Core 10.0.16 o posterior de la sèrie 10. També calen Node.js 24 amb npm i Docker amb el connector Compose. Des de l'arrel, crea el fitxer local i assigna un valor a `POSTGRES_PASSWORD` abans d'arrencar PostgreSQL.
 
 ```sh
 cp .env.example .env
