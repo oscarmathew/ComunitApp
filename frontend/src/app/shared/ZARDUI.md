@@ -191,8 +191,9 @@ No s'han afegit dependències ni s'ha modificat el pressupost de mida d'Angular.
 Tabs prové de ZardUI v1.9.0 (MIT), amb imports locals. Economia manté la
 selecció a l’URL. Les adaptacions incorporen un índex controlat, un nom
 accessible al tablist i un mode de contingut extern per vincular les pestanyes
-a la vista real sense recrear-la en cada canvi. L’engranatge obre una vista
-separada i deixa les pestanyes sense selecció. Es conserva la navegació amb teclat.
+a la vista real sense recrear-la en cada canvi. Les regles de repartiment són
+una pestanya més («Regles») en lloc d’un engranatge, per no confondre-les amb la
+configuració de la comunitat. Es conserva la navegació amb teclat.
 
 Totes les pestanyes utilitzen la variant `line` de ZardUI per defecte.
 El subratllat identifica la selecció tant a la navegació principal com a les

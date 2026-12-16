@@ -1,34 +1,16 @@
 <div class="min-w-0">
-  <div class="flex min-w-0 items-center gap-2">
-    <z-tab-group
-      #economyTabGroup
-      class="min-w-0 flex-1 overflow-x-auto"
-      zExternalPanel
-      [zLabel]="economyTabLabel"
-      [zSelectedIndex]="economyTabIndex()"
-      (zTabChange)="selectEconomyTab($event.index)"
-    >
-      @for (tab of economyTabs; track tab.id) {
-        <z-tab [label]="tab.label" />
-      }
-    </z-tab-group>
-    <button
-      z-button
-      zType="ghost"
-      zSize="icon"
-      type="button"
-      class="shrink-0"
-      (click)="go('allocations')"
-      [class.bg-accent]="economyTab() === 'allocations'"
-      [attr.aria-current]="economyTab() === 'allocations' ? 'page' : null"
-      aria-label="Regles de repartiment"
-      i18n-aria-label
-      title="Regles de repartiment"
-      i18n-title
-    >
-      <ng-icon name="lucideSettings" size="18" aria-hidden="true" />
-    </button>
-  </div>
+  <z-tab-group
+    #economyTabGroup
+    class="min-w-0 overflow-x-auto"
+    zExternalPanel
+    [zLabel]="economyTabLabel"
+    [zSelectedIndex]="economyTabIndex()"
+    (zTabChange)="selectEconomyTab($event.index)"
+  >
+    @for (tab of economyTabs; track tab.id) {
+      <z-tab [label]="tab.label" />
+    }
+  </z-tab-group>
 </div>
 <div
   class="mt-5 min-w-0 space-y-5"

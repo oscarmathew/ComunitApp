@@ -93,7 +93,7 @@
     <p role="alert" i18n>No s’han pogut carregar les regles.</p>
     <button z-button (click)="loadRules()" i18n>Torna-ho a provar</button>
   } @else if (!rules().length) {
-    <p i18n>Crea una regla a Regles de repartiment per simular la derrama.</p>
+    <p i18n>Crea una regla de repartiment a la pestanya Regles per simular la derrama.</p>
   } @else {
     <form class="grid gap-4" [formGroup]="form" (ngSubmit)="calculate()">
       <z-card

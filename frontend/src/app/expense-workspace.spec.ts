@@ -366,6 +366,7 @@ it('groups economic views under primary tabs and keeps the selected tab on child
     'Derrames',
     'Rebuts',
     'Banc',
+    'Regles',
   ]);
   expect(active()).toBe('Despeses');
   expect(panel()?.id).toBe(selected()?.getAttribute('aria-controls'));
@@ -386,9 +387,9 @@ it('groups economic views under primary tabs and keeps the selected tab on child
   await click('Banc');
   expect(root.querySelector('#bank-account-name')).toBeNull();
   expect(active()).toBe('Banc');
-  await click('Regles de repartiment');
-  expect(active()).toBeUndefined();
-  expect(panel()).toBeNull();
+  await click('Regles');
+  expect(active()).toBe('Regles');
+  expect(panel()?.getAttribute('aria-labelledby')).toBe(selected()?.id);
   expect(root.querySelector('app-allocation-rules')).not.toBeNull();
 });
 

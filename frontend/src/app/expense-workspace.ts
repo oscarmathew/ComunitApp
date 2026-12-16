@@ -35,7 +35,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye, lucideSettings, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEye, lucideTrash2 } from '@ng-icons/lucide';
 import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
@@ -144,7 +144,7 @@ interface Choice {
     ...ZardTabsImports,
     ...LIST_IMPORTS,
   ],
-  viewProviders: [provideIcons({ lucideEye, lucideSettings, lucideTrash2 })],
+  viewProviders: [provideIcons({ lucideEye, lucideTrash2 })],
   templateUrl: './expense-workspace.html',
 })
 export class ExpenseWorkspace {
@@ -269,6 +269,7 @@ export class ExpenseWorkspace {
     { id: 'assessments', label: $localize`Derrames` },
     { id: 'receipts', label: $localize`Rebuts` },
     { id: 'imports', label: $localize`Banc` },
+    { id: 'allocations', label: $localize`Regles` },
   ] as const;
   protected readonly budgetViews = [
     { id: 'tracking', label: $localize`Seguiment` },
