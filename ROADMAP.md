@@ -148,7 +148,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
   - [x] Lectura autenticada dels IBAN xifrats de mandats i compte creditor, només per generar el fitxer.
   - [x] Generació RCUR amb revisió de conceptes i confirmació documental per lot. XML xifrat immutable, SHA-256, revalidació i registre de cada descàrrega. Cancel·lació amb motiu i confirmació que no s’ha pujat al banc.
 - [x] Confirmar que el BBVA requereix doble signatura per al compte del pilot.
-- [ ] Abans del primer cobrament, verificar l’identificador complet del creditor, el permís de pujada, les autoritzacions del compte i l’acceptació del fitxer al banc corresponent. Obtenir autorització abans de presentar una remesa real.
+- [ ] Primera remesa real del pilot prevista com a molt aviat el febrer de 2027. Abans del primer cobrament, verificar l’identificador complet del creditor, el permís de pujada, les autoritzacions del compte i l’acceptació del fitxer al banc corresponent. Obtenir autorització abans de presentar una remesa real.
 - [x] Registrar manualment la pujada, les autoritzacions pendents i la presentació confirmada, inclosa la confirmació immediata. Historial bancari amb referències i data sobre el perfil original. Es conserven les reserves.
 - [x] Registrar resultats i rectificacions per ordre. Vincular imputacions exactes d’abonaments individuals o agrupats, revisar devolucions conciliades i alliberar selectivament reserves amb confirmació i justificant.
 - [x] Resum de totes les ordres de la remesa amb recomptes, imports originals i filtres per resultat i incidències.

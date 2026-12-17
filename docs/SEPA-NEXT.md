@@ -1,5 +1,7 @@
 # Fase 2 · Guia d’implementació dels lots SEPA
 
+**Calendari del pilot.** La primera remesa real es presentarà com a molt aviat el febrer de 2027. Fins aleshores, continuem amb desenvolupament, auditoria i simulacions amb dades fictícies, sense presentar remeses ni efectuar cobraments reals. L’arribada del febrer no autoritza la presentació. Cal completar les verificacions del pilot i obtenir autorització explícita.
+
 ## Encàrrec per a l’agent del PC
 
 L’increment 5.4 completa el tancament manual. Reprèn el treball amb l’auditoria del circuit i la custòdia documental. Abans de fer servir dades reals, revisa les condicions del pilot de l’increment 4. Fes un canvi verificable per increment i deixa al final d’aquest document el commit de codi, les proves executades, els bloquejos i el següent pas. Abans de reprendre la feina, comprova el codi i el registre de continuïtat per evitar repetir canvis. Si una decisió del pilot està pendent, avança les parts independents. Consulta el responsable abans d’implementar regles noves sobre diners, permisos o relació amb el banc, tal com indica [AGENTS.md](../AGENTS.md).
