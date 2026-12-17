@@ -1,3 +1,4 @@
+using System.Text;
 using ComunitApp.Application.Common;
 using ComunitApp.Application.Communities;
 using ComunitApp.Application.Identity;
@@ -46,18 +47,18 @@ public sealed class SepaSettingsService(
             return Outcome<SepaSettingsView>.Invalid("expectedVersion", "sepa.settings.version.invalid");
         if (input.BankAccountId == Guid.Empty)
             return Outcome<SepaSettingsView>.Invalid("bankAccountId", "sepa.settings.account.required");
-        var creditorName = input.CreditorName?.Trim();
-        if (SpanishSepaData.NormalizeText(creditorName, SepaCreditorProfile.NameLength) is null)
+        var creditorName = Name(input.CreditorName);
+        if (!IsValidName(creditorName))
             return Outcome<SepaSettingsView>.Invalid("creditorName", "sepa.settings.name.invalid");
         var creditorIdentifier = input.CreditorIdentifier?.Trim().ToUpperInvariant();
         if (!SpanishSepaData.IsPartyIdentifier(creditorIdentifier))
             return Outcome<SepaSettingsView>.Invalid("creditorIdentifier", "sepa.creditorIdentifier.invalid");
 
-        var presenterName = Optional(input.PresenterName);
+        var presenterName = Name(Optional(input.PresenterName));
         var presenterIdentifier = Optional(input.PresenterIdentifier)?.ToUpperInvariant();
         if ((presenterName is null) != (presenterIdentifier is null))
             return Outcome<SepaSettingsView>.Invalid("presenterIdentifier", "sepa.settings.presenter.incomplete");
-        if (presenterName is not null && SpanishSepaData.NormalizeText(presenterName, SepaCreditorProfile.NameLength) is null)
+        if (presenterName is not null && !IsValidName(presenterName))
             return Outcome<SepaSettingsView>.Invalid("presenterName", "sepa.settings.name.invalid");
         if (presenterIdentifier is not null && !SpanishSepaData.IsPartyIdentifier(presenterIdentifier))
             return Outcome<SepaSettingsView>.Invalid("presenterIdentifier", "sepa.creditorIdentifier.invalid");
@@ -78,4 +79,11 @@ public sealed class SepaSettingsService(
     }
 
     private static string? Optional(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static string? Name(string? value) => value?.Trim().Normalize(NormalizationForm.FormC);
+
+    // Both the stored text and the text written to the bank file must fit the column and the SEPA limit.
+    private static bool IsValidName(string? value) =>
+        value is { Length: <= SepaCreditorProfile.NameLength } &&
+        SpanishSepaData.NormalizeText(value, SepaCreditorProfile.NameLength) is not null;
 }

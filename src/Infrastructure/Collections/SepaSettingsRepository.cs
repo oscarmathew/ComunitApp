@@ -36,9 +36,11 @@ public sealed class SepaSettingsRepository(CommunityDbContext db, SepaIbanProtec
             return Outcome<SepaSettingsView>.Invalid("bankAccountId", "sepa.settings.account.notFound");
 
         var current = await CurrentAsync(community, actor, ct);
-        if (current is not null && Same(current, input))
+        var currentVersion = current?.Version ?? 0;
+        if (current is not null && Same(current, input) && (currentVersion == input.ExpectedVersion ||
+            (currentVersion == input.ExpectedVersion + 1 && await IsRetryAsync(current, input, actor, ct))))
             return Outcome<SepaSettingsView>.Success(await ViewAsync(current, ct));
-        if ((current?.Version ?? 0) != input.ExpectedVersion)
+        if (currentVersion != input.ExpectedVersion)
             return Outcome<SepaSettingsView>.Fail(Failure.Conflict);
 
         byte[] envelope;
@@ -81,6 +83,17 @@ public sealed class SepaSettingsRepository(CommunityDbContext db, SepaIbanProtec
         var view = await ViewAsync(saved, ct);
         await tx.CommitAsync(ct);
         return Outcome<SepaSettingsView>.Success(view);
+    }
+
+    // The current version answers a lost response only if this request would have produced it.
+    // Without an IBAN, the request kept the expected version's account, so the envelope must be unchanged.
+    private async Task<bool> IsRetryAsync(SepaCreditorProfile current, SaveSepaSettings input, Guid actor, CancellationToken ct)
+    {
+        if (input.Iban is not null) return true;
+        var expected = await Authorized(current.CommunityId, actor).Where(row => row.Version == input.ExpectedVersion)
+            .Select(row => new { row.BankAccountId, row.ProtectedIban }).SingleOrDefaultAsync(ct);
+        return expected is not null && expected.BankAccountId == current.BankAccountId &&
+            expected.ProtectedIban.AsSpan().SequenceEqual(current.ProtectedIban);
     }
 
     private bool Same(SepaCreditorProfile current, SaveSepaSettings input) =>

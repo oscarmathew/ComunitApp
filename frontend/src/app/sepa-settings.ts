@@ -10,7 +10,9 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { distinctUntilChanged } from 'rxjs';
 import { apiErrorMessage } from './api-error';
 import { SessionService } from './session.service';
 import { communityClock } from './shared/community-clock';
@@ -73,6 +75,10 @@ export class SepaSettings {
   });
 
   constructor() {
+    // A typed IBAN belongs to the account selected when it was entered.
+    this.form.controls.bankAccountId.valueChanges
+      .pipe(distinctUntilChanged(), takeUntilDestroyed())
+      .subscribe(() => this.form.controls.iban.setValue(''));
     effect(() => {
       const community = this.communityId();
       untracked(() => {

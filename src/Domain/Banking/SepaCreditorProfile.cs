@@ -15,10 +15,11 @@ public sealed class SepaCreditorProfile
     {
         if (communityId == Guid.Empty || version < 1 || bankAccountId == Guid.Empty || createdBy == Guid.Empty ||
             createdAt == default || createdAt.Offset != TimeSpan.Zero ||
-            SpanishSepaData.NormalizeText(creditorName, NameLength) is null ||
+            SpanishSepaData.NormalizeText(creditorName, NameLength) is null || creditorName.Trim().Length > NameLength ||
             !SpanishSepaData.IsPartyIdentifier(creditorIdentifier) ||
             (presenterName is null) != (presenterIdentifier is null) ||
-            (presenterName is not null && SpanishSepaData.NormalizeText(presenterName, NameLength) is null) ||
+            (presenterName is not null && (SpanishSepaData.NormalizeText(presenterName, NameLength) is null ||
+                presenterName.Trim().Length > NameLength)) ||
             (presenterIdentifier is not null && !SpanishSepaData.IsPartyIdentifier(presenterIdentifier)) ||
             protectedIban is not { Length: IbanEnvelopeLength } ||
             ibanEnding is not { Length: 4 } || !ibanEnding.All(char.IsAsciiDigit))

@@ -168,6 +168,21 @@ it('keeps the stored IBAN on the same account and requires a new one when the ac
   );
 });
 
+it('discards a typed IBAN when the account changes and asks for it again', async () => {
+  const { post, button, click, fill, field } = await setup();
+  await click('Modifica la configuració');
+  await fill('#sepa-settings-account', 'account-2');
+  await fill('#sepa-settings-iban', 'ES1421000418409090909033');
+  expect(button('Desa la configuració').disabled).toBe(false);
+
+  await fill('#sepa-settings-account', 'account-1');
+  await fill('#sepa-settings-account', 'account-2');
+  expect(field<HTMLInputElement>('#sepa-settings-iban').value).toBe('');
+  expect(field<HTMLInputElement>('#sepa-settings-iban').required).toBe(true);
+  expect(button('Desa la configuració').disabled).toBe(true);
+  expect(post).not.toHaveBeenCalled();
+});
+
 it('clears a typed IBAN when the editor is cancelled', async () => {
   const { post, click, fill, field } = await setup();
   await click('Modifica la configuració');

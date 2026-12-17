@@ -30,10 +30,12 @@ public sealed class ReturnRecollectionRepository(CommunityDbContext db) : IRetur
         return Outcome<ReturnRecollection>.Success(saved);
     }
 
+    // Cancelled returns no longer block anything, so their earlier approvals are not found either.
     private IQueryable<ReturnRecollection> Read(Guid community, Guid actor, Guid bankReturn) =>
         db.Database.SqlQuery<ReturnRecollection>($"""
-            SELECT bank_return AS "ReturnId", note AS "Note", actor AS "RecordedBy", recorded_at AS "RecordedAt"
-            FROM return_recollections
-            WHERE community={community} AND bank_return={bankReturn} AND comunitapp_can_administer({community},{actor})
+            SELECT c.bank_return AS "ReturnId", c.note AS "Note", c.actor AS "RecordedBy", c.recorded_at AS "RecordedAt"
+            FROM return_recollections c
+            JOIN current_returns t ON t.community=c.community AND t.id=c.bank_return
+            WHERE c.community={community} AND c.bank_return={bankReturn} AND comunitapp_can_administer({community},{actor})
             """);
 }

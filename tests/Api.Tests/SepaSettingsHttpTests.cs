@@ -88,6 +88,12 @@ public sealed class SepaSettingsHttpTests
         await AssertInvalidAsync(admin, root, input with { creditorIdentifier = "ES37000A00000001" }, "creditorIdentifier", "sepa.creditorIdentifier.invalid");
         await AssertInvalidAsync(admin, root, input with { creditorName = "Comunitat · Teatre" }, "creditorName", "sepa.settings.name.invalid");
         await AssertInvalidAsync(admin, root, input with { presenterName = "Gestoria" }, "presenterIdentifier", "sepa.settings.presenter.incomplete");
+        // Combining marks are dropped in the bank file but would still be stored, so the stored text must fit too.
+        var decomposed = string.Concat(Enumerable.Repeat("Q\u0301", SepaCreditorProfile.NameLength));
+        Assert.NotNull(SpanishSepaData.NormalizeText(decomposed, SepaCreditorProfile.NameLength));
+        await AssertInvalidAsync(admin, root, input with { creditorName = decomposed }, "creditorName", "sepa.settings.name.invalid");
+        await AssertInvalidAsync(admin, root, input with { presenterName = decomposed, presenterIdentifier = CreditorIdentifier },
+            "presenterName", "sepa.settings.name.invalid");
         Assert.NotNull(SpanishSepaData.NormalizeIban("ES8421000000661234567890"));
         await AssertInvalidAsync(admin, root, input with { iban = "ES8421000000661234567890" }, "iban", "sepa.iban.invalid");
         await AssertInvalidAsync(admin, root, input with { iban = null }, "iban", "sepa.iban.required");
@@ -111,15 +117,20 @@ public sealed class SepaSettingsHttpTests
         Assert.Equal(HttpStatusCode.Conflict,
             (await SendAsync(admin, root, input with { expectedVersion = 7, creditorName = "Versio inventada" })).StatusCode);
 
-        using var renamed = await SendAsync(admin, root, input with
+        var renameInput = input with
         {
-            expectedVersion = 1, iban = null, presenterName = "Gestoria Fictícia", presenterIdentifier = CreditorIdentifier,
-        });
+            expectedVersion = 1, iban = (string?)null, presenterName = "Gestoria Fictícia".Normalize(NormalizationForm.FormD),
+            presenterIdentifier = CreditorIdentifier,
+        };
+        using var renamed = await SendAsync(admin, root, renameInput);
         renamed.EnsureSuccessStatusCode();
-        var second = await renamed.Content.ReadFromJsonAsync<JsonElement>();
+        var secondJson = await renamed.Content.ReadAsStringAsync();
+        var second = JsonDocument.Parse(secondJson).RootElement;
         Assert.Equal(2, second.GetProperty("version").GetInt32());
         Assert.Equal("•••• 9022", second.GetProperty("maskedIban").GetString());
         Assert.Equal("Gestoria Fictícia", second.GetProperty("presenterName").GetString());
+        using var renamedRetry = await SendAsync(admin, root, renameInput);
+        Assert.Equal(secondJson, await renamedRetry.Content.ReadAsStringAsync());
 
         await AssertInvalidAsync(admin, root, input with { expectedVersion = 2, bankAccountId = secondAccount, iban = null },
             "iban", "sepa.iban.required");
@@ -130,13 +141,26 @@ public sealed class SepaSettingsHttpTests
         Assert.Equal("•••• 9033", third.GetProperty("maskedIban").GetString());
         Assert.Equal(JsonValueKind.Null, third.GetProperty("presenterName").ValueKind);
         Assert.Equal(third.GetRawText(), (await admin.GetFromJsonAsync<JsonElement>(root)).GetRawText());
+
+        var replaceIban = input with { expectedVersion = 3, bankAccountId = secondAccount, iban = (string?)TestIban };
+        using var replaced = await SendAsync(admin, root, replaceIban);
+        replaced.EnsureSuccessStatusCode();
+        var fourthJson = await replaced.Content.ReadAsStringAsync();
+        Assert.Equal(4, JsonDocument.Parse(fourthJson).RootElement.GetProperty("version").GetInt32());
+        using var replacedRetry = await SendAsync(admin, root, replaceIban);
+        Assert.Equal(fourthJson, await replacedRetry.Content.ReadAsStringAsync());
+        // Another administrator's tab still on version 3 cannot confirm a profile whose IBAN has changed.
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await SendAsync(admin, root, replaceIban with { iban = null })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await SendAsync(admin, root, replaceIban with { expectedVersion = 2 })).StatusCode);
         Assert.Equal(0, (await admin.GetFromJsonAsync<JsonElement>($"/api/communities/{other}/sepa-settings"))
             .GetProperty("version").GetInt32());
 
         await using var context = fixture.Context();
         var stored = await context.SepaCreditorProfiles.Where(row => row.CommunityId == community)
             .OrderBy(row => row.Version).ToListAsync();
-        Assert.Equal([1, 2, 3], stored.Select(row => row.Version));
+        Assert.Equal([1, 2, 3, 4], stored.Select(row => row.Version));
         Assert.Equal(stored[0].ProtectedIban, stored[1].ProtectedIban);
         foreach (var row in stored)
         {
@@ -150,7 +174,7 @@ public sealed class SepaSettingsHttpTests
         await Assert.ThrowsAsync<PostgresException>(() =>
             context.GetService<IMigrator>().MigrateAsync("20261217010648_SepaMandates"));
         await context.GetService<IMigrator>().MigrateAsync();
-        Assert.Equal(3, await context.SepaCreditorProfiles.CountAsync(row => row.CommunityId == community));
+        Assert.Equal(4, await context.SepaCreditorProfiles.CountAsync(row => row.CommunityId == community));
     }
 
     [PostgresFact]

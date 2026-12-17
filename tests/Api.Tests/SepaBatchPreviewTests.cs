@@ -222,7 +222,8 @@ public sealed class SepaBatchPreviewTests
 
         Assert.Null((await returns.CancelAsync(key, admin, returned.RequestId, "Retorn registrat per error", default)).Error);
         AssertRows(await Read(), ("Ordinary", "Marta Vila Puig", "MANDAT-ENTRANT", "110.00"));
-        Assert.Equal(Failure.NotFound, (await recollections.RecordAsync(community, admin, Guid.NewGuid(), "Revisat", default)).Error);
+        Assert.Equal(Failure.NotFound, (await recollections.RecordAsync(community, admin, firstReturn, "El banc confirma el compte", default)).Error);
+        Assert.Equal(Failure.NotFound, (await recollections.RecordAsync(community, admin, firstReturn, "Una altra nota", default)).Error);
 
         var secondDebit = await CollectionFixtures.ImportAsync(db, bank, "-40.00", "Segon retorn");
         var secondKey = new DebitKey(community, secondDebit.Batch, secondDebit.Row);
