@@ -403,6 +403,24 @@ it('marks a receipt already reserved by a saved batch without offering a recolle
   expect(detail).toHaveBeenCalledExactlyOnceWith('sepa-batches', 'batch-1');
 });
 
+it('explains which payer names and concepts cannot be written to the SEPA file', async () => {
+  const { root, pending, settle, fill, submit } = await setup();
+  await fill();
+  await submit();
+  pending[0].resolve({
+    readyCount: 1,
+    blockedCount: 2,
+    total: '1.00',
+    items: [row(1), { ...row(2), blocker: 'payerName' }, { ...row(3), blocker: 'concept' }],
+  });
+  await settle();
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+
+  expect(rows[1]).toContain('Nom del pagador no admès per SEPA');
+  expect(rows[2]).toContain('Concepte no admès per SEPA');
+  expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(1);
+});
+
 it('labels a partly paid receipt and shows the issued amount next to the remaining one', async () => {
   const { root, pending, settle, fill, submit } = await setup();
   await fill();

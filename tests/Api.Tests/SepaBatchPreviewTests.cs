@@ -248,6 +248,58 @@ public sealed class SepaBatchPreviewTests
         db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM current_returns WHERE community={community}").SingleAsync();
 
     [PostgresFact]
+    public async Task PreviewBlocksPayerNamesAndConceptsThatCannotBeWrittenToTheBankFile()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var community = Guid.NewGuid();
+        var admin = Guid.NewGuid();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.Add(new ApplicationUser { Id = admin });
+        db.Communities.Add(new Community(community, "A", "Europe/Madrid"));
+        db.CommunityMemberships.Add(MembershipFixtures.Create(db, community, admin, true));
+        var rows = new (string Property, string Payer)[]
+        {
+            ("1\u00BA 2\u00AA", "Marcel\u00B7lí Puig & Fills"),
+            ("2-1", "Fruites € Verdures"),
+            ("3-1", new string('a', 71)),
+            ("Local €", "Titular fictici"),
+        };
+        var owners = new List<(Property Home, Person Person, Ownership Ownership)>();
+        foreach (var (property, payer) in rows)
+        {
+            var home = new Property(community, Guid.NewGuid(), property, PropertyKind.Residential);
+            var person = new Person(community, Guid.NewGuid(), payer, null);
+            var ownership = new Ownership(community, Guid.NewGuid(), home.Id, person.Id, new(2020, 1, 1), admin, now);
+            db.Properties.Add(home);
+            db.People.Add(person);
+            db.Ownerships.Add(ownership);
+            owners.Add((home, person, ownership));
+        }
+        await db.SaveChangesAsync();
+
+        var receipts = new ReceiptRepository(db);
+        var mandates = Mandates(db);
+        foreach (var (home, person, ownership) in owners)
+        {
+            Assert.Null((await receipts.RecordAsync(community, home.Id, admin, null,
+                new("Instal\u00B7lació ascensor", new(2027, 2, 10), "10", ownership.Id, 0, null), default)).Error);
+            await MandateAsync(mandates, community, admin, person.Id, Creditor, "M-" + person.Id.ToString("N")[..8], new(2027, 1, 10));
+        }
+
+        var preview = await PreviewAsync(db, new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero), community, admin,
+            new SepaBatchQuery(Creditor, new(2027, 2, 1), new(2027, 2, 28), new(2027, 3, 2)));
+        Assert.Equal(new (string, string?)[]
+        {
+            ("1\u00BA 2\u00AA", null),
+            ("2-1", "payerName"),
+            ("3-1", "payerName"),
+            ("Local €", "concept"),
+        }, preview.Items.Select(row => (row.PropertyName, row.Blocker)).OrderBy(row => row.PropertyName, StringComparer.Ordinal));
+        Assert.Equal((1, 3, "10.00"), (preview.ReadyCount, preview.BlockedCount, preview.Total));
+    }
+
+    [PostgresFact]
     public async Task PreviewBlocksUnclearMandatesAndHonoursTheInclusivePeriodAndTheCommunityDay()
     {
         await using var fixture = await ContractDatabase.CreateAsync();

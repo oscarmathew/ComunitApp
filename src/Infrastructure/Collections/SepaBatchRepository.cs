@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ComunitApp.Application.Collections;
 using ComunitApp.Application.Common;
+using ComunitApp.Domain.Banking;
 using ComunitApp.Domain.Expenses;
 using ComunitApp.Infrastructure.Finance;
 using ComunitApp.Infrastructure.Services;
@@ -343,7 +344,7 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
             lines.Select(l => new SepaBatchLine(l.Id, l.Property, l.Kind, l.PropertyName, l.Version, l.PayerName,
                 l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed,
                 l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued),
-                orders?[l.LineId])).ToArray(),
+                orders?[l.LineId], SpanishSepaData.NormalizeText(l.PayerName, SpanishSepaData.PartyNameLength))).ToArray(),
             header.ProfileChanged, header.Sha256, history, orders is null ? null : await ClosureAsync(community, batch, ct)));
     }
 }

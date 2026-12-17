@@ -95,6 +95,7 @@ export interface SepaBatchLine {
   changed: boolean;
   concept?: string | null;
   order?: Order | null;
+  debtorName?: string | null;
 }
 
 export interface SepaBatchDetail extends SepaBatchSummary {
@@ -364,7 +365,7 @@ export class SepaBatches {
       batch &&
       !batch.profileChanged &&
       batch.items.length &&
-      batch.items.every((l) => !l.changed && !l.released && l.concept)
+      batch.items.every((l) => !l.changed && !l.released && l.concept && l.debtorName)
     );
   });
 

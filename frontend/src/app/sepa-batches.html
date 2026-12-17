@@ -438,8 +438,21 @@
                     {{ line.propertyName }}
                     @if (line.concept) {
                       <p class="whitespace-normal text-xs">{{ line.concept }}</p>
+                    } @else if (!line.released) {
+                      <p class="text-xs text-destructive" i18n>
+                        Concepte no admès per SEPA. Revisa el nom de la finca i la referència.
+                      </p>
                     }
                     <p class="text-muted-foreground">{{ line.payerName }}</p>
+                    @if (!line.debtorName && !line.released) {
+                      <p class="text-xs text-destructive" i18n>
+                        Nom del pagador no admès per SEPA (màxim 70 caràcters, sense símbols com €).
+                      </p>
+                    } @else if (line.debtorName && line.debtorName !== line.payerName) {
+                      <p class="text-xs text-muted-foreground" i18n>
+                        Al fitxer · {{ line.debtorName }}
+                      </p>
+                    }
                     @if (line.kind === 'Ordinary') {
                       <p class="text-xs text-muted-foreground" i18n>Quota</p>
                     } @else {

@@ -121,6 +121,19 @@ Cada fila identifica el rebut amb tipus, finca i ID. El pagador prové de la tit
 
 La prova de mutació en una còpia separada ha detectat que un commit incondicional deixa dues reserves actives si es perd el permís. Es conserva el commit condicional.
 
+**Text admissible al fitxer (auditoria integral, troballes 1 i 2)**
+
+- `SpanishSepaData.NormalizeText` translitera els caràcters habituals abans de treure accents. La regla s’aplica també als noms del creditor i del presentador. El responsable ho va confirmar el 17/12/2026.
+  - «·» passa a «.», i «ŀ» i «Ŀ» passen a «l.» i «L.».
+  - «&» passa a «i».
+  - «’» i «‘» passen a «'».
+  - «º» i «ª» passen a «o» i «a».
+- Els candidats tenen dos bloquejos nous, `payerName` i `concept`, que s’apliquen a la previsualització i al desament.
+  - `payerName`: el nom normalitzat supera els 70 caràcters o conserva símbols com «€».
+  - `concept`: el concepte no es pot construir.
+  - Ara un sol rebut ja no fa fallar la generació de tot el lot.
+- El detall exposa `debtorName`, que és el nom que s’escriurà a `Dbtr/Nm`. La generació l’exigeix a totes les línies. Angular indica per línia el nom que constarà al fitxer o l’error que impedeix generar-lo.
+
 ## 5. Registrar la presentació i conciliar
 
 ### 5.1 · Registre de presentació implementat

@@ -30,7 +30,8 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
 
     private static bool Valid(SepaBatchDetail detail, DateTimeOffset now) =>
         !detail.ProfileChanged && detail.CollectionDate >= DateOnly.FromDateTime(now.DateTime) &&
-        detail.Items.Count > 0 && detail.Items.All(l => !l.Released && !l.Changed && l.Concept is not null);
+        detail.Items.Count > 0 && detail.Items.All(l => !l.Released && !l.Changed && l.Concept is not null &&
+            l.DebtorName is not null);
 
     public async Task<Outcome<SepaBatchDetail>> GenerateAsync(Guid community, Guid actor, Guid batch,
         GenerateSepaFile input, CancellationToken ct)
@@ -70,7 +71,7 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
             {
                 var line = reviewed[(s.Kind, s.Property, s.Receipt)];
                 return new SepaDebit(s.Line.ToString("N"), line.MandateReference, s.SignedOn,
-                    SepaDebitSequence.Recurring, line.PayerName, protection.Reveal(community, s.Mandate, s.Envelope),
+                    SepaDebitSequence.Recurring, line.DebtorName!, protection.Reveal(community, s.Mandate, s.Envelope),
                     s.Amount, concepts[index]);
             }).ToArray();
             xml = generator.Generate(new(batch.ToString("N")[..30], now, detail.CollectionDate, presenter, creditor,

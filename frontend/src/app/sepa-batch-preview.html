@@ -159,6 +159,22 @@
                           >Més d’un mandat vigent</z-badge
                         >
                       }
+                      @case ('payerName') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Nom del pagador no admès per SEPA</z-badge
+                        >
+                        <p class="text-xs text-muted-foreground" i18n>
+                          Màxim 70 caràcters, sense símbols com € o &lt;. Corregeix el nom de la persona.
+                        </p>
+                      }
+                      @case ('concept') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Concepte no admès per SEPA</z-badge
+                        >
+                        <p class="text-xs text-muted-foreground" i18n>
+                          Revisa el nom de la finca i la referència de la derrama.
+                        </p>
+                      }
                       @case ('reserved') {
                         <z-badge zType="secondary" i18n>En un lot desat</z-badge>
                         @if (row.reservedBatch) {
@@ -284,6 +300,12 @@
                     }
                     @case ('ambiguous') {
                       <span i18n>Més d’un mandat vigent</span>
+                    }
+                    @case ('payerName') {
+                      <span i18n>Nom del pagador no admès per SEPA</span>
+                    }
+                    @case ('concept') {
+                      <span i18n>Concepte no admès per SEPA</span>
                     }
                     @case ('reserved') {
                       <span i18n>En un lot desat</span>

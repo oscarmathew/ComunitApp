@@ -697,6 +697,10 @@ public sealed class SepaBatchSaveTests
         Assert.Equal(decimal.Parse(draft.GetProperty("total").GetString()!, CultureInfo.InvariantCulture),
             (decimal)header.Element(ns + "CtrlSum")!);
         Assert.Equal("RCUR", document.Descendants(ns + "SeqTp").Single().Value);
+        Assert.Equal("Marcel.li Fictici i Fills",
+            document.Descendants(ns + "Dbtr").Select(d => d.Element(ns + "Nm")!.Value).Distinct().Single());
+        Assert.All(draft.GetProperty("items").EnumerateArray(),
+            line => Assert.Equal("Marcel.li Fictici i Fills", line.GetProperty("debtorName").GetString()));
         Assert.Equal(concepts.Order(), document.Descendants(ns + "Ustrd").Select(e => e.Value).Order());
         await using var connection = await OpenAsync(fixture);
         Assert.Equal(2L, await ScalarAsync<long>(connection,

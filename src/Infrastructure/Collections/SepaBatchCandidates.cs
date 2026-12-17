@@ -1,15 +1,23 @@
 using ComunitApp.Application.Collections;
 using ComunitApp.Application.Common;
+using ComunitApp.Domain.Banking;
 using Microsoft.EntityFrameworkCore;
 
 namespace ComunitApp.Infrastructure.Collections;
 
 internal sealed record SepaBatchCandidate(Guid Id, Guid Property, string Kind, int Version, string PropertyName,
-    string PayerName, DateOnly DueDate, decimal Amount, decimal IssuedAmount, int MandateCount, Guid? MandateId,
-    string? MandateReference, string? IbanEnding, Guid? ReturnId, string? ReturnReason, Guid? ReservedBatch)
+    string PayerName, DateOnly DueDate, decimal Amount, decimal IssuedAmount, string? Reference, int MandateCount,
+    Guid? MandateId, string? MandateReference, string? IbanEnding, Guid? ReturnId, string? ReturnReason, Guid? ReservedBatch)
 {
     public string? Blocker => ReservedBatch is not null ? "reserved" : ReturnId is not null ? "returned"
-        : MandateCount switch { 0 => "missing", 1 => null, _ => "ambiguous" };
+        : MandateCount switch
+        {
+            0 => "missing",
+            > 1 => "ambiguous",
+            _ when SpanishSepaData.NormalizeText(PayerName, SpanishSepaData.PartyNameLength) is null => "payerName",
+            _ when SepaConcept.Build(DueDate, Reference, PropertyName, Amount < IssuedAmount) is null => "concept",
+            _ => null,
+        };
 }
 
 /// <summary>
@@ -38,7 +46,7 @@ internal static class SepaBatchCandidates
         var candidates = await db.Database.SqlQuery<SepaBatchCandidate>($"""
             SELECT r.id AS "Id", r.property AS "Property", r.kind AS "Kind", r.version AS "Version",
                 r.property_name AS "PropertyName", r.payer_name AS "PayerName",
-                r.due_date AS "DueDate", r.remaining AS "Amount", r.amount AS "IssuedAmount",
+                r.due_date AS "DueDate", r.remaining AS "Amount", r.amount AS "IssuedAmount", r.reference AS "Reference",
                 mandates.count AS "MandateCount", mandates.id AS "MandateId",
                 mandates.reference AS "MandateReference", mandates.ending AS "IbanEnding",
                 returned.id AS "ReturnId", returned.reason AS "ReturnReason", reserved.batch AS "ReservedBatch"

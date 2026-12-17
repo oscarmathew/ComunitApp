@@ -56,12 +56,33 @@ public static class SpanishSepaData
     public static bool IsTextCharacter(char character) =>
         char.IsAsciiLetterOrDigit(character) || "/-?:().,'+ ".Contains(character);
 
+    public const int PartyNameLength = 70;
+
     public static string? NormalizeText(string? value, int maximumLength)
     {
         if (value is null) return null;
-        var text = string.Concat(value.Normalize(NormalizationForm.FormD)
+        var text = string.Concat(Transliterate(value).Normalize(NormalizationForm.FormD)
             .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)).Trim();
         return text.Length == 0 || text.Length > maximumLength || !text.All(IsTextCharacter) ? null : text;
+    }
+
+    // Replacements agreed for the pilot: the Catalan middle dot, typographic apostrophes, '&' and ordinal indicators.
+    private static string Transliterate(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        foreach (var character in value)
+            builder.Append(character switch
+            {
+                '\u00B7' => ".",
+                '\u0140' => "l.",
+                '\u013F' => "L.",
+                '\u2018' or '\u2019' => "'",
+                '&' => "i",
+                '\u00BA' => "o",
+                '\u00AA' => "a",
+                _ => character.ToString(),
+            });
+        return builder.ToString();
     }
 
     // BBVA's file test rejected creditor accounts on placeholder branches.

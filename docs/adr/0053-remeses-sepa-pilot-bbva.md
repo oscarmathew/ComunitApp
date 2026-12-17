@@ -228,6 +228,12 @@ derrama. Es normalitza a l’alfabet SEPA i es reserva espai per a la indicació
 de pagament parcial i la finca dins dels 140 caràcters. El servidor contrasta
 els conceptes revisats amb els vigents i en conserva una còpia per línia.
 
+Abans de treure accents, el text es translitera: «·» i «ŀ» passen a «.» i «l.»,
+«&» a «i», l’apòstrof tipogràfic a «'», i «º» i «ª» a «o» i «a». Aquesta decisió la va
+confirmar el responsable el 17/12/2026. Si el nom del pagador no cap en 70 caràcters o
+conserva símbols no admesos, o si el concepte no es pot escriure, el rebut queda
+bloquejat de forma individual a la previsualització i al desament. La resta del lot no en queda afectada.
+
 Un lot té un sol XML, xifrat amb AES-GCM i vinculat a comunitat i lot.
 En una mateixa transacció desem el format, els bytes protegits, l’empremta
 SHA-256, els conceptes i l’esdeveniment de generació. Reintentar retorna

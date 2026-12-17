@@ -44,7 +44,8 @@ public sealed class SepaBatchSchemaTests
         var category = new ExpenseCategory(community, Guid.NewGuid(), "Aigua", null);
         var bank = new BankAccount(community, Guid.NewGuid(), "Cobrament", admin, now);
         var reserve = new BankAccount(community, Guid.NewGuid(), "Reserva", admin, now);
-        var person = new Person(community, Guid.NewGuid(), "Titular fictici", null);
+        // The fictitious holder exercises the agreed SEPA transliterations in every batch test.
+        var person = new Person(community, Guid.NewGuid(), "Marcel\u00B7lí Fictici & Fills", null);
         var ownership = new Ownership(community, Guid.NewGuid(), home.Id, person.Id, new(2020, 1, 1), admin, now);
         db.Users.Add(new ApplicationUser { Id = admin });
         db.Communities.Add(new Community(community, "A", "Europe/Madrid"));

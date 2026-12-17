@@ -12,6 +12,7 @@ function line(index: number, overrides: Partial<SepaBatchLine> = {}): SepaBatchL
     propertyName: `${index}-1`,
     version: 1,
     payerName: `Persona ${index}`,
+    debtorName: `Persona ${index}`,
     mandateReference: `M-${index}`,
     maskedIban: '•••• 9022',
     amount: '10.00',
@@ -215,6 +216,22 @@ it('requires verification and sends the reviewed concepts before enabling downlo
   });
   expect(root.textContent).toContain('abcd');
   expect(button('Descarrega')).toBeDefined();
+});
+
+it('explains per line which names or concepts cannot be written and withholds generation', async () => {
+  const items = [
+    line(1, { concept: 'Derrama pati 1-1', payerName: 'Marcel·lí & Fills', debtorName: 'Marcel.li i Fills' }),
+    line(2, { concept: 'Derrama pati 2-1', payerName: 'Fruites € Verdures', debtorName: null }),
+    line(3, { concept: null }),
+  ];
+  const { root, button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(batch({ items })),
+  });
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+  expect(rows[0]).toContain('Al fitxer · Marcel.li i Fills');
+  expect(rows[1]).toContain('Nom del pagador no admès per SEPA');
+  expect(rows[2]).toContain('Concepte no admès per SEPA');
+  expect(button('Genera')).toBeUndefined();
 });
 
 it('records a bank confirmation only after review and removes local cancellation and download', async () => {

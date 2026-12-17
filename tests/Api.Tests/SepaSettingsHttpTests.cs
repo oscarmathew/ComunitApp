@@ -86,7 +86,7 @@ public sealed class SepaSettingsHttpTests
             (await SendAsync(admin, $"/api/communities/{Guid.NewGuid()}/sepa-settings", input)).StatusCode);
         await AssertInvalidAsync(admin, root, input with { bankAccountId = foreignAccount }, "bankAccountId", "sepa.settings.account.notFound");
         await AssertInvalidAsync(admin, root, input with { creditorIdentifier = "ES37000A00000001" }, "creditorIdentifier", "sepa.creditorIdentifier.invalid");
-        await AssertInvalidAsync(admin, root, input with { creditorName = "Comunitat · Teatre" }, "creditorName", "sepa.settings.name.invalid");
+        await AssertInvalidAsync(admin, root, input with { creditorName = "Comunitat € Teatre" }, "creditorName", "sepa.settings.name.invalid");
         await AssertInvalidAsync(admin, root, input with { presenterName = "Gestoria" }, "presenterIdentifier", "sepa.settings.presenter.incomplete");
         // Combining marks are dropped in the bank file but would still be stored, so the stored text must fit too.
         var decomposed = string.Concat(Enumerable.Repeat("Q\u0301", SepaCreditorProfile.NameLength));

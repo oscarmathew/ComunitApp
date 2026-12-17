@@ -40,7 +40,7 @@ interface BatchPreview {
     amount: string;
     mandateReference: string | null;
     maskedIban: string | null;
-    blocker: 'missing' | 'ambiguous' | 'returned' | 'reserved' | null;
+    blocker: 'missing' | 'ambiguous' | 'returned' | 'reserved' | 'payerName' | 'concept' | null;
     reservedBatch?: string | null;
     returnId?: string | null;
     returnReason?: string | null;
