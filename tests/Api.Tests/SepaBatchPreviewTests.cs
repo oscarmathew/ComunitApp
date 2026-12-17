@@ -44,12 +44,14 @@ public sealed class SepaBatchPreviewTests
         public Task<Account?> GetAsync(CancellationToken ct) => Task.FromResult<Account?>(new(id, false));
     }
 
-    private static SepaMandateRepository Mandates(CommunityDbContext db)
+    private static SepaIbanProtection Protection()
     {
         var config = new ConfigurationManager();
         config[SepaIbanProtection.KeySetting] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        return new(db, new SepaIbanProtection(config));
+        return new(config);
     }
+
+    private static SepaMandateRepository Mandates(CommunityDbContext db) => new(db, Protection());
 
     private static async Task<Guid> MandateAsync(SepaMandateRepository mandates, Guid community, Guid actor, Guid person,
         string creditor, string reference, DateOnly signedOn, string iban = BuyerIban)
@@ -129,8 +131,8 @@ public sealed class SepaBatchPreviewTests
         var assessment = (await new ReceiptRepository(db).RecordAsync(community, home.Id, admin, null,
             new("Derrama façana", new(2027, 2, 1), "100", next.Id, 0, null), default)).Value!;
         var mandates = Mandates(db);
-        await MandateAsync(mandates, community, admin, seller.Id, Creditor, "MANDAT-SORTINT", new(2026, 6, 1), SellerIban);
-        await MandateAsync(mandates, community, admin, buyer.Id, Creditor, "MANDAT-ENTRANT", new(2027, 1, 20));
+        var outgoing = await MandateAsync(mandates, community, admin, seller.Id, Creditor, "MANDAT-SORTINT", new(2026, 6, 1), SellerIban);
+        var incoming = await MandateAsync(mandates, community, admin, buyer.Id, Creditor, "MANDAT-ENTRANT", new(2027, 1, 20));
 
         var clock = new DateTimeOffset(2027, 3, 1, 10, 0, 0, TimeSpan.Zero);
         var query = new SepaBatchQuery(Creditor, start, new(2027, 2, 28), new(2027, 3, 10));
@@ -152,6 +154,8 @@ public sealed class SepaBatchPreviewTests
         Assert.Equal([quota.Id, assessment.Id], issued.Items.Select(row => row.Id));
         Assert.All(issued.Items, row => Assert.Equal("•••• 9022", row.MaskedIban));
         Assert.All(issued.Items, row => Assert.Null(row.IssuedAmount));
+        Assert.Equal(new (int, Guid?)[] { (1, incoming), (1, incoming) }, issued.Items.Select(row => (row.Version, row.MandateId)));
+        Assert.Null(issued.ProfileVersion);
 
         var changes = new OrdinaryChangeService(account, new OrdinaryChangeRepository(db, new ReceiptRepository(db)));
         Task<Outcome<int>> Change(int version, string action, Guid? ownership) =>
@@ -161,12 +165,21 @@ public sealed class SepaBatchPreviewTests
         AssertRows(corrected, ("Ordinary", "Marta Vila", "MANDAT-SORTINT", "110.00"),
             ("Assessment", "Marta Vila Puig", "MANDAT-ENTRANT", "100.00"));
         Assert.Equal("•••• 9033", corrected.Items[0].MaskedIban);
+        Assert.Equal(new (int, Guid?)[] { (2, outgoing), (1, incoming) }, corrected.Items.Select(row => (row.Version, row.MandateId)));
 
         Assert.Equal(3, (await Change(2, "Cancel", null)).Value);
         AssertRows(await Read(), ("Assessment", "Marta Vila Puig", "MANDAT-ENTRANT", "100.00"));
         Assert.Equal(4, (await Change(3, "Reissue", next.Id)).Value);
-        AssertRows(await Read(), ("Ordinary", "Marta Vila Puig", "MANDAT-ENTRANT", "110.00"),
+        var reissued = await Read();
+        AssertRows(reissued, ("Ordinary", "Marta Vila Puig", "MANDAT-ENTRANT", "110.00"),
             ("Assessment", "Marta Vila Puig", "MANDAT-ENTRANT", "100.00"));
+        Assert.Equal([4, 1], reissued.Items.Select(row => row.Version));
+
+        var settings = new SepaSettingsRepository(db, Protection());
+        Assert.Null((await settings.SaveAsync(community, admin,
+            new(0, bank.Id, "Comunitat fictícia", Creditor, null, null, SellerIban), now, default)).Error);
+        Assert.Equal(1, (await Read()).ProfileVersion);
+        Assert.Null((await PreviewAsync(db, clock, community, admin, query with { CreditorIdentifier = OtherCreditor })).ProfileVersion);
 
         var collections = new CollectionRepository(db);
         var firstCredit = await CollectionFixtures.ImportAsync(db, bank, "60.00", "Primer cobrament");
@@ -298,7 +311,8 @@ public sealed class SepaBatchPreviewTests
             ("1-1", new(2027, 2, 28), null, "10.00"),
         }, before.Items.Select(row => (row.PropertyName, row.DueDate, row.Blocker, row.Amount)));
         Assert.All(before.Items.Where(row => row.Blocker is not null),
-            row => Assert.True(row.MandateReference is null && row.MaskedIban is null));
+            row => Assert.True(row.MandateReference is null && row.MaskedIban is null && row.MandateId is null));
+        Assert.All(before.Items.Where(row => row.Blocker is null), row => Assert.NotNull(row.MandateId));
         Assert.Equal((2, 4, "20.00"), (before.ReadyCount, before.BlockedCount, before.Total));
 
         var repository = new SepaBatchPreviewRepository(db, new At(afterMidnight));
