@@ -95,13 +95,38 @@ Rebuts mostra el perfil vigent i n’omple el creditor a la previsualització.
 Mentre calgui compatibilitat, la consulta admet el creditor indicat a mà.
 Desar o generar un lot haurà de comprovar el perfil vigent al servidor.
 
-Queden pendents de confirmar pel responsable: si cal més d’un perfil de
-cobrament per comunitat, com tractar rebuts associats a comptes diferents, les
-dades del presentador del pilot i quan es reserva i s’allibera un rebut.
+### Decisions del responsable (17/12/2026)
+
+- **Perfils.** De moment, un sol perfil vigent per comunitat. El producte s’ha
+  d’oferir a administradors de finques amb realitats desconegudes, per tant el
+  model no pot impedir afegir més perfils. Cada lot ha de desar una còpia del
+  perfil, la versió, el creditor i el compte usats, sense dependre del perfil
+  vigent.
+- **Comptes.** Es podran admetre rebuts o derrames cobrats a comptes diferents.
+  Una comunitat pot marcar amb una estrella un únic compte preferit, que és el
+  compte de cobrament proposat per defecte. Els contactes preferits fan servir
+  la mateixa estrella.
+- **Presentador.** En el pilot, el presentador és la mateixa comunitat. Es deixa
+  en blanc i el fitxer usa les dades del creditor.
+- **Reserves.** Un rebut queda reservat en desar l’esborrany. Cancel·lar un
+  esborrany abans de generar el fitxer l’allibera de seguida. Després de
+  generar-lo, només s’allibera amb una acció manual amb motiu. Una devolució
+  l’allibera, però el rebut queda pendent de revisar. Un canvi de pagament
+  mentre és en un esborrany obliga a revisar el lot.
+
+## Compte preferit
+
+Cada compte bancari té la marca `IsPreferred`. Un índex únic parcial
+(`IX_BankAccounts_PreferredPerCommunity`) garanteix com a màxim un compte
+preferit per comunitat. Només l’administració el pot canviar, amb CSRF, dins
+de la transacció amb bloqueig financer de la comunitat. Marcar-ne un altre
+treu la marca de l’anterior, i la crida és idempotent. La marca no canvia el
+perfil creditor desat: només el proposa en configurar-lo per primera vegada.
 
 ## Rebuts retornats
 
 Un rebut retornat pel banc no torna a entrar automàticament en cap lot.
 L’administració ha de poder esbrinar el motiu de la devolució i, quan ho
-decideixi, tornar-lo a emetre en un lot nou. El mecanisme concret es definirà
-abans de desar lots.
+decideixi, tornar-lo a emetre en un lot nou. Proposta acceptada: el rebut queda
+bloquejat com a «Retornat, pendent de revisar» fins que l’administració el marqui
+com a cobrable de nou amb una nota. L’acció desa actor, instant i auditoria.

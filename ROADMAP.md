@@ -131,10 +131,11 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [x] API de mandats per a administració de la comunitat. Alta i revocació idempotents, titular de la mateixa comunitat, evidència referenciada, historial i IBAN xifrat amb clau externa. Les respostes només inclouen els quatre darrers dígits.
 - [x] Gestionar mandats des de Persones amb consulta, alta, revocació i IBAN emmascarat.
 - [ ] Configurar el creditor i el compte de cobrament per comunitat, recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Incorporar el document acreditatiu privat.
-  - [x] Perfil creditor versionat a Configuració → Remeses SEPA amb compte de tresoreria, IBAN xifrat i emmascarat, i emplenament del creditor a Rebuts (increment 2 de la guia). Pendent de confirmar si cal més d’un perfil.
+  - [x] Perfil creditor versionat a Configuració → Remeses SEPA amb compte de tresoreria, IBAN xifrat i emmascarat, i emplenament del creditor a Rebuts (increment 2 de la guia). Un sol perfil per ara, amb un model que en permeti més per a administradors de finques. El presentador és la mateixa comunitat.
+  - [x] Compte preferit amb estrella, únic per comunitat, proposat per defecte com a compte de cobrament. Els contactes preferits fan servir la mateixa estrella.
 - [x] Previsualitzar el lot des de Rebuts emesos per període, creditor i data prevista de cobrament. Mostrar imports pendents, nombre d’ordres, total i bloquejos per mandat.
   - [x] Proves de pagador, saldo, devolucions, bloquejos, límits de període i dia, límit de 5.000 rebuts i respostes obsoletes a Angular (increment 1 de la guia).
-- [ ] Desar el lot i impedir que un rebut es presenti dues vegades.
+- [ ] Desar el lot i impedir que un rebut es presenti dues vegades. Reserva en desar l’esborrany i alliberament segons l’ADR 0053. Un rebut retornat queda pendent de revisar fins que l’administració el marqui com a cobrable amb una nota.
 - [x] Implementar el generador natiu CORE via `ISepaFileGenerator` per al cas inicial amb comptes espanyols i mandats sense modificacions. Validar l’XML fictici amb els esquemes ISO i EPC i provar totals, agrupació i dades invàlides.
 - [x] Comprovar l’XML fictici v3 amb «Test de ficheros» del BBVA. Format correcte, un fitxer correcte i cap d’incorrecte, dues ordres i 23,50 €.
 - [ ] Integrar el generador amb els lots i conservar la versió exacta del fitxer, la instantània i la traça de descàrrega.
