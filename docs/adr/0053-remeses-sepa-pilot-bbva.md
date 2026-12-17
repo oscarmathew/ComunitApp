@@ -113,6 +113,17 @@ Desar o generar un lot haurà de comprovar el perfil vigent al servidor.
   generar-lo, només s’allibera amb una acció manual amb motiu. Una devolució
   l’allibera, però el rebut queda pendent de revisar. Un canvi de pagament
   mentre és en un esborrany obliga a revisar el lot.
+- **Selecció de rebuts.** En preparar el lot, tots els rebuts a punt surten
+  marcats i l’administració en pot desmarcar qualsevol abans de desar-lo. El
+  rebut desmarcat continua pendent i torna a sortir a la previsualització
+  següent. Motiu: de vegades un veí necessita uns dies per pagar, i ho fa per
+  transferència o se li carreguen dos rebuts en una remesa futura. Enviar-lo
+  igualment provocaria una devolució i la comissió bancària corresponent.
+- **Rebuts pagats en part.** És un cas poc habitual, però el sistema l’admet. La
+  remesa cobra només l’import pendent, mai l’import complet del rebut. La
+  previsualització marca la fila com a «Parcialment cobrat» i mostra l’import
+  original (`1c25835`). Si l’administració prefereix resoldre-ho a mà, pot
+  desmarcar el rebut.
 
 ## Compte preferit
 
