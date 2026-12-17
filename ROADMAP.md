@@ -131,6 +131,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [x] API de mandats per a administració de la comunitat. Alta i revocació idempotents, titular de la mateixa comunitat, evidència referenciada, historial i IBAN xifrat amb clau externa. Les respostes només inclouen els quatre darrers dígits.
 - [x] Gestionar mandats des de Persones amb consulta, alta, revocació i IBAN emmascarat.
 - [ ] Configurar el creditor i el compte de cobrament per comunitat, recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Incorporar el document acreditatiu privat.
+  - [x] Perfil creditor versionat a Configuració → Remeses SEPA amb compte de tresoreria, IBAN xifrat i emmascarat, i emplenament del creditor a Rebuts (increment 2 de la guia). Pendent de confirmar si cal més d’un perfil.
 - [x] Previsualitzar el lot des de Rebuts emesos per període, creditor i data prevista de cobrament. Mostrar imports pendents, nombre d’ordres, total i bloquejos per mandat.
   - [x] Proves de pagador, saldo, devolucions, bloquejos, límits de període i dia, límit de 5.000 rebuts i respostes obsoletes a Angular (increment 1 de la guia).
 - [ ] Desar el lot i impedir que un rebut es presenti dues vegades.

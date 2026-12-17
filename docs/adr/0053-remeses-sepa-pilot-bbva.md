@@ -73,3 +73,29 @@ vigent queden marcats com a bloquejats.
 La previsualització és de consulta. La configuració del compte creditor, el
 desament del lot, la prevenció de dobles presentacions i la generació del
 fitxer bancari es regeixen pels passos pendents del full de ruta.
+
+## Perfil creditor
+
+Cada comunitat té un perfil creditor versionat a Configuració → Remeses SEPA.
+Inclou el compte de tresoreria de cobrament, el nom i l’identificador del
+creditor i, opcionalment, el nom i l’identificador del presentador. Només
+l’administració de la comunitat el pot consultar i modificar, amb CSRF i
+respostes `no-store`. Cada canvi afegeix una versió amb actor i instant UTC.
+Les versions anteriors no es poden modificar ni esborrar. L’escriptura exigeix
+la versió vigent i és idempotent si el contingut no canvia.
+
+El perfil enllaça un compte existent de la mateixa comunitat amb clau composta,
+sense duplicar comptes. L’IBAN creditor es xifra amb AES-256-GCM amb un context
+lligat a la comunitat i al compte, diferent del dels mandats. L’API només en
+retorna els quatre darrers dígits. En editar es pot conservar l’IBAN només si
+el compte no canvia. Les validacions reutilitzen les del generador, incloses
+les oficines 0000 i 9999 rebutjades pel BBVA.
+
+Rebuts mostra el perfil vigent i n’omple el creditor a la previsualització.
+Mentre calgui compatibilitat, la consulta admet el creditor indicat a mà.
+Desar o generar un lot haurà de comprovar el perfil vigent al servidor.
+
+Queden pendents de confirmar pel responsable: si cal més d’un perfil de
+cobrament per comunitat, com tractar rebuts associats a comptes diferents, les
+dades del presentador del pilot, la política de tornar a cobrar després d’una
+devolució i quan es reserva i s’allibera un rebut.
