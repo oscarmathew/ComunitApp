@@ -48,6 +48,13 @@ export class SessionService {
     return firstValueFrom(this.http.delete<T>(path, { headers: { 'X-CSRF-TOKEN': token } }));
   }
 
+  async postDownload(path: string): Promise<Blob> {
+    const { token } = await firstValueFrom(this.http.get<{ token: string }>('/api/session/csrf'));
+    return firstValueFrom(
+      this.http.post(path, {}, { headers: { 'X-CSRF-TOKEN': token }, responseType: 'blob' }),
+    );
+  }
+
   async post<T>(path: string, body: object, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
     const { token } = await firstValueFrom(this.http.get<{ token: string }>('/api/session/csrf'));
     return firstValueFrom(

@@ -1,3 +1,5 @@
+import { ZardCheckboxComponent } from './shared/checkbox';
+import { downloadFile } from './shared/download-file';
 import {
   Component,
   DestroyRef,
@@ -23,7 +25,7 @@ import { UI_IMPORTS } from './shared/ui-imports';
 
 export interface SepaBatchSummary {
   id: string;
-  state: 'Draft' | 'Cancelled';
+  state: 'Draft' | 'Generated' | 'Downloaded' | 'Cancelled';
   version: number;
   from: string;
   to: string;
@@ -45,6 +47,7 @@ export interface SepaBatchLine {
   amount: string;
   released: boolean;
   changed: boolean;
+  concept?: string | null;
 }
 
 export interface SepaBatchDetail extends SepaBatchSummary {
@@ -57,11 +60,12 @@ export interface SepaBatchDetail extends SepaBatchSummary {
   cancelledAt: string | null;
   items: SepaBatchLine[];
   profileChanged: boolean;
+  sha256?: string | null;
 }
 
 @Component({
   selector: 'app-sepa-batches',
-  imports: [ReactiveFormsModule, CivilDatePipe, TablePager, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, CivilDatePipe, TablePager, ZardCheckboxComponent, ...UI_IMPORTS],
   templateUrl: './sepa-batches.html',
 })
 export class SepaBatches {
@@ -89,7 +93,63 @@ export class SepaBatches {
       validators: [Validators.required, Validators.maxLength(1000), Validators.pattern(/\S/)],
     }),
   });
-  protected readonly cancelTitle = $localize`Cancel·la l’esborrany`;
+  protected readonly cancelTitle = computed(() =>
+    this.detail()?.state === 'Draft'
+      ? $localize`Cancel·la l’esborrany`
+      : $localize`Cancel·la el lot`,
+  );
+  protected readonly verified = new FormControl(false, { nonNullable: true });
+  protected readonly notUploaded = new FormControl(false, { nonNullable: true });
+  protected readonly fileBusy = signal(false);
+  protected readonly ready = computed(() => {
+    const batch = this.detail();
+    return (
+      batch &&
+      !batch.profileChanged &&
+      batch.items.length &&
+      batch.items.every((l) => !l.changed && !l.released && l.concept)
+    );
+  });
+
+  protected async file() {
+    const batch = this.detail();
+    if (
+      !batch ||
+      !this.ready() ||
+      this.fileBusy() ||
+      this.cancelling() ||
+      batch.state === 'Cancelled'
+    )
+      return;
+    if (batch.state === 'Draft' && !this.verified.value) return;
+    const base = `/api/communities/${this.communityId()}/sepa-batches/${batch.id}`;
+    const request = this.request;
+    this.fileBusy.set(true);
+    this.notice.set('');
+    try {
+      if (batch.state === 'Draft') {
+        const result = await this.session.post<SepaBatchDetail>(base + '/generation', {
+          version: batch.version,
+          mandatesVerified: true,
+          concepts: batch.items.map((l) => l.concept),
+        });
+        if (this.current(request)) this.detail.set(result);
+      } else {
+        const blob = await this.session.postDownload(base + '/downloads');
+        if (!this.current(request)) return;
+        downloadFile(blob, `sepa-${batch.id}.xml`);
+        this.reload();
+      }
+    } catch {
+      if (!this.current(request)) return;
+      this.reload();
+      this.notice.set(
+        $localize`No s’ha pogut completar l’operació. Revisa l’estat del lot, la data de cobrament, les dades bancàries i els mandats abans de tornar-ho a provar.`,
+      );
+    } finally {
+      this.fileBusy.set(false);
+    }
+  }
   protected readonly changedCount = computed(
     () => this.detail()?.items.filter((line) => line.changed).length ?? 0,
   );
@@ -125,6 +185,7 @@ export class SepaBatches {
 
   private async load(community: string, batch: string) {
     const request = ++this.request;
+    this.verified.reset();
     this.loading.set(true);
     this.error.set('');
     this.batches.set(null);
@@ -158,6 +219,7 @@ export class SepaBatches {
   }
 
   protected startCancel() {
+    this.notUploaded.reset();
     this.cancelForm.reset();
     this.cancelError.set('');
     this.cancelling.set(true);
@@ -166,7 +228,15 @@ export class SepaBatches {
   // The server keeps the lines and the history; cancelling only releases the receipts.
   protected async cancel() {
     const batch = this.detail();
-    if (!batch || batch.state !== 'Draft' || this.cancelBusy() || this.cancelForm.invalid) return;
+    if (
+      !batch ||
+      batch.state === 'Cancelled' ||
+      (batch.state !== 'Draft' && !this.notUploaded.value) ||
+      this.fileBusy() ||
+      this.cancelBusy() ||
+      this.cancelForm.invalid
+    )
+      return;
     const community = this.communityId();
     const request = this.request;
     this.cancelBusy.set(true);
@@ -174,12 +244,20 @@ export class SepaBatches {
     try {
       const result = await this.session.post<SepaBatchDetail>(
         `/api/communities/${community}/sepa-batches/${batch.id}/cancellations`,
-        { version: batch.version, reason: this.cancelForm.controls.reason.value.trim() },
+        {
+          version: batch.version,
+          reason: this.cancelForm.controls.reason.value.trim(),
+          ...(batch.state === 'Draft' ? {} : { confirmedNotUploaded: true }),
+        },
       );
       if (!this.current(request)) return;
       this.cancelling.set(false);
       this.detail.set(result);
-      this.notice.set($localize`S’ha cancel·lat l’esborrany i s’han alliberat els rebuts.`);
+      this.notice.set(
+        batch.state !== 'Draft'
+          ? $localize`Lot cancel·lat. Destrueix totes les còpies de l’XML.`
+          : $localize`S’ha cancel·lat l’esborrany i s’han alliberat els rebuts.`,
+      );
     } catch (error) {
       if (!this.current(request)) return;
       if (error instanceof HttpErrorResponse && error.status === 409) {

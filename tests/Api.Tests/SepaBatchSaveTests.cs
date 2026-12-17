@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using Microsoft.Extensions.Configuration;
 using System.Net;
 using System.Net.Http.Json;
 using System.Numerics;
@@ -392,9 +394,12 @@ public sealed class SepaBatchSaveTests
     {
         const string password = "Fictional-batch!123";
         await using var fixture = await ContractDatabase.CreateAsync();
-        var scope = await SeedAsync(fixture);
+        var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var scope = await SeedAsync(fixture, new SepaIbanProtection(new ConfigurationManager
+            { [SepaIbanProtection.KeySetting] = key }));
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
             .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString)
+            .UseSetting(SepaIbanProtection.KeySetting, key)
             .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new At(Today))));
         await using (var services = factory.Services.CreateAsyncScope())
         {
@@ -461,6 +466,52 @@ public sealed class SepaBatchSaveTests
             state.GetProperty("version").GetInt32(), state.GetProperty("cancellationReason").GetString()));
         Assert.All(state.GetProperty("items").EnumerateArray(), line => Assert.True(line.GetProperty("released").GetBoolean()));
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, cancel, new { version = 2, reason = "Una altra" })).StatusCode);
+
+        using var fresh = await SendAsync(adminClient, root, input with { RequestId = Guid.NewGuid() });
+        var draft = await fresh.Content.ReadFromJsonAsync<JsonElement>();
+        var draftId = draft.GetProperty("id").GetGuid();
+        var generation = $"{root}/{draftId}/generation";
+        var downloads = $"{root}/{draftId}/downloads";
+        var concepts = draft.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("concept").GetString()!).ToArray();
+        var confirm = new GenerateSepaFile(1, true, concepts);
+        Assert.Equal(HttpStatusCode.BadRequest, (await adminClient.PostAsJsonAsync(generation, confirm)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(residentClient, generation, confirm)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, generation, confirm with { MandatesVerified = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, generation, confirm with { Concepts = ["Canvi"] })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, downloads, new { })).StatusCode);
+        using var generated = await SendAsync(adminClient, generation, confirm);
+        generated.EnsureSuccessStatusCode();
+        var metadata = await generated.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Generated", metadata.GetProperty("state").GetString());
+        Assert.Equal(metadata.GetRawText(), await (await SendAsync(adminClient, generation, confirm)).Content.ReadAsStringAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(residentClient, downloads, new { })).StatusCode);
+        using var download = await SendAsync(adminClient, downloads, new { });
+        download.EnsureSuccessStatusCode();
+        Assert.True(download.Headers.CacheControl!.NoStore);
+        var xml = await download.Content.ReadAsByteArrayAsync();
+        Assert.Equal(metadata.GetProperty("sha256").GetString(), Convert.ToHexStringLower(SHA256.HashData(xml)));
+        Assert.Equal(xml, await (await SendAsync(adminClient, downloads, new { })).Content.ReadAsByteArrayAsync());
+        var document = System.Xml.Linq.XDocument.Parse(System.Text.Encoding.UTF8.GetString(xml));
+        var ns = document.Root!.Name.Namespace;
+        var header = document.Descendants(ns + "GrpHdr").Single();
+        Assert.Equal(draft.GetProperty("itemCount").GetInt32(), (int)header.Element(ns + "NbOfTxs")!);
+        Assert.Equal(decimal.Parse(draft.GetProperty("total").GetString()!, CultureInfo.InvariantCulture),
+            (decimal)header.Element(ns + "CtrlSum")!);
+        Assert.Equal("RCUR", document.Descendants(ns + "SeqTp").Single().Value);
+        Assert.Equal(concepts.Order(), document.Descendants(ns + "Ustrd").Select(e => e.Value).Order());
+        await using var connection = await OpenAsync(fixture);
+        Assert.Equal(2L, await ScalarAsync<long>(connection,
+            "SELECT count(*) FROM sepa_batch_events WHERE batch=$1 AND kind='Downloaded'", draftId));
+        var protectedXml = await ScalarAsync<byte[]>(connection, "SELECT protected_xml FROM sepa_files WHERE batch=$1", draftId);
+        Assert.False(xml.SequenceEqual(protectedXml));
+        await ExecuteAsync(connection, """
+            UPDATE "SepaMandates" SET "RevokedBy"=$2, "RevokedAt"=now(), "RevocationReason"='Baixa'
+            WHERE "CommunityId"=$1
+            """, scope.Community, scope.Admin);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, downloads, new { })).StatusCode);
+        var release = $"{root}/{draftId}/cancellations";
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, release, new { version = 4, reason = "Baixa" })).StatusCode);
+        (await SendAsync(adminClient, release, new { version = 4, reason = "Baixa", confirmedNotUploaded = true })).EnsureSuccessStatusCode();
     }
 
     private static async Task AssertInvalidAsync(HttpClient client, string path, object body, string key, string code)

@@ -17,9 +17,9 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
     private sealed record Header(Guid Id, string State, int Version, int ProfileVersion, string CreditorName,
         string CreditorIdentifier, string BankAccountName, string IbanEnding, DateOnly From, DateOnly To,
         DateOnly CollectionDate, Guid CreatedBy, DateTimeOffset CreatedAt, string? CancellationReason,
-        DateTimeOffset? CancelledAt, string TimeZoneId, bool ProfileChanged);
+        DateTimeOffset? CancelledAt, string TimeZoneId, bool ProfileChanged, string? Sha256);
     private sealed record Line(Guid Id, Guid Property, string Kind, string PropertyName, int Version,
-        string PayerName, string MandateReference, string IbanEnding, decimal Amount, bool Released, bool Changed);
+        string PayerName, string MandateReference, string IbanEnding, decimal Amount, bool Released, bool Changed, DateOnly? DueDate, string? Reference, decimal? Issued, string? Concept);
     private sealed record Summary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
         DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt);
 
@@ -132,7 +132,7 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
         DetailAsync(community, actor, batch, ct);
 
     public async Task<Outcome<SepaBatchDetail>> CancelAsync(
-        Guid community, Guid actor, Guid batch, int version, string reason, CancellationToken ct)
+        Guid community, Guid actor, Guid batch, int version, string reason, CancellationToken ct, bool confirmedNotUploaded = false)
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         await LockAsync(community, ct);
@@ -146,12 +146,14 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
         if (state is null) return Outcome<SepaBatchDetail>.Fail(Failure.NotFound);
         if (state is { Value: "Cancelled" } && state.Version == version + 1 && state.Reason == reason && state.Actor == actor)
             return await DetailAsync(community, actor, batch, ct);
-        if (state.Value != "Draft" || state.Version != version) return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
+        if (state.Version != version || (state.Value != "Draft" &&
+            !(confirmedNotUploaded && state.Value is "Generated" or "Downloaded")))
+            return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
 
-        // A draft has no bank file yet, so cancelling it releases every reserved receipt at once.
+        // Generated files require an explicit confirmation that no copy has been uploaded.
         await db.Database.ExecuteSqlInterpolatedAsync($"""
-            INSERT INTO sepa_batch_events (community,batch,version,kind,reason,actor)
-            VALUES ({community},{batch},{version + 1},'Cancelled',{reason},{actor})
+            INSERT INTO sepa_batch_events (community,batch,version,kind,reason,actor,confirmed_not_uploaded)
+            VALUES ({community},{batch},{version + 1},'Cancelled',{reason},{actor},{state.Value != "Draft"})
             """, ct);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             UPDATE sepa_batch_lines SET released_at=clock_timestamp()
@@ -170,9 +172,11 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
                 b.period_from AS "From", b.period_to AS "To", b.collection_date AS "CollectionDate",
                 b.actor AS "CreatedBy", b.created_at AS "CreatedAt",
                 c.reason AS "CancellationReason", c.recorded_at AS "CancelledAt", co."TimeZoneId",
-                s.state='Draft' AND b.profile_version<>(SELECT max(v."Version") FROM "SepaCreditorProfiles" v
+                encode(f.sha256,'hex') AS "Sha256",
+                s.state<>'Cancelled' AND b.profile_version<>(SELECT max(v."Version") FROM "SepaCreditorProfiles" v
                     WHERE v."CommunityId"=b.community) AS "ProfileChanged"
             FROM sepa_batches b
+            LEFT JOIN sepa_files f ON f.community=b.community AND f.batch=b.id
             JOIN "Communities" co ON co."Id"=b.community
             JOIN sepa_batch_states s ON s.community=b.community AND s.batch=b.id
             JOIN "SepaCreditorProfiles" p ON p."CommunityId"=b.community AND p."Version"=b.profile_version
@@ -192,10 +196,12 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
                 CASE WHEN l.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END AS "Kind",
                 pr."Name" AS "PropertyName", l.receipt_version AS "Version", l.payer_name AS "PayerName",
                 m."Reference" AS "MandateReference", m."IbanEnding", l.amount AS "Amount",
+                r.due_date AS "DueDate", r.reference AS "Reference", r.amount AS "Issued", fc.concept AS "Concept",
                 l.released_at IS NOT NULL AS "Released",
                 l.released_at IS NULL AND (r.id IS NULL OR r.remaining<>l.amount OR r.version<>l.receipt_version
                     OR m."RevokedAt" IS NOT NULL OR active.count<>1 OR active.id<>l.mandate OR returned.pending) AS "Changed"
             FROM sepa_batch_lines l
+            LEFT JOIN sepa_file_concepts fc ON fc.community=l.community AND fc.batch=l.batch AND fc.line=l.id
             JOIN "Properties" pr ON pr."CommunityId"=l.community AND pr."Id"=l.property
             JOIN "SepaMandates" m ON m."CommunityId"=l.community AND m."Id"=l.mandate
             LEFT JOIN receipt_balances r ON r.community=l.community AND r.property=l.property
@@ -235,7 +241,8 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
             header.From, header.To, header.CollectionDate, lines.Count, EuroMoney.Total(lines.Select(l => l.Amount)),
             header.CreatedBy, header.CreatedAt, header.CancellationReason, header.CancelledAt,
             lines.Select(l => new SepaBatchLine(l.Id, l.Property, l.Kind, l.PropertyName, l.Version, l.PayerName,
-                l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed)).ToArray(),
-            header.ProfileChanged));
+                l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed,
+                l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued))).ToArray(),
+            header.ProfileChanged, header.Sha256));
     }
 }

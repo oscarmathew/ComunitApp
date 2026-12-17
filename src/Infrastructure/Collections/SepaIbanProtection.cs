@@ -30,21 +30,37 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
     public string RevealCreditorAccount(Guid community, Guid bankAccount, byte[] envelope) =>
         Open(CreditorContext(community, bankAccount), envelope);
 
+    internal byte[] ProtectFile(Guid community, Guid batch, byte[] xml) =>
+        Encrypt(FileContext(community, batch), xml);
+
+    internal byte[] OpenFile(Guid community, Guid batch, byte[] envelope)
+    {
+        if (envelope.Length <= HeaderLength) throw new CryptographicException();
+        var xml = new byte[envelope.Length - HeaderLength];
+        Decrypt(FileContext(community, batch), envelope, xml);
+        return xml;
+    }
+
+    private static byte[] FileContext(Guid community, Guid batch) =>
+        Encoding.ASCII.GetBytes($"ComunitApp:SepaFile:v{Version}:{community:D}:{batch:D}");
+
     private byte[] Seal(byte[] context, string iban)
     {
         Span<byte> plaintext = stackalloc byte[24];
         Encoding.ASCII.GetBytes(iban, plaintext);
+        try { return Encrypt(context, plaintext); }
+        finally { CryptographicOperations.ZeroMemory(plaintext); }
+    }
+
+    private byte[] Encrypt(byte[] context, ReadOnlySpan<byte> plaintext)
+    {
         var envelope = new byte[HeaderLength + plaintext.Length];
         envelope[0] = Version;
         RandomNumberGenerator.Fill(envelope.AsSpan(1, NonceLength));
-        try
-        {
-            using var cipher = CreateCipher();
-            cipher.Encrypt(envelope.AsSpan(1, NonceLength), plaintext, envelope.AsSpan(HeaderLength),
-                envelope.AsSpan(1 + NonceLength, TagLength), context);
-            return envelope;
-        }
-        finally { CryptographicOperations.ZeroMemory(plaintext); }
+        using var cipher = CreateCipher();
+        cipher.Encrypt(envelope.AsSpan(1, NonceLength), plaintext, envelope.AsSpan(HeaderLength),
+            envelope.AsSpan(1 + NonceLength, TagLength), context);
+        return envelope;
     }
 
     private bool Compare(byte[] context, byte[] envelope, string iban)

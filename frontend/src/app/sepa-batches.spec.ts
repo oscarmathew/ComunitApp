@@ -134,7 +134,9 @@ it('reports a batch that does not exist or belongs to another community', async 
   const { root } = await setup('missing', {
     [`${base}/missing`]: () => Promise.reject(new HttpErrorResponse({ status: 404 })),
   });
-  expect(root.querySelector('[role="alert"]')!.textContent).toContain('No s’ha trobat el lot SEPA.');
+  expect(root.querySelector('[role="alert"]')!.textContent).toContain(
+    'No s’ha trobat el lot SEPA.',
+  );
 });
 
 it('cancels a draft with a reason and shows the released receipts', async () => {
@@ -191,4 +193,26 @@ it('reloads the batch when someone else changed it before cancelling', async () 
   expect(openFormModal()).toBeNull();
   expect(get).toHaveBeenCalledTimes(2);
   expect(root.textContent).toContain('El lot ha canviat mentre el revisaves');
+});
+
+it('requires verification and sends the reviewed concepts before enabling download', async () => {
+  const concepts = ['Derrama pati 1-1', 'Derrama pati 2-1'];
+  const items = concepts.map((concept, i) => line(i + 1, { concept }));
+  const { root, post, settle, button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(batch({ items })),
+  });
+  post.mockResolvedValueOnce(batch({ state: 'Generated', version: 2, items, sha256: 'abcd' }));
+  button('Genera').click();
+  expect(post).not.toHaveBeenCalled();
+  root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  await settle();
+  button('Genera').click();
+  await settle();
+  expect(post).toHaveBeenCalledExactlyOnceWith(`${base}/batch-1/generation`, {
+    version: 1,
+    mandatesVerified: true,
+    concepts,
+  });
+  expect(root.textContent).toContain('abcd');
+  expect(button('Descarrega')).toBeDefined();
 });

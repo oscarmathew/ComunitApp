@@ -10,16 +10,16 @@ public sealed record SepaBatchItemInput(Guid Id, Guid Property, string Kind, int
     string Amount, string PayerName);
 public sealed record SepaBatchInput(Guid RequestId, string CreditorIdentifier, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ProfileVersion, IReadOnlyList<SepaBatchItemInput>? Items);
-public sealed record SepaBatchCancellationInput(int Version, string? Reason);
+public sealed record SepaBatchCancellationInput(int Version, string? Reason, bool ConfirmedNotUploaded = false);
 
 public sealed record SepaBatchSummary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt);
 public sealed record SepaBatchLine(Guid Id, Guid Property, string Kind, string PropertyName, int Version,
-    string PayerName, string MandateReference, string MaskedIban, string Amount, bool Released, bool Changed);
+    string PayerName, string MandateReference, string MaskedIban, string Amount, bool Released, bool Changed, string? Concept = null);
 public sealed record SepaBatchDetail(Guid Id, string State, int Version, int ProfileVersion, string CreditorName,
     string CreditorIdentifier, string BankAccountName, string MaskedIban, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, Guid CreatedBy, DateTimeOffset CreatedAt,
-    string? CancellationReason, DateTimeOffset? CancelledAt, IReadOnlyList<SepaBatchLine> Items, bool ProfileChanged);
+    string? CancellationReason, DateTimeOffset? CancelledAt, IReadOnlyList<SepaBatchLine> Items, bool ProfileChanged, string? Sha256 = null);
 
 public interface ISepaBatchRepository
 {
@@ -27,7 +27,7 @@ public interface ISepaBatchRepository
     Task<Outcome<IReadOnlyList<SepaBatchSummary>>> ListAsync(Guid community, Guid actor, CancellationToken ct);
     Task<Outcome<SepaBatchDetail>> ReadAsync(Guid community, Guid actor, Guid batch, CancellationToken ct);
     Task<Outcome<SepaBatchDetail>> CancelAsync(Guid community, Guid actor, Guid batch, int version, string reason,
-        CancellationToken ct);
+        CancellationToken ct, bool confirmedNotUploaded = false);
 }
 
 /// <summary>
@@ -84,7 +84,7 @@ public sealed class SepaBatchService(
         if (string.IsNullOrEmpty(reason) || reason.Length > ReasonMaxLength)
             return Outcome<SepaBatchDetail>.Invalid("reason", "sepa.batch.cancellation.reason.invalid");
         if (input.Version < 1) return Outcome<SepaBatchDetail>.Invalid("version", "sepa.batch.version.invalid");
-        return await repository.CancelAsync(community, actor, batch, input.Version, reason, ct);
+        return await repository.CancelAsync(community, actor, batch, input.Version, reason, ct, input.ConfirmedNotUploaded);
     }
 
     private async Task<Guid?> ActorAsync(Guid community, CancellationToken ct) =>

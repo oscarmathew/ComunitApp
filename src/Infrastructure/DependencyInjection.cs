@@ -26,6 +26,8 @@ public static class DependencyInjection
         services.AddScoped<ComunitApp.Application.Collections.SepaBatchPreviewService>();
         services.AddScoped<ComunitApp.Application.Collections.ISepaBatchRepository, ComunitApp.Infrastructure.Collections.SepaBatchRepository>();
         services.AddScoped<ComunitApp.Application.Collections.SepaBatchService>();
+        services.AddScoped<ComunitApp.Application.Collections.ISepaFileRepository, ComunitApp.Infrastructure.Collections.SepaFileRepository>();
+        services.AddScoped<ComunitApp.Application.Collections.SepaFileService>();
         services.AddScoped<ComunitApp.Application.Collections.IReturnRecollectionRepository, ComunitApp.Infrastructure.Collections.ReturnRecollectionRepository>();
         services.AddScoped<ComunitApp.Application.Collections.ReturnRecollectionService>();
         services.AddScoped<ComunitApp.Application.Finance.IBankAccountRepository, ComunitApp.Infrastructure.Finance.BankAccountRepository>();

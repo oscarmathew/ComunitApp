@@ -20,7 +20,9 @@
   }
   @if (error()) {
     <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
-    <button z-button zType="outline" type="button" (click)="reload()" i18n>Torna-ho a provar</button>
+    <button z-button zType="outline" type="button" (click)="reload()" i18n>
+      Torna-ho a provar
+    </button>
   }
   @if (loading()) {
     <p role="status" i18n>Carregant lots SEPA…</p>
@@ -67,6 +69,10 @@
                   <td z-table-cell>
                     @if (batch.state === 'Draft') {
                       <z-badge zType="secondary" i18n>Esborrany</z-badge>
+                    } @else if (batch.state === 'Generated') {
+                      <z-badge i18n>Generat</z-badge>
+                    } @else if (batch.state === 'Downloaded') {
+                      <z-badge i18n>Descarregat</z-badge>
                     } @else {
                       <z-badge zType="outline" class="text-muted-foreground" i18n
                         >Cancel·lat</z-badge
@@ -108,12 +114,14 @@
         <div class="flex flex-wrap items-center gap-2">
           @if (batch.state === 'Draft') {
             <z-badge zType="secondary" i18n>Esborrany</z-badge>
+          } @else if (batch.state === 'Generated') {
+            <z-badge i18n>Generat</z-badge>
+          } @else if (batch.state === 'Downloaded') {
+            <z-badge i18n>Descarregat</z-badge>
           } @else {
             <z-badge zType="outline" class="text-muted-foreground" i18n>Cancel·lat</z-badge>
           }
-          <span class="text-muted-foreground" i18n
-            >Desat el {{ recorded(batch.createdAt) }}</span
-          >
+          <span class="text-muted-foreground" i18n>Desat el {{ recorded(batch.createdAt) }}</span>
         </div>
         <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <div>
@@ -150,12 +158,20 @@
             · {{ batch.cancellationReason }}
           </p>
         } @else {
+          @if (batch.sha256) {
+            <p class="break-all text-xs">SHA-256 · {{ batch.sha256 }}</p>
+            <p i18n>
+              Si ja has pujat el fitxer al BBVA, encara que falti una signatura, gestiona qualsevol
+              incidència amb el banc i registra-la a la conciliació. No tornis a presentar el
+              fitxer.
+            </p>
+          }
           @if (batch.profileChanged) {
             <z-alert
               zType="destructive"
               zTitle="El perfil creditor ha canviat des que es va desar el lot"
               i18n-zTitle
-              zDescription="El compte de cobrament o les dades del creditor ja no coincideixen amb la revisió. Cancel·la aquest esborrany i prepara’n un de nou abans de generar el fitxer."
+              zDescription="El compte de cobrament o les dades del creditor ja no coincideixen amb la revisió. Si encara no has pujat el fitxer al banc, cancel·la el lot i prepara’n un de nou."
               i18n-zDescription
             />
           }
@@ -164,13 +180,44 @@
               zType="destructive"
               zTitle="Hi ha rebuts que han canviat des que es va desar el lot"
               i18n-zTitle
-              zDescription="El saldo, el rebut, el mandat o una devolució pendent de revisar ja no coincideixen amb la revisió. Cancel·la aquest esborrany i prepara’n un de nou abans de generar el fitxer."
+              zDescription="El saldo, el rebut, el mandat o una devolució pendent de revisar ja no coincideixen amb la revisió. Si encara no has pujat el fitxer al banc, cancel·la el lot i prepara’n un de nou."
               i18n-zDescription
             />
           }
+          @if (ready()) {
+            @if (batch.state === 'Draft') {
+              <z-checkbox [formControl]="verified" i18n
+                >He revisat tots els conceptes i disposo de documentació vigent que acredita la
+                referència, la data de signatura, el creditor, el titular, l’IBAN i l’autorització
+                de càrrecs recurrents (RCUR) per a cada rebut, incloses les derrames
+                aplicables.</z-checkbox
+              >
+              <button
+                z-button
+                type="button"
+                [zDisabled]="fileBusy() || !verified.value"
+                (click)="file()"
+                i18n
+              >
+                Genera l’XML
+              </button>
+            } @else {
+              <button z-button type="button" [zDisabled]="fileBusy()" (click)="file()" i18n>
+                Descarrega l’XML
+              </button>
+            }
+          } @else if (!changedCount() && !batch.profileChanged) {
+            <p i18n>Revisa els conceptes i les reserves abans de continuar.</p>
+          }
           <div>
-            <button z-button zType="outline" type="button" (click)="startCancel()" i18n>
-              Cancel·la l’esborrany
+            <button
+              z-button
+              zType="outline"
+              type="button"
+              [zDisabled]="fileBusy()"
+              (click)="startCancel()"
+            >
+              {{ cancelTitle() }}
             </button>
           </div>
         }
@@ -202,6 +249,9 @@
                 <tr z-table-row>
                   <td z-table-cell>
                     {{ line.propertyName }}
+                    @if (line.concept) {
+                      <p class="whitespace-normal text-xs">{{ line.concept }}</p>
+                    }
                     <p class="text-muted-foreground">{{ line.payerName }}</p>
                     @if (line.kind === 'Ordinary') {
                       <p class="text-xs text-muted-foreground" i18n>Quota</p>
@@ -247,18 +297,26 @@
     @if (cancelling()) {
       <app-form-modal
         [open]="true"
-        [title]="cancelTitle"
+        [title]="cancelTitle()"
         [description]="cancelDescription(batch)"
         [busy]="cancelBusy()"
         (closed)="cancelling.set(false)"
       >
         <form [formGroup]="cancelForm" (ngSubmit)="cancel()" class="space-y-4">
+          @if (batch.state !== 'Draft') {
+            <z-checkbox [formControl]="notUploaded" i18n
+              >Confirmo que ningú ha pujat aquest XML al banc i que destruiré totes les
+              còpies.</z-checkbox
+            >
+          }
           <p class="text-sm text-muted-foreground" i18n>
             Els rebuts quedaran alliberats i es podran incloure en un altre lot. El lot i el motiu
             es conserven a l’historial i no es podran modificar.
           </p>
           <z-field>
-            <label z-field-label for="sepa-batch-cancel-reason" i18n>Motiu de la cancel·lació</label>
+            <label z-field-label for="sepa-batch-cancel-reason" i18n
+              >Motiu de la cancel·lació</label
+            >
             <textarea
               z-textarea
               id="sepa-batch-cancel-reason"
@@ -285,10 +343,13 @@
               z-button
               type="submit"
               zType="destructive"
-              [zDisabled]="cancelBusy() || cancelForm.invalid"
-              i18n
+              [zDisabled]="
+                cancelBusy() ||
+                cancelForm.invalid ||
+                (batch.state !== 'Draft' && !notUploaded.value)
+              "
             >
-              Cancel·la l’esborrany
+              {{ cancelTitle() }}
             </button>
           </div>
         </form>
