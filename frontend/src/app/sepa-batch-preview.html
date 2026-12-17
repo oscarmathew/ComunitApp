@@ -164,7 +164,8 @@
                           >Nom del pagador no admès per SEPA</z-badge
                         >
                         <p class="text-xs text-muted-foreground" i18n>
-                          Màxim 70 caràcters, sense símbols com € o &lt;. Corregeix el nom de la persona.
+                          Màxim 70 caràcters, sense símbols com € o &lt;. Corregeix el nom de la
+                          persona.
                         </p>
                       }
                       @case ('concept') {
@@ -259,8 +260,8 @@
     >
       <div class="space-y-4 text-sm break-words">
         <p class="text-muted-foreground" i18n>
-          Desar l’esborrany reserva aquests rebuts perquè no entrin en cap altre lot. Encara no
-          es genera el fitxer ni es modifica el saldo dels rebuts. El podràs cancel·lar si cal.
+          Desar l’esborrany reserva aquests rebuts perquè no entrin en cap altre lot. Encara no es
+          genera el fitxer ni es modifica el saldo dels rebuts. El podràs cancel·lar si cal.
         </p>
         <dl class="grid gap-3 sm:grid-cols-2">
           <div>
@@ -289,7 +290,11 @@
           </div>
         </dl>
         @if (excludedRows().length) {
-          <ul class="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-3" aria-label="Rebuts exclosos" i18n-aria-label>
+          <ul
+            class="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-3"
+            aria-label="Rebuts exclosos"
+            i18n-aria-label
+          >
             @for (row of excludedRows(); track key(row)) {
               <li class="flex flex-wrap justify-between gap-2">
                 <span>{{ row.propertyName }} · {{ row.payerName }}</span>
@@ -358,9 +363,7 @@
           registrada amb el teu compte i no es podrà modificar.
         </p>
         @if (row.returnReason) {
-          <p class="text-sm">
-            <span i18n>Motiu del retorn</span>: {{ row.returnReason }}
-          </p>
+          <p class="text-sm"><span i18n>Motiu del retorn</span>: {{ row.returnReason }}</p>
         }
         <z-field>
           <label z-field-label for="sepa-recollection-note" i18n>Nota de la revisió</label>

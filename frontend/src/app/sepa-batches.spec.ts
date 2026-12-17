@@ -220,7 +220,11 @@ it('requires verification and sends the reviewed concepts before enabling downlo
 
 it('explains per line which names or concepts cannot be written and withholds generation', async () => {
   const items = [
-    line(1, { concept: 'Derrama pati 1-1', payerName: 'Marcel·lí & Fills', debtorName: 'Marcel.li i Fills' }),
+    line(1, {
+      concept: 'Derrama pati 1-1',
+      payerName: 'Marcel·lí & Fills',
+      debtorName: 'Marcel.li i Fills',
+    }),
     line(2, { concept: 'Derrama pati 2-1', payerName: 'Fruites € Verdures', debtorName: null }),
     line(3, { concept: null }),
   ];
