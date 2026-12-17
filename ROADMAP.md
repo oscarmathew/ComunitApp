@@ -140,6 +140,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
   - [x] Etiqueta «Parcialment cobrat» amb l’import original a la previsualització.
   - [x] Regles de candidats compartides per previsualitzar i desar; la revisió inclou la versió del rebut, el mandat i el perfil.
   - [x] Esquema dels lots: capçalera immutable, línies amb una sola reserva activa per rebut i historial d’esdeveniments.
+  - [x] Desar, llistar, consultar i cancel·lar esborranys per API, amb idempotència i contrast amb la revisió. La previsualització marca els rebuts reservats.
 - [x] Implementar el generador natiu CORE via `ISepaFileGenerator` per al cas inicial amb comptes espanyols i mandats sense modificacions. Validar l’XML fictici amb els esquemes ISO i EPC i provar totals, agrupació i dades invàlides.
 - [x] Comprovar l’XML fictici v3 amb «Test de ficheros» del BBVA. Format correcte, un fitxer correcte i cap d’incorrecte, dues ordres i 23,50 €.
 - [ ] Integrar el generador amb els lots i conservar la versió exacta del fitxer, la instantània i la traça de descàrrega.

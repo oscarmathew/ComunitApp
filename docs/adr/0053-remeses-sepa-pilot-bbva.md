@@ -173,3 +173,28 @@ La cancel·lació d’un esborrany alliberarà les línies a la mateixa transacc
 l’esdeveniment. Després de generar el fitxer, només s’alliberaran amb una acció
 manual motivada o per una devolució. En aquest darrer cas, el rebut continua
 bloquejat com a retornat fins que l’administració el revisi.
+
+## Desament i cancel·lació dels esborranys
+
+Implementació dels endpoints (`a4cb9a3`): `POST` i `GET` de `sepa-batches`,
+`GET sepa-batches/{id}` i `POST sepa-batches/{id}/cancellations`, sota la
+comunitat i només per a administradors. El servidor no confia en la selecció del
+client. Dins de la transacció amb el bloqueig financer, rellegeix els candidats
+amb les mateixes regles que la previsualització. Cada línia ha de coincidir amb
+un candidat sense bloqueig en versió del rebut, mandat, import i pagador, i el
+perfil i l’identificador de creditor han de ser els vigents. Qualsevol diferència
+retorna conflicte sense desar res; desmarcar rebuts sí que es permet. El recompte
+i el total es calculen al servidor.
+
+La idempotència es basa en el requestId i un hash de la comunitat, l’actor i el
+contingut. Un reintent idèntic retorna el lot desat, encara que hagi passat la
+data de cobrament; un contingut diferent amb la mateixa clau dona conflicte. La
+cancel·lació només s’admet sobre esborranys, exigeix motiu i la versió vigent,
+allibera les línies a la mateixa transacció i és idempotent per al mateix motiu
+i actor.
+
+Un rebut reservat apareix a la previsualització amb el bloqueig `reserved`, que
+té prioritat sobre el de retornat i els de mandat. El detall del lot conserva les
+dades revisades i indica a cada línia si s’ha alliberat o si el rebut ha canviat
+després de desar (saldo pendent, versió o mandat revocat), perquè l’administració
+ho revisi abans de generar el fitxer.
