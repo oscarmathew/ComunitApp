@@ -1,6 +1,6 @@
 # Continuïtat del desenvolupament
 
-Per continuar la fase 2, segueix la [guia de lots SEPA](SEPA-NEXT.md). Comença per les proves de saldo i pagador de l’increment 1.
+Consulteu l’[auditoria global](AUDITORIA-ARQUITECTURA.md). Per a economia, el següent increment independent és el selector d’exercici. Per a SEPA, comproveu els commits de correcció contra l’[auditoria](SEPA-AUDIT.md) i la [guia de lots](SEPA-NEXT.md).
 
 ## Context històric del 4 de desembre de 2026
 

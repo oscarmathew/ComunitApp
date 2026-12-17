@@ -1,5 +1,7 @@
 # ComunitAPP — Full de ruta proposat
 
+Vegeu l’[auditoria global i els increments prioritzats](docs/AUDITORIA-ARQUITECTURA.md) per reprendre el treball després del 5.4.
+
 La fase 0 està implementada, verificada localment i aprovada el 3 de desembre de 2026.
 
 ## Etapes estratègiques i criteris de pas
