@@ -277,3 +277,107 @@ it('only offers confirmation after a pending approval even when the profile has 
   expect(button('Cancel·la')).toBeUndefined();
   expect(root.textContent).toContain('revisa la incidència');
 });
+
+it('requires a new confirmation when switching order decisions and submits only the reviewed line', async () => {
+  const order = { endToEndId: 'abc', remaining: '10.00', history: [], payments: [] };
+  const source = batch({ state: 'Submitted', items: [line(1, { order })] });
+  const { root, post, settle, button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(source),
+  });
+  post.mockResolvedValueOnce({
+    ...source,
+    items: [
+      line(1, {
+        released: true,
+        order: {
+          ...order,
+          history: [
+            {
+              version: 1,
+              kind: 'Cancelled',
+              allocation: null,
+              reason: 'Definitiu',
+              evidence: 'DOC',
+              recordedAt: '2027-03-01T10:00:00Z',
+            },
+          ],
+        },
+      }),
+    ],
+  });
+  button('Revisa l’ordre').click();
+  await settle();
+  const modal = openFormModal()!;
+  const select = modal.querySelector<HTMLSelectElement>('#order-action')!;
+  expect([...select.options].map((o) => o.value)).toEqual(['', 'Rejected', 'Cancelled']);
+  for (const [id, value] of [
+    ['order-evidence', 'DOC'],
+    ['order-reason', 'Definitiu'],
+  ]) {
+    const input = modal.querySelector<HTMLInputElement>('#' + id)!;
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
+  for (const action of ['Rejected', 'Cancelled']) {
+    select.value = action;
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    expect(modalButton('Desa el resultat').disabled).toBe(true);
+    modal.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+    await settle();
+    expect(modalButton('Desa el resultat').disabled).toBe(false);
+  }
+  modalButton('Desa el resultat').click();
+  await settle();
+  expect(post).toHaveBeenCalledExactlyOnceWith(`${base}/batch-1/orders/abc/events`, {
+    kind: 'Cancelled',
+    version: 0,
+    allocation: null,
+    bankReturn: null,
+    confirmed: true,
+    evidence: 'DOC',
+    reason: 'Definitiu',
+  });
+  expect(root.textContent).toContain('Reserva alliberada');
+});
+
+it('offers a reviewed release only for a return on the linked payment', async () => {
+  const order = {
+    endToEndId: 'abc',
+    remaining: '10.00',
+    history: [
+      {
+        kind: 'Matched' as const,
+        version: 1,
+        allocation: 'p',
+        reason: 'Nota',
+        evidence: 'Doc',
+        recordedAt: '2027-03-01T10:00:00Z',
+      },
+    ],
+    payments: [
+      {
+        allocation: 'p',
+        sourceRow: 'row',
+        paidOn: '2027-03-01',
+        creditAmount: '10.00',
+        bankReturn: 'return-id',
+        returnReason: 'Retorn',
+      },
+    ],
+  };
+  const { root, button, settle } = await setup('batch-1', {
+    [`${base}/batch-1`]: () =>
+      Promise.resolve(batch({ state: 'Submitted', items: [line(1, { order })] })),
+  });
+  expect(root.textContent).toContain('Devolució pendent de revisió');
+  button('Revisa l’ordre').click();
+  await settle();
+  expect(
+    [...openFormModal()!.querySelectorAll<HTMLOptionElement>('#order-action option')].map(
+      (o) => o.value,
+    ),
+  ).toEqual(['', 'Returned', 'Corrected']);
+  modalButton('Torna').click();
+  await settle();
+});

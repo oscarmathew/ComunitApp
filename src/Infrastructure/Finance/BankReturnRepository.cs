@@ -108,6 +108,8 @@ public sealed class BankReturnRepository(CommunityDbContext db, TimeProvider clo
                 AND r.id=COALESCE(p.ordinary,p.assessment) AND (r.kind='Ordinary')=(p.ordinary IS NOT NULL)
             WHERE t.community={key.Community} AND t.id={id} AND t.debit={key.Row} AND t.cancelled_at IS NULL
                 AND t.community=p.community AND p.id=t.allocation AND r.remaining>=p.amount
+                AND NOT EXISTS (SELECT 1 FROM sepa_order_latest e
+                    WHERE e.community=t.community AND e.bank_return=t.id AND e.kind='Returned')
                 AND (p.ordinary IS NOT NULL OR p.assessment_version=r.version)
                 AND comunitapp_can_administer({key.Community},{actor})
             """, ct);

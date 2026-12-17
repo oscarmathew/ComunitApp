@@ -1,0 +1,130 @@
+<app-form-modal
+  [open]="true"
+  [title]="title"
+  [description]="description()"
+  [busy]="busy()"
+  (closed)="closed.emit()"
+>
+  <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4 text-sm break-words">
+    <p class="break-all font-mono text-xs">EndToEndId · {{ order().endToEndId }}</p>
+    @if (order().remaining; as balance) {
+      <p i18n>Saldo pendent del rebut · {{ eur(balance) }}</p>
+    }
+    @for (event of order().history; track event.version) {
+      <div class="rounded-md border p-3">
+        <strong>{{ event.version }} · {{ labels[event.kind] }}</strong>
+        <p>{{ event.reason }}</p>
+        <p i18n>Justificant · {{ event.evidence }}</p>
+      </div>
+    }
+    @if (pending() && submitted()) {
+      <p i18n>
+        Comprova la imputació a l’extracte del compte original. L’abonament pot agrupar diversos
+        rebuts. Vincular-lo no crea cap moviment.
+      </p>
+      @if (!order().payments.length) {
+        <p i18n>
+          No hi ha cap imputació exacta. Revisa els cobraments a l’extracte abans de conciliar.
+        </p>
+      }
+    }
+    @if (linked()?.bankReturn) {
+      <p i18n>Retorn conciliat · {{ linked()?.returnReason }}</p>
+    }
+    <z-field>
+      <label z-field-label for="order-action" i18n>Acció</label>
+      <select
+        z-native-select
+        class="w-full min-w-0"
+        id="order-action"
+        formControlName="action"
+        (change)="form.controls.confirmed.reset()"
+        required
+      >
+        <option value="" i18n>Selecciona l’acció</option>
+        @if (pending()) {
+          @if (submitted()) {
+            @for (payment of order().payments; track payment.allocation) {
+              <option [value]="payment.allocation" i18n>
+                Vincula · {{ payment.paidOn | civilDate }} · {{ eur(payment.creditAmount) }} ·
+                {{ payment.sourceRow.slice(0, 8) }}
+              </option>
+            }
+          }
+          <option value="Rejected" i18n>Registra un rebuig definitiu</option>
+          <option value="Cancelled" i18n>Registra una cancel·lació definitiva</option>
+        } @else {
+          @if (linked()?.bankReturn) {
+            <option value="Returned" i18n>Autoritza un nou cobrament després del retorn</option>
+          }
+          <option value="Corrected" i18n>Rectifica el resultat anterior</option>
+        }
+      </select>
+    </z-field>
+    <z-field
+      ><label z-field-label for="order-evidence" i18n>Referència del justificant</label>
+      <input z-input id="order-evidence" formControlName="evidence" required maxlength="250"
+    /></z-field>
+    <z-field
+      ><label z-field-label for="order-reason" i18n>Motiu o nota de revisió</label>
+      <textarea
+        z-textarea
+        id="order-reason"
+        formControlName="reason"
+        required
+        maxlength="1000"
+      ></textarea>
+    </z-field>
+    @switch (form.controls.action.value) {
+      @case ('Rejected') {
+        <z-checkbox formControlName="confirmed" i18n
+          >He verificat el rebuig definitiu del banc. L’ordre ja no es pot executar i autoritzo
+          alliberar la reserva.</z-checkbox
+        >
+      }
+      @case ('Cancelled') {
+        <z-checkbox formControlName="confirmed" i18n
+          >He verificat la cancel·lació definitiva del banc. L’ordre ja no es pot executar i
+          autoritzo alliberar la reserva.</z-checkbox
+        >
+      }
+      @case ('Returned') {
+        <z-checkbox formControlName="confirmed" i18n
+          >He revisat la devolució conciliada. Autoritzo alliberar la reserva per poder tornar a
+          cobrar el rebut.</z-checkbox
+        >
+      }
+      @case ('Corrected') {
+        <z-checkbox formControlName="confirmed" i18n
+          >Confirmo que cal tornar a deixar l’ordre pendent i reservada. Es conservarà l’historial
+          sense canviar la comptabilitat.</z-checkbox
+        >
+      }
+      @case ('') {}
+      @default {
+        <z-checkbox formControlName="confirmed" i18n
+          >He comprovat que aquesta imputació correspon a l’ordre i al justificant
+          bancari.</z-checkbox
+        >
+      }
+    }
+    @if (error()) {
+      <p role="alert" class="text-destructive">{{ error() }}</p>
+    }
+    <div class="flex flex-wrap justify-end gap-2">
+      <button
+        z-button
+        zType="outline"
+        type="button"
+        [zDisabled]="busy()"
+        (click)="closed.emit()"
+        i18n
+      >
+        Torna
+      </button>
+      <button z-button type="submit" [zDisabled]="busy() || form.invalid" i18n>
+        Desa el resultat
+      </button>
+    </div>
+  </form>
+</app-form-modal>

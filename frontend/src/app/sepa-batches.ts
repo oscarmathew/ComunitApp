@@ -1,3 +1,4 @@
+import { SepaOrder, orderStatus, type Order, type OrderInput } from './sepa-order';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { downloadFile } from './shared/download-file';
 import {
@@ -59,6 +60,7 @@ export interface SepaBatchLine {
   released: boolean;
   changed: boolean;
   concept?: string | null;
+  order?: Order | null;
 }
 
 export interface SepaBatchDetail extends SepaBatchSummary {
@@ -77,7 +79,14 @@ export interface SepaBatchDetail extends SepaBatchSummary {
 
 @Component({
   selector: 'app-sepa-batches',
-  imports: [ReactiveFormsModule, CivilDatePipe, TablePager, ZardCheckboxComponent, ...UI_IMPORTS],
+  imports: [
+    ReactiveFormsModule,
+    CivilDatePipe,
+    TablePager,
+    SepaOrder,
+    ZardCheckboxComponent,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './sepa-batches.html',
 })
 export class SepaBatches {
@@ -197,6 +206,45 @@ export class SepaBatches {
       this.fileBusy.set(false);
     }
   }
+  protected readonly orderStatus = orderStatus;
+  protected readonly selected = signal<SepaBatchLine | null>(null);
+  protected readonly orderError = signal('');
+  protected reviewOrder(line: SepaBatchLine) {
+    this.orderError.set('');
+    this.selected.set(line);
+  }
+  protected async saveOrder(input: OrderInput) {
+    const batch = this.detail();
+    const order = this.selected()?.order;
+    if (!batch || !order || this.fileBusy()) return;
+    const request = this.request;
+    this.fileBusy.set(true);
+    this.orderError.set('');
+    this.notice.set('');
+    try {
+      const updated = await this.session.post<SepaBatchDetail>(
+        `/api/communities/${this.communityId()}/sepa-batches/${batch.id}/orders/${order.endToEndId}/events`,
+        input,
+      );
+      if (!this.current(request)) return;
+      this.selected.set(null);
+      this.detail.set(updated);
+      this.notice.set($localize`Resultat de l’ordre desat.`);
+    } catch (error) {
+      if (!this.current(request)) return;
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        this.reload();
+        this.notice.set(
+          $localize`Revisa el resultat, la imputació i les reserves d’altres lots. S’ha recarregat el detall.`,
+        );
+      } else
+        this.orderError.set(
+          $localize`No s’ha pogut desar el resultat. Revisa les dades i el justificant.`,
+        );
+    } finally {
+      this.fileBusy.set(false);
+    }
+  }
   protected readonly fileBusy = signal(false);
   protected readonly ready = computed(() => {
     const batch = this.detail();
@@ -285,6 +333,7 @@ export class SepaBatches {
     const request = ++this.request;
     this.bankForm.reset();
     this.bankError.set('');
+    this.selected.set(null);
     this.verified.reset();
     this.loading.set(true);
     this.error.set('');

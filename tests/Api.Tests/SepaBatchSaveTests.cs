@@ -482,6 +482,80 @@ public sealed class SepaBatchSaveTests
         }
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, events, step with { State = "Uploaded" })).StatusCode);
         Assert.Equal(0, (await PreviewAsync(fixture, scope)).ReadyCount);
+        var submitted = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        var line = submitted.Items.Single(i => i.Id == scope.Assessment);
+        var order = $"{path}/orders/{line.Order!.EndToEndId}/events";
+        var reject = new SepaOrderInput(0, "Rejected", null, null, "Ref. banc 17", "Rebuig definitiu", true);
+        Assert.Equal(HttpStatusCode.BadRequest, (await adminClient.PostAsJsonAsync(order, reject)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(residentClient, order, reject)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, order, reject with { Confirmed = false })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, order, reject with { Evidence = " " })).StatusCode);
+
+        async Task<SepaBatchLine> Record(SepaOrderInput change)
+        {
+            using var response = await SendAsync(adminClient, order, change);
+            response.EnsureSuccessStatusCode();
+            var updated = (await response.Content.ReadFromJsonAsync<SepaBatchDetail>())!;
+            Assert.Equal("Submitted", updated.State);
+            Assert.False(updated.Items.Single(i => i.Id == scope.Ordinary).Released);
+            return updated.Items.Single(i => i.Id == scope.Assessment);
+        }
+        var correct = new SepaOrderInput(1, "Corrected", null, null, "Ref. 18", "Correcció del registre", true);
+        if (!immediate)
+        {
+            Assert.True((await Record(reject)).Released);
+            Assert.Single((await Record(reject)).Order!.History);
+            Assert.Equal(1, (await PreviewAsync(fixture, scope)).ReadyCount);
+            Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, order, reject with { Kind = "Cancelled" })).StatusCode);
+            Assert.False((await Record(correct)).Released);
+            Assert.Equal(0, (await PreviewAsync(fixture, scope)).ReadyCount);
+            Assert.True((await Record(reject with { Version = 2, Kind = "Cancelled" })).Released);
+            var next = await PreviewAsync(fixture, scope);
+            Assert.Null((await SaveAsync(fixture, scope, Input(next, null, next.Items.Single(i => i.Id == scope.Assessment)))).Error);
+            Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, order, correct with { Version = 3 })).StatusCode);
+            return;
+        }
+
+        await using var db = fixture.Context();
+        var bank = await db.BankAccounts.SingleAsync(b => b.CommunityId == scope.Community && b.Name == "Cobrament");
+        var collections = new CollectionRepository(db);
+        var split = await CollectionFixtures.ImportAsync(db, bank, "25.00", "Parcial");
+        Assert.Null((await collections.AllocateAsync(split, scope.Admin, new(Guid.NewGuid(), 0,
+            [new(scope.Assessment, scope.Property, "Assessment", 1, "25.00", "100.00")]), default)).Error);
+        var partial = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!.Items.Single(i => i.Id == scope.Assessment).Order!;
+        Assert.Empty(partial.Payments);
+        Assert.Equal("75.00", partial.Remaining);
+        var allocation = (await collections.CandidatesAsync(split, scope.Admin, new(), default)).Value!.History.Single().Id;
+        Assert.Null((await collections.ReverseAsync(split, scope.Admin, allocation, "Error", default)).Error);
+
+        var credit = await CollectionFixtures.ImportAsync(db, bank, "210.00", "Remesa");
+        Assert.Null((await collections.AllocateAsync(credit, scope.Admin, new(Guid.NewGuid(), 0,
+            [new(scope.Assessment, scope.Property, "Assessment", 1, "100.00", "100.00"),
+             new(scope.Ordinary, scope.Property, "Ordinary", 1, "110.00", "110.00")]), default)).Error);
+        var grouped = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        Assert.All(grouped.Items, i => Assert.Equal(credit.Row, Assert.Single(i.Order!.Payments).SourceRow));
+        var match = reject with { Kind = "Matched", Allocation = grouped.Items.Single(i => i.Id == scope.Assessment).Order!.Payments.Single().Allocation };
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, order, match with { Allocation = allocation })).StatusCode);
+        var matched = await Record(match);
+        Assert.False(matched.Released);
+        Assert.False(matched.Changed);
+        Assert.Single((await Record(match)).Order!.History);
+        var debit = await CollectionFixtures.ImportAsync(db, bank, "-100.00", "Retorn");
+        var keyDebit = new DebitKey(scope.Community, debit.Batch, debit.Row);
+        var returns = new BankReturnRepository(db, new At(Today));
+        var returned = Guid.NewGuid();
+        var release = reject with { Version = 1, Kind = "Returned", BankReturn = returned };
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, order, release)).StatusCode);
+        Assert.Null((await returns.RegisterAsync(keyDebit, scope.Admin,
+            new ReturnInput(returned, match.Allocation!.Value, "Retorn", null, false), default)).Error);
+        Assert.Equal(0, (await PreviewAsync(fixture, scope)).ReadyCount);
+        Assert.True((await Record(release)).Released);
+        Assert.Equal(1, (await PreviewAsync(fixture, scope)).ReadyCount);
+        Assert.Equal(Failure.Conflict, (await returns.CancelAsync(keyDebit, scope.Admin, returned, "Error", default)).Error);
+        var restored = await Record(correct with { Version = 2 });
+        Assert.False(restored.Released);
+        Assert.Equal(3, restored.Order!.History.Count);
+        Assert.Null((await returns.CancelAsync(keyDebit, scope.Admin, returned, "Error", default)).Error);
     }
 
     [PostgresFact]

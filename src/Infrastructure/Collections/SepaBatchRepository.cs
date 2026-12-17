@@ -10,7 +10,7 @@ using Npgsql;
 
 namespace ComunitApp.Infrastructure.Collections;
 
-public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider clock) : ISepaBatchRepository
+public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvider clock) : ISepaBatchRepository
 {
     private sealed record Request(Guid Id, byte[] Hash);
     private sealed record State(string Value, int Version, string? Reason, Guid Actor);
@@ -18,7 +18,7 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
         string CreditorIdentifier, string BankAccountName, string IbanEnding, DateOnly From, DateOnly To,
         DateOnly CollectionDate, Guid CreatedBy, DateTimeOffset CreatedAt, string? CancellationReason,
         DateTimeOffset? CancelledAt, string TimeZoneId, bool ProfileChanged, string? Sha256);
-    private sealed record Line(Guid Id, Guid Property, string Kind, string PropertyName, int Version,
+    private sealed record Line(Guid LineId, decimal? Remaining, Guid Id, Guid Property, string Kind, string PropertyName, int Version,
         string PayerName, string MandateReference, string IbanEnding, decimal Amount, bool Released, bool Changed, DateOnly? DueDate, string? Reference, decimal? Issued, string? Concept);
     private sealed record Summary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
         DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt);
@@ -128,8 +128,13 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
             r.Version, r.From, r.To, r.CollectionDate, r.ItemCount, r.Total, r.CreatedAt)).ToArray());
     }
 
-    public Task<Outcome<SepaBatchDetail>> ReadAsync(Guid community, Guid actor, Guid batch, CancellationToken ct) =>
-        DetailAsync(community, actor, batch, ct);
+    public async Task<Outcome<SepaBatchDetail>> ReadAsync(Guid community, Guid actor, Guid batch, CancellationToken ct)
+    {
+        if (db.Database.CurrentTransaction is not null) return await DetailAsync(community, actor, batch, ct);
+        // Keep reservations, balances and reconciliation history on the same snapshot.
+        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
+        return await DetailAsync(community, actor, batch, ct);
+    }
 
     public async Task<Outcome<SepaBatchDetail>> RecordBankEventAsync(
         Guid community, Guid actor, Guid batch, SepaBankInput input, CancellationToken ct)
@@ -233,13 +238,19 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
         // candidates: a payment, a new version, a cancellation, a revoked or no longer unique mandate, or a
         // return awaiting review (even once the balance is back to the reserved amount).
         var lines = await db.Database.SqlQuery<Line>($"""
-            SELECT COALESCE(l.ordinary,l.assessment) AS "Id", l.property AS "Property",
+            SELECT l.id AS "LineId", r.remaining AS "Remaining", COALESCE(l.ordinary,l.assessment) AS "Id", l.property AS "Property",
                 CASE WHEN l.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END AS "Kind",
                 pr."Name" AS "PropertyName", l.receipt_version AS "Version", l.payer_name AS "PayerName",
                 m."Reference" AS "MandateReference", m."IbanEnding", l.amount AS "Amount",
                 r.due_date AS "DueDate", r.reference AS "Reference", r.amount AS "Issued", fc.concept AS "Concept",
                 l.released_at IS NOT NULL AS "Released",
-                l.released_at IS NULL AND (r.id IS NULL OR r.remaining<>l.amount OR r.version<>l.receipt_version
+                l.released_at IS NULL AND (r.id IS NULL OR r.version<>l.receipt_version
+                    OR (r.remaining<>l.amount AND NOT (r.remaining=0 AND EXISTS (
+                        SELECT FROM sepa_order_latest e JOIN active_payments p
+                        ON p.community=e.community AND p.id=e.allocation
+                        WHERE e.community=l.community AND e.line=l.id AND e.kind='Matched'
+                          AND NOT EXISTS (SELECT FROM current_returns t WHERE t.community=p.community AND t.allocation=p.id)
+                    )))
                     OR m."RevokedAt" IS NOT NULL OR active.count<>1 OR active.id<>l.mandate OR returned.pending) AS "Changed"
             FROM sepa_batch_lines l
             LEFT JOIN sepa_file_concepts fc ON fc.community=l.community AND fc.batch=l.batch AND fc.line=l.id
@@ -286,13 +297,15 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
                     AND bank_date IS NOT NULL AND version<={header.Version} ORDER BY version
                 """).ToListAsync(ct);
 
+        var orders = history.Count == 0 ? null : await OrdersAsync(community, batch, lines, ct);
         return Outcome<SepaBatchDetail>.Success(new(header.Id, header.State, header.Version, header.ProfileVersion,
             header.CreditorName, header.CreditorIdentifier, header.BankAccountName, "•••• " + header.IbanEnding,
             header.From, header.To, header.CollectionDate, lines.Count, EuroMoney.Total(lines.Select(l => l.Amount)),
             header.CreatedBy, header.CreatedAt, header.CancellationReason, header.CancelledAt,
             lines.Select(l => new SepaBatchLine(l.Id, l.Property, l.Kind, l.PropertyName, l.Version, l.PayerName,
                 l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed,
-                l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued))).ToArray(),
+                l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued),
+                orders?[l.LineId])).ToArray(),
             header.ProfileChanged, header.Sha256, history));
     }
 }

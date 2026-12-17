@@ -18,8 +18,16 @@ public sealed record SepaBankEvent(int Version, string State, DateOnly BankDate,
 
 public sealed record SepaBatchSummary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt);
+public sealed record SepaOrderInput(int Version, string Kind, Guid? Allocation, Guid? BankReturn,
+    string Evidence, string Reason, bool Confirmed);
+public sealed record SepaOrderEvent(Guid Line, int Version, string Kind, Guid? Allocation, Guid? BankReturn,
+    string Evidence, string Reason, Guid Actor, DateTimeOffset RecordedAt);
+public sealed record SepaOrderPayment(Guid Line, Guid Allocation, DateOnly PaidOn, string CreditAmount,
+    Guid SourceRow, Guid? BankReturn, string? ReturnReason);
+public sealed record SepaOrder(string EndToEndId, string? Remaining, IReadOnlyList<SepaOrderEvent> History,
+    IReadOnlyList<SepaOrderPayment> Payments);
 public sealed record SepaBatchLine(Guid Id, Guid Property, string Kind, string PropertyName, int Version,
-    string PayerName, string MandateReference, string MaskedIban, string Amount, bool Released, bool Changed, string? Concept = null);
+    string PayerName, string MandateReference, string MaskedIban, string Amount, bool Released, bool Changed, string? Concept = null, SepaOrder? Order = null);
 public sealed record SepaBatchDetail(Guid Id, string State, int Version, int ProfileVersion, string CreditorName,
     string CreditorIdentifier, string BankAccountName, string MaskedIban, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, Guid CreatedBy, DateTimeOffset CreatedAt,
@@ -31,6 +39,7 @@ public interface ISepaBatchRepository
     Task<Outcome<SepaBatchDetail>> SaveAsync(Guid community, Guid actor, SepaBatchInput input, CancellationToken ct);
     Task<Outcome<IReadOnlyList<SepaBatchSummary>>> ListAsync(Guid community, Guid actor, CancellationToken ct);
     Task<Outcome<SepaBatchDetail>> ReadAsync(Guid community, Guid actor, Guid batch, CancellationToken ct);
+    Task<Outcome<SepaBatchDetail>> RecordOrderAsync(Guid community, Guid actor, Guid batch, Guid line, SepaOrderInput input, CancellationToken ct);
     Task<Outcome<SepaBatchDetail>> RecordBankEventAsync(Guid community, Guid actor, Guid batch, SepaBankInput input, CancellationToken ct);
     Task<Outcome<SepaBatchDetail>> CancelAsync(Guid community, Guid actor, Guid batch, int version, string reason,
         CancellationToken ct, bool confirmedNotUploaded = false);
@@ -81,6 +90,22 @@ public sealed class SepaBatchService(
         await ActorAsync(community, ct) is Guid actor
             ? await repository.ReadAsync(community, actor, batch, ct)
             : Outcome<SepaBatchDetail>.Fail(Failure.NotFound);
+
+    public async Task<Outcome<SepaBatchDetail>> RecordOrderAsync(Guid community, Guid batch, Guid line,
+        SepaOrderInput input, CancellationToken ct)
+    {
+        if (await ActorAsync(community, ct) is not Guid actor) return Outcome<SepaBatchDetail>.Fail(Failure.NotFound);
+        if (!input.Confirmed || input.Version < 0 ||
+            input.Kind is not ("Matched" or "Rejected" or "Cancelled" or "Returned" or "Corrected") ||
+            (input.Kind == "Matched") != input.Allocation.HasValue ||
+            (input.Kind == "Returned") != input.BankReturn.HasValue ||
+            string.IsNullOrWhiteSpace(input.Evidence) || input.Evidence.Length > 250 ||
+            string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length > 1000 ||
+            input.Reason.Contains('\0') || input.Evidence.Any(char.IsControl))
+            return Outcome<SepaBatchDetail>.Fail(Failure.Invalid);
+        return await repository.RecordOrderAsync(community, actor, batch, line,
+            input with { Evidence = input.Evidence.Trim(), Reason = input.Reason.Trim() }, ct);
+    }
 
     public async Task<Outcome<SepaBatchDetail>> RecordBankEventAsync(
         Guid community, Guid batch, SepaBankInput input, CancellationToken ct)

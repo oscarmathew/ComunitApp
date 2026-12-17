@@ -192,7 +192,7 @@
                 </li>
               }
             </ol>
-            <p i18n>Els rebuts continuen reservats. El cobrament es comprovarà a la conciliació.</p>
+            <p i18n>Revisa cada ordre per vincular el cobrament o registrar el resultat bancari.</p>
             @if (batch.profileChanged || changedCount()) {
               <p role="alert" class="text-destructive" i18n>
                 Han canviat dades del lot. Conserva el justificant i revisa la incidència amb el
@@ -360,7 +360,27 @@
                     <p class="text-muted-foreground">{{ line.maskedIban }}</p>
                   </td>
                   <td z-table-cell>
-                    @if (line.released) {
+                    @if (line.order; as order) {
+                      <z-badge zType="outline">{{ orderStatus(order) }}</z-badge>
+                      @if (order.remaining; as balance) {
+                        <p class="text-xs" i18n>Pendent del rebut · {{ eur(balance) }}</p>
+                      }
+                      @if (line.released) {
+                        <p class="text-xs" i18n>Reserva alliberada</p>
+                      } @else {
+                        <p class="text-xs" i18n>Reservat</p>
+                      }
+                      <button
+                        type="button"
+                        z-button
+                        zType="outline"
+                        [zDisabled]="fileBusy()"
+                        (click)="reviewOrder(line)"
+                        i18n
+                      >
+                        Revisa l’ordre
+                      </button>
+                    } @else if (line.released) {
                       <z-badge zType="outline" class="text-muted-foreground" i18n
                         >Alliberat</z-badge
                       >
@@ -390,6 +410,21 @@
           (sizeChange)="pageSize.set($event); page.set(1)"
         /> </z-card-footer
     ></z-card>
+    @if (selected(); as line) {
+      @if (line.order; as order) {
+        <app-sepa-order
+          [order]="order"
+          [description]="
+            line.propertyName + ' · ' + line.mandateReference + ' · ' + eur(line.amount)
+          "
+          [submitted]="batch.state === 'Submitted'"
+          [busy]="fileBusy()"
+          [error]="orderError()"
+          (closed)="selected.set(null)"
+          (save)="saveOrder($event)"
+        />
+      }
+    }
     @if (cancelling()) {
       <app-form-modal
         [open]="true"
