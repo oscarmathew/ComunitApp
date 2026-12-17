@@ -2,7 +2,7 @@
 
 ## Encàrrec per a l’agent del PC
 
-Reprèn el treball a l’increment 5.2. Abans de fer servir dades reals, revisa les condicions del pilot de l’increment 4. Fes un canvi verificable per increment i deixa al final d’aquest document el commit de codi, les proves executades, els bloquejos i el següent pas. Abans de reprendre la feina, comprova el codi i el registre de continuïtat per evitar repetir canvis. Si una decisió del pilot està pendent, avança les parts independents. Consulta el responsable abans d’implementar regles noves sobre diners, permisos o relació amb el banc, tal com indica [AGENTS.md](../AGENTS.md).
+Reprèn el treball a l’increment 5.3. Abans de fer servir dades reals, revisa les condicions del pilot de l’increment 4. Fes un canvi verificable per increment i deixa al final d’aquest document el commit de codi, les proves executades, els bloquejos i el següent pas. Abans de reprendre la feina, comprova el codi i el registre de continuïtat per evitar repetir canvis. Si una decisió del pilot està pendent, avança les parts independents. Consulta el responsable abans d’implementar regles noves sobre diners, permisos o relació amb el banc, tal com indica [AGENTS.md](../AGENTS.md).
 
 1. Executa `git status -sb`, `git fetch origin main` i `git log -5 --oneline origin/main`. Conserva els canvis locals. Si treballes a main amb l’arbre net, actualitza amb `git merge --ff-only origin/main`. Comprova amb `git merge-base --is-ancestor c4fb827 HEAD` que tens la UI.
 2. Llegeix [PROJECT.md](../PROJECT.md), [ROADMAP.md](../ROADMAP.md), [ADR 0053](adr/0053-remeses-sepa-pilot-bbva.md) i [README.md](../README.md). Per a Angular, consulta també [ZardUI](../frontend/src/app/shared/ZARDUI.md). Els noms d’endpoints i taules dels increments futurs són propostes. Ajusta’ls al codi que trobis.
@@ -131,12 +131,22 @@ Aplica la migració `20261217190000_SepaBankEvents`. A Economia → Rebuts → L
 - La primera anotació bloqueja descàrregues i cancel·lacions locals. El perfil original queda vinculat al lot. Canviar de compte o revocar un mandat no impedeix documentar el que ja ha succeït al banc.
 - Les signatures es gestionen fora de l’aplicació. El compte del pilot en requereix dues. No s’ha d’inferir la política de signatures pel nom de l’entitat.
 
-### 5.2 · Resultats per ordre i conciliació pendents
+### 5.2 · Resultats i conciliació per ordre
 
-- Comença amb una consulta que relacioni cada ordre amb la línia immutable del lot i l’EndToEndId. Conserva el saldo comptable separat del resultat bancari. No dedueixis un cobrament a partir de `Submitted`.
-- Abans d’alliberar reserves, acorda quina evidència acredita que una ordre rebutjada o cancel·lada ja no es pot executar. Documenta també com rectificar un registre bancari erroni sense modificar l’historial.
-- Defineix les transicions i les operacions permeses en un ADR abans d’habilitar-les. Separa estat del lot, resultat de cada ordre i conciliació. Confirma el tractament de rebuigs parcials, devolucions, cancel·lacions i representacions. Evita alliberar automàticament un rebut amb una ordre que encara es pot executar.
-- Reutilitza CollectionService, els extractes manuals i el flux de devolucions. Prova abonament agrupat, coincidència parcial, devolució posterior, doble confirmació i correcció auditada. La confirmació de presentació no marca els rebuts com a cobrats.
+Aplica la migració `20261217200000_SepaOrderEvents`. Des del primer registre de pujada, el detall del lot inclou `items[].order` amb EndToEndId, saldo actual del rebut, imputacions candidates i historial versionat. L’estat del lot continua descrivint la presentació. El resultat de cada línia és independent.
+
+1. Imputa l’abonament des de l’extracte amb el circuit de cobraments existent. Si és agrupat reparteix-lo entre els rebuts. A Lots SEPA → Revisa l’ordre, contrasta l’EndToEndId i la referència amb el justificant. Només s’ofereixen imputacions actives per l’import exacte de la línia, del compte original, mateix rebut i finca, registrades des de la creació del lot i amb data d’extracte a partir del primer fet bancari. Un parcial no es vincula automàticament ni es combina amb altres parcials.
+2. Amb presentació confirmada, vincula cada imputació. Si se n’anul·la una, rectifica el vincle i revisa la nova imputació. Cap acció del lot crea o desfà assentaments.
+3. Per a rebuig o cancel·lació exigeix confirmació definitiva del banc, referència del justificant, motiu i validació manual de l’administrador. S’allibera només el rebut afectat.
+4. Si el banc retorna una ordre, concilia el càrrec amb la imputació original a l’extracte. Revisa després la devolució a l’ordre vinculada. Autoritzar el recobrament grava la revisió i allibera la reserva. La resta de bloquejos continuen vigents.
+5. Per corregir un resultat registra el motiu i la referència. L’ordre torna a pendent. Si hi ha una reserva activa en un altre lot, resol-la abans. Per anul·lar una devolució ja revisada, rectifica primer l’alliberament a l’ordre.
+
+`POST /api/communities/{community}/sepa-batches/{batch}/orders/{endToEndId}/events` rep la versió de l’última anotació de la línia (0 inicial), `kind` (Matched, Rejected, Cancelled, Returned, Corrected), `evidence`, `reason`, `confirmed` i, quan correspon, `allocation` o `bankReturn`. El mateix reintent de l’última operació pel mateix actor recupera el detall. Les versions obsoletes donen conflicte.
+
+### 5.3 · Propera millora proposada
+
+- Afegir al detall un resum amb el recompte i els imports per resultat sobre totes les pàgines. Filtrar pendents i incidències sense barrejar els saldos actuals dels rebuts amb els imports originals. Provar imports grans, lots mixtos, imputacions anul·lades i devolucions.
+- Conservar la revisió explícita per ordre. No inferir el tancament d’un lot ni donar per cobrada una ordre només perquè el saldo del rebut sigui zero.
 - La custòdia privada del document acreditatiu és una tasca separada. Mantén la referència existent i defineix permisos, conservació i descàrrega privada abans de carregar documents reals. Qualsevol prova al portal o presentació real requereix autorització explícita.
 
 ## Verificació i relleu
@@ -174,3 +184,4 @@ En acabar cada increment, actualitza ROADMAP.md i l’ADR si s’ha pres una dec
 | 4.1 · `7812999` | 443 backend (245 Application, 198 Api amb PostgreSQL); 0 fallides ni omeses. `git diff --check` correcte. La prova del text desxifrat falla si es treu la validació de l’IBAN. Sense canvis d’Angular ni d’UI | Seqüència, concepte, mandats de la gestoria i revocació després de generar (propostes a l’increment 4) | Quan el responsable confirmi les propostes: esquema del fitxer generat (bytes protegits, SHA-256, versió de format, actor i instant) i revalidació en generar |
 | Auditoria `06a57d7` i 4.2 · `0a134d8` | 448 backend (246 Application i 202 API amb PostgreSQL) i 271 Angular, cap fallida ni omesa. Suite completa i repetició d’Application i del circuit HTTP amb les comprovacions addicionals. Mutació detectada, build, i18n (2.416 missatges) i diff correctes. Chromium amb API simulada a 390 i 1.440 px. XML fictici de l’API (2 ordres, 210,00 €) vàlid contra ISO pain.008.001.08 i EPC CORE C2PSP 2025 v1.0. | Verificar RCUR al BBVA abans del pilot. La mostra nova no s’ha pujat al banc. | Increment 5. Documentar primer la pujada, la doble signatura i les transicions que mantenen les reserves. |
 | 5.1 · `361f117` | 45 proves SEPA d’API amb PostgreSQL i 10 Angular del lot. Repetides les 10 de SepaBatchSaveTests amb canvi de perfil després de la descàrrega. Cap fallida ni omesa. Build, i18n (2.438 missatges), diff i Chromium amb API simulada (390 i 1.440 px) correctes. | Evidència d’ordres que ja no es poden executar i rectificacions auditades. | 5.2. Relacionar cada ordre amb el resultat bancari i la conciliació. |
+| 5.2 · `e70e417` | 47 proves d’API amb PostgreSQL (filtre Sepa, Return o Collection) i 12 Angular del lot, cap fallida ni omesa. Build, i18n (2.476 missatges), diff i Chromium amb API simulada (390 i 1.440 px). Provat abonament agrupat de 210 €, parcial, retorn, reintent, rebuig i rectificació amb reserva concurrent. | El justificant es referencia sense adjuntar-lo. Cada imputació ha de coincidir exactament amb una ordre. | 5.3. Resum de resultats i filtre d’incidències. |

@@ -271,3 +271,23 @@ Des del primer registre bancari es bloquegen la descàrrega i la cancel·lació
 local. Es mantenen les reserves i els saldos. Els resultats per ordre i la
 conciliació requeriran operacions independents. El justificant es referencia
 sense adjuntar documents ni incloure credencials.
+
+## Resultats per ordre i conciliació (5.2)
+
+L’EndToEndId és l’UUID de la línia en format N. Cada línia té historial i
+versió independents del lot. El saldo del rebut prové sempre de comptabilitat.
+
+- Després de la pujada es poden registrar rebuig o cancel·lació definitius
+  per ordre. Cal que l’administrador confirmi la impossibilitat d’execució,
+  indiqui el justificant i motivi l’acció. Només s’allibera aquesta línia.
+- Després de la presentació es pot confirmar el vincle amb una imputació
+  activa de l’extracte del compte original, mateix rebut i import exacte.
+  Un abonament agrupat pot tenir diverses imputacions. Una coincidència
+  parcial queda pendent. No es creen cobraments des del lot.
+- Una devolució conciliada sobre la imputació vinculada requereix revisió
+  manual amb motiu i justificant abans d’alliberar la reserva. No es pot
+  anul·lar aquesta devolució sense rectificar primer l’alliberament.
+- Una rectificació motivada afegeix un registre. Si s’havia alliberat la
+  reserva, es recupera atòmicament, sempre que cap lot posterior hagi
+  reservat el rebut. Cal resoldre qualsevol conflicte abans de continuar.
+  Rectificar el vincle no modifica les imputacions de comptabilitat.
