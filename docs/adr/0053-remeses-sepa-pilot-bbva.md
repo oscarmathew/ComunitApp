@@ -8,9 +8,15 @@ Quadern AEB 19-14, amb el missatge XML `pain.008.001.08`. La guia de referència
 és l’edició d’octubre de 2025 del Rulebook 2025.
 [Guia del BBVA](https://assets.caasbbva.com/content/dam/caas/spain/net-empresa/documents/descarga-ficheros/adeudos-directos-sepa-basico/es-es/AEB_19.14_Adeudos_Core_XML.pdf).
 
-L’administrador revisarà i descarregarà el lot des de ComunitAPP. La pujada i la
-signatura es faran al BBVA des de «Cobros → Subir fichero adeudos». Es registrarà
-la presentació abans de conciliar l’abonament i les devolucions amb extractes.
+L’administrador revisarà i descarregarà el lot des de ComunitAPP. La pujada es
+farà al BBVA des de «Cobros → Subir fichero adeudos». El compte del pilot
+requereix dues signatures bancàries. La presidència, la secretaria i la
+vicepresidència tenen persones autoritzades al banc segons el responsable
+del pilot. Les facultats de signatura es gestionen al BBVA.
+
+A ComunitAPP, el lot quedarà pendent de presentació mentre faltin signatures
+o la confirmació del banc. L’administrador registrarà la presentació quan el
+BBVA la confirmi. El cobrament i les devolucions es conciliaran amb extractes.
 La sincronització de lectura del compte es podrà incorporar més endavant.
 
 ## Dades i validació
@@ -23,8 +29,8 @@ La sincronització de lectura del compte es podrà incorporar més endavant.
   aplicar la protecció d’IBAN definida a AGENTS.md.
 - Validar l’XML contra l’esquema i les regles de la guia amb dades fictícies.
   Comprovar el nombre d’ordres, els imports, els identificadors i els reintents.
-- Abans del primer cobrament real, confirmar les facultats de pujada i signatura
-  del compte, l’acceptació del lot al BBVA i l’autorització de la comunitat.
+- Abans del primer cobrament real, comprovar el permís de pujada, el circuit de
+  doble signatura, l’acceptació del lot al BBVA i l’autorització de la comunitat.
 
 La tria entre generació pròpia i un proveïdor continua oberta. El contracte
 `ISepaFileGenerator` mantindrà el format bancari separat de la preparació i la

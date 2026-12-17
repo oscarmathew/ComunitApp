@@ -130,8 +130,9 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [ ] Configurar el creditor i el compte de cobrament per comunitat. Recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Protegir dades i documents bancaris.
 - [ ] Preparar un lot de rebuts emesos amb període, data de cobrament, nombre d’ordres i total. Validar els mandats i impedir que un rebut es presenti dues vegades.
 - [ ] Generar i validar l’XML amb dades fictícies. Conservar la versió exacta del fitxer, la instantània i la traça de descàrrega. Fer servir `ISepaFileGenerator` i concretar la implementació segons compatibilitat, cost i privacitat.
-- [ ] Abans del primer cobrament, verificar l’identificador complet del creditor, els permisos de pujada i signatura i l’acceptació del fitxer al BBVA. Obtenir autorització abans de presentar una remesa real.
-- [ ] Registrar la presentació i el resultat bancari per separat. Conciliar abonaments i devolucions amb extractes manuals. La sincronització bancària queda pendent i podrà alimentar el mateix circuit.
+- [x] Confirmar que el BBVA requereix doble signatura per al compte del pilot.
+- [ ] Abans del primer cobrament, verificar l’identificador complet del creditor, el permís de pujada, el circuit de doble signatura i l’acceptació del fitxer al BBVA. Obtenir autorització abans de presentar una remesa real.
+- [ ] Mantenir el lot pendent fins que el BBVA confirmi la presentació amb les dues signatures. Registrar la presentació i el resultat bancari per separat. Conciliar abonaments i devolucions amb extractes manuals. La sincronització bancària queda pendent i podrà alimentar el mateix circuit.
 
 ## Fase 4 — Operativa
 - [ ] Vincular justificants i actes als registres i informes aprovats. Afegir els justificants absents als indicadors i als recordatoris configurables.
