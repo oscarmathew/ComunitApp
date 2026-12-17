@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { NgTemplateOutlet } from '@angular/common';
 import {
   Component,
   computed,
@@ -9,9 +10,11 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { IndicatorRowKind, IndicatorRows } from './indicator-rows';
 import { SessionService } from './session.service';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { communityClock } from './shared/community-clock';
+import { formatEuros } from './shared/euros';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 export interface AccountIndicators {
@@ -41,7 +44,7 @@ export interface Indicators {
 
 @Component({
   selector: 'app-financial-indicators',
-  imports: [CivilDatePipe, ...UI_IMPORTS],
+  imports: [CivilDatePipe, IndicatorRows, NgTemplateOutlet, ...UI_IMPORTS],
   templateUrl: './financial-indicators.html',
   styleUrl: './finance-dashboard.css',
 })
@@ -49,11 +52,15 @@ export class FinancialIndicators implements OnInit {
   readonly communityId = input.required<string>();
   readonly timeZone = input<string>();
   readonly navigate = output<'budget' | 'imports'>();
+  readonly movement = output<{ batch: string; row: string }>();
   private readonly session = inject(SessionService);
   private readonly locale = inject(LOCALE_ID);
   private readonly clock = computed(() => communityClock(this.locale, this.timeZone()));
   protected readonly data = signal<Indicators | null>(null);
   protected readonly state = signal<'loading' | 'ready' | 'missing' | 'failed'>('loading');
+  protected readonly drill = signal<{ account: AccountIndicators; kind: IndicatorRowKind } | null>(
+    null,
+  );
   private request = 0;
   protected readonly failure = $localize`No s’han pogut carregar els indicadors.`;
 
@@ -65,6 +72,7 @@ export class FinancialIndicators implements OnInit {
     const current = ++this.request;
     this.state.set('loading');
     this.data.set(null);
+    this.drill.set(null);
     try {
       const result = await this.session.get<Indicators>(
         `/api/communities/${this.communityId()}/financial-indicators`,
@@ -90,15 +98,22 @@ export class FinancialIndicators implements OnInit {
     return this.clock().formatter.format(new Date(value));
   }
 
+  protected show(account: AccountIndicators, kind: IndicatorRowKind) {
+    this.drill.set({ account, kind });
+  }
+
+  protected countLabel(kind: IndicatorRowKind, account: string, value: number) {
+    switch (kind) {
+      case 'pending':
+        return $localize`Mostra els ${value}:count: moviments pendents de ${account}:account:`;
+      case 'errors':
+        return $localize`Mostra les files amb errors de ${account}:account:`;
+      default:
+        return $localize`Mostra els ${value}:count: grups de possibles duplicats de ${account}:account:`;
+    }
+  }
+
   protected euros(value: string) {
-    const [whole, fraction = ''] = value.split('.');
-    const sign = whole.startsWith('-') ? '−' : '';
-    return (
-      sign +
-      BigInt(whole.replace('-', '')).toLocaleString(this.locale) +
-      ',' +
-      fraction.padEnd(2, '0') +
-      ' €'
-    );
+    return formatEuros(value, this.locale);
   }
 }

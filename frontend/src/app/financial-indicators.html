@@ -81,9 +81,26 @@
                         <span class="muted" i18n>Mai</span>
                       }
                     </td>
-                    <td z-table-cell class="text-right">{{ account.pending }}</td>
                     <td z-table-cell class="text-right">
-                      {{ account.errors }}
+                      <ng-container
+                        *ngTemplateOutlet="
+                          count;
+                          context: { $implicit: account, kind: 'pending', value: account.pending }
+                        "
+                      />
+                    </td>
+                    <td z-table-cell class="text-right">
+                      <ng-container
+                        *ngTemplateOutlet="
+                          count;
+                          context: {
+                            $implicit: account,
+                            kind: 'errors',
+                            value: account.errors + account.undatedErrors,
+                            shown: account.errors,
+                          }
+                        "
+                      />
                       @if (account.undatedErrors) {
                         <span class="muted block text-xs" i18n
                           >+{{ account.undatedErrors }} sense data</span
@@ -109,11 +126,30 @@
                           }
                         </span>
                       }
-                      <span class="muted block text-xs" i18n
-                        >Moviment net importat: {{ euros(account.netMovement) }}</span
+                      <button
+                        z-button
+                        zType="link"
+                        zSize="sm"
+                        type="button"
+                        class="block h-auto px-0 text-xs"
+                        (click)="show(account, 'movements')"
+                        i18n
                       >
+                        Moviment net importat: {{ euros(account.netMovement) }}
+                      </button>
                     </td>
-                    <td z-table-cell class="text-right">{{ account.duplicateGroups }}</td>
+                    <td z-table-cell class="text-right">
+                      <ng-container
+                        *ngTemplateOutlet="
+                          count;
+                          context: {
+                            $implicit: account,
+                            kind: 'duplicates',
+                            value: account.duplicateGroups,
+                          }
+                        "
+                      />
+                    </td>
                   </tr>
                 }
               </tbody>
@@ -141,6 +177,16 @@
                     grups.
                   </p>
                 }
+                <button
+                  z-button
+                  zType="outline"
+                  zSize="sm"
+                  type="button"
+                  (click)="show(account, 'duplicates')"
+                  i18n
+                >
+                  Revisa les files duplicades
+                </button>
               </section>
             }
           }
@@ -156,3 +202,35 @@
     }
   }
 </z-card>
+
+<ng-template #count let-account let-kind="kind" let-value="value" let-shown="shown">
+  @if (value) {
+    <button
+      z-button
+      zType="link"
+      zSize="sm"
+      type="button"
+      class="h-auto px-0"
+      [attr.aria-label]="countLabel(kind, account.name, shown ?? value)"
+      (click)="show(account, kind)"
+    >
+      {{ shown ?? value }}
+    </button>
+  } @else {
+    0
+  }
+</ng-template>
+
+@if (drill(); as d) {
+  @if (data(); as year) {
+    <app-indicator-rows
+      [communityId]="communityId()"
+      [start]="year.start"
+      [accountId]="d.account.id"
+      [accountName]="d.account.name"
+      [kind]="d.kind"
+      (closed)="drill.set(null)"
+      (movement)="drill.set(null); movement.emit($event)"
+    />
+  }
+}

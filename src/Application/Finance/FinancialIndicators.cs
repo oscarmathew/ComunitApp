@@ -15,10 +15,17 @@ public sealed record IndicatorMovement(Guid Account, DateOnly Date, string? Sign
 public sealed record IndicatorSources(IReadOnlyList<IndicatorMovement> Movements,
     IReadOnlyDictionary<Guid, DateTimeOffset> LastImports, IReadOnlyDictionary<Guid, decimal> OpeningBalances);
 
+public enum IndicatorRowKind { Movements, Pending, Errors, Duplicates }
+public sealed record IndicatorRow(Guid Batch, Guid Id, int RowNumber, DateOnly? Date, string? Amount, string Description,
+    string? Reference, IReadOnlyList<string> Errors);
+
 public interface IFinancialIndicatorReader
 {
     Task<DateOnly?> CurrentYearAsync(Guid community, Guid actor, CancellationToken ct);
     Task<IndicatorSources> ReadAsync(Guid community, Guid actor, DateOnly start, DateOnly end, CancellationToken ct);
+    Task<DateOnly?> YearEndAsync(Guid community, Guid actor, DateOnly start, CancellationToken ct);
+    Task<IReadOnlyList<IndicatorRow>?> RowsAsync(Guid community, Guid actor, Guid account, DateOnly start, DateOnly end,
+        IndicatorRowKind kind, PageQuery page, CancellationToken ct);
 }
 
 public static class FinancialIndicatorCalculator
@@ -65,5 +72,21 @@ public sealed class FinancialIndicatorService(ICurrentAccount current, IYearEndR
         var cutOff = review.Today < review.End ? review.Today : review.End;
         return Outcome<FinancialIndicators>.Success(new(review.Start, review.End, review.Today, cutOff,
             review.Closure is not null, accounts));
+    }
+
+    public async Task<Outcome<PageWindow<IndicatorRow>>> RowsAsync(Guid community, Guid account, DateOnly? start,
+        IndicatorRowKind kind, PageQuery page, CancellationToken ct)
+    {
+        if (CurrentUserId is not Guid actor) return Outcome<PageWindow<IndicatorRow>>.Fail(Failure.Unauthorized);
+        if (!Enum.IsDefined(kind)) return Outcome<PageWindow<IndicatorRow>>.Invalid("kind", "indicator.kind.invalid");
+        var invalid = Validation.Check<PageWindow<IndicatorRow>, PageQuery>(new PageQueryValidator(), page);
+        if (invalid is not null) return invalid;
+        var year = start ?? await reader.CurrentYearAsync(community, actor, ct);
+        if (year is not DateOnly first || await reader.YearEndAsync(community, actor, first, ct) is not DateOnly end)
+            return Outcome<PageWindow<IndicatorRow>>.Fail(Failure.NotFound);
+        var rows = await reader.RowsAsync(community, actor, account, first, end, kind, page with { IncludeNext = true }, ct);
+        return rows is null
+            ? Outcome<PageWindow<IndicatorRow>>.Fail(Failure.NotFound)
+            : Outcome<PageWindow<IndicatorRow>>.Success(PageWindow<IndicatorRow>.From(rows, page.Page, page.PageSize));
     }
 }

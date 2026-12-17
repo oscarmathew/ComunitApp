@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { FinancialIndicators, Indicators } from './financial-indicators';
 import { SessionService } from './session.service';
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 
 const account = {
   id: 'a',
@@ -109,4 +110,72 @@ it('explains a missing year and retries failed requests without showing zeros', 
   expect(root.querySelector('table')).toBeNull();
   root.querySelector<HTMLButtonElement>('button[z-button]')!.click();
   await wait('Compte corrent');
+});
+
+it('lists the rows behind an indicator and opens the selected movement', async () => {
+  const row = (id: string, description: string) => ({
+    batch: 'batch-1',
+    id,
+    rowNumber: 3,
+    date: id === 'undated' ? null : '2025-08-01',
+    amount: id === 'undated' ? null : '-30.00',
+    description,
+    reference: 'L',
+    errors: id === 'undated' ? ['statement.date.invalid'] : [],
+  });
+  const get = vi.fn((path: string) => {
+    if (!path.includes('/rows?')) return Promise.resolve(indicators);
+    const page = new URLSearchParams(path.split('?')[1]).get('page');
+    return Promise.resolve(
+      page === '1'
+        ? {
+            items: [row('r1', 'Llum'), row('undated', 'Sense data')],
+            page: 1,
+            pageSize: 25,
+            hasNext: true,
+          }
+        : { items: [row('r2', 'Aigua')], page: 2, pageSize: 25, hasNext: false },
+    );
+  });
+  const { root, fixture, wait } = setup(get);
+  await wait('Compte corrent');
+  const pending = root.querySelector<HTMLButtonElement>(
+    'button[aria-label="Mostra els 2 moviments pendents de Compte corrent"]',
+  )!;
+  expect(pending.textContent?.trim()).toBe('2');
+  pending.click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(openFormModal()?.textContent).toContain('Llum');
+  });
+  const query = new URLSearchParams(get.mock.calls.at(-1)![0].split('?')[1]);
+  expect(Object.fromEntries(query)).toEqual({
+    account: 'a',
+    kind: 'pending',
+    start: '2025-04-01',
+    page: '1',
+    pageSize: '25',
+  });
+  const modal = openFormModal()!;
+  expect(modal.textContent).toContain('Moviments pendents');
+  expect(modal.textContent).toContain('−30,00 €');
+  expect(modal.textContent).toContain('Data no vàlida');
+  const next = [...modal.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === 'Següent',
+  )!;
+  next.click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(openFormModal()?.textContent).toContain('Aigua');
+  });
+  const movement = vi.fn();
+  fixture.componentInstance.movement.subscribe(movement);
+  [...openFormModal()!.querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent?.includes('Obre el moviment'))!
+    .click();
+  expect(movement).toHaveBeenCalledWith({ batch: 'batch-1', row: 'r2' });
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(openFormModal()).toBeNull();
+  });
 });

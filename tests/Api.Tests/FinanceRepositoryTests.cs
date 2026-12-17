@@ -793,6 +793,11 @@ public sealed class FinanceRepositoryTests
             Mapping, default)).Value!.BatchId;
         var ignored = (await import.RowsAsync(s.Community, first, new(), default)).Value!.Items.Single(r => r.Description == "Ignorat");
         Assert.Null((await import.ReviewAsync(s.Community, first, ignored.Id, new(1, "Ignore", null, null, false, "Duplicat"), default)).Error);
+        var light = (await import.RowsAsync(s.Community, first, new(), default)).Value!.Items.First(r => r.Description == "Llum");
+        var lightExpense = Guid.NewGuid();
+        await new ExpenseRepository(db).CreateAsync(new(s.Community, lightExpense, s.Category, new(2025, 6, 1), "Llum", "30.00", s.User, Now, "Manual"), default);
+        Assert.Null((await new ExpensePaymentRepository(db).PayAsync(new DebitKey(s.Community, first, light.Id), s.User,
+            new(Guid.NewGuid(), 0, [new(lightExpense, "30.00", "30.00")], true), default)).Error);
         Assert.Null((await import.UploadAsync(s.Community, s.Account,
             Csv("2025-05-01;Quota;100.00;Q;EUR\n2026-03-31;Final;-5.00;F;EUR\n"), Mapping, default)).Error);
         var treasury = new TreasuryRepository(db, new TreasuryClock());
@@ -810,6 +815,26 @@ public sealed class FinanceRepositoryTests
         Assert.NotNull(account.LastImportAt);
         Assert.Equal(2, account.DuplicateGroups);
         Assert.Equal(["Quota", "Llum"], account.Duplicates.Select(d => d.Description));
+
+        async Task<PageWindow<IndicatorRow>> Rows(IndicatorRowKind kind, PageQuery? page = null) =>
+            (await Indicators(s.User).RowsAsync(s.Community, s.Account, start, kind, page ?? new(), default)).Value!;
+        Assert.Equal(["Quota", "Quota", "Llum", "Llum", "Final"],
+            (await Rows(IndicatorRowKind.Movements)).Items.Select(r => r.Description));
+        var pending = (await Rows(IndicatorRowKind.Pending)).Items;
+        Assert.Equal(4, account.Pending);
+        Assert.Equal(account.Pending, pending.Count);
+        Assert.DoesNotContain(pending, r => r.Id == light.Id);
+        var error = Assert.Single((await Rows(IndicatorRowKind.Errors)).Items);
+        Assert.Equal(("Error", (string?)null), (error.Description, error.Amount));
+        Assert.NotEmpty(error.Errors);
+        Assert.Equal(["Quota", "Quota", "Llum", "Llum"], (await Rows(IndicatorRowKind.Duplicates)).Items.Select(r => r.Description));
+        var firstPage = await Rows(IndicatorRowKind.Movements, new(1, 3));
+        var secondPage = await Rows(IndicatorRowKind.Movements, new(2, 3));
+        Assert.Equal((3, true, 2, false), (firstPage.Items.Count, firstPage.HasNext, secondPage.Items.Count, secondPage.HasNext));
+        Assert.Empty(firstPage.Items.Select(r => r.Id).Intersect(secondPage.Items.Select(r => r.Id)));
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).RowsAsync(s.Community, Guid.NewGuid(), start, IndicatorRowKind.Movements, new(), default)).Error);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.Member).RowsAsync(s.Community, s.Account, start, IndicatorRowKind.Movements, new(), default)).Error);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).RowsAsync(s.Other, s.Account, start, IndicatorRowKind.Movements, new(), default)).Error);
 
         var now = (await Indicators(s.User).ReadAsync(s.Community, null, default)).Value!;
         Assert.Equal((current, new DateOnly(2026, 12, 12)), (now.Start, now.CutOff));

@@ -52,11 +52,31 @@ La interfície mostra una targeta a Economia → Resum, amb una taula per compte
 enllaços a Extractes i a la revisió de l'exercici. Al mòbil la taula es desplaça
 dins d'una regió accessible amb el teclat.
 
+### Detall de les files
+
+`GET /api/communities/{id}/financial-indicators/rows?account=…&kind=…&start=…`
+retorna, paginades (màxim 100 per pàgina), les files que expliquen cada
+indicador d'un compte. Manté els mateixos permisos, la mateixa resposta 404 i
+l'absència de memòria cau.
+
+- `movements`: les files que sumen al moviment net.
+- `pending`: les files vàlides de l'exercici sense assignació completa
+  d'ingrés o de càrrec i sense devolució vigent, igual que la revisió de
+  l'exercici.
+- `errors`: les files amb errors dins l'exercici i totes les files sense data
+  del compte.
+- `duplicates`: totes les files dels grups de possibles duplicats, ordenades per
+  grup.
+
+Les consultes són LINQ. Les vistes `credit_totals`, `debit_totals` i
+`current_returns` es llegeixen com a models de lectura sense clau. Cada fila
+obre la revisió del moviment existent; el detall no permet cap modificació.
+
 ## Conseqüències
 
 - Les files ignorades no sumen. Si s'ignora un moviment bancari real, el saldo
   mostrarà una diferència. Cal confirmar amb el pilot que «ignorar» vol dir
   excloure de la comptabilitat i no només de la conciliació.
-- El detall dels moviments pendents, amb errors o duplicats queda per a un
-  increment posterior. Ara s'hi arriba des d'Extractes.
+- Les files sense data no pertanyen a cap exercici. Per això apareixen al detall
+  d'errors de qualsevol exercici fins que es corregeixin.
 - Seleccionar un exercici diferent de l'actual només és possible per API.

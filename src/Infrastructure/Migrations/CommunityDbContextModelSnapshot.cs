@@ -17,7 +17,7 @@ namespace ComunitApp.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.HasPostgresExtension(modelBuilder, "btree_gist");
@@ -1340,6 +1340,10 @@ namespace ComunitApp.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("community");
 
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date")
+                        .HasColumnName("end_date");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date")
                         .HasColumnName("start_date");
@@ -1348,6 +1352,59 @@ namespace ComunitApp.Infrastructure.Migrations
                         {
                             t.ExcludeFromMigrations();
                         });
+                });
+
+            modelBuilder.Entity("ComunitApp.Infrastructure.ReadModels.CreditTotalRecord", b =>
+                {
+                    b.Property<Guid>("Community")
+                        .HasColumnType("uuid")
+                        .HasColumnName("community");
+
+                    b.Property<bool?>("Complete")
+                        .HasColumnType("boolean")
+                        .HasColumnName("complete");
+
+                    b.Property<Guid>("Row")
+                        .HasColumnType("uuid")
+                        .HasColumnName("source_row");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("credit_totals", (string)null);
+                });
+
+            modelBuilder.Entity("ComunitApp.Infrastructure.ReadModels.CurrentReturnRecord", b =>
+                {
+                    b.Property<Guid>("Community")
+                        .HasColumnType("uuid")
+                        .HasColumnName("community");
+
+                    b.Property<Guid>("Debit")
+                        .HasColumnType("uuid")
+                        .HasColumnName("debit");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("current_returns", (string)null);
+                });
+
+            modelBuilder.Entity("ComunitApp.Infrastructure.ReadModels.DebitTotalRecord", b =>
+                {
+                    b.Property<Guid>("Community")
+                        .HasColumnType("uuid")
+                        .HasColumnName("community");
+
+                    b.Property<bool?>("Complete")
+                        .HasColumnType("boolean")
+                        .HasColumnName("complete");
+
+                    b.Property<Guid>("Row")
+                        .HasColumnType("uuid")
+                        .HasColumnName("debit");
+
+                    b.ToTable((string)null);
+
+                    b.ToView("debit_totals", (string)null);
                 });
 
             modelBuilder.Entity("ComunitApp.Infrastructure.ReadModels.DuesSettingRecord", b =>

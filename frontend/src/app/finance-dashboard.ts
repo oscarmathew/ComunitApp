@@ -39,6 +39,7 @@ export class FinanceDashboard implements OnInit {
   readonly navigate = output<
     'treasury' | 'outstanding' | 'list' | 'imports' | 'budget' | 'expense-report' | 'accounts'
   >();
+  readonly movement = output<{ batch: string; row: string }>();
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   protected readonly data = signal<ReturnType<typeof overview> | null>(null);

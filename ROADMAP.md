@@ -93,7 +93,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Definir les condicions per a una reobertura excepcional i altres ajustos entre exercicis.
 - [ ] Mostrar indicadors per exercici amb data de tall, cobertura, diferències bancàries, pendents, errors i possibles duplicats. Permetre consultar els moviments que expliquen cada resultat.
   - [x] Targeta a Economia → Resum per compte: data de tall, darrer moviment i última importació, pendents, errors, saldo bancari i possibles duplicats ([ADR 0052](docs/adr/0052-indicadors-exercici.md)).
-  - [ ] Validar amb el pilot el criteri de files ignorades i obrir des de cada indicador els moviments que l’expliquen.
+  - [x] Detall paginat de les files de cada indicador, amb accés a la revisió del moviment.
+  - [ ] Validar amb el pilot el criteri de files ignorades i permetre triar un exercici anterior a la interfície.
 - [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.
 
 ### Pla de tancament de la fase 2

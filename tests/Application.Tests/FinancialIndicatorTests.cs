@@ -100,4 +100,36 @@ public sealed class FinancialIndicatorTests
         var account = Assert.Single(result.Accounts);
         Assert.Equal(("0.00", imported), (account.Difference, account.LastImportAt));
     }
+
+    [Fact]
+    public async Task RowsRequireUserValidKindPageAndKnownYear()
+    {
+        var current = Substitute.For<ICurrentAccount>(); var years = Substitute.For<IYearEndRepository>();
+        var reader = Substitute.For<IFinancialIndicatorReader>(); var community = Guid.NewGuid();
+        var service = new FinancialIndicatorService(current, years, reader);
+        Assert.Equal(Failure.Unauthorized, (await service.RowsAsync(community, AccountId, null, IndicatorRowKind.Pending, new(), default)).Error);
+
+        var user = Guid.NewGuid(); current.UserId.Returns(user);
+        Assert.Equal(Failure.Invalid, (await service.RowsAsync(community, AccountId, null, (IndicatorRowKind)9, new(), default)).Error);
+        Assert.Equal(Failure.Invalid, (await service.RowsAsync(community, AccountId, null, IndicatorRowKind.Pending, new(PageSize: 101), default)).Error);
+        Assert.Equal(Failure.NotFound, (await service.RowsAsync(community, AccountId, null, IndicatorRowKind.Pending, new(), default)).Error);
+
+        var start = new DateOnly(2026, 1, 1); var end = new DateOnly(2026, 12, 31);
+        reader.CurrentYearAsync(community, user, default).Returns(start);
+        Assert.Equal(Failure.NotFound, (await service.RowsAsync(community, AccountId, null, IndicatorRowKind.Pending, new(), default)).Error);
+
+        reader.YearEndAsync(community, user, start, default).Returns(end);
+        reader.RowsAsync(community, user, AccountId, start, end, IndicatorRowKind.Pending, Arg.Any<PageQuery>(), default)
+            .Returns((IReadOnlyList<IndicatorRow>?)null);
+        Assert.Equal(Failure.NotFound, (await service.RowsAsync(community, AccountId, null, IndicatorRowKind.Pending, new(), default)).Error);
+
+        var rows = new[] { Row(1), Row(2), Row(3) };
+        reader.RowsAsync(community, user, AccountId, start, end, IndicatorRowKind.Pending,
+            new PageQuery(1, 2, IncludeNext: true), default).Returns(rows);
+        var page = (await service.RowsAsync(community, AccountId, null, IndicatorRowKind.Pending, new(1, 2), default)).Value!;
+        Assert.Equal([1, 2], page.Items.Select(r => r.RowNumber));
+        Assert.True(page.HasNext);
+    }
+
+    private static IndicatorRow Row(int number) => new(Guid.NewGuid(), Guid.NewGuid(), number, Day, "1.00", "Rebut", null, []);
 }

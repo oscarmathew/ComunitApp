@@ -248,3 +248,9 @@ comprovar). La taula té un mínim de 48rem i, al mòbil, es desplaça dins d’
 regió amb etiqueta i focus de teclat. Es reutilitza el full d’estils del tauler.
 S’ha comprovat el renderitzat a 1366 px i 390 px amb dades fictícies: sense
 desbordament fora de la targeta.
+
+Els recomptes diferents de zero són `z-button` de tipus `link` amb etiqueta
+accessible. Obren `app-form-modal` (Dialog a l’escriptori i Sheet inferior al
+mòbil) amb el detall paginat de les files i un botó `outline` per obrir cada
+moviment. Les etiquetes d’error de fila es comparteixen amb la revisió d’extractes
+a `shared/statement-row-errors.ts`.

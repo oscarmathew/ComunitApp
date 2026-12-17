@@ -28,6 +28,9 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<ComunitApp.Infrastructure.ReadModels.BudgetEntryRecord> BudgetEntries => Set<ComunitApp.Infrastructure.ReadModels.BudgetEntryRecord>();
     public DbSet<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord> DuesSettings => Set<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord>();
     public DbSet<ComunitApp.Infrastructure.ReadModels.TreasuryClosingRecord> TreasuryClosings => Set<ComunitApp.Infrastructure.ReadModels.TreasuryClosingRecord>();
+    public DbSet<ComunitApp.Infrastructure.ReadModels.CreditTotalRecord> CreditTotals => Set<ComunitApp.Infrastructure.ReadModels.CreditTotalRecord>();
+    public DbSet<ComunitApp.Infrastructure.ReadModels.DebitTotalRecord> DebitTotals => Set<ComunitApp.Infrastructure.ReadModels.DebitTotalRecord>();
+    public DbSet<ComunitApp.Infrastructure.ReadModels.CurrentReturnRecord> CurrentReturns => Set<ComunitApp.Infrastructure.ReadModels.CurrentReturnRecord>();
     public DbSet<CommunityAccessAudit> CommunityAccessAudits => Set<CommunityAccessAudit>();
     public DbSet<ArchiveAudit> ArchiveAudits => Set<ArchiveAudit>();
     public DbSet<CommunityMembership> CommunityMemberships => Set<CommunityMembership>();
@@ -447,6 +450,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             entry.ToTable("budget_entries", table => table.ExcludeFromMigrations());
             entry.Property(item => item.Community).HasColumnName("community");
             entry.Property(item => item.StartDate).HasColumnName("start_date");
+            entry.Property(item => item.EndDate).HasColumnName("end_date");
             entry.Property(item => item.Approved).HasColumnName("approved");
         });
         builder.Entity<ComunitApp.Infrastructure.ReadModels.DuesSettingRecord>(setting =>
@@ -465,6 +469,29 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             closing.Property(item => item.Revision).HasColumnName("revision");
             closing.Property(item => item.ClosingDate).HasColumnName("closing_date");
             closing.Property(item => item.Amount).HasColumnName("amount");
+        });
+        builder.Entity<ComunitApp.Infrastructure.ReadModels.CreditTotalRecord>(total =>
+        {
+            total.HasNoKey();
+            total.ToView("credit_totals");
+            total.Property(item => item.Community).HasColumnName("community");
+            total.Property(item => item.Row).HasColumnName("source_row");
+            total.Property(item => item.Complete).HasColumnName("complete");
+        });
+        builder.Entity<ComunitApp.Infrastructure.ReadModels.DebitTotalRecord>(total =>
+        {
+            total.HasNoKey();
+            total.ToView("debit_totals");
+            total.Property(item => item.Community).HasColumnName("community");
+            total.Property(item => item.Row).HasColumnName("debit");
+            total.Property(item => item.Complete).HasColumnName("complete");
+        });
+        builder.Entity<ComunitApp.Infrastructure.ReadModels.CurrentReturnRecord>(item =>
+        {
+            item.HasNoKey();
+            item.ToView("current_returns");
+            item.Property(record => record.Community).HasColumnName("community");
+            item.Property(record => record.Debit).HasColumnName("debit");
         });
 
         builder.Entity<CommunityInvitation>(invitation =>

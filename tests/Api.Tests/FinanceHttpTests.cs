@@ -40,6 +40,11 @@ public sealed class FinanceHttpTests
         var indicators = await client.GetAsync(root + "/financial-indicators");
         Assert.Equal(HttpStatusCode.NotFound, indicators.StatusCode); Assert.True(indicators.Headers.CacheControl?.NoStore);
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/communities/{other}/financial-indicators?start=2025-01-01")).StatusCode);
+        var rowsPath = $"{root}/financial-indicators/rows?account={Guid.NewGuid()}&start=2025-01-01";
+        var indicatorRows = await client.GetAsync(rowsPath + "&kind=pending");
+        Assert.Equal(HttpStatusCode.NotFound, indicatorRows.StatusCode); Assert.True(indicatorRows.Headers.CacheControl?.NoStore);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(rowsPath + "&kind=everything")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.GetAsync(rowsPath + "&kind=duplicates&pageSize=101")).StatusCode);
         var reportPath = root + "/expense-report?from=2026-12-07&to=2026-12-07&search=Fictional&pageSize=1";
         var report = await client.GetFromJsonAsync<JsonElement>(reportPath);
         var filtered = await client.GetFromJsonAsync<JsonElement>(reportPath + $"&categoryId={category}");
