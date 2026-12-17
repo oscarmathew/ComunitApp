@@ -115,9 +115,16 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
         try
         {
             if (!Convert.TryFromBase64String(configuration[KeySetting] ?? "", key, out var length) || length != key.Length)
-                throw new InvalidOperationException("The SEPA IBAN encryption key is missing or invalid.");
+                throw new SepaKeyUnavailableException();
             return new AesGcm(key, TagLength);
         }
         finally { CryptographicOperations.ZeroMemory(key); }
     }
 }
+
+/// <summary>
+/// The SEPA key is missing or malformed. This is a server configuration problem, unlike a valid key
+/// that cannot open an envelope, which surfaces as a <see cref="CryptographicException"/>.
+/// </summary>
+public sealed class SepaKeyUnavailableException()
+    : InvalidOperationException("The SEPA IBAN encryption key is missing or invalid.");

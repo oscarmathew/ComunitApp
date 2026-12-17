@@ -5,6 +5,8 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   if (!(error instanceof HttpErrorResponse)) return fallback;
   if (error.error?.code === 'yearEnd.closed')
     return $localize`Aquesta operació afecta un exercici tancat i no es pot desar.`;
+  if (error.error?.code === 'sepa.key.unavailable')
+    return $localize`El xifratge SEPA del servidor no està configurat. No s’ha desat cap canvi. Avisa l’administrador del sistema.`;
   if (error.status === 409 || error.error?.code === 'resource.conflict') {
     return $localize`Les dades han canviat. Recarrega-les abans de tornar a desar.`;
   }

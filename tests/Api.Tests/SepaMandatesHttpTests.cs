@@ -157,7 +157,7 @@ public sealed class SepaMandatesHttpTests
         var community = Guid.NewGuid();
         var mandate = Guid.NewGuid();
         var protection = new SepaIbanProtection(config);
-        Assert.Throws<InvalidOperationException>(() => protection.Protect(community, mandate, TestIban));
+        Assert.Throws<SepaKeyUnavailableException>(() => protection.Protect(community, mandate, TestIban));
 
         config[SepaIbanProtection.KeySetting] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
         var envelope = protection.Protect(community, mandate, TestIban);

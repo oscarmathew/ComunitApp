@@ -197,7 +197,7 @@ public sealed class SepaSettingsHttpTests
         await using (var noKey = fixture.Context())
         {
             var repository = new SepaSettingsRepository(noKey, new SepaIbanProtection(new ConfigurationManager()));
-            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            await Assert.ThrowsAsync<SepaKeyUnavailableException>(() =>
                 repository.SaveAsync(community, actor, input, DateTimeOffset.UtcNow, default));
         }
         await using (var check = fixture.Context())

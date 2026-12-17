@@ -13,6 +13,7 @@ internal sealed record SepaBatchCandidate(Guid Id, Guid Property, string Kind, i
     // A receipt issued for one collection account can only be reconciled against that account.
     public string? Blocker => ReservedBatch is not null ? "reserved" : ReturnId is not null ? "returned"
         : Account is not null && ProfileAccount is not null && Account != ProfileAccount ? "account"
+        : Amount > SepaCoreFileGenerator.MaximumDebit ? "amount"
         : MandateCount switch
         {
             0 => "missing",

@@ -49,7 +49,7 @@ public sealed class SepaIbanProtectionTests
         }
         AssertSafeFailure(() => Protection().Reveal(community, mandate, envelope[..^1]));
         AssertSafeFailure(() => Protection(RandomNumberGenerator.GetBytes(32)).Reveal(community, mandate, envelope));
-        Assert.Throws<InvalidOperationException>(() =>
+        Assert.Throws<SepaKeyUnavailableException>(() =>
             new SepaIbanProtection(new ConfigurationManager()).Reveal(community, mandate, envelope));
     }
 

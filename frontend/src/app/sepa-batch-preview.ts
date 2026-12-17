@@ -52,6 +52,7 @@ interface BatchPreview {
       | 'returned'
       | 'reserved'
       | 'account'
+      | 'amount'
       | 'payerName'
       | 'concept'
       | null;

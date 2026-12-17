@@ -12,7 +12,7 @@ public sealed class SepaCoreFileGenerator : ISepaFileGenerator
 {
     public const string XmlNamespace = "urn:iso:std:iso:20022:tech:xsd:pain.008.001.08";
     private static readonly XNamespace Ns = XmlNamespace;
-    private const decimal MaximumDebit = 999_999_999.99m;
+    public const decimal MaximumDebit = 999_999_999.99m;
 
     public byte[] Generate(SepaDebitFile file)
     {

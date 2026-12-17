@@ -267,6 +267,13 @@ cosa que impedeix generar i descarregar. Els rebuts sense compte assignat no
 queden afectats. La regularització de quotes antigues queda pendent d’una
 decisió del responsable, sense reassignació automàtica.
 
+Cada ordre està limitada a 999.999.999,99 €, com al generador. Un rebut amb un
+saldo superior queda bloquejat amb el motiu `amount` abans de reservar-lo, i
+una línia antiga per sobre del límit bloqueja la generació. Si la clau SEPA no
+està configurada o està mal formada, l’API respon 503 amb el codi
+`sepa.key.unavailable`, sense detalls ni canvis d’estat. Si la clau és vàlida
+però no correspon a les dades, l’API respon 409.
+
 ## Registre manual de presentació (5.1)
 
 L’administrador registra fets ja produïts al banc. Des de Downloaded es pot

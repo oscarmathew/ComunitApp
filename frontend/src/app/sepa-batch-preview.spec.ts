@@ -451,6 +451,24 @@ it('blocks a quota issued for another account than the creditor profile', async 
   expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(1);
 });
 
+it('blocks a receipt above the SEPA maximum per order', async () => {
+  const { root, pending, settle, fill, submit } = await setup();
+  await fill();
+  await submit();
+  pending[0].resolve({
+    readyCount: 1,
+    blockedCount: 1,
+    total: '1.00',
+    items: [row(1), { ...row(2), amount: '1000000000.00', blocker: 'amount' }],
+  });
+  await settle();
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+
+  expect(rows[1]).toContain('Supera l’import màxim SEPA');
+  expect(rows[1]).toContain('999.999.999,99');
+  expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(1);
+});
+
 it('labels a partly paid receipt and shows the issued amount next to the remaining one', async () => {
   const { root, pending, settle, fill, submit } = await setup();
   await fill();

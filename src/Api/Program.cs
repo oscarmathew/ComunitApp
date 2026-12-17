@@ -126,6 +126,7 @@ builder.Services.AddRateLimiter(options =>
         }));
 });
 builder.Services.AddHealthChecks().AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);
+builder.Services.AddExceptionHandler<SepaKeyExceptionHandler>();
 
 var app = builder.Build();
 

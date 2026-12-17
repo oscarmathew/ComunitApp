@@ -168,6 +168,15 @@
                           conciliar amb aquesta remesa.
                         </p>
                       }
+                      @case ('amount') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Supera l’import màxim SEPA</z-badge
+                        >
+                        <p class="text-xs text-muted-foreground" i18n>
+                          Una ordre SEPA no pot superar 999.999.999,99 €. Cobra aquest rebut per un
+                          altre mitjà.
+                        </p>
+                      }
                       @case ('payerName') {
                         <z-badge zType="outline" class="text-destructive" i18n
                           >Nom del pagador no admès per SEPA</z-badge
@@ -317,6 +326,9 @@
                     }
                     @case ('account') {
                       <span i18n>Emès per a un altre compte</span>
+                    }
+                    @case ('amount') {
+                      <span i18n>Supera l’import màxim SEPA</span>
                     }
                     @case ('payerName') {
                       <span i18n>Nom del pagador no admès per SEPA</span>

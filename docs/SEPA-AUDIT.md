@@ -40,7 +40,19 @@ La [UI](../frontend/src/app/sepa-order.ts#L110) i el [repositori](../src/Infrast
 
 - **M1 · Identificació de moviments.** El [selector](../frontend/src/app/sepa-order.html#L47) mostra data, import de l’abonament i vuit caràcters d’un identificador intern. Provar dos abonaments iguals el mateix dia i un d’agrupat. Mostrar una referència bancària recognoscible i l’import imputat. Afegir autor i moment a l’historial visible per a usuaris autoritzats.
 - **M2 · Imports.** El [generador](../src/Infrastructure/Collections/SepaCoreFileGenerator.cs#L15) limita cada ordre a 999.999.999,99 €. [La prova de totals](../tests/Api.Tests/SepaBatchSaveTests.cs#L363) exercita imports molt superiors en preparar el lot. Validar el límit abans de reservar, amb missatge per rebut. Provar el màxim i un cèntim més. Conservar la cobertura aritmètica.
+  **Estat: corregit.**
+  - La previsualització bloqueja amb el motiu `amount` («Supera l’import màxim SEPA») tot rebut amb saldo superior a `SepaCoreFileGenerator.MaximumDebit`.
+  - El desament ho torna a comprovar i retorna 409 sense reservar res.
+  - El detall d’un lot desat abans d’aquesta regla marca la línia com a canviada, de manera que no es pot generar ni descarregar.
+  - Prova: `OrdersAreLimitedToTheSepaMaximumWhileTotalsStayExactBeyondTheDecimalRange`. Cobreix 1.000 rebuts al màxim, desats amb el total exacte, i un rebut d’un cèntim més, bloquejat i rebutjat en desar. També manté la cobertura aritmètica més enllà del rang de `decimal`: les 1.000 línies antigues d’un lot sumen aproximadament 1e29 amb el total exacte al detall i al llistat.
+  - Si es treu la regla, la prova falla.
 - **M3 · Disponibilitat de la clau.** Una [clau absent o mal formada](../src/Infrastructure/Collections/SepaIbanProtection.cs#L114) pot produir InvalidOperationException. El [tractament de desxifratge](../src/Infrastructure/Collections/SepaFileRepository.cs#L116) captura CryptographicException. Provar tots dos errors de configuració per HTTP i garantir un error controlat, sense secrets ni canvis d’estat. Distingir-los d’una clau vàlida però incorrecta.
+  **Estat: corregit.**
+  - Una clau absent o mal formada llança `SepaKeyUnavailableException`. `SepaKeyExceptionHandler` la converteix en un 503 ProblemDetails amb el codi `sepa.key.unavailable`. La resposta no inclou detalls de configuració ni de l’excepció. El registre només indica el nom del paràmetre.
+  - Una clau vàlida però incorrecta continua donant 409.
+  - L’Angular mostra que el xifratge del servidor no està configurat i que no s’ha desat cap canvi.
+  - Prova: `MissingOrMalformedSepaKeysFailOverHttpWithoutChangingState`. Cobreix la generació i la descàrrega amb una clau buida, una clau que no és base64 i una clau de 16 bytes, que donen 503, i una altra clau vàlida, que dona 409. En tots els casos, els comptadors de lots, esdeveniments, línies, alliberaments i fitxers no canvien.
+  - Si no es registra el gestor, la prova falla perquè retorna 500.
 
 ## Evidència i límits
 

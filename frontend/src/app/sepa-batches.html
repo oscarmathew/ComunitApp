@@ -492,6 +492,10 @@
                       <z-badge zType="outline" class="text-destructive" i18n
                         >Emès per a un altre compte</z-badge
                       >
+                    } @else if (line.issue === 'amount') {
+                      <z-badge zType="outline" class="text-destructive" i18n
+                        >Supera l’import màxim SEPA</z-badge
+                      >
                     } @else if (line.changed) {
                       <z-badge zType="outline" class="text-destructive" i18n>Ha canviat</z-badge>
                     } @else {

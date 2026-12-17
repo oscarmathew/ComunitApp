@@ -414,33 +414,61 @@ public sealed class SepaBatchSaveTests
     }
 
     [PostgresFact]
-    public async Task TotalsStayExactBeyondTheDecimalRange()
+    public async Task OrdersAreLimitedToTheSepaMaximumWhileTotalsStayExactBeyondTheDecimalRange()
     {
         await using var fixture = await ContractDatabase.CreateAsync();
         var scope = await SeedAsync(fixture);
         var before = await PreviewAsync(fixture, scope);
         await using var connection = await OpenAsync(fixture);
 
-        // A thousand receipts at the largest allowed amount add up to about 1e29, beyond decimal.MaxValue.
-        const string largest = "99999999999999999999999999.99";
-        await ExecuteAsync(connection, """
-            INSERT INTO assessment_receipts (community,property,id,version,reference,due_date,amount,ownership,payer_name,actor)
-            SELECT a.community,a.property,gen_random_uuid(),1,'Derrama màxima '||g,a.due_date,$3::numeric,a.ownership,a.payer_name,a.actor
-            FROM assessment_receipts a CROSS JOIN generate_series(1,1000) g WHERE a.community=$1 AND a.id=$2
-            """, scope.Community, scope.Assessment, largest);
+        // The generator accepts at most 999,999,999.99 per order, so a cent more is blocked before reserving.
+        // A thousand legacy lines at the largest stored amount add up to about 1e29, beyond decimal.MaxValue.
+        const string maximum = "999999999.99", overMaximum = "1000000000.00", largest = "99999999999999999999999999.99";
+        foreach (var (amount, count, label) in new[] { (maximum, 1000, "A"), (overMaximum, 1, "B"), (largest, 1000, "C") })
+            await ExecuteAsync(connection, """
+                INSERT INTO assessment_receipts (community,property,id,version,reference,due_date,amount,ownership,payer_name,actor)
+                SELECT a.community,a.property,gen_random_uuid(),1,'Derrama '||$5||g,a.due_date,$3::numeric,a.ownership,a.payer_name,a.actor
+                FROM assessment_receipts a CROSS JOIN generate_series(1,$4) g WHERE a.community=$1 AND a.id=$2
+                """, scope.Community, scope.Assessment, amount, count, label);
         static BigInteger Cents(string text) => BigInteger.Parse(text.Replace(".", ""), CultureInfo.InvariantCulture);
-        var cents = Cents(largest) * 1000 + Cents(before.Total);
-        var expected = (cents / 100).ToString(CultureInfo.InvariantCulture) + "." +
+        static string Text(BigInteger cents) => (cents / 100).ToString(CultureInfo.InvariantCulture) + "." +
             (cents % 100).ToString("00", CultureInfo.InvariantCulture);
+        var expected = Text(Cents(maximum) * 1000 + Cents(before.Total));
 
         var review = await PreviewAsync(fixture, scope);
-        Assert.Equal((1002, expected), (review.ReadyCount, review.Total));
-        var saved = (await SaveAsync(fixture, scope, Input(review))).Value!;
+        Assert.Equal((1002, 1001, expected), (review.ReadyCount, review.BlockedCount, review.Total));
+        Assert.All(review.Items.Where(r => r.Blocker is not null), r => Assert.Equal("amount", r.Blocker));
+        var ready = review.Items.Where(r => r.Blocker is null).ToArray();
+        var over = review.Items.Where(r => r.Blocker is not null).OrderBy(r => r.Amount.Length).First();
+        Assert.Equal(Cents(overMaximum), Cents(over.Amount));
+
+        var counts = await CountAllAsync(connection, scope.Community);
+        Assert.Equal(Failure.Conflict, (await SaveAsync(fixture, scope, Input(review, null, [.. ready, over]))).Error);
+        Assert.Equal(counts, await CountAllAsync(connection, scope.Community));
+        var saved = (await SaveAsync(fixture, scope, Input(review, null, ready))).Value!;
         Assert.Equal((1002, expected), (saved.ItemCount, saved.Total));
         Assert.Equal(expected, (await DetailAsync(fixture, scope, saved.Id)).Total);
+
+        var legacy = Guid.NewGuid();
+        await ExecuteAsync(connection, """
+            INSERT INTO sepa_batches (community,id,request_id,request_hash,profile_version,period_from,period_to,collection_date,actor)
+            VALUES ($1,$2,$3,$4,1,$5,$6,$7,$8)
+            """, scope.Community, legacy, Guid.NewGuid(), new byte[32], Query.From, Query.To, Query.CollectionDate, scope.Admin);
+        await ExecuteAsync(connection, """
+            INSERT INTO sepa_batch_events (community,batch,version,kind,actor) VALUES ($1,$2,1,'Created',$3)
+            """, scope.Community, legacy, scope.Admin);
+        await ExecuteAsync(connection, """
+            INSERT INTO sepa_batch_lines (community,id,batch,property,assessment,receipt_version,payer_name,mandate,amount)
+            SELECT a.community,gen_random_uuid(),$2,a.property,a.id,a.version,a.payer_name,$3,a.amount
+            FROM assessment_receipts a WHERE a.community=$1 AND a.amount=$4::numeric
+            """, scope.Community, legacy, scope.Mandate, largest);
+        var huge = Text(Cents(largest) * 1000);
+        var flagged = await DetailAsync(fixture, scope, legacy);
+        Assert.Equal((1000, huge), (flagged.ItemCount, flagged.Total));
+        Assert.All(flagged.Items, l => Assert.Equal(("amount", true), (l.Issue, l.Changed)));
         await using var db = fixture.Context();
         var list = (await new SepaBatchRepository(db, new At(Today)).ListAsync(scope.Community, scope.Admin, default)).Value!;
-        Assert.Equal(expected, list.Single().Total);
+        Assert.Equal((expected, huge), (list.Single(b => b.Id == saved.Id).Total, list.Single(b => b.Id == legacy).Total));
     }
 
     [PostgresFact]
@@ -672,6 +700,59 @@ public sealed class SepaBatchSaveTests
         Assert.False(restored.Released);
         Assert.Equal(3, restored.Order!.History.Count);
         Assert.Null((await returns.CancelAsync(keyDebit, scope.Admin, returned, "Error", default)).Error);
+    }
+
+    // M3: a missing or malformed key is a configuration error (503), unlike a valid but wrong key (409).
+    [PostgresFact]
+    public async Task MissingOrMalformedSepaKeysFailOverHttpWithoutChangingState()
+    {
+        const string password = "Fictional-batch!123";
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var scope = await SeedAsync(fixture, new SepaIbanProtection(new ConfigurationManager
+            { [SepaIbanProtection.KeySetting] = key }));
+        WebApplicationFactory<Program> Factory(string setting) => new WebApplicationFactory<Program>().WithWebHostBuilder(
+            builder => builder
+                .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString)
+                .UseSetting(SepaIbanProtection.KeySetting, setting)
+                .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new At(Today))));
+        using var valid = Factory(key);
+        await CreateUsersAsync(valid, scope, password);
+        using var client = await LoginAsync(valid, "batch-admin@example.test", password);
+        var draft = (await SaveAsync(fixture, scope, Input(await PreviewAsync(fixture, scope)))).Value!;
+        var root = $"/api/communities/{scope.Community}/sepa-batches/{draft.Id}";
+        var confirm = new GenerateSepaFile(1, true, draft.Items.Select(l => l.Concept!).ToArray());
+        await using var connection = await OpenAsync(fixture);
+        string[] misconfigured = ["", "no-base64!", Convert.ToBase64String(RandomNumberGenerator.GetBytes(16))];
+        var wrong = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+
+        async Task RejectedAsync(string setting, string path, object body, HttpStatusCode status)
+        {
+            using var factory = Factory(setting);
+            using var other = await LoginAsync(factory, "batch-admin@example.test", password);
+            async Task<object> StateAsync() => (await CountAllAsync(connection, scope.Community),
+                await CountAsync(connection, "sepa_files", scope.Community));
+            var before = await StateAsync();
+            using var response = await SendAsync(other, path, body);
+            Assert.Equal(status, response.StatusCode);
+            var text = await response.Content.ReadAsStringAsync();
+            Assert.Equal(status == HttpStatusCode.ServiceUnavailable ? "sepa.key.unavailable" : "resource.conflict",
+                JsonDocument.Parse(text).RootElement.GetProperty("code").GetString());
+            Assert.DoesNotContain("Exception", text);
+            Assert.DoesNotContain(key, text);
+            if (setting.Length > 0) Assert.DoesNotContain(setting, text);
+            Assert.Equal(before, await StateAsync());
+        }
+
+        foreach (var setting in misconfigured)
+            await RejectedAsync(setting, $"{root}/generation", confirm, HttpStatusCode.ServiceUnavailable);
+        await RejectedAsync(wrong, $"{root}/generation", confirm, HttpStatusCode.Conflict);
+        (await SendAsync(client, $"{root}/generation", confirm)).EnsureSuccessStatusCode();
+
+        foreach (var setting in misconfigured)
+            await RejectedAsync(setting, $"{root}/downloads", new { }, HttpStatusCode.ServiceUnavailable);
+        await RejectedAsync(wrong, $"{root}/downloads", new { }, HttpStatusCode.Conflict);
+        (await SendAsync(client, $"{root}/downloads", new { })).EnsureSuccessStatusCode();
     }
 
     [PostgresFact]

@@ -341,16 +341,18 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
                     AND bank_date IS NOT NULL AND version<={header.Version} ORDER BY version
                 """).ToListAsync(ct);
 
+        // Lines saved before the per-order limit was enforced cannot be written to the file.
+        bool TooLarge(Line l) => !l.Released && l.Amount > SepaCoreFileGenerator.MaximumDebit;
         var orders = history.Count == 0 ? null : await OrdersAsync(community, batch, lines, ct);
         return Outcome<SepaBatchDetail>.Success(new(header.Id, header.State, header.Version, header.ProfileVersion,
             header.CreditorName, header.CreditorIdentifier, header.BankAccountName, "•••• " + header.IbanEnding,
             header.From, header.To, header.CollectionDate, lines.Count, EuroMoney.Total(lines.Select(l => l.Amount)),
             header.CreatedBy, header.CreatedAt, header.CancellationReason, header.CancelledAt,
             lines.Select(l => new SepaBatchLine(l.Id, l.Property, l.Kind, l.PropertyName, l.Version, l.PayerName,
-                l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed,
+                l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed || TooLarge(l),
                 l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued),
                 orders?[l.LineId], SpanishSepaData.NormalizeText(l.PayerName, SpanishSepaData.PartyNameLength),
-                l.AccountMismatch ? "account" : null)).ToArray(),
+                l.AccountMismatch ? "account" : TooLarge(l) ? "amount" : null)).ToArray(),
             header.ProfileChanged, header.Sha256, history, orders is null ? null : await ClosureAsync(community, batch, ct)));
     }
 }

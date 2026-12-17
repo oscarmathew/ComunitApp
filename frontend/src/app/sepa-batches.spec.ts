@@ -134,6 +134,17 @@ it('explains a line issued for another account than the batch profile', async ()
   expect(root.textContent).toContain('Hi ha rebuts que han canviat');
 });
 
+it('explains a legacy line above the SEPA maximum per order', async () => {
+  const { root } = await setup('batch-1', {
+    [`${base}/batch-1`]: () =>
+      Promise.resolve(batch({ items: [line(1), line(2, { changed: true, issue: 'amount' })] })),
+  });
+
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+  expect(rows[1]).toContain('Supera l’import màxim SEPA');
+  expect(rows[1]).not.toContain('Ha canviat');
+});
+
 it('warns when the creditor profile changed after saving a draft', async () => {
   const { root } = await setup('batch-1', {
     [`${base}/batch-1`]: () => Promise.resolve(batch({ profileChanged: true })),
