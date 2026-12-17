@@ -33,7 +33,7 @@ Cada fila identifica el rebut amb tipus, finca i ID. El pagador prové de la tit
 
 **Estat: fet a `4c0d6d7`.** Les proves són a [SepaBatchPreviewTests](../tests/Api.Tests/SepaBatchPreviewTests.cs), [sepa-batch-preview.spec.ts](../frontend/src/app/sepa-batch-preview.spec.ts) i [sepa-mandates.spec.ts](../frontend/src/app/sepa-mandates.spec.ts). No s’ha canviat cap criteri financer. Observacions per als increments següents:
 
-- Una devolució registrada torna a mostrar el rebut amb el pendent retornat i un mandat vigent. Per tant, compta com a llest. Cal decidir la política de tornar a cobrar abans de desar o generar lots.
+- Una devolució registrada torna a mostrar el rebut amb el pendent retornat i un mandat vigent. Per tant, compta com a llest. **Decisió del responsable (17/12/2026):** un rebut retornat no es torna a cobrar automàticament. Cal donar temps a esbrinar el motiu i permetre tornar-lo a emetre manualment. Cal adaptar la previsualització abans de desar lots.
 - Un mandat signat després d’avui a la zona de la comunitat surt com a `missing` fins al dia de signatura. El canvi de dia a Europe/Madrid afecta alhora aquest criteri i la data mínima de cobrament.
 - La prova de 5.000 files insereix les derrames amb SQL només per rendiment. La consulta de producció no s’ha modificat.
 - La correcció del pagador canvia el mandat i la terminació de l’IBAN de la fila. Persones amb noms semblants no comparteixen mandat.

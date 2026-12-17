@@ -97,5 +97,11 @@ Desar o generar un lot haurà de comprovar el perfil vigent al servidor.
 
 Queden pendents de confirmar pel responsable: si cal més d’un perfil de
 cobrament per comunitat, com tractar rebuts associats a comptes diferents, les
-dades del presentador del pilot, la política de tornar a cobrar després d’una
-devolució i quan es reserva i s’allibera un rebut.
+dades del presentador del pilot i quan es reserva i s’allibera un rebut.
+
+## Rebuts retornats
+
+Un rebut retornat pel banc no torna a entrar automàticament en cap lot.
+L’administració ha de poder esbrinar el motiu de la devolució i, quan ho
+decideixi, tornar-lo a emetre en un lot nou. El mecanisme concret es definirà
+abans de desar lots.
