@@ -127,7 +127,8 @@ El pilot de Teatre 8 farà servir BBVA Empreses per presentar les remeses manual
 Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 
 - [x] Identificar el format de treball del pilot. La guia del BBVA documenta el Quadern 19-14, SEPA CORE en EUR, en XML `pain.008.001.08`. El portal mostra remeses CORE emeses i l’opció «Cobros → Subir fichero adeudos».
-- [ ] Configurar el creditor i el compte de cobrament per comunitat. Recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Protegir dades i documents bancaris.
+- [x] API de mandats per a administració de la comunitat. Alta i revocació idempotents, titular de la mateixa comunitat, evidència referenciada, historial i IBAN xifrat amb clau externa. Les respostes només inclouen els quatre darrers dígits.
+- [ ] Configurar el creditor i el compte de cobrament per comunitat. Afegir la gestió de mandats a la UI, recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Incorporar el document acreditatiu privat.
 - [ ] Preparar un lot de rebuts emesos amb període, data de cobrament, nombre d’ordres i total. Validar els mandats i impedir que un rebut es presenti dues vegades.
 - [x] Implementar el generador natiu CORE via `ISepaFileGenerator` per al cas inicial amb comptes espanyols i mandats sense modificacions. Validar l’XML fictici amb els esquemes ISO i EPC i provar totals, agrupació i dades invàlides.
 - [x] Comprovar l’XML fictici v3 amb «Test de ficheros» del BBVA. Format correcte, un fitxer correcte i cap d’incorrecte, dues ordres i 23,50 €.

@@ -1,0 +1,55 @@
+namespace ComunitApp.Domain.Banking;
+
+public static class SpanishSepaData
+{
+    public static string? NormalizeIban(string? value)
+    {
+        if (value is null or { Length: > 32 }) return null;
+        var normalized = value.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
+        if (normalized.Length != 24 || !normalized.StartsWith("ES", StringComparison.Ordinal) ||
+            !normalized[2..].All(char.IsAsciiDigit) || Mod97(normalized[4..] + normalized[..4]) != 1 ||
+            normalized[12] != AccountCheckDigit(normalized.AsSpan(4, 8)) ||
+            normalized[13] != AccountCheckDigit(normalized.AsSpan(14, 10)))
+            return null;
+        return normalized;
+    }
+
+    private static char AccountCheckDigit(ReadOnlySpan<char> digits)
+    {
+        ReadOnlySpan<int> weights = [1, 2, 4, 8, 5, 10, 9, 7, 3, 6];
+        var offset = weights.Length - digits.Length;
+        var sum = 0;
+        for (var index = 0; index < digits.Length; index++)
+            sum += (digits[index] - '0') * weights[index + offset];
+
+        return (11 - sum % 11) switch
+        {
+            11 => '0',
+            10 => '1',
+            var digit => (char)('0' + digit),
+        };
+    }
+
+    public static bool IsPartyIdentifier(string? value) =>
+        value is { Length: 16 } && value.StartsWith("ES", StringComparison.Ordinal) &&
+        value[2..7].All(char.IsAsciiDigit) &&
+        value[7..].All(character => char.IsAsciiLetterUpper(character) || char.IsAsciiDigit(character)) &&
+        Mod97(value[7..] + value[..4]) == 1;
+
+    private static int Mod97(string asciiAlphanumeric)
+    {
+        var remainder = 0;
+        foreach (var character in asciiAlphanumeric)
+            remainder = char.IsAsciiDigit(character)
+                ? (remainder * 10 + character - '0') % 97
+                : (remainder * 100 + character - 'A' + 10) % 97;
+        return remainder;
+    }
+
+    public static bool IsReference(string? value, int maximumLength = 35) =>
+        !string.IsNullOrWhiteSpace(value) && value.Length <= maximumLength && value.All(IsTextCharacter) &&
+        !value.StartsWith('/') && !value.EndsWith('/') && !value.Contains("//", StringComparison.Ordinal);
+
+    public static bool IsTextCharacter(char character) =>
+        char.IsAsciiLetterOrDigit(character) || "/-?:().,'+ ".Contains(character);
+}

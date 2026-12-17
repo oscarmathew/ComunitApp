@@ -20,6 +20,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<ComunitApp.Domain.Expenses.Expense> Expenses => Set<ComunitApp.Domain.Expenses.Expense>();
     public DbSet<StatementImportProfile> StatementImportProfiles => Set<StatementImportProfile>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
+    public DbSet<SepaMandate> SepaMandates => Set<SepaMandate>();
     public DbSet<StatementBatch> StatementBatches => Set<StatementBatch>();
     public DbSet<StatementImportRow> StatementRows => Set<StatementImportRow>();
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
@@ -112,6 +113,31 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
                 table.HasCheckConstraint("CK_StatementImportProfiles_Name", "length(btrim(\"Name\")) BETWEEN 1 AND 100 AND length(btrim(\"NormalizedName\")) BETWEEN 1 AND 100");
                 table.HasCheckConstraint("CK_StatementImportProfiles_Format", "\"FormatVersion\" IN (1, 2) AND \"Currency\" = 'EUR'");
                 table.HasCheckConstraint("CK_StatementImportProfiles_Layout", "jsonb_typeof(\"Layout\") = 'object' AND octet_length(\"Layout\"::text) <= 4096");
+            });
+        });
+        builder.Entity<SepaMandate>(m =>
+        {
+            m.HasKey(row => new { row.CommunityId, row.Id });
+            m.HasIndex(row => new { row.CommunityId, row.CreditorIdentifier, row.Reference }).IsUnique();
+            m.HasIndex(row => new { row.CommunityId, row.PersonId, row.CreatedAt, row.Id });
+            m.Property(row => row.CreditorIdentifier).HasMaxLength(16);
+            m.Property(row => row.Reference).HasMaxLength(35);
+            m.Property(row => row.IbanEnding).HasMaxLength(4);
+            m.Property(row => row.EvidenceReference).HasMaxLength(200);
+            m.Property(row => row.RevocationReason).HasMaxLength(200);
+            m.HasOne<Person>().WithMany().HasForeignKey(row => new { row.CommunityId, Id = row.PersonId })
+                .OnDelete(DeleteBehavior.Restrict);
+            m.HasOne<ApplicationUser>().WithMany().HasForeignKey(row => row.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            m.HasOne<ApplicationUser>().WithMany().HasForeignKey(row => row.RevokedBy).OnDelete(DeleteBehavior.Restrict);
+            m.ToTable("SepaMandates", table =>
+            {
+                table.HasCheckConstraint("CK_SepaMandates_Account", """
+                    length("IbanEnding") = 4 AND octet_length("ProtectedIban") = 53
+                    """);
+                table.HasCheckConstraint("CK_SepaMandates_Revocation", """
+                    ("RevokedBy" IS NULL AND "RevokedAt" IS NULL AND "RevocationReason" IS NULL) OR
+                    ("RevokedBy" IS NOT NULL AND "RevokedAt" IS NOT NULL AND "RevocationReason" IS NOT NULL AND length(btrim("RevocationReason")) > 0)
+                    """);
             });
         });
         builder.Entity<BankAccount>(a =>

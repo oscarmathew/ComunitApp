@@ -337,3 +337,15 @@ pilot parcial. En aquest cas cal revisar-lo manualment o donar un altre nom
 fictici amb CommunityName. La càrrega completa no és una transacció única.
 Validat amb PowerShell 7.5 sobre una API HTTPS i PostgreSQL temporals: 8/10/11,
 accents preservats, reexecució sense duplicats i errors HTTP contextualitzats.
+
+## Mandats SEPA
+
+L’API de mandats requereix `Sepa__IbanEncryptionKey` per registrar IBAN.
+Configura una clau aleatòria de 32 bytes codificada en Base64, pròpia de
+l’entorn. Desa-la al gestor de secrets i preveu-ne la còpia i restauració
+separades de PostgreSQL. Conserva la mateixa clau entre reinicis. La rotació
+dels IBAN ja xifrats requereix una migració de claus.
+
+El registre consulta i retorna únicament els quatre darrers dígits de l’IBAN.
+El flux de registre i revocació és accessible des de l’API. La gestió a la UI
+i la preparació de lots encara estan pendents.

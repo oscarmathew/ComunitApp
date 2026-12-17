@@ -182,6 +182,79 @@ namespace ComunitApp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Banking.SepaMandate", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreditorIdentifier")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("EvidenceReference")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("IbanEnding")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<Guid>("PersonId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("ProtectedIban")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(35)
+                        .HasColumnType("character varying(35)");
+
+                    b.Property<string>("RevocationReason")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTimeOffset?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("RevokedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("SignedOn")
+                        .HasColumnType("date");
+
+                    b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("RevokedBy");
+
+                    b.HasIndex("CommunityId", "CreditorIdentifier", "Reference")
+                        .IsUnique();
+
+                    b.HasIndex("CommunityId", "PersonId", "CreatedAt", "Id");
+
+                    b.ToTable("SepaMandates", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SepaMandates_Account", "length(\"IbanEnding\") = 4 AND octet_length(\"ProtectedIban\") = 53");
+
+                            t.HasCheckConstraint("CK_SepaMandates_Revocation", "(\"RevokedBy\" IS NULL AND \"RevokedAt\" IS NULL AND \"RevocationReason\" IS NULL) OR\n(\"RevokedBy\" IS NOT NULL AND \"RevokedAt\" IS NOT NULL AND \"RevocationReason\" IS NOT NULL AND length(btrim(\"RevocationReason\")) > 0)");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Banking.StatementBatch", b =>
                 {
                     b.Property<Guid>("CommunityId")
@@ -1655,6 +1728,26 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Banking.SepaMandate", b =>
+                {
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RevokedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ComunitApp.Domain.People.Person", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "PersonId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

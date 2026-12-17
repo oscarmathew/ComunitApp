@@ -4,6 +4,7 @@ using System.Xml;
 using System.Xml.Linq;
 using ComunitApp.Application.Collections;
 using ComunitApp.Domain.Expenses;
+using ComunitApp.Domain.Banking;
 
 namespace ComunitApp.Infrastructure.Collections;
 
@@ -21,8 +22,8 @@ public sealed class BbvaSepaCoreFileGenerator : ISepaFileGenerator
             throw new ArgumentException("Invalid SEPA collection date.", nameof(file));
 
         var messageId = Reference(file.MessageId, nameof(file.MessageId), maximumLength: 30);
-        var presenter = Identifier(file.Presenter.Identifier, nameof(file.Presenter));
-        var creditor = Identifier(file.Creditor.Identifier, nameof(file.Creditor));
+        var presenter = CheckIdentifier(file.Presenter.Identifier, nameof(file.Presenter));
+        var creditor = CheckIdentifier(file.Creditor.Identifier, nameof(file.Creditor));
         var iban = SpanishIban(file.CreditorIban, nameof(file.CreditorIban));
         if (iban[8..12] is "0000" or "9999")
             throw new ArgumentException("Invalid BBVA receiving branch.", nameof(file.CreditorIban));
@@ -97,73 +98,22 @@ public sealed class BbvaSepaCoreFileGenerator : ISepaFileGenerator
     private static XElement E(string tag, params object[] contents) => new(Ns + tag, contents);
     private static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
-    private static string SpanishIban(string value, string parameter)
-    {
-        var normalized = value.Replace(" ", "", StringComparison.Ordinal).ToUpperInvariant();
-        if (normalized.Length != 24 || !normalized.StartsWith("ES", StringComparison.Ordinal) ||
-            !normalized[2..].All(char.IsAsciiDigit) || Mod97(normalized[4..] + normalized[..4]) != 1 ||
-            normalized[12] != SpanishAccountCheckDigit(normalized.AsSpan(4, 8)) ||
-            normalized[13] != SpanishAccountCheckDigit(normalized.AsSpan(14, 10)))
-            throw new ArgumentException("Invalid Spanish SEPA IBAN.", parameter);
-        return normalized;
-    }
+    private static string SpanishIban(string value, string parameter) =>
+        SpanishSepaData.NormalizeIban(value) ?? throw new ArgumentException("Invalid Spanish SEPA IBAN.", parameter);
 
-    private static char SpanishAccountCheckDigit(ReadOnlySpan<char> digits)
-    {
-        ReadOnlySpan<int> weights = [1, 2, 4, 8, 5, 10, 9, 7, 3, 6];
-        var offset = weights.Length - digits.Length;
-        var sum = 0;
-        for (var index = 0; index < digits.Length; index++)
-            sum += (digits[index] - '0') * weights[index + offset];
+    private static string CheckIdentifier(string value, string parameter) =>
+        SpanishSepaData.IsPartyIdentifier(value) ? value : throw new ArgumentException("Invalid Spanish SEPA party identifier.", parameter);
 
-        return (11 - sum % 11) switch
-        {
-            11 => '0',
-            10 => '1',
-            var digit => (char)('0' + digit),
-        };
-    }
-
-    private static string Identifier(string value, string parameter)
-    {
-        if (value.Length != 16 || !value.StartsWith("ES", StringComparison.Ordinal) ||
-            !value[2..7].All(char.IsAsciiDigit) || !value[7..].All(IsUpperAsciiAlphanumeric) ||
-            Mod97(value[7..] + value[..4]) != 1)
-            throw new ArgumentException("Invalid Spanish SEPA party identifier.", parameter);
-        return value;
-    }
-
-    private static int Mod97(string asciiAlphanumeric)
-    {
-        var remainder = 0;
-        foreach (var character in asciiAlphanumeric)
-            remainder = char.IsAsciiDigit(character)
-                ? (remainder * 10 + character - '0') % 97
-                : (remainder * 100 + character - 'A' + 10) % 97;
-        return remainder;
-    }
-
-    private static string Reference(string value, string parameter, int maximumLength = 35)
-    {
-        if (string.IsNullOrWhiteSpace(value) || value.Length > maximumLength ||
-            !value.All(IsSepaCharacter) || value.StartsWith('/') || value.EndsWith('/') ||
-            value.Contains("//", StringComparison.Ordinal))
-            throw new ArgumentException("Invalid SEPA reference.", parameter);
-        return value;
-    }
+    private static string Reference(string value, string parameter, int maximumLength = 35) =>
+        SpanishSepaData.IsReference(value, maximumLength) ? value : throw new ArgumentException("Invalid SEPA reference.", parameter);
 
     private static string Text(string value, int maximumLength, string parameter)
     {
         var text = string.Concat(value.Normalize(NormalizationForm.FormD)
             .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)).Trim();
-        if (text.Length == 0 || text.Length > maximumLength || !text.All(IsSepaCharacter))
+        if (text.Length == 0 || text.Length > maximumLength || !text.All(SpanishSepaData.IsTextCharacter))
             throw new ArgumentException("Invalid SEPA text.", parameter);
         return text;
     }
 
-    private static bool IsUpperAsciiAlphanumeric(char character) =>
-        char.IsAsciiLetterUpper(character) || char.IsAsciiDigit(character);
-
-    private static bool IsSepaCharacter(char character) =>
-        char.IsAsciiLetterOrDigit(character) || "/-?:().,'+ ".Contains(character);
 }

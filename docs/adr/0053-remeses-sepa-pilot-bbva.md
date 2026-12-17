@@ -47,3 +47,16 @@ rebutja les oficines creditores 0000 i 9999 per a l’exportació BBVA. El porta
 Ha comptat un fitxer correcte, cap d’incorrecte i dues ordres per un total de
 23,50 €. L’acceptació del format i la presentació d’una remesa en ferm es
 verifiquen per separat.
+
+## Registre inicial de mandats
+
+L’API restringeix les consultes, les altes i les revocacions a l’administració
+de la comunitat. Exigeix protecció CSRF per escriure i una referència de
+l’evidència del mandat. El registre original és immutable. La revocació conserva
+motiu, actor i instant, i impedeix reutilitzar la mateixa referència amb el
+mateix creditor dins de la comunitat.
+
+L’IBAN es xifra amb AES-256-GCM i un secret de desplegament separat de
+PostgreSQL. El xifrat vincula el valor a la comunitat i al mandat. L’API
+retorna només els quatre darrers dígits. La UI, el document acreditatiu
+privat i la integració amb els lots corresponen als increments següents.
