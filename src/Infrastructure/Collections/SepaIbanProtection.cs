@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using ComunitApp.Domain.Banking;
 using Microsoft.Extensions.Configuration;
 
 namespace ComunitApp.Infrastructure.Collections;
@@ -23,6 +24,12 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
     public bool MatchesCreditorAccount(Guid community, Guid bankAccount, byte[] envelope, string iban) =>
         Compare(CreditorContext(community, bankAccount), envelope, iban);
 
+    // Only file generation may read the clear IBAN; callers must keep it out of DTOs, errors and logs.
+    public string Reveal(Guid community, Guid mandate, byte[] envelope) => Open(Context(community, mandate), envelope);
+
+    public string RevealCreditorAccount(Guid community, Guid bankAccount, byte[] envelope) =>
+        Open(CreditorContext(community, bankAccount), envelope);
+
     private byte[] Seal(byte[] context, string iban)
     {
         Span<byte> plaintext = stackalloc byte[24];
@@ -42,16 +49,12 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
 
     private bool Compare(byte[] context, byte[] envelope, string iban)
     {
-        if (envelope.Length != HeaderLength + 24 || envelope[0] != Version)
-            throw new CryptographicException("Invalid SEPA account envelope.");
         Span<byte> plaintext = stackalloc byte[24];
         Span<byte> expected = stackalloc byte[24];
-        Encoding.ASCII.GetBytes(iban, expected);
         try
         {
-            using var cipher = CreateCipher();
-            cipher.Decrypt(envelope.AsSpan(1, NonceLength), envelope.AsSpan(HeaderLength),
-                envelope.AsSpan(1 + NonceLength, TagLength), plaintext, context);
+            Decrypt(context, envelope, plaintext);
+            Encoding.ASCII.GetBytes(iban, expected);
             return CryptographicOperations.FixedTimeEquals(plaintext, expected);
         }
         finally
@@ -59,6 +62,29 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
             CryptographicOperations.ZeroMemory(plaintext);
             CryptographicOperations.ZeroMemory(expected);
         }
+    }
+
+    private string Open(byte[] context, byte[] envelope)
+    {
+        Span<byte> plaintext = stackalloc byte[24];
+        try
+        {
+            Decrypt(context, envelope, plaintext);
+            var iban = Encoding.ASCII.GetString(plaintext);
+            return SpanishSepaData.NormalizeIban(iban) == iban
+                ? iban
+                : throw new CryptographicException("Invalid SEPA account envelope.");
+        }
+        finally { CryptographicOperations.ZeroMemory(plaintext); }
+    }
+
+    private void Decrypt(byte[] context, byte[] envelope, Span<byte> plaintext)
+    {
+        if (envelope.Length != HeaderLength + plaintext.Length || envelope[0] != Version)
+            throw new CryptographicException("Invalid SEPA account envelope.");
+        using var cipher = CreateCipher();
+        cipher.Decrypt(envelope.AsSpan(1, NonceLength), envelope.AsSpan(HeaderLength),
+            envelope.AsSpan(1 + NonceLength, TagLength), plaintext, context);
     }
 
     private static byte[] Context(Guid community, Guid mandate) =>
