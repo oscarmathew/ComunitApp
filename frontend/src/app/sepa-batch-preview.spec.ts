@@ -1,6 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { AppNavigation } from './app-navigation';
 import { SepaBatchPreview } from './sepa-batch-preview';
+import { SepaSettingsState } from './sepa-settings';
 import { SessionService } from './session.service';
 
 interface Deferred {
@@ -28,7 +30,34 @@ function preview(items: ReturnType<typeof row>[]) {
   return { readyCount: items.length, blockedCount: 0, total: `${items.length}.00`, items };
 }
 
-async function setup() {
+const unconfigured: SepaSettingsState = {
+  version: 0,
+  bankAccountId: null,
+  bankAccountName: null,
+  creditorName: null,
+  creditorIdentifier: null,
+  presenterName: null,
+  presenterIdentifier: null,
+  maskedIban: null,
+  updatedBy: null,
+  updatedAt: null,
+};
+
+function configured(creditorIdentifier: string, creditorName: string): SepaSettingsState {
+  return {
+    ...unconfigured,
+    version: 2,
+    bankAccountId: 'account-1',
+    bankAccountName: 'Compte de cobrament',
+    creditorName,
+    creditorIdentifier,
+    maskedIban: '•••• 4321',
+  };
+}
+
+async function setup(
+  profile: (url: string) => Promise<SepaSettingsState> = () => Promise.resolve(unconfigured),
+) {
   const pending: Deferred[] = [];
   const get = vi.fn(
     (url: string) =>
@@ -36,9 +65,19 @@ async function setup() {
         pending.push({ url, resolve, reject });
       }),
   );
+  const settings = vi.fn(profile);
+  const open = vi.fn();
   TestBed.configureTestingModule({
     imports: [SepaBatchPreview],
-    providers: [{ provide: SessionService, useValue: { get } }],
+    providers: [
+      {
+        provide: SessionService,
+        useValue: {
+          get: (url: string) => (url.endsWith('/sepa-settings') ? settings(url) : get(url)),
+        },
+      },
+      { provide: AppNavigation, useValue: { open } },
+    ],
   });
   const fixture = TestBed.createComponent(SepaBatchPreview);
   fixture.componentRef.setInput('communityId', 'community-a');
@@ -71,8 +110,58 @@ async function setup() {
     fixture.componentRef.setInput('communityId', community);
     await fixture.whenStable();
   };
-  return { root, fixture, get, pending, settle, fill, submit, switchTo };
+  return { root, fixture, get, pending, settle, fill, submit, switchTo, settings, open };
 }
+
+it('prefills the configured creditor without overwriting a manual entry', async () => {
+  const { root, settle, settings } = await setup((url) =>
+    Promise.resolve(configured('ES37000A00000000', `Creditor ${url.split('/')[3]}`)),
+  );
+  await settle();
+  expect(settings).toHaveBeenCalledExactlyOnceWith('/api/communities/community-a/sepa-settings');
+  const creditor = root.querySelector<HTMLInputElement>('#sepa-batch-creditor')!;
+  expect(creditor.value).toBe('ES37000A00000000');
+  expect(root.textContent).toContain('Creditor community-a');
+  expect(root.textContent).toContain('Compte de cobrament •••• 4321');
+  expect(root.textContent).not.toContain('Falta configurar');
+
+  creditor.value = 'ES12000B00000000';
+  creditor.dispatchEvent(new Event('input'));
+  await settle();
+  expect(creditor.value).toBe('ES12000B00000000');
+});
+
+it('offers to configure the creditor and keeps manual entry when the profile is missing', async () => {
+  const { root, settle, open, fill, submit, get } = await setup();
+  await settle();
+  expect(root.textContent).toContain('Falta configurar el creditor SEPA');
+  expect(root.querySelector<HTMLInputElement>('#sepa-batch-creditor')!.value).toBe('');
+  [...root.querySelectorAll<HTMLButtonElement>('button')]
+    .find((button) => button.textContent!.includes('Configura el creditor'))!
+    .click();
+  expect(open).toHaveBeenCalledExactlyOnceWith('settings', 'community-a', 'sepa');
+
+  await fill();
+  await submit();
+  expect(get).toHaveBeenCalledOnce();
+});
+
+it('ignores a late profile from the previous community', async () => {
+  const profiles: { url: string; resolve: (value: SepaSettingsState) => void }[] = [];
+  const { root, settle, switchTo } = await setup(
+    (url) => new Promise((resolve) => profiles.push({ url, resolve })),
+  );
+  await switchTo('community-b');
+  profiles[1].resolve(configured('ES37000A00000000', 'Creditor B'));
+  await settle();
+  profiles[0].resolve(configured('ES12000B00000000', 'Creditor A'));
+  await settle();
+  expect(root.querySelector<HTMLInputElement>('#sepa-batch-creditor')!.value).toBe(
+    'ES37000A00000000',
+  );
+  expect(root.textContent).toContain('Creditor B');
+  expect(root.textContent).not.toContain('Creditor A');
+});
 
 it('ignores a pending response after the community changes and resets the filters', async () => {
   const { root, get, pending, settle, fill, submit, switchTo } = await setup();

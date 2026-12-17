@@ -38,6 +38,16 @@
       Torna a configuració
     </button>
   }
+} @else if (view() === 'sepa' && community()?.canInvite) {
+  @defer (on immediate) {
+    <app-sepa-settings
+      [communityId]="community()!.id"
+      [timeZone]="community()!.timeZoneId || 'UTC'"
+      (back)="viewChange.emit('view')"
+    />
+  } @placeholder {
+    <p role="status" i18n>Carregant configuració SEPA…</p>
+  }
 } @else if (view() === 'edit' && community()?.canInvite) {
   <app-form-modal
     [open]="true"
@@ -103,6 +113,9 @@
           i18n
         >
           Model de coeficients
+        </button>
+        <button z-button zType="outline" type="button" (click)="viewChange.emit('sepa')" i18n>
+          Remeses SEPA
         </button>
       }
     </z-card-footer>

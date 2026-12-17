@@ -7,10 +7,11 @@ import { CommunityBoard } from './community-board';
 import { CoefficientReview } from './coefficient-review';
 import { CoefficientPolicy } from './coefficient-policy';
 import { CommunityForm } from './community-form';
+import { SepaSettings } from './sepa-settings';
 import { UI_IMPORTS } from './shared/ui-imports';
 
 export type CommunitySettingsView =
-  'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board';
+  'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board' | 'sepa';
 
 @Component({
   selector: 'app-community-settings',
@@ -21,6 +22,7 @@ export type CommunitySettingsView =
     CoefficientReview,
     CoefficientPolicy,
     CommunityForm,
+    SepaSettings,
     ...UI_IMPORTS,
   ],
   templateUrl: './community-settings.html',

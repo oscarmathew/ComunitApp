@@ -1,0 +1,196 @@
+<div class="space-y-5">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-xl font-semibold" i18n>Remeses SEPA</h2>
+    <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back.emit()" i18n>
+      Torna a configuració
+    </button>
+  </div>
+  @if (message() && !editing()) {
+    <z-alert zRole="status" [zDescription]="message()" />
+  }
+  @if (loading()) {
+    <p role="status" class="py-8 text-sm text-muted-foreground" i18n>Carregant…</p>
+  }
+  @if (state(); as state) {
+    <z-card class="max-w-2xl"
+      ><z-card-header
+        ><div class="flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-semibold" i18n>Creditor i compte de cobrament</h3>
+          @if (state.version === 0) {
+            <z-badge zType="secondary" i18n>Pendent de configurar</z-badge>
+          } @else {
+            <z-badge zType="outline"><span i18n>Versió</span> {{ state.version }}</z-badge>
+          }
+        </div>
+        <p class="text-sm text-muted-foreground" i18n>
+          Dades que identifiquen la comunitat davant del banc en les remeses de rebuts.
+        </p></z-card-header
+      >
+      <z-card-content>
+        @if (state.version === 0) {
+          <p class="text-sm" i18n>
+            Encara no s’ha configurat el creditor. Cal fer-ho abans de preparar remeses.
+          </p>
+        } @else {
+          <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+            <div class="min-w-0">
+              <dt class="text-muted-foreground" i18n>Creditor</dt>
+              <dd class="break-words">{{ state.creditorName }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-muted-foreground" i18n>Identificador del creditor</dt>
+              <dd class="break-all tabular-nums">{{ state.creditorIdentifier }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-muted-foreground" i18n>Compte de cobrament</dt>
+              <dd class="break-words">{{ state.bankAccountName }} · {{ state.maskedIban }}</dd>
+            </div>
+            <div class="min-w-0">
+              <dt class="text-muted-foreground" i18n>Presentador</dt>
+              <dd class="break-words">
+                @if (state.presenterName) {
+                  {{ state.presenterName }} · {{ state.presenterIdentifier }}
+                } @else {
+                  <span i18n>No indicat</span>
+                }
+              </dd>
+            </div>
+          </dl>
+          @if (state.updatedAt) {
+            <p class="mt-4 text-sm text-muted-foreground">
+              <span i18n>Actualitzat</span> {{ formatInstant(state.updatedAt) }} ·
+              {{ clock().zone }}
+            </p>
+          }
+        }
+      </z-card-content>
+      <z-card-footer class="flex flex-wrap gap-2">
+        @if (accounts().length === 0) {
+          <p class="text-sm text-muted-foreground" i18n>
+            Primer cal donar d’alta un compte bancari a Economia.
+          </p>
+        } @else {
+          <button z-button type="button" (click)="edit()">
+            @if (state.version === 0) {
+              <span i18n>Configura el creditor</span>
+            } @else {
+              <span i18n>Modifica la configuració</span>
+            }
+          </button>
+        }
+      </z-card-footer>
+    </z-card>
+  } @else if (!loading()) {
+    <button z-button zType="outline" type="button" (click)="reload()" i18n>Recarrega</button>
+  }
+  @if (editing()) {
+    <app-form-modal
+      [open]="true"
+      title="Creditor i compte de cobrament"
+      i18n-title
+      (closed)="cancel()"
+      [busy]="busy()"
+    >
+      <p class="text-sm text-muted-foreground" i18n>
+        Cada canvi crea una versió nova i conserva l’anterior. L’IBAN es desa xifrat i només se’n
+        mostren els quatre darrers dígits.
+      </p>
+      @if (message()) {
+        <z-alert zRole="status" [zDescription]="message()" />
+      }
+      <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+        <z-field
+          ><label z-field-label for="sepa-settings-account" i18n>Compte de cobrament</label
+          ><select
+            z-native-select
+            id="sepa-settings-account"
+            formControlName="bankAccountId"
+            class="w-full"
+            required
+          >
+            <option value="" disabled i18n>Tria un compte</option>
+            @for (account of accounts(); track account.id) {
+              <option [value]="account.id">{{ account.name }}</option>
+            }
+          </select></z-field
+        >
+        <z-field
+          ><label z-field-label for="sepa-settings-iban" i18n>IBAN del compte</label
+          ><input
+            z-input
+            id="sepa-settings-iban"
+            formControlName="iban"
+            maxlength="32"
+            autocomplete="off"
+            spellcheck="false"
+            [required]="ibanRequired"
+            aria-describedby="sepa-settings-iban-help"
+          />
+          <p z-field-description id="sepa-settings-iban-help">
+            @if (ibanRequired) {
+              <span i18n>Obligatori en configurar el creditor o en canviar de compte.</span>
+            } @else {
+              <span i18n>Deixa’l en blanc per conservar el compte</span> {{ state()?.maskedIban }}.
+              <span i18n>Escriu-ne un de nou per substituir-lo.</span>
+            }
+          </p></z-field
+        >
+        <div class="grid gap-4 sm:grid-cols-2">
+          <z-field class="min-w-0"
+            ><label z-field-label for="sepa-settings-name" i18n>Nom del creditor</label
+            ><input
+              z-input
+              id="sepa-settings-name"
+              formControlName="creditorName"
+              maxlength="70"
+              required
+          /></z-field>
+          <z-field class="min-w-0"
+            ><label z-field-label for="sepa-settings-identifier" i18n
+              >Identificador del creditor</label
+            ><input
+              z-input
+              id="sepa-settings-identifier"
+              formControlName="creditorIdentifier"
+              maxlength="16"
+              autocomplete="off"
+              required
+          /></z-field>
+          <z-field class="min-w-0"
+            ><label z-field-label for="sepa-settings-presenter" i18n
+              >Nom del presentador (opcional)</label
+            ><input
+              z-input
+              id="sepa-settings-presenter"
+              formControlName="presenterName"
+              maxlength="70"
+          /></z-field>
+          <z-field class="min-w-0"
+            ><label z-field-label for="sepa-settings-presenter-identifier" i18n
+              >Identificador del presentador</label
+            ><input
+              z-input
+              id="sepa-settings-presenter-identifier"
+              formControlName="presenterIdentifier"
+              maxlength="16"
+              autocomplete="off"
+          /></z-field>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || invalid" i18n>
+            Desa la configuració</button
+          ><button
+            z-button
+            zType="outline"
+            type="button"
+            [zDisabled]="busy()"
+            (click)="cancel()"
+            i18n
+          >
+            Cancel·la
+          </button>
+        </div>
+      </form>
+    </app-form-modal>
+  }
+</div>

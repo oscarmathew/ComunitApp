@@ -96,7 +96,7 @@ it('blocks partial exports above the limit', async () => {
 
 it('opens the SEPA preview, renders the blockers and clears results when filters change', async () => {
   const { root, fixture, get } = await setup();
-  get.mockResolvedValueOnce({
+  const preview = {
     readyCount: 0,
     blockedCount: 1,
     total: '0.00',
@@ -112,16 +112,19 @@ it('opens the SEPA preview, renders the blockers and clears results when filters
         blocker: 'missing',
       },
     ],
-  });
+  };
+  get.mockImplementation(async (url: string) =>
+    url.endsWith('/sepa-settings') ? { version: 0 } : preview,
+  );
   const button = Array.from(root.querySelectorAll('button')).find(
     (item) => item.textContent?.trim() === 'Prepara un lot SEPA',
   );
   button!.click();
   await fixture.whenStable();
 
-  const preview = root.querySelector('app-sepa-batch-preview')!;
+  const element = root.querySelector('app-sepa-batch-preview')!;
   const fill = (id: string, value: string) => {
-    const field = preview.querySelector<HTMLInputElement>(id)!;
+    const field = element.querySelector<HTMLInputElement>(id)!;
     field.value = value;
     field.dispatchEvent(new Event('input'));
   };
@@ -130,15 +133,15 @@ it('opens the SEPA preview, renders the blockers and clears results when filters
   fill('#sepa-batch-to', '2026-12-31');
   fill('#sepa-batch-date', '2027-01-01');
   await fixture.whenStable();
-  preview.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+  element.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
   await fixture.whenStable();
 
   expect(get).toHaveBeenLastCalledWith(
     '/api/communities/community-a/sepa-batches/preview?creditorIdentifier=ES37000A00000000&from=2026-12-01&to=2026-12-31&collectionDate=2027-01-01',
   );
-  expect(preview.textContent).toContain('Sense mandat vigent');
-  expect(preview.textContent).toContain('9,99 €');
+  expect(element.textContent).toContain('Sense mandat vigent');
+  expect(element.textContent).toContain('9,99 €');
   fill('#sepa-batch-date', '2027-01-02');
   await fixture.whenStable();
-  expect(preview.textContent).not.toContain('Sense mandat vigent');
+  expect(element.textContent).not.toContain('Sense mandat vigent');
 });

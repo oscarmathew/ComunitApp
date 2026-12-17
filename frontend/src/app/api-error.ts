@@ -14,8 +14,18 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`Indica un identificador de creditor SEPA espanyol vàlid.`;
     if (codes.includes('sepa.mandate.reference.invalid'))
       return $localize`Revisa la referència SEPA del mandat.`;
-    if (codes.includes('sepa.iban.invalid'))
-      return $localize`Indica un IBAN espanyol vàlid.`;
+    if (codes.includes('sepa.iban.invalid')) return $localize`Indica un IBAN espanyol vàlid.`;
+    if (codes.includes('sepa.iban.required'))
+      return $localize`Indica l’IBAN del compte de cobrament. Cal fer-ho en configurar-lo o en canviar de compte.`;
+    if (
+      codes.includes('sepa.settings.account.required') ||
+      codes.includes('sepa.settings.account.notFound')
+    )
+      return $localize`Tria un compte bancari d’aquesta comunitat.`;
+    if (codes.includes('sepa.settings.name.invalid'))
+      return $localize`Revisa el nom. Admet fins a 70 caràcters sense símbols especials.`;
+    if (codes.includes('sepa.settings.presenter.incomplete'))
+      return $localize`Indica el nom i l’identificador del presentador, o deixa’ls tots dos en blanc.`;
     if (codes.includes('sepa.mandate.signedOn.invalid'))
       return $localize`La data de signatura no pot ser futura.`;
     if (codes.includes('sepa.mandate.evidence.invalid'))

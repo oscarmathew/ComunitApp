@@ -101,6 +101,9 @@ export class AppNavigation {
     if (current.view === view && current.record === record) return;
     this.go({ ...current, view, record, panel: '' }, replaceUrl);
   }
+  open(section: Section, community: string, view: string): void {
+    this.go({ section, community, view, record: '', panel: '' });
+  }
   statementRow(batch: string, row: string): void {
     this.go({ ...this.state(), view: 'import-review', record: batch, panel: row });
   }
@@ -112,7 +115,8 @@ export class AppNavigation {
     const currentUrl = this.location.normalize(this.location.path(true));
     if (this.location.normalize(this.url(next)) === currentUrl) return;
     const parent = (this.location.getState() as { comunitappParent?: string })?.comunitappParent;
-    if (typeof parent === 'string' && this.url(this.read(parent)) === this.url(next)) this.location.back();
+    if (typeof parent === 'string' && this.url(this.read(parent)) === this.url(next))
+      this.location.back();
     else this.go(next, true);
   }
   reset(): void {

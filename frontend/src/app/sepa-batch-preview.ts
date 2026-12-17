@@ -10,8 +10,10 @@ import {
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from './api-error';
+import { AppNavigation } from './app-navigation';
 import { cents } from './budget-execution';
 import { money } from './finance-overview';
+import { SepaSettingsState } from './sepa-settings';
 import { SessionService } from './session.service';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { TablePager } from './shared/list-controls';
@@ -45,6 +47,9 @@ export class SepaBatchPreview {
   readonly back = output();
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
+  private readonly navigation = inject(AppNavigation, { optional: true });
+  protected readonly profile = signal<SepaSettingsState | null>(null);
+  private profileRequest = 0;
   protected readonly filters = inject(FormBuilder).nonNullable.group({
     creditorIdentifier: [
       '',
@@ -67,13 +72,41 @@ export class SepaBatchPreview {
       this.error.set('');
     });
     effect(() => {
-      this.communityId();
+      const community = this.communityId();
       untracked(() => {
         ++this.request;
         this.busy.set(false);
         this.filters.reset();
+        void this.loadProfile(community);
       });
     });
+  }
+
+  // Manual entry stays available while older clients and unconfigured communities need it.
+  private async loadProfile(community: string) {
+    const request = ++this.profileRequest;
+    this.profile.set(null);
+    try {
+      const profile = await this.session.get<SepaSettingsState>(
+        `/api/communities/${community}/sepa-settings`,
+      );
+      if (
+        this.destroy.destroyed ||
+        request !== this.profileRequest ||
+        community !== this.communityId()
+      )
+        return;
+      this.profile.set(profile);
+      const control = this.filters.controls.creditorIdentifier;
+      if (profile.creditorIdentifier && !control.value)
+        control.setValue(profile.creditorIdentifier);
+    } catch {
+      // The preview still works with a manually entered creditor.
+    }
+  }
+
+  protected configureCreditor() {
+    this.navigation?.open('settings', this.communityId(), 'sepa');
   }
 
   protected eur(value: string) {

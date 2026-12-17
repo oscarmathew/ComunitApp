@@ -8,6 +8,25 @@
   <p class="text-sm text-muted-foreground" i18n>
     Consulta els rebuts pendents i comprova els mandats abans de preparar la remesa.
   </p>
+  @if (profile(); as profile) {
+    @if (profile.version === 0) {
+      <z-alert
+        zRole="status"
+        zTitle="Falta configurar el creditor SEPA"
+        i18n-zTitle
+        zDescription="Configura el creditor i el compte de cobrament abans de preparar remeses. Mentrestant pots indicar l’identificador a mà per previsualitzar."
+        i18n-zDescription
+      />
+      <button z-button zType="outline" type="button" (click)="configureCreditor()" i18n>
+        Configura el creditor
+      </button>
+    } @else {
+      <p class="text-sm">
+        <span i18n>Creditor configurat</span>: {{ profile.creditorName }} ·
+        {{ profile.bankAccountName }} {{ profile.maskedIban }}
+      </p>
+    }
+  }
   <form [formGroup]="filters" (ngSubmit)="load()">
     <fieldset [disabled]="busy()" class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <z-field class="min-w-0">

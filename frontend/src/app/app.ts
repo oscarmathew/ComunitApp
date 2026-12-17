@@ -157,7 +157,7 @@ export class App {
       : undefined;
   });
   protected readonly communityMode = signal<
-    'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board'
+    'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board' | 'sepa'
   >('view');
   protected readonly noCommunityLabel = $localize`Sense comunitat assignada`;
   protected readonly administratorLabel = $localize`Administració`;
@@ -262,7 +262,7 @@ export class App {
   }
 
   protected settingsView(
-    view: 'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board',
+    view: 'view' | 'edit' | 'coefficient-policy' | 'coefficient-review' | 'board' | 'sepa',
   ): void {
     this.communityMode.set(view);
     if (view === 'view') this.history.up();
@@ -306,7 +306,8 @@ export class App {
             (route.view === 'edit' ||
               route.view === 'coefficient-policy' ||
               route.view === 'coefficient-review' ||
-              route.view === 'board')
+              route.view === 'board' ||
+              route.view === 'sepa')
             ? route.view
             : 'view',
         );
