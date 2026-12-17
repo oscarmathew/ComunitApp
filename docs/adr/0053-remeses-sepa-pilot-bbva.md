@@ -252,3 +252,22 @@ un altre format, cal seleccionar-lo explícitament i preservar-lo al lot.
 Cada comunitat pot canviar el compte del perfil creditor versionat. Es manté
 un perfil vigent per comunitat. El contracte del compte determina les
 autoritzacions de presentació. La doble signatura correspon al compte pilot.
+
+## Registre manual de presentació (5.1)
+
+L’administrador registra fets ja produïts al banc. Des de Downloaded es pot
+registrar Uploaded (pujat sense resultat), PendingApproval (pujat amb
+autoritzacions pendents) o Submitted (presentació confirmada immediatament).
+Uploaded admet PendingApproval o Submitted. PendingApproval admet Submitted.
+Una confirmació directa acredita també la pujada. No hi ha cap crida al banc.
+
+Cada registre conserva estat, data civil del banc, referència, localitzador
+del justificant, actor i instant de registre. La data no pot precedir la
+generació ni l’últim fet registrat ni ser futura al fus de la comunitat.
+S’accepta registrar fets passats encara que el perfil o els mandats hagin
+canviat. Les incidències s’han de resoldre amb l’entitat.
+
+Des del primer registre bancari es bloquegen la descàrrega i la cancel·lació
+local. Es mantenen les reserves i els saldos. Els resultats per ordre i la
+conciliació requeriran operacions independents. El justificant es referencia
+sense adjuntar documents ni incloure credencials.
