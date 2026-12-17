@@ -60,7 +60,16 @@ interface BankEvent {
   actor: string;
 }
 
+type ClosureStatus = 'Open' | 'Ready' | 'Closed' | 'Review';
+interface ClosureReview {
+  status: ClosureStatus;
+  revision: string;
+  canClose: boolean;
+  history: { revision: string; actor: string; recordedAt: string }[];
+}
+
 export interface SepaBatchSummary {
+  closureStatus?: ClosureStatus | null;
   id: string;
   state: 'Draft' | 'Generated' | 'Downloaded' | 'Cancelled' | BankState;
   version: number;
@@ -90,6 +99,7 @@ export interface SepaBatchLine {
 
 export interface SepaBatchDetail extends SepaBatchSummary {
   bankEvents?: BankEvent[];
+  closure?: ClosureReview | null;
   profileVersion: number;
   creditorName: string;
   creditorIdentifier: string;
@@ -212,6 +222,7 @@ export class SepaBatches {
         },
       );
       if (!this.current(request)) return;
+      this.closeConfirmed.reset();
       this.detail.set(updated);
       this.bankForm.reset();
       this.notice.set($localize`Registre bancari desat. Els rebuts continuen reservats.`);
@@ -286,6 +297,7 @@ export class SepaBatches {
       );
       if (!this.current(request)) return;
       this.selected.set(null);
+      this.closeConfirmed.reset();
       this.detail.set(updated);
       if (!this.visible().length)
         this.page.set(Math.max(1, Math.ceil(this.filtered().length / this.pageSize())));
@@ -301,6 +313,46 @@ export class SepaBatches {
         this.orderError.set(
           $localize`No s’ha pogut desar el resultat. Revisa les dades i el justificant.`,
         );
+    } finally {
+      this.fileBusy.set(false);
+    }
+  }
+  protected readonly closureLabels = {
+    Open: $localize`Ordres per resoldre`,
+    Ready: $localize`A punt per tancar`,
+    Closed: $localize`Remesa tancada`,
+    Review: $localize`Cal tornar a revisar`,
+  };
+  protected readonly closeConfirmed = new FormControl(false, { nonNullable: true });
+  protected async closeBatch() {
+    const batch = this.detail();
+    if (
+      !batch?.closure?.canClose ||
+      !this.closeConfirmed.value ||
+      this.fileBusy() ||
+      this.selected()
+    )
+      return;
+    const request = this.request;
+    this.fileBusy.set(true);
+    this.notice.set('');
+    try {
+      const updated = await this.session.post<SepaBatchDetail>(
+        `/api/communities/${this.communityId()}/sepa-batches/${batch.id}/closures`,
+        { revision: batch.closure.revision, confirmed: true },
+      );
+      if (!this.current(request)) return;
+      this.closeConfirmed.reset();
+      this.detail.set(updated);
+      this.notice.set($localize`Tancament registrat. Els saldos i les reserves es mantenen.`);
+    } catch (error) {
+      if (!this.current(request)) return;
+      this.reload();
+      this.notice.set(
+        error instanceof HttpErrorResponse && error.status === 409
+          ? $localize`La remesa ha canviat. Revisa els resultats actualitzats abans de tancar.`
+          : $localize`No s’ha pogut confirmar el tancament. Comprova l’historial abans de tornar-ho a provar.`,
+      );
     } finally {
       this.fileBusy.set(false);
     }
@@ -394,6 +446,7 @@ export class SepaBatches {
     this.bankForm.reset();
     this.bankError.set('');
     this.selected.set(null);
+    this.closeConfirmed.reset();
     this.verified.reset();
     this.loading.set(true);
     this.error.set('');

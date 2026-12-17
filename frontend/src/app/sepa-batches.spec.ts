@@ -452,3 +452,52 @@ it('shows an empty result without losing the batch totals', async () => {
   expect(root.textContent).toContain('Cap ordre amb aquest filtre');
   expect(root.querySelector('[data-result="All"]')!.textContent).toContain('20,00');
 });
+
+it('closes the entire reviewed revision only after manual confirmation, even under a filter', async () => {
+  const revision = 'a'.repeat(64);
+  const closed = { revision, actor: 'admin', recordedAt: '2027-03-10T10:00:00Z' };
+  const source = batch({
+    state: 'Submitted',
+    closure: { status: 'Ready', revision, canClose: true, history: [] },
+  });
+  const { root, post, settle, button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(source),
+  });
+  post.mockResolvedValueOnce({
+    ...source,
+    closure: { status: 'Closed', revision, canClose: false, history: [closed] },
+  });
+  root.querySelector<HTMLButtonElement>('[data-result="Paid"]')!.click();
+  await settle();
+  expect(button('Tanca la remesa').disabled).toBe(true);
+  root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  await settle();
+  button('Tanca la remesa').click();
+  await settle();
+  expect(post).toHaveBeenCalledExactlyOnceWith(`${base}/batch-1/closures`, {
+    revision,
+    confirmed: true,
+  });
+  expect(root.textContent).toContain('Remesa tancada');
+  expect(root.textContent).toContain('Tancament 1');
+  expect(button('Tanca la remesa')).toBeUndefined();
+});
+
+it('reloads a stale closure and preserves its history while review is pending', async () => {
+  const history = [{ revision: 'a', actor: 'admin', recordedAt: '2027-03-10T10:00:00Z' }];
+  const review = (canClose: boolean) =>
+    batch({ state: 'Submitted', closure: { status: 'Review', canClose, revision: 'b', history } });
+  const { root, post, get, button, settle } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(review(true)),
+  });
+  get.mockResolvedValueOnce(review(false));
+  post.mockRejectedValueOnce(new HttpErrorResponse({ status: 409 }));
+  root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  await settle();
+  button('Tanca la remesa').click();
+  await settle();
+  expect(root.textContent).toContain('Cal tornar a revisar');
+  expect(root.textContent).toContain('Tancament 1');
+  expect(root.textContent).toContain('La remesa ha canviat');
+  expect(button('Tanca la remesa')).toBeUndefined();
+});

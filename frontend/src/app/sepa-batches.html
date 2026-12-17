@@ -84,6 +84,14 @@
                         >Cancel·lat</z-badge
                       >
                     }
+                    @if (batch.closureStatus; as status) {
+                      <p
+                        class="mt-1 text-xs font-medium"
+                        [class.text-destructive]="status === 'Review'"
+                      >
+                        {{ closureLabels[status] }}
+                      </p>
+                    }
                   </td>
                   <td z-table-cell class="text-right tabular-nums">{{ batch.itemCount }}</td>
                   <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
@@ -349,6 +357,59 @@
               Les incidències inclouen rebutjos, cancel·lacions, devolucions i imputacions
               anul·lades.
             </p>
+            @if (batch.closure; as closure) {
+              <section
+                class="space-y-3 rounded-lg border p-4 text-sm"
+                aria-labelledby="closure-title"
+              >
+                <h4
+                  id="closure-title"
+                  class="font-semibold"
+                  [class.text-destructive]="closure.status === 'Review'"
+                >
+                  {{ closureLabels[closure.status] }}
+                </h4>
+                @if (closure.status === 'Review') {
+                  <p i18n>
+                    Hi ha canvis posteriors a l’últim tancament. Revisa les ordres i torna a
+                    confirmar la remesa quan estiguin resoltes.
+                  </p>
+                }
+                @if (closure.status === 'Closed') {
+                  <p i18n>
+                    Si canvia una ordre, una imputació o una devolució vinculada, caldrà revisar la
+                    remesa de nou.
+                  </p>
+                } @else if (!closure.canClose) {
+                  <p i18n>
+                    Per tancar, resol les ordres pendents, els retorns per revisar i les imputacions
+                    anul·lades.
+                  </p>
+                }
+                @if (closure.history.length) {
+                  <ol class="space-y-1 text-muted-foreground">
+                    @for (entry of closure.history; track entry.revision) {
+                      <li i18n>Tancament {{ $index + 1 }} · {{ recorded(entry.recordedAt) }}</li>
+                    }
+                  </ol>
+                }
+                @if (closure.canClose) {
+                  <z-checkbox [formControl]="closeConfirmed" i18n
+                    >He revisat totes les ordres, incloses les que queden fora del filtre. Confirmo
+                    el tancament de la remesa per un total de {{ eur(batch.total) }}.</z-checkbox
+                  >
+                  <button
+                    type="button"
+                    z-button
+                    [zDisabled]="fileBusy() || !closeConfirmed.value"
+                    (click)="closeBatch()"
+                    i18n
+                  >
+                    Tanca la remesa
+                  </button>
+                }
+              </section>
+            }
             <p role="status" class="text-sm" i18n>
               Ordres del filtre · {{ filtered().length }} de {{ batch.itemCount }}
             </p>

@@ -21,7 +21,7 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
     private sealed record Line(Guid LineId, decimal? Remaining, Guid Id, Guid Property, string Kind, string PropertyName, int Version,
         string PayerName, string MandateReference, string IbanEnding, decimal Amount, bool Released, bool Changed, DateOnly? DueDate, string? Reference, decimal? Issued, string? Concept);
     private sealed record Summary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
-        DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt);
+        DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt, string? ClosureStatus);
 
     // Permission changes hold the community access lock, so taking it before the financial lock lets a
     // pending revocation finish first, or makes it wait until this write commits. Nothing takes them in reverse.
@@ -114,9 +114,10 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
         var rows = await db.Database.SqlQuery<Summary>($"""
             SELECT b.id AS "Id", s.state AS "State", s.version AS "Version", b.period_from AS "From",
                 b.period_to AS "To", b.collection_date AS "CollectionDate", t.count AS "ItemCount",
-                t.total AS "Total", b.created_at AS "CreatedAt"
+                t.total AS "Total", b.created_at AS "CreatedAt", cr.status AS "ClosureStatus"
             FROM sepa_batches b
             JOIN sepa_batch_states s ON s.community=b.community AND s.batch=b.id
+            LEFT JOIN sepa_closure_reviews cr ON cr.community=b.community AND cr.batch=b.id
             CROSS JOIN LATERAL (
                 SELECT count(*)::int AS count, COALESCE(sum(l.amount),0)::numeric(1000,2)::text AS total FROM sepa_batch_lines l
                 WHERE l.community=b.community AND l.batch=b.id
@@ -125,7 +126,7 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
             ORDER BY b.created_at DESC, b.id
             """).ToListAsync(ct);
         return Outcome<IReadOnlyList<SepaBatchSummary>>.Success(rows.Select(r => new SepaBatchSummary(r.Id, r.State,
-            r.Version, r.From, r.To, r.CollectionDate, r.ItemCount, r.Total, r.CreatedAt)).ToArray());
+            r.Version, r.From, r.To, r.CollectionDate, r.ItemCount, r.Total, r.CreatedAt, r.ClosureStatus)).ToArray());
     }
 
     public async Task<Outcome<SepaBatchDetail>> ReadAsync(Guid community, Guid actor, Guid batch, CancellationToken ct)
@@ -134,6 +135,43 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
         // Keep reservations, balances and reconciliation history on the same snapshot.
         await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, ct);
         return await DetailAsync(community, actor, batch, ct);
+    }
+
+    private sealed record Review(string Status, string Revision, bool Resolved);
+
+    private async Task<SepaClosureReview> ClosureAsync(Guid community, Guid batch, CancellationToken ct)
+    {
+        var review = await db.Database.SqlQuery<Review>($"""
+            SELECT status AS "Status", revision AS "Revision", resolved AS "Resolved"
+            FROM sepa_closure_reviews WHERE community={community} AND batch={batch}
+            """).SingleAsync(ct);
+        var history = await db.Database.SqlQuery<SepaClosure>($"""
+            SELECT revision AS "Revision", actor AS "Actor", recorded_at AS "RecordedAt"
+            FROM sepa_closures WHERE community={community} AND batch={batch} ORDER BY recorded_at,revision
+            """).ToListAsync(ct);
+        return new(review.Status, review.Revision, review.Resolved && review.Status != "Closed", history);
+    }
+
+    public async Task<Outcome<SepaBatchDetail>> CloseAsync(Guid community, Guid actor, Guid batch,
+        SepaCloseInput input, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync(community, ct);
+        var current = await DetailAsync(community, actor, batch, ct);
+        if (current.Value is not { } detail) return current;
+        if (!input.Confirmed || detail.Closure is not { } review || input.Revision != review.Revision)
+            return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
+        if (review.Status == "Closed" && review.History.Any(c => c.Revision == input.Revision && c.Actor == actor))
+            return current;
+        if (!review.CanClose) return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sepa_closures(community,batch,revision,actor)
+            VALUES ({community},{batch},{input.Revision},{actor})
+            """, ct);
+        var saved = await DetailAsync(community, actor, batch, ct);
+        if (saved.Value?.Closure?.Status != "Closed") return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
+        await tx.CommitAsync(ct);
+        return saved;
     }
 
     public async Task<Outcome<SepaBatchDetail>> RecordBankEventAsync(
@@ -306,6 +344,6 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
                 l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed,
                 l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued),
                 orders?[l.LineId])).ToArray(),
-            header.ProfileChanged, header.Sha256, history));
+            header.ProfileChanged, header.Sha256, history, orders is null ? null : await ClosureAsync(community, batch, ct)));
     }
 }
