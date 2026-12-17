@@ -211,6 +211,131 @@ public sealed class FinanceRepositoryTests
         Assert.Equal(closed.Closure, (await Review()).Closure);
     }
 
+    private sealed record ClosedLedger(DateOnly Start, string SavedExpenses, string DetailExpenses, string SavedPayable,
+        string DetailPayable, string SavedIssued, string DetailIssued, string SavedReceivable, string DetailReceivable,
+        string? SavedPrior, string DetailPrior, string? ExpenseList, string? MovementList, int Movements, int Resolved,
+        string? Names);
+
+    // Export groundwork (P1.2): proves which closed-year facts survive later events in PostgreSQL.
+    [PostgresFact]
+    public async Task ClosedYearLedgersKeepTheirDetailAndResolveMovementsAfterLaterEvents()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        DateOnly empty = new(2023, 1, 1), previous = new(2024, 1, 1), year = new(2025, 1, 1);
+        var budgets = new BudgetRepository(db);
+        foreach (var (community, start) in new[] { (s.Community, empty), (s.Community, previous), (s.Community, year), (s.Other, empty) })
+        {
+            await budgets.SaveAsync(community, start, new(start.AddYears(1).AddDays(-1), 0, null,
+                [new(community == s.Community ? s.Category : s.ForeignCategory, "100.00")]), s.User, default);
+            await budgets.ApproveAsync(community, start, new(1, start, start, "Acta", null), s.User, default);
+        }
+        var service = new YearEndService(new Current(s.User), new YearEndRepository(db, new TreasuryClock()));
+        async Task<YearEndReview> Close(DateOnly start)
+        {
+            var review = (await service.ReviewAsync(s.Community, start, default)).Value!;
+            Assert.True(review.CanClose);
+            return (await service.CloseAsync(s.Community, start, new(Guid.NewGuid(), review.Fingerprint, "Acta", true), default)).Value!;
+        }
+        var expenses = new ExpenseRepository(db);
+        Guid old = Guid.NewGuid(), current = Guid.NewGuid();
+        await expenses.CreateAsync(new(s.Community, old, s.Category, new(2024, 12, 1), "Aigua", "30.00", s.User, Now, "Manual"), default);
+        await expenses.CreateAsync(new(s.Community, current, s.Category, new(2025, 12, 31), "Aigua", "20.00", s.User, Now, "Manual"), default);
+        var import = Service(db, s);
+        var batch = (await import.UploadAsync(s.Community, s.Account, Csv(
+            "2024-12-20;Factura;-30.00;A;EUR\n2025-03-01;Abonament;5.00;B;EUR\n2025-12-31;Desembre;-10.00;C;EUR\n2026-01-15;Gener;-10.00;D;EUR\n"),
+            Mapping, default)).Value!.BatchId;
+        var rows = (await import.RowsAsync(s.Community, batch, new(), default)).Value!.Items;
+        var payments = new ExpensePaymentRepository(db);
+        Assert.Null((await payments.PayAsync(new(s.Community, batch, rows[0].Id), s.User,
+            new(Guid.NewGuid(), 0, [new(old, "30.00", "30.00")], false), default)).Error);
+        Assert.Equal("0.00", (await Close(empty)).Totals.Expenses);
+        await Close(previous);
+        var credits = new SupplierCreditService(new Current(s.User), new SupplierCreditRepository(db));
+        Assert.Null((await credits.RecordAsync(new(s.Community, batch, rows[1].Id),
+            new(Guid.NewGuid(), 0, old, "5.00", "30.00", true, "Abonament"), default)).Error);
+        Assert.Null((await payments.PayAsync(new(s.Community, batch, rows[2].Id), s.User,
+            new(Guid.NewGuid(), 0, [new(current, "10.00", "20.00")], false), default)).Error);
+        var closed = await Close(year);
+        Assert.Equal("15.00", closed.Totals.Expenses);
+        Assert.Equal("-5.00", closed.Totals.PriorAdjustments);
+        Assert.Equal("10.00", closed.Totals.Payable);
+
+        // Later events: a January payment of the December invoice and a category rename.
+        Assert.Null((await payments.PayAsync(new(s.Community, batch, rows[3].Id), s.User,
+            new(Guid.NewGuid(), 0, [new(current, "10.00", "10.00")], false), default)).Error);
+        Assert.Equal(1, await db.Database.ExecuteSqlInterpolatedAsync(
+            $"""UPDATE "ExpenseCategories" SET "Name"='Subministrament' WHERE "CommunityId"={s.Community} AND "Id"={s.Category}"""));
+
+        // A closure written before prior-year adjustments existed has no such total; it must stay absent.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO financial_year_closures(community,start_date,end_date,version,request_id,fingerprint,agreement,actor,review,ledger)
+            SELECT {s.Other},start_date,end_date,version,{Guid.NewGuid()},fingerprint,agreement,actor,
+                review #- {new[] { "Totals", "PriorAdjustments" }}, ledger
+            FROM financial_year_closures WHERE community={s.Community} AND start_date={empty}
+            """);
+        var legacy = (await service.ReviewAsync(s.Other, empty, default)).Value!;
+        Assert.Null(legacy.Totals.PriorAdjustments);
+        Assert.Equal("0.00", legacy.Totals.Expenses);
+        var member = new YearEndService(new Current(s.Member), new YearEndRepository(db, new TreasuryClock()));
+        Assert.Equal(Failure.NotFound, (await member.ReviewAsync(s.Community, year, default)).Error);
+        Assert.Equal(Failure.NotFound, (await member.ReviewAsync(s.Other, empty, default)).Error);
+
+        Task<List<ClosedLedger>> Ledgers(Guid community) => db.Database.SqlQuery<ClosedLedger>($"""
+            SELECT c.start_date AS "Start",
+                c.review->'Totals'->>'Expenses' AS "SavedExpenses",
+                (SELECT (coalesce(sum((e->>'amount')::numeric),0)+0.00)::text FROM jsonb_array_elements(coalesce(nullif(c.ledger->'expenses','null'),'[]')) e) AS "DetailExpenses",
+                c.review->'Totals'->>'Payable' AS "SavedPayable",
+                (SELECT (coalesce(sum((e->>'remaining')::numeric),0)+0.00)::text FROM jsonb_array_elements(coalesce(nullif(c.ledger->'expenses','null'),'[]')) e) AS "DetailPayable",
+                c.review->'Totals'->>'Issued' AS "SavedIssued",
+                (SELECT (coalesce(sum((r->>'amount')::numeric),0)+0.00)::text FROM jsonb_array_elements(coalesce(nullif(c.ledger->'receipts','null'),'[]')) r) AS "DetailIssued",
+                c.review->'Totals'->>'Receivable' AS "SavedReceivable",
+                (SELECT (coalesce(sum((r->>'remaining')::numeric),0)+0.00)::text FROM jsonb_array_elements(coalesce(nullif(c.ledger->'receipts','null'),'[]')) r) AS "DetailReceivable",
+                c.review->'Totals'->>'PriorAdjustments' AS "SavedPrior",
+                (SELECT (coalesce(sum((e->>'amount')::numeric),0)+0.00)::text FROM jsonb_array_elements(coalesce(nullif(c.ledger->'expenses','null'),'[]')) e
+                    WHERE e->>'origin'='PriorAdjustment') AS "DetailPrior",
+                jsonb_typeof(c.ledger->'expenses') AS "ExpenseList", jsonb_typeof(c.ledger->'movements') AS "MovementList",
+                (SELECT count(*) FROM jsonb_array_elements_text(coalesce(nullif(c.ledger->'movements','null'),'[]')))::int AS "Movements",
+                (SELECT count(*) FROM jsonb_array_elements_text(coalesce(nullif(c.ledger->'movements','null'),'[]')) m
+                    JOIN "StatementRows" r ON r."CommunityId"=c.community AND r."Id"=m::uuid
+                    AND r."Date" BETWEEN c.start_date AND c.end_date)::int AS "Resolved",
+                (SELECT string_agg(DISTINCT e->>'name',',') FROM jsonb_array_elements(coalesce(nullif(c.ledger->'expenses','null'),'[]')) e) AS "Names"
+            FROM financial_year_closures c WHERE c.community={community} ORDER BY c.start_date
+            """).ToListAsync();
+        var ledgers = await Ledgers(s.Community);
+        Assert.Equal(new[] { empty, previous, year }, ledgers.Select(l => l.Start));
+        Assert.All(ledgers, l =>
+        {
+            Assert.Equal(l.SavedExpenses, l.DetailExpenses);
+            Assert.Equal(l.SavedPayable, l.DetailPayable);
+            Assert.Equal(l.SavedIssued, l.DetailIssued);
+            Assert.Equal(l.SavedReceivable, l.DetailReceivable);
+            Assert.Equal(l.SavedPrior, l.DetailPrior);
+            Assert.Equal(l.Movements, l.Resolved);
+        });
+        // Empty years store JSON null rather than empty arrays.
+        Assert.Equal("null", ledgers[0].ExpenseList);
+        Assert.Equal("null", ledgers[0].MovementList);
+        Assert.Equal(0, ledgers[0].Movements);
+        Assert.Equal(1, ledgers[1].Movements);
+        Assert.Equal(2, ledgers[2].Movements);
+        Assert.Equal("Aigua", ledgers[2].Names);
+        Assert.Equal("10.00", ledgers[2].SavedPayable);
+        var stored = Assert.Single(await Ledgers(s.Other));
+        Assert.Null(stored.SavedPrior);
+        Assert.Equal("0.00", stored.DetailPrior);
+
+        // Payments remain linked to their bank rows, so events after year end can be told apart by date.
+        var later = await db.Database.SqlQuery<int>($"""
+            SELECT count(*)::int AS "Value" FROM active_expense_payments p
+            JOIN "StatementRows" r ON r."CommunityId"=p.community AND r."Id"=p.debit
+            WHERE p.community={s.Community} AND p.expense={current} AND r."Date">{year.AddYears(1).AddDays(-1)}
+            """).SingleAsync();
+        Assert.Equal(1, later);
+        Assert.Equal("10.00", (await service.ReviewAsync(s.Community, year, default)).Value!.Totals.Payable);
+    }
+
     [PostgresFact]
     public async Task YearEndReviewUsesFiscalBoundariesAndTheExactHistoricalBalanceWithoutClosingTheYear()
     {

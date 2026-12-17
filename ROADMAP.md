@@ -103,6 +103,17 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
     - Proves Angular a `financial-indicators.spec.ts`: canvi ràpid, canvi de comunitat i exercici o files no disponibles. Una prova de mutació sense la guarda de respostes antigues fa fallar dues proves.
   - [ ] Validar amb el pilot el criteri de files ignorades.
 - [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.
+  - [x] Increment 1 (P1.2 de l’auditoria): inventari camp → origen → data de referència → permisos i llacunes a [EXPORTACIO-EXERCICI.md](docs/EXPORTACIO-EXERCICI.md).
+    - Prova PostgreSQL `ClosedYearLedgersKeepTheirDetailAndResolveMovementsAfterLaterEvents`, que verifica:
+      - el detall desat suma els totals desats;
+      - el pendent del desembre es conserva després d’un pagament de gener;
+      - els ID de moviment es resolen dins del període;
+      - el nom de categoria es manté congelat;
+      - l’exercici buit es desa com a `null` JSON;
+      - l’ajust d’exercici anterior es conserva;
+      - en un tancament antic, `PriorAdjustments` queda absent i no zero;
+      - es denega l’accés sense administració.
+  - [ ] Increment 2: format, camps i dades personals pendents de validar amb el pilot abans d’oferir la descàrrega.
 
 ### Pla de tancament de la fase 2
 
