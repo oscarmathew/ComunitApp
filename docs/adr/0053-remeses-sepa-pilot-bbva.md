@@ -130,3 +130,12 @@ L’administració ha de poder esbrinar el motiu de la devolució i, quan ho
 decideixi, tornar-lo a emetre en un lot nou. Proposta acceptada: el rebut queda
 bloquejat com a «Retornat, pendent de revisar» fins que l’administració el marqui
 com a cobrable de nou amb una nota. L’acció desa actor, instant i auditoria.
+
+Implementació (`faa748e`). La previsualització marca `returned` qualsevol rebut
+amb una devolució vigent sense revisió. Aquest bloqueig preval sobre els del
+mandat i la fila no suma al total. L’administració hi registra una nota amb
+`POST bank-returns/{id}/recollection`. La revisió es desa a
+`return_recollections`, una per devolució i només d’addició, amb actor i instant.
+Repetir la mateixa nota retorna la revisió desada i una nota diferent dona
+conflicte. Una devolució anul·lada, desconeguda o d’una altra comunitat dona 404.
+Una devolució posterior torna a bloquejar el rebut fins a una nova revisió.

@@ -135,6 +135,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
   - [x] Compte preferit amb estrella, únic per comunitat, proposat per defecte com a compte de cobrament. Els contactes preferits fan servir la mateixa estrella.
 - [x] Previsualitzar el lot des de Rebuts emesos per període, creditor i data prevista de cobrament. Mostrar imports pendents, nombre d’ordres, total i bloquejos per mandat.
   - [x] Proves de pagador, saldo, devolucions, bloquejos, límits de període i dia, límit de 5.000 rebuts i respostes obsoletes a Angular (increment 1 de la guia).
+  - [x] Un rebut amb una devolució vigent queda «Retornat, pendent de revisar» i fora del total fins que l’administració hi registra una nota de només addició. Una devolució nova el torna a bloquejar.
 - [ ] Desar el lot i impedir que un rebut es presenti dues vegades. Reserva en desar l’esborrany i alliberament segons l’ADR 0053. Un rebut retornat queda pendent de revisar fins que l’administració el marqui com a cobrable amb una nota.
 - [x] Implementar el generador natiu CORE via `ISepaFileGenerator` per al cas inicial amb comptes espanyols i mandats sense modificacions. Validar l’XML fictici amb els esquemes ISO i EPC i provar totals, agrupació i dades invàlides.
 - [x] Comprovar l’XML fictici v3 amb «Test de ficheros» del BBVA. Format correcte, un fitxer correcte i cap d’incorrecte, dues ordres i 23,50 €.
