@@ -1,6 +1,8 @@
 /// <reference types="@angular/localize" />
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { lucideStar } from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { SessionService } from './session.service';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -19,7 +21,8 @@ export interface ContactDetails {
 
 @Component({
   selector: 'app-contacts',
-  imports: [ReactiveFormsModule, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, NgIcon, ...UI_IMPORTS],
+  viewProviders: [provideIcons({ lucideStar })],
   templateUrl: './contacts.html',
 })
 export class Contacts {

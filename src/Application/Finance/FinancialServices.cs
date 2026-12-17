@@ -32,6 +32,13 @@ public sealed class BankAccountService(IBankAccountRepository repository, ICommu
             _ => Outcome<AccountDetails>.Fail(Failure.NotFound),
         };
     }
+    // At most one preferred account per community; marking another one replaces it.
+    public async Task<Outcome<AccountDetails>> SetPreferredAsync(Guid community, Guid account, bool preferred, CancellationToken ct)
+    {
+        if (!CurrentUserId.HasValue || !await access.CanAdministerAsync(community, ct)) return Outcome<AccountDetails>.Fail(Failure.NotFound);
+        var result = await repository.SetPreferredAsync(community, account, CurrentUserId.Value, preferred, ct);
+        return result.Status == FinancialWriteStatus.Written ? Outcome<AccountDetails>.Success(result.Value!) : Outcome<AccountDetails>.Fail(Failure.NotFound);
+    }
 }
 public sealed class ExpenseService(IExpenseRepository repository, ICommunityAccessPolicy access, ICurrentAccount current, TimeProvider time) : BaseLogic(current)
 {

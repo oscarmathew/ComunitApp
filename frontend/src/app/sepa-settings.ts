@@ -31,6 +31,7 @@ export interface SepaSettingsState {
 interface AccountOption {
   id: string;
   name: string;
+  isPreferred?: boolean;
 }
 
 @Component({
@@ -51,6 +52,7 @@ export class SepaSettings {
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
+  protected readonly preferredLabel = $localize`compte preferit`;
   private request = 0;
   protected readonly form = new FormGroup({
     bankAccountId: new FormControl('', { nonNullable: true, validators: Validators.required }),
@@ -147,7 +149,8 @@ export class SepaSettings {
     const state = this.state();
     if (!state || this.busy()) return;
     this.form.reset({
-      bankAccountId: state.bankAccountId ?? '',
+      bankAccountId:
+        state.bankAccountId ?? this.accounts().find((account) => account.isPreferred)?.id ?? '',
       creditorName: state.creditorName ?? '',
       creditorIdentifier: state.creditorIdentifier ?? '',
       presenterName: state.presenterName ?? '',

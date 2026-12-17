@@ -159,6 +159,9 @@ namespace ComunitApp.Infrastructure.Migrations
                         .HasMaxLength(3)
                         .HasColumnType("character varying(3)");
 
+                    b.Property<bool>("IsPreferred")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -170,6 +173,11 @@ namespace ComunitApp.Infrastructure.Migrations
                         .HasColumnType("character varying(100)");
 
                     b.HasKey("CommunityId", "Id");
+
+                    b.HasIndex("CommunityId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_BankAccounts_PreferredPerCommunity")
+                        .HasFilter("\"IsPreferred\"");
 
                     b.HasIndex("CreatedByUserId");
 

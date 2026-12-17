@@ -623,3 +623,31 @@ describe('deleting a fully pending statement', () => {
     expect(root.querySelector('[role="alertdialog"]')).toBeNull();
   });
 });
+it('marks a bank account as preferred with the star and reloads the list', async () => {
+  const { fixture, root, get, post } = await setup();
+  const list = (preferred: string) => ({
+    items: ['account-a', 'account-b'].map((id) => ({
+      id,
+      name: id,
+      currency: 'EUR',
+      isPreferred: id === preferred,
+    })),
+    hasNext: false,
+  });
+  get.mockResolvedValueOnce(list('account-b'));
+  fixture.componentInstance['go']('accounts');
+  await fixture.whenStable();
+  const stars = () => [...root.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')];
+  expect(stars().map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+  expect(stars()[1].getAttribute('aria-label')).toBe('Treu com a compte preferit');
+  expect(root.textContent).toContain('Preferit');
+  get.mockResolvedValueOnce(list('account-a'));
+  stars()[0].click();
+  await new Promise((resolve) => setTimeout(resolve));
+  await fixture.whenStable();
+  expect(post).toHaveBeenCalledWith(
+    '/api/communities/community-a/bank-accounts/account-a/preferred',
+    { preferred: true },
+  );
+  expect(stars().map((b) => b.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
+});

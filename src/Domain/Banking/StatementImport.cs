@@ -19,6 +19,7 @@ public sealed class BankAccount
     public string Currency { get; private set; } = "EUR";
     public Guid CreatedByUserId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
+    public bool IsPreferred { get; private set; }
     public static bool ValidName(string? name) => !string.IsNullOrWhiteSpace(name) && name.Trim().Length <= 100;
 }
 public sealed class StatementBatch

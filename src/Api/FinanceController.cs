@@ -27,6 +27,8 @@ public sealed class FinanceController(ExpenseService expenses, ExpenseCorrection
     public async Task<IResult> Accounts(Guid communityId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50, [FromQuery] string? search = null, [FromQuery] string? sortBy = null, [FromQuery] bool descending = false) => Respond(await accounts.ListAsync(communityId, new(page, pageSize, search, sortBy, descending), ct));
     [HttpPost("bank-accounts")]
     public Task<IResult> CreateAccount(Guid communityId, AccountInput input, CancellationToken ct) => ExecuteWriteAsync(() => accounts.CreateAsync(communityId, input, ct));
+    [HttpPost("bank-accounts/{accountId:guid}/preferred")]
+    public Task<IResult> SetPreferredAccount(Guid communityId, Guid accountId, AccountPreferenceInput input, CancellationToken ct) => ExecuteWriteAsync(() => accounts.SetPreferredAsync(communityId, accountId, input.Preferred, ct));
     [HttpGet("statements")]
     public async Task<IResult> Batches(Guid communityId, CancellationToken ct, [FromQuery] int page = 1, [FromQuery] int pageSize = 50) => Respond(await statements.ListAsync(communityId, new(page, pageSize), ct));
     [HttpGet("statements/{batchId:guid}")]

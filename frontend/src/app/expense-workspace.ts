@@ -36,7 +36,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideEye, lucideTrash2 } from '@ng-icons/lucide';
+import { lucideEye, lucideStar, lucideTrash2 } from '@ng-icons/lucide';
 import { AppNavigation } from './app-navigation';
 import { SessionService } from './session.service';
 import { apiErrorMessage } from './api-error';
@@ -81,6 +81,7 @@ interface Account {
   id: string;
   name: string;
   currency: string;
+  isPreferred: boolean;
 }
 interface Batch {
   id: string;
@@ -145,7 +146,7 @@ interface Choice {
     ...ZardTabsImports,
     ...LIST_IMPORTS,
   ],
-  viewProviders: [provideIcons({ lucideEye, lucideTrash2 })],
+  viewProviders: [provideIcons({ lucideEye, lucideStar, lucideTrash2 })],
   templateUrl: './expense-workspace.html',
 })
 export class ExpenseWorkspace {
@@ -378,6 +379,8 @@ export class ExpenseWorkspace {
   private resumedBatch = '';
   private deletedNotice = false;
   protected readonly economyTabLabel = $localize`Pestanyes d’economia`;
+  protected readonly markPreferredLabel = $localize`Marca com a compte preferit`;
+  protected readonly unmarkPreferredLabel = $localize`Treu com a compte preferit`;
   protected readonly economyTabIndex = computed(() =>
     this.economyTabs.findIndex((tab) => tab.id === this.economyTab()),
   );
@@ -756,6 +759,24 @@ export class ExpenseWorkspace {
         this.message.set(
           apiErrorMessage(e, $localize`No s'ha pogut crear el compte. El nom ha de ser únic.`),
         );
+    } finally {
+      if (key === this.key()) this.busy.set(false);
+    }
+  }
+  protected async togglePreferred(account: Account) {
+    if (this.busy()) return;
+    const key = this.key();
+    this.busy.set(true);
+    this.message.set('');
+    try {
+      await this.session.post(
+        this.base() + '/bank-accounts/' + encodeURIComponent(account.id) + '/preferred',
+        { preferred: !account.isPreferred },
+      );
+      if (key === this.key()) await this.reload();
+    } catch (e) {
+      if (key === this.key())
+        this.message.set(apiErrorMessage(e, $localize`No s'ha pogut canviar el compte preferit.`));
     } finally {
       if (key === this.key()) this.busy.set(false);
     }

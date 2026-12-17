@@ -110,7 +110,9 @@
           >
             <option value="" disabled i18n>Tria un compte</option>
             @for (account of accounts(); track account.id) {
-              <option [value]="account.id">{{ account.name }}</option>
+              <option [value]="account.id">
+                {{ account.name }}{{ account.isPreferred ? ' · ★ ' + preferredLabel : '' }}
+              </option>
             }
           </select></z-field
         >
@@ -164,6 +166,7 @@
               id="sepa-settings-presenter"
               formControlName="presenterName"
               maxlength="70"
+              aria-describedby="sepa-settings-presenter-help"
           /></z-field>
           <z-field class="min-w-0"
             ><label z-field-label for="sepa-settings-presenter-identifier" i18n
@@ -174,8 +177,12 @@
               formControlName="presenterIdentifier"
               maxlength="16"
               autocomplete="off"
+              aria-describedby="sepa-settings-presenter-help"
           /></z-field>
         </div>
+        <p id="sepa-settings-presenter-help" class="text-sm text-muted-foreground" i18n>
+          Si no indiques presentador, el fitxer usarà les dades del creditor.
+        </p>
         <div class="flex flex-wrap gap-2">
           <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || invalid" i18n>
             Desa la configuració</button

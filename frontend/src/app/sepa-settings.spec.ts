@@ -33,7 +33,7 @@ const saved: SepaSettingsState = {
 const accounts = {
   items: [
     { id: 'account-1', name: 'Compte principal' },
-    { id: 'account-2', name: 'Compte secundari' },
+    { id: 'account-2', name: 'Compte secundari', isPreferred: true },
   ],
   hasNext: false,
 };
@@ -210,4 +210,14 @@ it('ignores a late profile from the previous community', async () => {
   await settle();
   expect(root.textContent).toContain('Comunitat B');
   expect(root.textContent).not.toContain('Comunitat A');
+});
+it('proposes the preferred bank account for a new profile and explains the empty presenter', async () => {
+  const { click, field } = await setup(empty);
+  await click('Configura el creditor');
+  const select = field<HTMLSelectElement>('#sepa-settings-account');
+  expect(select.value).toBe('account-2');
+  expect(select.selectedOptions[0].textContent).toContain('★ compte preferit');
+  expect(openFormModal()!.textContent).toContain(
+    'Si no indiques presentador, el fitxer usarà les dades del creditor.',
+  );
 });

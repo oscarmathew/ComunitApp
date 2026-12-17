@@ -38,7 +38,9 @@ describe('Contacts', () => {
 
   it('marks a contact as preferred', async () => {
     const { fixture, root, post } = await setup();
-    Array.from(root.querySelectorAll('button')).find((b) => b.textContent?.includes('Marca preferit'))!.click();
+    const star = root.querySelector<HTMLButtonElement>('button[aria-label="Marca preferit"]')!;
+    expect(star.getAttribute('aria-pressed')).toBe('false');
+    star.click();
     await fixture.whenStable();
     expect(post).toHaveBeenCalledWith('/api/communities/com1/contacts/c1/preferred', { preferred: true, version: 1 });
   });

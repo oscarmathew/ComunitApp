@@ -171,6 +171,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
             a.ToTable("BankAccounts", t => t.HasCheckConstraint("CK_BankAccounts_Currency", "\"Currency\" = 'EUR'"));
             a.HasKey(e => new { e.CommunityId, e.Id }); a.Property(e => e.Name).HasMaxLength(100); a.Property(e => e.NormalizedName).HasMaxLength(100); a.Property(e => e.Currency).HasMaxLength(3);
             a.HasIndex(e => new { e.CommunityId, e.NormalizedName }).IsUnique();
+            a.HasIndex(e => e.CommunityId).IsUnique().HasFilter("\"IsPreferred\"").HasDatabaseName("IX_BankAccounts_PreferredPerCommunity");
             a.HasOne<Community>().WithMany().HasForeignKey(e => e.CommunityId).OnDelete(DeleteBehavior.Restrict);
             a.HasOne<ApplicationUser>().WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });

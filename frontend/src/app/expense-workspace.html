@@ -1138,9 +1138,33 @@
               @if (view() === 'accounts') {
                 @for (a of accounts(); track a.id) {
                   <tr z-table-row>
-                    <td z-table-cell class="font-medium">{{ a.name }}</td>
+                    <td z-table-cell class="font-medium">
+                      {{ a.name }}
+                      @if (a.isPreferred) {
+                        <z-badge zType="secondary" class="ml-2" i18n>Preferit</z-badge>
+                      }
+                    </td>
                     <td z-table-cell>{{ a.currency }}</td>
-                    <td z-table-cell></td>
+                    <td z-table-cell class="text-right">
+                      <button
+                        z-button
+                        zType="ghost"
+                        zSize="icon"
+                        type="button"
+                        [attr.aria-pressed]="a.isPreferred"
+                        [attr.aria-label]="a.isPreferred ? unmarkPreferredLabel : markPreferredLabel"
+                        [title]="a.isPreferred ? unmarkPreferredLabel : markPreferredLabel"
+                        [disabled]="busy()"
+                        (click)="togglePreferred(a)"
+                      >
+                        <ng-icon
+                          name="lucideStar"
+                          size="18"
+                          aria-hidden="true"
+                          [class]="a.isPreferred ? '[&_svg]:fill-current' : ''"
+                        />
+                      </button>
+                    </td>
                   </tr>
                 }
               }

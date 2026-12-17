@@ -117,7 +117,24 @@
             @if (canEdit()) {
               <div class="flex gap-2">
                 @if (!contact.isArchived) {
-                  <button z-button zType="ghost" type="button" [disabled]="busy()" (click)="togglePreferred(contact)">{{ contact.isPreferred ? unmarkLabel : markLabel }}</button>
+                  <button
+                    z-button
+                    zType="ghost"
+                    zSize="icon"
+                    type="button"
+                    [attr.aria-pressed]="!!contact.isPreferred"
+                    [attr.aria-label]="contact.isPreferred ? unmarkLabel : markLabel"
+                    [title]="contact.isPreferred ? unmarkLabel : markLabel"
+                    [disabled]="busy()"
+                    (click)="togglePreferred(contact)"
+                  >
+                    <ng-icon
+                      name="lucideStar"
+                      size="18"
+                      aria-hidden="true"
+                      [class]="contact.isPreferred ? '[&_svg]:fill-current' : ''"
+                    />
+                  </button>
                 }
                 <button z-button zType="outline" type="button" (click)="edit(contact)" i18n>Edita</button>
               </div>

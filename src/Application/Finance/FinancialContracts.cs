@@ -3,8 +3,9 @@ using ComunitApp.Domain.Banking;
 using ComunitApp.Domain.Expenses;
 namespace ComunitApp.Application.Finance;
 
-public sealed record AccountDetails(Guid Id, string Name, string Currency);
+public sealed record AccountDetails(Guid Id, string Name, string Currency, bool IsPreferred = false);
 public sealed record AccountInput(Guid RequestId, string Name, string Currency = "EUR");
+public sealed record AccountPreferenceInput(bool Preferred);
 public sealed record ExpenseStatementLink(Guid Batch, Guid Row, DateOnly? Date, string Account, int RowNumber);
 public sealed record ExpenseDetails(Guid Id, Guid CategoryId, string CategoryName, DateOnly Date, string Description, string Amount,
     string Currency, string Origin, DateTimeOffset CreatedAt, string? Remaining = null, IReadOnlyList<ExpensePaymentEntry>? Payments = null,
@@ -28,6 +29,7 @@ public interface IBankAccountRepository
     Task<IReadOnlyList<AccountDetails>> ListAsync(Guid community, Guid user, PageQuery page, CancellationToken ct);
     Task<AccountDetails?> GetAsync(Guid community, Guid account, Guid user, CancellationToken ct);
     Task<FinancialWrite<AccountDetails>> CreateAsync(BankAccount account, CancellationToken ct);
+    Task<FinancialWrite<AccountDetails>> SetPreferredAsync(Guid community, Guid account, Guid user, bool preferred, CancellationToken ct);
 }
 public interface IExpenseRepository
 {
