@@ -122,6 +122,18 @@ it('shows the reviewed creditor, account and lines and warns about receipts that
   expect(root.textContent).not.toContain('El perfil creditor ha canviat');
 });
 
+it('explains a line issued for another account than the batch profile', async () => {
+  const { root } = await setup('batch-1', {
+    [`${base}/batch-1`]: () =>
+      Promise.resolve(batch({ items: [line(1), line(2, { changed: true, issue: 'account' })] })),
+  });
+
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+  expect(rows[1]).toContain('Emès per a un altre compte');
+  expect(rows[1]).not.toContain('Ha canviat');
+  expect(root.textContent).toContain('Hi ha rebuts que han canviat');
+});
+
 it('warns when the creditor profile changed after saving a draft', async () => {
   const { root } = await setup('batch-1', {
     [`${base}/batch-1`]: () => Promise.resolve(batch({ profileChanged: true })),

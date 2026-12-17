@@ -103,6 +103,60 @@ public sealed class SepaBatchSaveTests
         return await pending;
     }
 
+    // A1: an ordinary quota issued for account A can only be reconciled against A, so a profile on B must not collect it.
+    [PostgresFact]
+    public async Task QuotasIssuedForAnotherAccountAreBlockedPerLineWhileAssessmentsWithoutAccountStayReady()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var scope = await SeedAsync(fixture);
+        var same = await PreviewAsync(fixture, scope);
+        Assert.All(same.Items, r => Assert.Null(r.Blocker));
+
+        await using var connection = await OpenAsync(fixture);
+        await ExecuteAsync(connection, """
+            INSERT INTO "SepaCreditorProfiles" ("CommunityId","Version","BankAccountId","CreditorName","CreditorIdentifier",
+                "ProtectedIban","IbanEnding","CreatedBy","CreatedAt")
+            SELECT p."CommunityId",2,a."Id",p."CreditorName",p."CreditorIdentifier",p."ProtectedIban",p."IbanEnding",p."CreatedBy",now()
+            FROM "SepaCreditorProfiles" p JOIN "BankAccounts" a ON a."CommunityId"=p."CommunityId" AND a."Name"='Reserva'
+            WHERE p."CommunityId"=$1 AND p."Version"=1
+            """, scope.Community);
+        var moved = await PreviewAsync(fixture, scope);
+        Assert.Equal(2, moved.ProfileVersion);
+        var quota = moved.Items.Single(r => r.Id == scope.Ordinary);
+        var assessment = moved.Items.Single(r => r.Id == scope.Assessment);
+        Assert.Equal("account", quota.Blocker);
+        Assert.Null(assessment.Blocker);
+        Assert.Equal((1, 1), (moved.ReadyCount, moved.BlockedCount));
+
+        var before = await CountAllAsync(connection, scope.Community);
+        Assert.Equal(Failure.Conflict, (await SaveAsync(fixture, scope, Input(moved, null, quota, assessment))).Error);
+        Assert.Equal(before, await CountAllAsync(connection, scope.Community));
+        var saved = await SaveAsync(fixture, scope, Input(moved, null, assessment));
+        Assert.Null(saved.Error);
+        var line = Assert.Single(saved.Value!.Items);
+        Assert.Null(line.Issue);
+        Assert.False(line.Changed);
+
+        // A batch saved before this rule existed keeps its history, but the mismatched line blocks generation and download.
+        var legacy = Guid.NewGuid();
+        await ExecuteAsync(connection, """
+            INSERT INTO sepa_batches (community,id,request_id,request_hash,profile_version,period_from,period_to,collection_date,actor)
+            VALUES ($1,$2,$3,$4,2,$5,$6,$7,$8)
+            """, scope.Community, legacy, Guid.NewGuid(), new byte[32], Query.From, Query.To, Query.CollectionDate, scope.Admin);
+        await ExecuteAsync(connection, """
+            INSERT INTO sepa_batch_events (community,batch,version,kind,actor) VALUES ($1,$2,1,'Created',$3)
+            """, scope.Community, legacy, scope.Admin);
+        await ExecuteAsync(connection, """
+            INSERT INTO sepa_batch_lines (community,id,batch,property,ordinary,receipt_version,payer_name,mandate,amount)
+            VALUES ($1,gen_random_uuid(),$2,$3,$4,1,$5,$6,$7)
+            """, scope.Community, legacy, scope.Property, scope.Ordinary, quota.PayerName, scope.Mandate,
+            decimal.Parse(quota.Amount, CultureInfo.InvariantCulture));
+        var flagged = Assert.Single((await DetailAsync(fixture, scope, legacy)).Items);
+        Assert.Equal("account", flagged.Issue);
+        Assert.True(flagged.Changed);
+        Assert.False(flagged.Released);
+    }
+
     [PostgresFact]
     public async Task SavedDraftReservesTheReviewedReceiptsUntilItIsCancelled()
     {

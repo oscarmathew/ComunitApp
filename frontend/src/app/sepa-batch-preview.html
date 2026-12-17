@@ -159,6 +159,15 @@
                           >Més d’un mandat vigent</z-badge
                         >
                       }
+                      @case ('account') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Emès per a un altre compte</z-badge
+                        >
+                        <p class="text-xs text-muted-foreground" i18n>
+                          La quota es cobra en un compte diferent del perfil creditor. No es pot
+                          conciliar amb aquesta remesa.
+                        </p>
+                      }
                       @case ('payerName') {
                         <z-badge zType="outline" class="text-destructive" i18n
                           >Nom del pagador no admès per SEPA</z-badge
@@ -305,6 +314,9 @@
                     }
                     @case ('ambiguous') {
                       <span i18n>Més d’un mandat vigent</span>
+                    }
+                    @case ('account') {
+                      <span i18n>Emès per a un altre compte</span>
                     }
                     @case ('payerName') {
                       <span i18n>Nom del pagador no admès per SEPA</span>

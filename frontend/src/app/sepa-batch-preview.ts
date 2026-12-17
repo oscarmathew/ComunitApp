@@ -10,7 +10,13 @@ import {
   untracked,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormControl,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { apiErrorMessage } from './api-error';
 import { AppNavigation } from './app-navigation';
 import { cents } from './budget-execution';
@@ -40,7 +46,15 @@ interface BatchPreview {
     amount: string;
     mandateReference: string | null;
     maskedIban: string | null;
-    blocker: 'missing' | 'ambiguous' | 'returned' | 'reserved' | 'payerName' | 'concept' | null;
+    blocker:
+      | 'missing'
+      | 'ambiguous'
+      | 'returned'
+      | 'reserved'
+      | 'account'
+      | 'payerName'
+      | 'concept'
+      | null;
     reservedBatch?: string | null;
     returnId?: string | null;
     returnReason?: string | null;
@@ -109,10 +123,7 @@ export class SepaBatchPreview {
     const result = this.preview();
     const profile = this.profile();
     return (
-      !!result &&
-      !!profile &&
-      profile.version > 0 &&
-      result.profileVersion === profile.version
+      !!result && !!profile && profile.version > 0 && result.profileVersion === profile.version
     );
   });
   protected readonly confirming = signal(false);

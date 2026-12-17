@@ -119,7 +119,20 @@ async function setup(
     fixture.componentRef.setInput('communityId', community);
     await fixture.whenStable();
   };
-  return { root, fixture, get, pending, settle, fill, submit, switchTo, settings, open, detail, post };
+  return {
+    root,
+    fixture,
+    get,
+    pending,
+    settle,
+    fill,
+    submit,
+    switchTo,
+    settings,
+    open,
+    detail,
+    post,
+  };
 }
 
 it('prefills the configured creditor without overwriting a manual entry', async () => {
@@ -421,13 +434,28 @@ it('explains which payer names and concepts cannot be written to the SEPA file',
   expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(1);
 });
 
+it('blocks a quota issued for another account than the creditor profile', async () => {
+  const { root, pending, settle, fill, submit } = await setup();
+  await fill();
+  await submit();
+  pending[0].resolve({
+    readyCount: 1,
+    blockedCount: 1,
+    total: '1.00',
+    items: [row(1), { ...row(2), blocker: 'account' }],
+  });
+  await settle();
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+
+  expect(rows[1]).toContain('Emès per a un altre compte');
+  expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(1);
+});
+
 it('labels a partly paid receipt and shows the issued amount next to the remaining one', async () => {
   const { root, pending, settle, fill, submit } = await setup();
   await fill();
   await submit();
-  pending[0].resolve(
-    preview([row(1), { ...row(2), amount: '50.00', issuedAmount: '110.00' }]),
-  );
+  pending[0].resolve(preview([row(1), { ...row(2), amount: '50.00', issuedAmount: '110.00' }]));
   await settle();
   const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
   expect(rows[0]).not.toContain('Parcialment cobrat');
@@ -541,7 +569,9 @@ it('uses a new request id once the reviewed selection changes', async () => {
   modalButton('Desa l’esborrany').click();
   await settle();
 
-  const [first, second] = post.mock.calls.map(([, body]) => body as { requestId: string; items: unknown[] });
+  const [first, second] = post.mock.calls.map(
+    ([, body]) => body as { requestId: string; items: unknown[] },
+  );
   expect(first.items).toHaveLength(3);
   expect(second.items).toEqual([item(2, '2.00'), item(3, '3.00')]);
   expect(second.requestId).not.toBe(first.requestId);

@@ -259,6 +259,14 @@ Cada comunitat pot canviar el compte del perfil creditor versionat. Es manté
 un perfil vigent per comunitat. El contracte del compte determina les
 autoritzacions de presentació. La doble signatura correspon al compte pilot.
 
+Una quota emesa per a un compte concret només es pot conciliar en aquest
+compte. Per això, la previsualització la bloqueja amb el motiu `account` si el
+perfil vigent apunta a un altre compte. El desament la rebutja i el detall
+d’un lot marca la línia com a canviada respecte al compte del perfil congelat,
+cosa que impedeix generar i descarregar. Els rebuts sense compte assignat no
+queden afectats. La regularització de quotes antigues queda pendent d’una
+decisió del responsable, sense reassignació automàtica.
+
 ## Registre manual de presentació (5.1)
 
 L’administrador registra fets ja produïts al banc. Des de Downloaded es pot

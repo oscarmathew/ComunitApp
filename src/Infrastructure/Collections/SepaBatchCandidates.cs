@@ -7,9 +7,12 @@ namespace ComunitApp.Infrastructure.Collections;
 
 internal sealed record SepaBatchCandidate(Guid Id, Guid Property, string Kind, int Version, string PropertyName,
     string PayerName, DateOnly DueDate, decimal Amount, decimal IssuedAmount, string? Reference, int MandateCount,
-    Guid? MandateId, string? MandateReference, string? IbanEnding, Guid? ReturnId, string? ReturnReason, Guid? ReservedBatch)
+    Guid? MandateId, string? MandateReference, string? IbanEnding, Guid? ReturnId, string? ReturnReason, Guid? ReservedBatch,
+    Guid? Account = null, Guid? ProfileAccount = null)
 {
+    // A receipt issued for one collection account can only be reconciled against that account.
     public string? Blocker => ReservedBatch is not null ? "reserved" : ReturnId is not null ? "returned"
+        : Account is not null && ProfileAccount is not null && Account != ProfileAccount ? "account"
         : MandateCount switch
         {
             0 => "missing",
@@ -49,8 +52,13 @@ internal static class SepaBatchCandidates
                 r.due_date AS "DueDate", r.remaining AS "Amount", r.amount AS "IssuedAmount", r.reference AS "Reference",
                 mandates.count AS "MandateCount", mandates.id AS "MandateId",
                 mandates.reference AS "MandateReference", mandates.ending AS "IbanEnding",
-                returned.id AS "ReturnId", returned.reason AS "ReturnReason", reserved.batch AS "ReservedBatch"
+                returned.id AS "ReturnId", returned.reason AS "ReturnReason", reserved.batch AS "ReservedBatch",
+                r.account AS "Account", profile."BankAccountId" AS "ProfileAccount"
             FROM receipt_balances r
+            LEFT JOIN LATERAL (
+                SELECT "BankAccountId" FROM "SepaCreditorProfiles"
+                WHERE "CommunityId"=r.community ORDER BY "Version" DESC LIMIT 1
+            ) profile ON true
             LEFT JOIN ordinary_receipt_state o ON r.kind='Ordinary'
                 AND o.community=r.community AND o.property=r.property AND o.id=r.id
             LEFT JOIN assessment_receipts a ON r.kind='Assessment'

@@ -12,6 +12,13 @@ El filtre de [candidats](../src/Infrastructure/Collections/SepaBatchCandidates.c
 
 **Criteri de correcció.** Comparar els identificadors de compte a la previsualització, al desament i a la generació. Explicar el bloqueig per línia. Provar A/A, A/B i rebut sense compte. Revisar els fitxers ja generats abans de permetre’n l’ús. Preservar l’original i l’historial. Acordar com regularitzar les quotes antigues sense reassignar-les automàticament.
 
+**Estat: corregit.**
+- **Previsualització.** Una quota amb compte assignat diferent del compte del perfil creditor vigent queda bloquejada amb el motiu `account` («Emès per a un altre compte»). Els rebuts sense compte, com les derrames, continuen disponibles.
+- **Desament.** El desament torna a llegir les candidates dins la transacció. Si inclou una quota bloquejada, retorna 409 i no crea res.
+- **Generació.** El detall del lot compara cada línia amb el compte del perfil congelat al lot. Una discrepància marca la línia com a `Changed` amb `Issue = "account"`. Per tant, `Valid()` impedeix generar i descarregar, fins i tot en lots desats abans d’aquesta regla. El fitxer ja generat, el hash i l’historial es conserven.
+- **Prova.** `SepaBatchSaveTests.QuotasIssuedForAnotherAccountAreBlockedPerLineWhileAssessmentsWithoutAccountStayReady` cobreix A/A, A/B, la derrama sense compte, el desament rebutjat i un lot antic marcat. Si es treu la regla, la prova falla.
+- **Pendent de decisió.** Cal decidir com regularitzar les quotes antigues emeses per a un altre compte. Mentrestant, no es poden incloure en cap remesa del perfil actual, però es poden cobrar per altres mitjans al compte original. No es reassignen automàticament.
+
 ## A2 · Alta · Una cancel·lació obsoleta pot tornar a habilitar el cobrament
 
 1. Obre una ordre pendent, versió 0, amb el lot a `Uploaded` (versió 4). Prepara una cancel·lació amb confirmació manual, referència de justificant i motiu.
