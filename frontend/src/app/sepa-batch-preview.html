@@ -122,6 +122,25 @@
                           >Més d’un mandat vigent</z-badge
                         >
                       }
+                      @case ('returned') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Retornat, pendent de revisar</z-badge
+                        >
+                        @if (row.returnReason) {
+                          <p class="text-muted-foreground">{{ row.returnReason }}</p>
+                        }
+                        <button
+                          z-button
+                          zType="outline"
+                          zSize="sm"
+                          type="button"
+                          class="mt-2"
+                          (click)="review(row)"
+                          i18n
+                        >
+                          Es pot tornar a cobrar
+                        </button>
+                      }
                       @default {
                         {{ row.mandateReference }}
                         <p class="text-muted-foreground">{{ row.maskedIban }}</p>
@@ -153,5 +172,54 @@
           (sizeChange)="pageSize.set($event); page.set(1)"
         /> </z-card-footer
     ></z-card>
+  }
+  @if (reviewing(); as row) {
+    <app-form-modal
+      [open]="true"
+      [title]="reviewTitle"
+      [description]="row.propertyName + ' · ' + row.payerName"
+      [busy]="saving()"
+      (closed)="reviewing.set(null)"
+    >
+      <form [formGroup]="reviewForm" (ngSubmit)="allowRecollection()" class="space-y-4">
+        <p class="text-sm text-muted-foreground" i18n>
+          El rebut tornarà a entrar a les remeses. Explica què has comprovat; la nota quedarà
+          registrada amb el teu compte i no es podrà modificar.
+        </p>
+        @if (row.returnReason) {
+          <p class="text-sm">
+            <span i18n>Motiu del retorn</span>: {{ row.returnReason }}
+          </p>
+        }
+        <z-field>
+          <label z-field-label for="sepa-recollection-note" i18n>Nota de la revisió</label>
+          <textarea
+            z-textarea
+            id="sepa-recollection-note"
+            formControlName="note"
+            maxlength="1000"
+            required
+          ></textarea>
+        </z-field>
+        @if (reviewError()) {
+          <p role="alert" class="text-sm text-destructive">{{ reviewError() }}</p>
+        }
+        <div class="flex flex-wrap justify-end gap-2">
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            [zDisabled]="saving()"
+            (click)="reviewing.set(null)"
+            i18n
+          >
+            Cancel·la
+          </button>
+          <button z-button type="submit" [zDisabled]="saving() || reviewForm.invalid" i18n>
+            Permet tornar a cobrar
+          </button>
+        </div>
+      </form>
+    </app-form-modal>
   }
 </section>

@@ -185,12 +185,50 @@ public sealed class SepaBatchPreviewTests
         var returns = new BankReturnRepository(db, new At(clock));
         var returned = new ReturnInput(Guid.NewGuid(), settlement, "Rebut retornat", null, false);
         Assert.Null((await returns.RegisterAsync(key, admin, returned, default)).Error);
+        var firstReturn = await ActiveReturnAsync(db, community);
+        AssertReturned(await Read(), firstReturn, "Rebut retornat");
+
+        var recollections = new ReturnRecollectionRepository(db);
+        Assert.Equal(Failure.NotFound, (await recollections.RecordAsync(community, Guid.NewGuid(), firstReturn, "Revisat", default)).Error);
+        Assert.Equal(Failure.NotFound, (await recollections.RecordAsync(Guid.NewGuid(), admin, firstReturn, "Revisat", default)).Error);
+        Assert.Equal(Failure.NotFound, (await recollections.RecordAsync(community, admin, Guid.NewGuid(), "Revisat", default)).Error);
+        var approved = await recollections.RecordAsync(community, admin, firstReturn, "El banc confirma el compte", default);
+        Assert.Null(approved.Error);
+        Assert.Equal((firstReturn, "El banc confirma el compte", admin), (approved.Value!.ReturnId, approved.Value.Note, approved.Value.RecordedBy));
+        Assert.Null((await recollections.RecordAsync(community, admin, firstReturn, "El banc confirma el compte", default)).Error);
+        Assert.Equal(Failure.Conflict, (await recollections.RecordAsync(community, admin, firstReturn, "Una altra nota", default)).Error);
         AssertRows(await Read(), ("Ordinary", "Marta Vila Puig", "MANDAT-ENTRANT", "110.00"),
             ("Assessment", "Marta Vila Puig", "MANDAT-ENTRANT", "40.00"));
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE return_recollections SET note='Canviada' WHERE community={community}"));
+        await Assert.ThrowsAsync<Npgsql.PostgresException>(() => db.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM return_recollections WHERE community={community}"));
 
         Assert.Null((await returns.CancelAsync(key, admin, returned.RequestId, "Retorn registrat per error", default)).Error);
         AssertRows(await Read(), ("Ordinary", "Marta Vila Puig", "MANDAT-ENTRANT", "110.00"));
+        Assert.Equal(Failure.NotFound, (await recollections.RecordAsync(community, admin, Guid.NewGuid(), "Revisat", default)).Error);
+
+        var secondDebit = await CollectionFixtures.ImportAsync(db, bank, "-40.00", "Segon retorn");
+        var secondKey = new DebitKey(community, secondDebit.Batch, secondDebit.Row);
+        Assert.Null((await returns.RegisterAsync(secondKey, admin,
+            new ReturnInput(Guid.NewGuid(), settlement, "Compte sense fons", null, false), default)).Error);
+        var secondReturn = await ActiveReturnAsync(db, community);
+        Assert.NotEqual(firstReturn, secondReturn);
+        AssertReturned(await Read(), secondReturn, "Compte sense fons");
+
+        void AssertReturned(SepaBatchPreview preview, Guid bankReturn, string reason)
+        {
+            Assert.Equal([quota.Id, assessment.Id], preview.Items.Select(row => row.Id));
+            var blocked = preview.Items[1];
+            Assert.Equal(("returned", bankReturn, reason, "40.00", "MANDAT-ENTRANT"),
+                (blocked.Blocker, blocked.ReturnId, blocked.ReturnReason, blocked.Amount, blocked.MandateReference));
+            Assert.Null(preview.Items[0].Blocker);
+            Assert.Equal((1, 1, "110.00"), (preview.ReadyCount, preview.BlockedCount, preview.Total));
+        }
     }
+
+    private static Task<Guid> ActiveReturnAsync(CommunityDbContext db, Guid community) =>
+        db.Database.SqlQuery<Guid>($"SELECT id AS \"Value\" FROM current_returns WHERE community={community}").SingleAsync();
 
     [PostgresFact]
     public async Task PreviewBlocksUnclearMandatesAndHonoursTheInclusivePeriodAndTheCommunityDay()

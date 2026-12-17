@@ -4,6 +4,7 @@ import { AppNavigation } from './app-navigation';
 import { SepaBatchPreview } from './sepa-batch-preview';
 import { SepaSettingsState } from './sepa-settings';
 import { SessionService } from './session.service';
+import { openFormModal } from './shared/form-modal/form-modal.testing';
 
 interface Deferred {
   url: string;
@@ -22,7 +23,9 @@ function row(index: number, propertyName = `${index}-1`) {
     amount: '1.00',
     mandateReference: `M-${index}`,
     maskedIban: '•••• 9022',
-    blocker: null,
+    blocker: null as string | null,
+    returnId: null as string | null,
+    returnReason: null as string | null,
   };
 }
 
@@ -67,6 +70,7 @@ async function setup(
   );
   const settings = vi.fn(profile);
   const open = vi.fn();
+  const post = vi.fn((_url: string, _body: object): Promise<unknown> => Promise.resolve({}));
   TestBed.configureTestingModule({
     imports: [SepaBatchPreview],
     providers: [
@@ -74,6 +78,7 @@ async function setup(
         provide: SessionService,
         useValue: {
           get: (url: string) => (url.endsWith('/sepa-settings') ? settings(url) : get(url)),
+          post,
         },
       },
       { provide: AppNavigation, useValue: { open } },
@@ -110,7 +115,7 @@ async function setup(
     fixture.componentRef.setInput('communityId', community);
     await fixture.whenStable();
   };
-  return { root, fixture, get, pending, settle, fill, submit, switchTo, settings, open };
+  return { root, fixture, get, pending, settle, fill, submit, switchTo, settings, open, post };
 }
 
 it('prefills the configured creditor without overwriting a manual entry', async () => {
@@ -276,4 +281,94 @@ it('pages the preview on the client and goes back to the first page when the siz
   expect(rows()).toHaveLength(10);
   expect(rows()[0]).toContain('M-1');
   expect(rows()[9]).toContain('M-10');
+});
+
+function returned(index: number) {
+  return {
+    ...row(index, 'Retornat'),
+    blocker: 'returned',
+    returnId: `return-${index}`,
+    returnReason: 'Compte cancel·lat',
+  };
+}
+
+async function openReturned() {
+  const context = await setup();
+  await context.fill();
+  await context.submit();
+  context.pending[0].resolve({
+    readyCount: 1,
+    blockedCount: 1,
+    total: '1.00',
+    items: [row(1), returned(2)],
+  });
+  await context.settle();
+  const action = () =>
+    [...context.root.querySelectorAll<HTMLButtonElement>('tbody button')].find((button) =>
+      button.textContent!.includes('Es pot tornar a cobrar'),
+    );
+  return { ...context, action };
+}
+
+function modalButton(label: string) {
+  return [...openFormModal()!.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+    button.textContent!.includes(label),
+  )!;
+}
+
+async function writeNote(settle: () => Promise<void>, value: string) {
+  const note = openFormModal()!.querySelector<HTMLTextAreaElement>('#sepa-recollection-note')!;
+  note.value = value;
+  note.dispatchEvent(new Event('input'));
+  await settle();
+}
+
+it('blocks a returned receipt until an administrator allows it again with a note', async () => {
+  const { root, get, pending, post, settle, action } = await openReturned();
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+  expect(rows[0]).not.toContain('Retornat, pendent de revisar');
+  expect(rows[1]).toContain('Retornat, pendent de revisar');
+  expect(rows[1]).toContain('Compte cancel·lat');
+  expect(rows[1]).not.toContain('M-2');
+  expect(root.textContent).toContain('Bloquejats 1');
+
+  action()!.click();
+  await settle();
+  expect(openFormModal()!.textContent).toContain('Retornat · Persona 2');
+  expect(modalButton('Permet tornar a cobrar').disabled).toBe(true);
+  await writeNote(settle, '   ');
+  expect(modalButton('Permet tornar a cobrar').disabled).toBe(true);
+  await writeNote(settle, '  El banc confirma el compte nou  ');
+  modalButton('Permet tornar a cobrar').click();
+  await settle();
+
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    '/api/communities/community-a/bank-returns/return-2/recollection',
+    { note: 'El banc confirma el compte nou' },
+  );
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(get.mock.calls[1][0]).toBe(get.mock.calls[0][0]);
+  pending[1].resolve(preview([row(1), row(2, 'Retornat')]));
+  await settle();
+  expect(openFormModal()).toBeNull();
+  expect(root.textContent).not.toContain('Retornat, pendent de revisar');
+  expect(root.textContent).toContain('M-2');
+});
+
+it('keeps the review open with the server message when the approval fails', async () => {
+  const { get, post, settle, action } = await openReturned();
+  post.mockRejectedValueOnce(
+    new HttpErrorResponse({ status: 409, error: { code: 'resource.conflict' } }),
+  );
+  action()!.click();
+  await settle();
+  await writeNote(settle, 'Revisat amb el banc');
+  modalButton('Permet tornar a cobrar').click();
+  await settle();
+
+  expect(openFormModal()!.querySelector('[role="alert"]')!.textContent!.trim()).not.toBe('');
+  expect(get).toHaveBeenCalledOnce();
+  modalButton('Cancel·la').click();
+  await settle();
+  expect(openFormModal()).toBeNull();
 });

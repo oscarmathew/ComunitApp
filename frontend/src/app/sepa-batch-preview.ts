@@ -8,7 +8,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from './api-error';
 import { AppNavigation } from './app-navigation';
 import { cents } from './budget-execution';
@@ -33,9 +33,13 @@ interface BatchPreview {
     amount: string;
     mandateReference: string | null;
     maskedIban: string | null;
-    blocker: 'missing' | 'ambiguous' | null;
+    blocker: 'missing' | 'ambiguous' | 'returned' | null;
+    returnId?: string | null;
+    returnReason?: string | null;
   }[];
 }
+
+type BatchRow = BatchPreview['items'][number];
 
 @Component({
   selector: 'app-sepa-batch-preview',
@@ -64,11 +68,22 @@ export class SepaBatchPreview {
   protected readonly error = signal('');
   protected readonly page = signal(1);
   protected readonly pageSize = signal(25);
+  protected readonly reviewing = signal<BatchRow | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly reviewError = signal('');
+  protected readonly reviewForm = new FormGroup({
+    note: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(1000), Validators.pattern(/\S/)],
+    }),
+  });
+  protected readonly reviewTitle = $localize`Es pot tornar a cobrar`;
   private request = 0;
 
   constructor() {
     this.filters.valueChanges.subscribe(() => {
       this.preview.set(null);
+      this.reviewing.set(null);
       this.error.set('');
     });
     effect(() => {
@@ -76,6 +91,7 @@ export class SepaBatchPreview {
       untracked(() => {
         ++this.request;
         this.busy.set(false);
+        this.reviewing.set(null);
         this.filters.reset();
         void this.loadProfile(community);
       });
@@ -111,6 +127,38 @@ export class SepaBatchPreview {
 
   protected eur(value: string) {
     return money(cents(value));
+  }
+
+  protected review(row: BatchRow) {
+    this.reviewForm.reset();
+    this.reviewError.set('');
+    this.reviewing.set(row);
+  }
+
+  // Approval is recorded per return; a later return blocks the receipt again.
+  protected async allowRecollection() {
+    const row = this.reviewing();
+    if (!row?.returnId || this.saving() || this.reviewForm.invalid) return;
+    const community = this.communityId();
+    this.saving.set(true);
+    this.reviewError.set('');
+    try {
+      await this.session.post(
+        `/api/communities/${community}/bank-returns/${row.returnId}/recollection`,
+        { note: this.reviewForm.controls.note.value.trim() },
+      );
+      if (!this.destroy.destroyed && community === this.communityId()) {
+        this.reviewing.set(null);
+        await this.load();
+      }
+    } catch (error) {
+      if (!this.destroy.destroyed && community === this.communityId())
+        this.reviewError.set(
+          apiErrorMessage(error, $localize`No s’ha pogut desar la revisió del retorn.`),
+        );
+    } finally {
+      this.saving.set(false);
+    }
   }
 
   protected async load() {

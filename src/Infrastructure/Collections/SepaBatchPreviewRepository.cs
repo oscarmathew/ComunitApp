@@ -11,7 +11,8 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
     private const int Limit = 5000;
 
     private sealed record Candidate(Guid Id, Guid Property, string Kind, string PropertyName, string PayerName,
-        DateOnly DueDate, decimal Amount, int MandateCount, string? MandateReference, string? IbanEnding, string Total);
+        DateOnly DueDate, decimal Amount, int MandateCount, string? MandateReference, string? IbanEnding,
+        Guid? ReturnId, string? ReturnReason, string Total);
 
     public async Task<Outcome<SepaBatchPreview>> ReadAsync(
         Guid community, Guid actor, SepaBatchQuery query, CancellationToken ct)
@@ -32,7 +33,8 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
                 SELECT r.id AS "Id", r.property AS "Property", r.kind AS "Kind",
                     r.property_name AS "PropertyName", r.payer_name AS "PayerName",
                     r.due_date AS "DueDate", r.remaining AS "Amount",
-                    mandates.count AS "MandateCount", mandates.reference AS "MandateReference", mandates.ending AS "IbanEnding"
+                    mandates.count AS "MandateCount", mandates.reference AS "MandateReference", mandates.ending AS "IbanEnding",
+                    returned.id AS "ReturnId", returned.reason AS "ReturnReason"
                 FROM receipt_balances r
                 LEFT JOIN ordinary_receipt_state o ON r.kind='Ordinary'
                     AND o.community=r.community AND o.property=r.property AND o.id=r.id
@@ -50,13 +52,23 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
                         LIMIT 2
                     ) m
                 ) mandates
+                LEFT JOIN LATERAL (
+                    SELECT t.id, t.reason FROM current_returns t
+                    JOIN payment_allocations p ON p.community=t.community AND p.id=t.allocation
+                    WHERE p.community=r.community AND p.property=r.property AND COALESCE(p.ordinary,p.assessment)=r.id
+                        AND (p.ordinary IS NOT NULL)=(r.kind='Ordinary')
+                        AND NOT EXISTS (SELECT 1 FROM return_recollections c
+                            WHERE c.community=t.community AND c.bank_return=t.id)
+                    ORDER BY t.recorded_at, t.id
+                    LIMIT 1
+                ) returned ON true
                 WHERE r.community={community} AND comunitapp_can_administer(r.community,{actor})
                     AND r.remaining>0 AND r.due_date BETWEEN {query.From} AND {query.To}
                 ORDER BY r.due_date, r.property_name, r.property, r.kind, r.id
                 LIMIT {Limit + 1}
             )
             SELECT candidates.*,
-                (COALESCE(SUM("Amount") FILTER (WHERE "MandateCount"=1) OVER (),0))::text AS "Total"
+                (COALESCE(SUM("Amount") FILTER (WHERE "MandateCount"=1 AND "ReturnId" IS NULL) OVER (),0))::text AS "Total"
             FROM candidates
             ORDER BY "DueDate", "PropertyName", "Property", "Kind", "Id"
             """).ToListAsync(ct);
@@ -68,7 +80,8 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
         var rows = candidates.Select(r => new SepaBatchRow(r.Id, r.Property, r.Kind, r.PropertyName, r.PayerName,
             r.DueDate, EuroMoney.Text(r.Amount), r.MandateCount == 1 ? r.MandateReference : null,
             r.MandateCount == 1 ? "•••• " + r.IbanEnding : null,
-            r.MandateCount switch { 0 => "missing", 1 => null, _ => "ambiguous" })).ToArray();
+            r.ReturnId is not null ? "returned" : r.MandateCount switch { 0 => "missing", 1 => null, _ => "ambiguous" },
+            r.ReturnId, r.ReturnReason)).ToArray();
 
         var readyCount = rows.Count(r => r.Blocker is null);
         return Outcome<SepaBatchPreview>.Success(new(rows, readyCount, rows.Length - readyCount,
