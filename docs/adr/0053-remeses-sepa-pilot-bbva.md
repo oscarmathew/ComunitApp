@@ -150,3 +150,26 @@ mandat i la fila no suma al total. L’administració hi registra una nota amb
 Repetir la mateixa nota retorna la revisió desada i una nota diferent dona
 conflicte. Una devolució anul·lada, desconeguda o d’una altra comunitat dona 404.
 Una devolució posterior torna a bloquejar el rebut fins a una nova revisió.
+
+## Emmagatzematge dels lots
+
+Implementació de l’esquema (`9729274`). Un lot desat és un esborrany que reserva
+els rebuts que conté. La capçalera (`sepa_batches`) és immutable i referencia la
+versió del perfil creditor, que també és immutable; per això no en copia les
+dades. Desa requestId i hash de la petició per a la idempotència, període, data
+de cobrament, actor i instant. Cada línia (`sepa_batch_lines`) referencia el
+rebut ordinari o la derrama, la finca, la versió revisada del rebut, el mandat,
+el pagador i l’import, sempre amb claus compostes de la comunitat.
+
+Un rebut només pot tenir una reserva activa, sigui quina sigui la versió. Ho
+garanteixen dos índexs únics parcials sobre les línies no alliberades. Una línia
+només admet un canvi: passar d’activa a alliberada, una sola vegada. No es pot
+esborrar ni modificar. L’estat i la versió del lot surten de l’historial
+`sepa_batch_events`, que només admet addicions. Ara hi ha `Created` (esborrany) i
+`Cancelled`, que exigeix motiu. Els increments següents hi afegiran els estats de
+generació i presentació. El recompte i el total es calculen a partir de les línies.
+
+La cancel·lació d’un esborrany alliberarà les línies a la mateixa transacció que
+l’esdeveniment. Després de generar el fitxer, només s’alliberaran amb una acció
+manual motivada o per una devolució. En aquest darrer cas, el rebut continua
+bloquejat com a retornat fins que l’administració el revisi.

@@ -139,6 +139,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [ ] Desar el lot i impedir que un rebut es presenti dues vegades. Reserva en desar l’esborrany i alliberament segons l’ADR 0053. Un rebut retornat queda pendent de revisar fins que l’administració el marqui com a cobrable amb una nota. Tots els rebuts a punt surten marcats i se’n pot desmarcar qualsevol; els pagats en part es cobren per l’import pendent.
   - [x] Etiqueta «Parcialment cobrat» amb l’import original a la previsualització.
   - [x] Regles de candidats compartides per previsualitzar i desar; la revisió inclou la versió del rebut, el mandat i el perfil.
+  - [x] Esquema dels lots: capçalera immutable, línies amb una sola reserva activa per rebut i historial d’esdeveniments.
 - [x] Implementar el generador natiu CORE via `ISepaFileGenerator` per al cas inicial amb comptes espanyols i mandats sense modificacions. Validar l’XML fictici amb els esquemes ISO i EPC i provar totals, agrupació i dades invàlides.
 - [x] Comprovar l’XML fictici v3 amb «Test de ficheros» del BBVA. Format correcte, un fitxer correcte i cap d’incorrecte, dues ordres i 23,50 €.
 - [ ] Integrar el generador amb els lots i conservar la versió exacta del fitxer, la instantània i la traça de descàrrega.
