@@ -198,3 +198,11 @@ té prioritat sobre el de retornat i els de mandat. El detall del lot conserva l
 dades revisades i indica a cada línia si s’ha alliberat o si el rebut ha canviat
 després de desar (saldo pendent, versió o mandat revocat), perquè l’administració
 ho revisi abans de generar el fitxer.
+
+A la interfície (`90eb1b8`), la previsualització marca tots els rebuts a punt i
+permet desmarcar-ne qualsevol. Només es pot desar si el creditor revisat és el
+perfil vigent. Una confirmació mostra data, creditor, compte emmascarat, ordres,
+import i exclosos abans de desar. Angular conserva el requestId mentre el
+contingut no canvia; un conflicte descarta la revisió. Els lots es consulten a
+Economia → Rebuts → Lots SEPA, amb llista i detall a l’URL, i el detall permet
+cancel·lar l’esborrany amb motiu.
