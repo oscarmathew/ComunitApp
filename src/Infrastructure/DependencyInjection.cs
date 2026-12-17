@@ -16,7 +16,7 @@ public static class DependencyInjection
     {
         services.AddSingleton<ComunitApp.Application.Banking.IWorkbookStatementParser, ComunitApp.Infrastructure.Banking.XlsxBankStatementParser>();
         services.AddSingleton<ComunitApp.Application.Banking.IBankStatementParser, ComunitApp.Infrastructure.Banking.CsvBankStatementParser>();
-        services.AddSingleton<ComunitApp.Application.Collections.ISepaFileGenerator, ComunitApp.Infrastructure.Collections.BbvaSepaCoreFileGenerator>();
+        services.AddSingleton<ComunitApp.Application.Collections.ISepaFileGenerator, ComunitApp.Infrastructure.Collections.SepaCoreFileGenerator>();
         services.AddSingleton<ComunitApp.Infrastructure.Collections.SepaIbanProtection>();
         services.AddScoped<ComunitApp.Application.Collections.ISepaMandateRepository, ComunitApp.Infrastructure.Collections.SepaMandateRepository>();
         services.AddScoped<ComunitApp.Application.Collections.SepaMandateService>();

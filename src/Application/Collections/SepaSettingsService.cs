@@ -67,7 +67,7 @@ public sealed class SepaSettingsService(
         if (!string.IsNullOrWhiteSpace(input.Iban))
         {
             iban = SpanishSepaData.NormalizeIban(input.Iban);
-            if (iban is null || SpanishSepaData.HasPlaceholderBranch(iban))
+            if (iban is null || SpanishSepaData.HasUnsupportedCreditorBranch(iban))
                 return Outcome<SepaSettingsView>.Invalid("iban", "sepa.iban.invalid");
         }
 

@@ -89,7 +89,7 @@ sense duplicar comptes. L’IBAN creditor es xifra amb AES-256-GCM amb un contex
 lligat a la comunitat i al compte, diferent del dels mandats. L’API només en
 retorna els quatre darrers dígits. En editar es pot conservar l’IBAN només si
 el compte no canvia. Les validacions reutilitzen les del generador, incloses
-les oficines 0000 i 9999 rebutjades pel BBVA.
+la restricció de les oficines 0000 i 9999 només per a l’entitat 0182.
 
 Rebuts mostra el perfil vigent i n’omple el creditor a la previsualització.
 Mentre calgui compatibilitat, la consulta admet el creditor indicat a mà.
@@ -238,5 +238,17 @@ desat. Les reserves continuen actives.
 Si un mandat deixa de ser vàlid, bloquegem la descàrrega. Per cancel·lar
 un lot generat o descarregat cal motiu i confirmació explícita que ningú
 l’ha pujat al banc. Cal destruir les còpies locals. Si ja s’ha pujat, fins
-i tot pendent de doble signatura, cal gestionar la incidència al BBVA i
+i tot pendent d’autorització, cal gestionar la incidència al banc i
 registrar-la a la conciliació. La descàrrega no acredita presentació ni cobrament.
+
+## Abast per entitat bancària
+
+El generador SEPA CORE pain.008.001.08 admet comptes espanyols de diferents
+entitats. Comparteix les validacions de l’IBAN i els dígits de control interns.
+La regla d’oficines del pilot depèn del codi d’entitat del compte creditor.
+L’acceptació del fitxer s’ha de validar amb cada entitat. Si un banc demana
+un altre format, cal seleccionar-lo explícitament i preservar-lo al lot.
+
+Cada comunitat pot canviar el compte del perfil creditor versionat. Es manté
+un perfil vigent per comunitat. El contracte del compte determina les
+autoritzacions de presentació. La doble signatura correspon al compte pilot.

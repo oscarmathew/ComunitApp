@@ -7,10 +7,21 @@ using Xunit;
 
 namespace ComunitApp.Api.Tests;
 
-public sealed class BbvaSepaCoreFileGeneratorTests
+public sealed class SepaCoreFileGeneratorTests
 {
-    private static readonly XNamespace Ns = BbvaSepaCoreFileGenerator.XmlNamespace;
-    private static readonly BbvaSepaCoreFileGenerator Generator = new();
+    private static readonly XNamespace Ns = SepaCoreFileGenerator.XmlNamespace;
+    private static readonly SepaCoreFileGenerator Generator = new();
+
+    [Theory]
+    [InlineData("ES8421000000661234567890")]
+    [InlineData("ES7301823013579090909011")]
+    public void UsesTheSelectedCreditorAccountAcrossBanks(string iban)
+    {
+        var xml = XDocument.Parse(Encoding.UTF8.GetString(Generator.Generate(Example() with { CreditorIban = iban })));
+        Assert.All(xml.Descendants(Ns + "CdtrAcct").ToArray(), account =>
+            Assert.Equal(iban, account.Descendants(Ns + "IBAN").Single().Value));
+        Assert.NotEmpty(xml.Descendants(Ns + "CdtrAcct"));
+    }
 
     [Fact]
     public void WritesCoreDebitsWithStableReferencesAndExactEuroTotals()
@@ -73,7 +84,7 @@ public sealed class BbvaSepaCoreFileGeneratorTests
     }
 
     [Fact]
-    public void RejectsInvalidDomesticControlDigitsAndPlaceholderReceivingBranch()
+    public void RejectsInvalidDomesticControlDigitsAndUnsupportedBbvaBranch()
     {
         var file = Example();
         var debit = file.Debits[0];
@@ -87,7 +98,7 @@ public sealed class BbvaSepaCoreFileGeneratorTests
         var branch = Assert.Throws<ArgumentException>(() =>
             Generator.Generate(file with { CreditorIban = "ES4001820000900000000000" }));
         Assert.Equal("CreditorIban", branch.ParamName);
-        Assert.StartsWith("Invalid BBVA receiving branch.", branch.Message);
+        Assert.StartsWith("Unsupported creditor branch.", branch.Message);
     }
 
     private static string Value(XElement element, string tag) => element.Element(Ns + tag)!.Value;

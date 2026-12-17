@@ -26,7 +26,7 @@ public sealed class SepaSettingsHttpTests
 {
     private const string Password = "Fictional-creditor!123";
     private const string TestIban = "ES4421000418499090909022";
-    private const string OtherIban = "ES1421000418409090909033";
+    private const string OtherIban = "ES8421000000661234567890";
     private const string CreditorIdentifier = "ES37000A00000000";
 
     [PostgresFact]
@@ -94,8 +94,8 @@ public sealed class SepaSettingsHttpTests
         await AssertInvalidAsync(admin, root, input with { creditorName = decomposed }, "creditorName", "sepa.settings.name.invalid");
         await AssertInvalidAsync(admin, root, input with { presenterName = decomposed, presenterIdentifier = CreditorIdentifier },
             "presenterName", "sepa.settings.name.invalid");
-        Assert.NotNull(SpanishSepaData.NormalizeIban("ES8421000000661234567890"));
-        await AssertInvalidAsync(admin, root, input with { iban = "ES8421000000661234567890" }, "iban", "sepa.iban.invalid");
+        Assert.NotNull(SpanishSepaData.NormalizeIban("ES4001820000900000000000"));
+        await AssertInvalidAsync(admin, root, input with { iban = "ES4001820000900000000000" }, "iban", "sepa.iban.invalid");
         await AssertInvalidAsync(admin, root, input with { iban = null }, "iban", "sepa.iban.required");
 
         using var created = await SendAsync(admin, root, input);
@@ -138,7 +138,7 @@ public sealed class SepaSettingsHttpTests
         moved.EnsureSuccessStatusCode();
         var third = await moved.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(3, third.GetProperty("version").GetInt32());
-        Assert.Equal("•••• 9033", third.GetProperty("maskedIban").GetString());
+        Assert.Equal("•••• 7890", third.GetProperty("maskedIban").GetString());
         Assert.Equal(JsonValueKind.Null, third.GetProperty("presenterName").ValueKind);
         Assert.Equal(third.GetRawText(), (await admin.GetFromJsonAsync<JsonElement>(root)).GetRawText());
 
@@ -165,7 +165,7 @@ public sealed class SepaSettingsHttpTests
         foreach (var row in stored)
         {
             Assert.DoesNotContain("9090909022", Encoding.ASCII.GetString(row.ProtectedIban));
-            Assert.DoesNotContain("9090909033", Encoding.ASCII.GetString(row.ProtectedIban));
+            Assert.DoesNotContain("1234567890", Encoding.ASCII.GetString(row.ProtectedIban));
         }
         var protection = new SepaIbanProtection(new ConfigurationManager { [SepaIbanProtection.KeySetting] = key });
         Assert.True(protection.MatchesCreditorAccount(community, secondAccount, stored[2].ProtectedIban, OtherIban));

@@ -88,7 +88,7 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
         finally { CryptographicOperations.ZeroMemory(xml); }
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO sepa_files (community,batch,format,protected_xml,sha256,verified_by,verified_at)
-            VALUES ({community},{batch},{BbvaSepaCoreFileGenerator.XmlNamespace},{encrypted},{digest},{actor},{now.ToUniversalTime()})
+            VALUES ({community},{batch},{SepaCoreFileGenerator.XmlNamespace},{encrypted},{digest},{actor},{now.ToUniversalTime()})
             """, ct);
         var ids = sources.Select(s => s.Line).ToArray();
         await db.Database.ExecuteSqlInterpolatedAsync($"""

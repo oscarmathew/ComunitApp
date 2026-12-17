@@ -65,5 +65,6 @@ public static class SpanishSepaData
     }
 
     // BBVA's file test rejected creditor accounts on placeholder branches.
-    public static bool HasPlaceholderBranch(string normalizedIban) => normalizedIban[8..12] is "0000" or "9999";
+    public static bool HasUnsupportedCreditorBranch(string normalizedIban) =>
+        normalizedIban[4..8] == "0182" && normalizedIban[8..12] is ("0000" or "9999");
 }

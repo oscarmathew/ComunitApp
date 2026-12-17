@@ -8,7 +8,7 @@ using ComunitApp.Domain.Banking;
 
 namespace ComunitApp.Infrastructure.Collections;
 
-public sealed class BbvaSepaCoreFileGenerator : ISepaFileGenerator
+public sealed class SepaCoreFileGenerator : ISepaFileGenerator
 {
     public const string XmlNamespace = "urn:iso:std:iso:20022:tech:xsd:pain.008.001.08";
     private static readonly XNamespace Ns = XmlNamespace;
@@ -25,8 +25,8 @@ public sealed class BbvaSepaCoreFileGenerator : ISepaFileGenerator
         var presenter = CheckIdentifier(file.Presenter.Identifier, nameof(file.Presenter));
         var creditor = CheckIdentifier(file.Creditor.Identifier, nameof(file.Creditor));
         var iban = SpanishIban(file.CreditorIban, nameof(file.CreditorIban));
-        if (SpanishSepaData.HasPlaceholderBranch(iban))
-            throw new ArgumentException("Invalid BBVA receiving branch.", nameof(file.CreditorIban));
+        if (SpanishSepaData.HasUnsupportedCreditorBranch(iban))
+            throw new ArgumentException("Unsupported creditor branch.", nameof(file.CreditorIban));
         var debits = file.Debits.ToArray();
         if (debits.Length == 0)
             throw new ArgumentException("The SEPA file requires at least one debit.", nameof(file));
