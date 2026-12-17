@@ -81,7 +81,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Al final de la fase 2, assistent obligatori a pantalla completa per a comunitats noves. Desar i reprendre el progrés, reutilitzar els mòduls, validar pendents i activar explícitament ([ADR 0042](docs/adr/0042-onboarding-i-categories.md)).
   - [x] Backend de l'estat d'alta: progrés versionat, estat calculat per pas, mínims d'activació i activació idempotent i definitiva ([ADR 0051](docs/adr/0051-estat-alta-comunitat.md)).
   - [x] Assistent ZardUI a pantalla completa, redirecció d'administradors de comunitats en configuració i avís per a la resta de membres.
-  - [ ] Validar visualment l'assistent a 1440/390 px amb dades de prova.
+  - [x] Validar l’assistent a 1440/390 px amb dades fictícies, reprendre el progrés després de recarregar i activar amb els mínims complets.
   - [ ] Validar amb el pilot els mínims d'activació proposats.
 
 
@@ -104,6 +104,15 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 4. Completar l’assistent d’alta (ADR 0042) després de confirmar els mínims d’activació.
 5. Fer una prova d’exercici complet amb dades fictícies. Quadrar imports per finca, període i comunitat, tornar a generar informes, verificar permisos, historial i absència de duplicats. Revisar els pendents amb el responsable del pilot abans de passar a remeses.
 
+### Assaig del circuit econòmic amb una comunitat fictícia
+
+- [x] Activar una comunitat amb sis habitatges i dos locals. Preparar un pressupost de 1.920,00 € amb dues regles de repartiment. Verificar quotes mensuals de 22,50 € per habitatge i 12,50 € per local amb l’exempció d’aigua aplicada.
+- [x] Consolidar dotze períodes i emetre 96 rebuts. Importar 14 moviments d’un CSV fictici, comprovar que reimportar-lo recupera el mateix lot i conciliar els ingressos agrupats, la factura d’aigua i un retorn individual.
+- [x] Verificar 60,00 € de despesa, 0,00 € pendent de pagar, 22,50 € pendent de cobrar i 1.837,50 € de saldo bancari confirmat. Contrastar el resum de despesa i el CSV amb els imports del tancament.
+- [x] Repetir la sol·licitud de tancament amb la mateixa clau, conservar els totals i rebutjar una despesa retroactiva. Verificar que el lot no sigui accessible sota la URL d’una altra comunitat. Consultar el tancament i el pendent a la pantalla de revisió a 1440/390 px.
+
+Queden pendents la validació dels mínims d’activació amb el responsable del pilot, l’exportació integral de l’exercici i els casos excepcionals de conciliació de la llista anterior. L’assaig utilitza extractes manuals i no inclou cap cobrament real.
+
 ### Ingressos d’extracte · casos de validació
 
 - Distingir el cobrament de rebuts, l’ingrés sense rebut i l’abonament d’un proveïdor. Una transferència interna entre comptes requereix un tractament separat.
@@ -112,11 +121,16 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - Verificar conciliacions parcials, límits acumulats, reintents, anul·lacions amb motiu, aïllament per comunitat i informes entre dates. Comprovar que una assignació i la seva anul·lació no alterin el saldo bancari confirmat.
 
 ## Fase 3 — Remeses
-- [ ] Preveure el període, la data prevista de cobrament i l’estat del lot per identificar les remeses pendents de preparar i les devolucions pendents de revisar.
-- [ ] Mandats i dades bancàries protegides.
-- [ ] Confirmar banc, esquema SEPA, format, proveïdor i privacitat.
-- [ ] Generació de fitxer, validació, immutabilitat, descàrrega i conciliació de devolucions.
-- [ ] Proves amb dades fictícies i validació bancària abans de cobrament real.
+
+El pilot de Teatre 8 farà servir BBVA Empreses per presentar les remeses manualment.
+Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
+
+- [x] Identificar el format de treball del pilot. La guia del BBVA documenta el Quadern 19-14, SEPA CORE en EUR, en XML `pain.008.001.08`. El portal mostra remeses CORE emeses i l’opció «Cobros → Subir fichero adeudos».
+- [ ] Configurar el creditor i el compte de cobrament per comunitat. Recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Protegir dades i documents bancaris.
+- [ ] Preparar un lot de rebuts emesos amb període, data de cobrament, nombre d’ordres i total. Validar els mandats i impedir que un rebut es presenti dues vegades.
+- [ ] Generar i validar l’XML amb dades fictícies. Conservar la versió exacta del fitxer, la instantània i la traça de descàrrega. Fer servir `ISepaFileGenerator` i concretar la implementació segons compatibilitat, cost i privacitat.
+- [ ] Abans del primer cobrament, verificar l’identificador complet del creditor, els permisos de pujada i signatura i l’acceptació del fitxer al BBVA. Obtenir autorització abans de presentar una remesa real.
+- [ ] Registrar la presentació i el resultat bancari per separat. Conciliar abonaments i devolucions amb extractes manuals. La sincronització bancària queda pendent i podrà alimentar el mateix circuit.
 
 ## Fase 4 — Operativa
 - [ ] Vincular justificants i actes als registres i informes aprovats. Afegir els justificants absents als indicadors i als recordatoris configurables.

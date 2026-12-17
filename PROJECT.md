@@ -88,6 +88,7 @@ repartiment o conciliació. Dates inclusives i imports exactes en EUR.
 
 ## SEPA
 Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presentació manual al banc → conciliació i devolucions. Inicialment no cal connexió bancària directa.
+- El pilot utilitza BBVA Empreses i pren com a referència el Quadern 19-14 en XML `pain.008.001.08`, SEPA CORE en EUR. Vegeu [ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - Mandat: referència, creditor, deutor, IBAN, data de signatura, esquema, estat, document acreditatiu i historial.
 - Validar mandats i imports, duplicats, dates, identificador de creditor i format bancari. Confirmar versió pain.008 i requisits del banc abans de generar fitxers reals.
 - Interfície ISepaFileGenerator; valorar ConversorSEPA API o generador natiu després d'avaluar costos, privacitat i compatibilitat. No és una integració ja decidida ni verificada.
