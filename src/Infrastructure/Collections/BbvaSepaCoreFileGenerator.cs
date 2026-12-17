@@ -25,7 +25,7 @@ public sealed class BbvaSepaCoreFileGenerator : ISepaFileGenerator
         var presenter = CheckIdentifier(file.Presenter.Identifier, nameof(file.Presenter));
         var creditor = CheckIdentifier(file.Creditor.Identifier, nameof(file.Creditor));
         var iban = SpanishIban(file.CreditorIban, nameof(file.CreditorIban));
-        if (iban[8..12] is "0000" or "9999")
+        if (SpanishSepaData.HasPlaceholderBranch(iban))
             throw new ArgumentException("Invalid BBVA receiving branch.", nameof(file.CreditorIban));
         var debits = file.Debits.ToArray();
         if (debits.Length == 0)
@@ -107,13 +107,7 @@ public sealed class BbvaSepaCoreFileGenerator : ISepaFileGenerator
     private static string Reference(string value, string parameter, int maximumLength = 35) =>
         SpanishSepaData.IsReference(value, maximumLength) ? value : throw new ArgumentException("Invalid SEPA reference.", parameter);
 
-    private static string Text(string value, int maximumLength, string parameter)
-    {
-        var text = string.Concat(value.Normalize(NormalizationForm.FormD)
-            .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)).Trim();
-        if (text.Length == 0 || text.Length > maximumLength || !text.All(SpanishSepaData.IsTextCharacter))
-            throw new ArgumentException("Invalid SEPA text.", parameter);
-        return text;
-    }
+    private static string Text(string value, int maximumLength, string parameter) =>
+        SpanishSepaData.NormalizeText(value, maximumLength) ?? throw new ArgumentException("Invalid SEPA text.", parameter);
 
 }

@@ -21,6 +21,7 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
     public DbSet<StatementImportProfile> StatementImportProfiles => Set<StatementImportProfile>();
     public DbSet<BankAccount> BankAccounts => Set<BankAccount>();
     public DbSet<SepaMandate> SepaMandates => Set<SepaMandate>();
+    public DbSet<SepaCreditorProfile> SepaCreditorProfiles => Set<SepaCreditorProfile>();
     public DbSet<StatementBatch> StatementBatches => Set<StatementBatch>();
     public DbSet<StatementImportRow> StatementRows => Set<StatementImportRow>();
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
@@ -138,6 +139,31 @@ public sealed class CommunityDbContext(DbContextOptions<CommunityDbContext> opti
                     ("RevokedBy" IS NULL AND "RevokedAt" IS NULL AND "RevocationReason" IS NULL) OR
                     ("RevokedBy" IS NOT NULL AND "RevokedAt" IS NOT NULL AND "RevocationReason" IS NOT NULL AND length(btrim("RevocationReason")) > 0)
                     """);
+            });
+        });
+        builder.Entity<SepaCreditorProfile>(p =>
+        {
+            p.HasKey(row => new { row.CommunityId, row.Version });
+            p.HasIndex(row => new { row.CommunityId, row.BankAccountId });
+            p.Property(row => row.CreditorName).HasMaxLength(SepaCreditorProfile.NameLength);
+            p.Property(row => row.CreditorIdentifier).HasMaxLength(16);
+            p.Property(row => row.PresenterName).HasMaxLength(SepaCreditorProfile.NameLength);
+            p.Property(row => row.PresenterIdentifier).HasMaxLength(16);
+            p.Property(row => row.IbanEnding).HasMaxLength(4);
+            p.HasOne<Community>().WithMany().HasForeignKey(row => row.CommunityId).OnDelete(DeleteBehavior.Restrict);
+            p.HasOne<BankAccount>().WithMany().HasForeignKey(row => new { row.CommunityId, row.BankAccountId })
+                .OnDelete(DeleteBehavior.Restrict);
+            p.HasOne<ApplicationUser>().WithMany().HasForeignKey(row => row.CreatedBy).OnDelete(DeleteBehavior.Restrict);
+            p.ToTable("SepaCreditorProfiles", table =>
+            {
+                table.HasCheckConstraint("CK_SepaCreditorProfiles_Version", "\"Version\" >= 1");
+                table.HasCheckConstraint("CK_SepaCreditorProfiles_Account", """
+                    length("IbanEnding") = 4 AND octet_length("ProtectedIban") = 53
+                    """);
+                table.HasCheckConstraint("CK_SepaCreditorProfiles_Parties",
+                    "length(btrim(\"CreditorName\")) > 0 AND length(\"CreditorIdentifier\") = 16 AND " +
+                    "((\"PresenterName\" IS NULL AND \"PresenterIdentifier\" IS NULL) OR " +
+                    "(length(btrim(\"PresenterName\")) > 0 AND length(\"PresenterIdentifier\") = 16))");
             });
         });
         builder.Entity<BankAccount>(a =>

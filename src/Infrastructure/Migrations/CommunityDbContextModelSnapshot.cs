@@ -182,6 +182,66 @@ namespace ComunitApp.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("ComunitApp.Domain.Banking.SepaCreditorProfile", b =>
+                {
+                    b.Property<Guid>("CommunityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BankAccountId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CreditorIdentifier")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("CreditorName")
+                        .IsRequired()
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)");
+
+                    b.Property<string>("IbanEnding")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<string>("PresenterIdentifier")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("PresenterName")
+                        .HasMaxLength(70)
+                        .HasColumnType("character varying(70)");
+
+                    b.Property<byte[]>("ProtectedIban")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("CommunityId", "Version");
+
+                    b.HasIndex("CreatedBy");
+
+                    b.HasIndex("CommunityId", "BankAccountId");
+
+                    b.ToTable("SepaCreditorProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SepaCreditorProfiles_Account", "length(\"IbanEnding\") = 4 AND octet_length(\"ProtectedIban\") = 53");
+
+                            t.HasCheckConstraint("CK_SepaCreditorProfiles_Parties", "length(btrim(\"CreditorName\")) > 0 AND length(\"CreditorIdentifier\") = 16 AND ((\"PresenterName\" IS NULL AND \"PresenterIdentifier\" IS NULL) OR (length(btrim(\"PresenterName\")) > 0 AND length(\"PresenterIdentifier\") = 16))");
+
+                            t.HasCheckConstraint("CK_SepaCreditorProfiles_Version", "\"Version\" >= 1");
+                        });
+                });
+
             modelBuilder.Entity("ComunitApp.Domain.Banking.SepaMandate", b =>
                 {
                     b.Property<Guid>("CommunityId")
@@ -1728,6 +1788,27 @@ namespace ComunitApp.Infrastructure.Migrations
                     b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ComunitApp.Domain.Banking.SepaCreditorProfile", b =>
+                {
+                    b.HasOne("ComunitApp.Domain.Communities.Community", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedBy")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ComunitApp.Domain.Banking.BankAccount", null)
+                        .WithMany()
+                        .HasForeignKey("CommunityId", "BankAccountId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text;
+
 namespace ComunitApp.Domain.Banking;
 
 public static class SpanishSepaData
@@ -52,4 +55,15 @@ public static class SpanishSepaData
 
     public static bool IsTextCharacter(char character) =>
         char.IsAsciiLetterOrDigit(character) || "/-?:().,'+ ".Contains(character);
+
+    public static string? NormalizeText(string? value, int maximumLength)
+    {
+        if (value is null) return null;
+        var text = string.Concat(value.Normalize(NormalizationForm.FormD)
+            .Where(character => CharUnicodeInfo.GetUnicodeCategory(character) != UnicodeCategory.NonSpacingMark)).Trim();
+        return text.Length == 0 || text.Length > maximumLength || !text.All(IsTextCharacter) ? null : text;
+    }
+
+    // BBVA's file test rejected creditor accounts on placeholder branches.
+    public static bool HasPlaceholderBranch(string normalizedIban) => normalizedIban[8..12] is "0000" or "9999";
 }

@@ -12,7 +12,18 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
     private const int TagLength = 16;
     private const int HeaderLength = 1 + NonceLength + TagLength;
 
-    public byte[] Protect(Guid community, Guid mandate, string iban)
+    public byte[] Protect(Guid community, Guid mandate, string iban) => Seal(Context(community, mandate), iban);
+
+    public bool Matches(Guid community, Guid mandate, byte[] envelope, string iban) =>
+        Compare(Context(community, mandate), envelope, iban);
+
+    public byte[] ProtectCreditorAccount(Guid community, Guid bankAccount, string iban) =>
+        Seal(CreditorContext(community, bankAccount), iban);
+
+    public bool MatchesCreditorAccount(Guid community, Guid bankAccount, byte[] envelope, string iban) =>
+        Compare(CreditorContext(community, bankAccount), envelope, iban);
+
+    private byte[] Seal(byte[] context, string iban)
     {
         Span<byte> plaintext = stackalloc byte[24];
         Encoding.ASCII.GetBytes(iban, plaintext);
@@ -23,13 +34,13 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
         {
             using var cipher = CreateCipher();
             cipher.Encrypt(envelope.AsSpan(1, NonceLength), plaintext, envelope.AsSpan(HeaderLength),
-                envelope.AsSpan(1 + NonceLength, TagLength), Context(community, mandate));
+                envelope.AsSpan(1 + NonceLength, TagLength), context);
             return envelope;
         }
         finally { CryptographicOperations.ZeroMemory(plaintext); }
     }
 
-    public bool Matches(Guid community, Guid mandate, byte[] envelope, string iban)
+    private bool Compare(byte[] context, byte[] envelope, string iban)
     {
         if (envelope.Length != HeaderLength + 24 || envelope[0] != Version)
             throw new CryptographicException("Invalid SEPA account envelope.");
@@ -40,7 +51,7 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
         {
             using var cipher = CreateCipher();
             cipher.Decrypt(envelope.AsSpan(1, NonceLength), envelope.AsSpan(HeaderLength),
-                envelope.AsSpan(1 + NonceLength, TagLength), plaintext, Context(community, mandate));
+                envelope.AsSpan(1 + NonceLength, TagLength), plaintext, context);
             return CryptographicOperations.FixedTimeEquals(plaintext, expected);
         }
         finally
@@ -52,6 +63,9 @@ public sealed class SepaIbanProtection(IConfiguration configuration)
 
     private static byte[] Context(Guid community, Guid mandate) =>
         Encoding.ASCII.GetBytes($"ComunitApp:SepaMandate:Iban:v{Version}:{community:D}:{mandate:D}");
+
+    private static byte[] CreditorContext(Guid community, Guid bankAccount) =>
+        Encoding.ASCII.GetBytes($"ComunitApp:SepaCreditor:Iban:v{Version}:{community:D}:{bankAccount:D}");
 
     private AesGcm CreateCipher()
     {
