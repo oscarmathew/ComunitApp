@@ -2,7 +2,7 @@
 
 ## Encàrrec per a l’agent del PC
 
-Reprèn el treball revisant la decisió de tancament del 5.4. Abans de fer servir dades reals, revisa les condicions del pilot de l’increment 4. Fes un canvi verificable per increment i deixa al final d’aquest document el commit de codi, les proves executades, els bloquejos i el següent pas. Abans de reprendre la feina, comprova el codi i el registre de continuïtat per evitar repetir canvis. Si una decisió del pilot està pendent, avança les parts independents. Consulta el responsable abans d’implementar regles noves sobre diners, permisos o relació amb el banc, tal com indica [AGENTS.md](../AGENTS.md).
+L’increment 5.4 completa el tancament manual. Reprèn el treball amb l’auditoria del circuit i la custòdia documental. Abans de fer servir dades reals, revisa les condicions del pilot de l’increment 4. Fes un canvi verificable per increment i deixa al final d’aquest document el commit de codi, les proves executades, els bloquejos i el següent pas. Abans de reprendre la feina, comprova el codi i el registre de continuïtat per evitar repetir canvis. Si una decisió del pilot està pendent, avança les parts independents. Consulta el responsable abans d’implementar regles noves sobre diners, permisos o relació amb el banc, tal com indica [AGENTS.md](../AGENTS.md).
 
 1. Executa `git status -sb`, `git fetch origin main` i `git log -5 --oneline origin/main`. Conserva els canvis locals. Si treballes a main amb l’arbre net, actualitza amb `git merge --ff-only origin/main`. Comprova amb `git merge-base --is-ancestor c4fb827 HEAD` que tens la UI.
 2. Llegeix [PROJECT.md](../PROJECT.md), [ROADMAP.md](../ROADMAP.md), [ADR 0053](adr/0053-remeses-sepa-pilot-bbva.md) i [README.md](../README.md). Per a Angular, consulta també [ZardUI](../frontend/src/app/shared/ZARDUI.md). Els noms d’endpoints i taules dels increments futurs són propostes. Ajusta’ls al codi que trobis.
@@ -152,9 +152,20 @@ A Economia → Rebuts → Lots SEPA, obre un lot amb registre bancari. El resum 
 - Incidències agrupa rebutjos, cancel·lacions, devolucions pendents de revisió, devolucions revisades i imputacions anul·lades. Els botons per tipus desglossen el grup. No s’han de sumar de nou al total.
 - El resum es recalcula després de desar un resultat. Per veure canvis registrats des d’un altre lloc, actualitza el detall.
 
-### 5.4 · Tancament de remeses pendent de decisió
+### 5.4 · Tancament manual i revisió posterior
 
-- No dedueixis un tancament a partir del saldo ni del resum. Confirma la regla de tancament manual abans d’habilitar l’operació. Cal distingir el tancament de la presentació i conservar l’historial si hi ha una devolució, una anul·lació o una rectificació posterior.
+Aplica la migració `20261217210000_SepaClosures`. Cada lot amb un fet bancari té un estat de revisió propi a la llista i al detall. La presentació bancària es manté independent.
+
+- **Ordres per resoldre** (`Open`). Hi ha ordres pendents, devolucions sense revisar o imputacions anul·lades.
+- **A punt per tancar** (`Ready`). Totes les ordres estan conciliades, rebutjades definitivament, cancel·lades pel banc o retornades i revisades. Fins i tot una remesa totalment rebutjada es pot tancar. El saldo zero per si sol no ho permet.
+- **Remesa tancada** (`Closed`). L’administrador ha confirmat la revisió de totes les ordres, incloses les ocultes pel filtre. Es conserven actor, instant i empremta de la revisió. No es modifica cap saldo, reserva ni estat de presentació.
+- **Cal tornar a revisar** (`Review`). Un canvi posterior invalida la vigència del tancament sense esborrar-lo. Revisa els resultats i torna a confirmar quan estiguin resolts. Fins i tot si una devolució s’anul·la, el tancament anterior no es reactiva sol.
+
+`POST /api/communities/{community}/sepa-batches/{batch}/closures` requereix CSRF, permisos d’administració, `confirmed: true` i la `revision` retornada a `closure` del detall. El servidor revalida amb els bloquejos d’accés i financer. Un reintent idèntic del mateix actor recupera el tancament. Si hi ha conflicte, recarrega i revisa el lot. La revisió es calcula en consultar el lot. Actualitza la pantalla per veure els canvis externs.
+
+### Pendent abans de producció
+
+- Auditar de principi a fi amb dades fictícies, inclosos canvis de permisos, còpia i restauració de claus i base de dades, accés entre comunitats i devolucions posteriors al tancament.
 - La custòdia privada del document acreditatiu és una tasca separada. Mantén la referència existent i defineix permisos, conservació i descàrrega privada abans de carregar documents reals. Qualsevol prova al portal o presentació real requereix autorització explícita.
 
 ## Verificació i relleu
@@ -194,3 +205,4 @@ En acabar cada increment, actualitza ROADMAP.md i l’ADR si s’ha pres una dec
 | 5.1 · `361f117` | 45 proves SEPA d’API amb PostgreSQL i 10 Angular del lot. Repetides les 10 de SepaBatchSaveTests amb canvi de perfil després de la descàrrega. Cap fallida ni omesa. Build, i18n (2.438 missatges), diff i Chromium amb API simulada (390 i 1.440 px) correctes. | Evidència d’ordres que ja no es poden executar i rectificacions auditades. | 5.2. Relacionar cada ordre amb el resultat bancari i la conciliació. |
 | 5.2 · `e70e417` | 47 proves d’API amb PostgreSQL (filtre Sepa, Return o Collection) i 12 Angular del lot, cap fallida ni omesa. Build, i18n (2.476 missatges), diff i Chromium amb API simulada (390 i 1.440 px). Provat abonament agrupat de 210 €, parcial, retorn, reintent, rebuig i rectificació amb reserva concurrent. | El justificant es referencia sense adjuntar-lo. Cada imputació ha de coincidir exactament amb una ordre. | 5.3. Resum de resultats i filtre d’incidències. |
 | 5.3 · `526773c` | 14 proves Angular de lots. Build de producció, i18n (2.490 missatges), diff i Chromium amb API simulada (390 i 1.440 px). Provat lot mixt de 32 ordres amb imports grans, incidències i filtre buit. Sense canvis al backend. | Regles de tancament manual i revisió posterior. | 5.4. Confirmar el circuit i documentar-lo a l’ADR abans d’implementar-lo. |
+| 5.4 · `a18e13a` | 47 proves d’API amb PostgreSQL (Sepa, Return o Collection), 16 Angular del lot. Repetits els dos circuits HTTP després d’afegir la prova de rectificació d’una remesa rebutjada i l’índex de devolucions. Cap fallida ni omesa. Build, i18n (2.503 missatges), diff i Chromium amb API simulada (390 i 1.440 px). | Tancament independent del banc i la comptabilitat. | Auditoria integral i custòdia privada abans de producció. |

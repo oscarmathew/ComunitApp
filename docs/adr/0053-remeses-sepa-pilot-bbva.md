@@ -291,3 +291,17 @@ versió independents del lot. El saldo del rebut prové sempre de comptabilitat.
   reserva, es recupera atòmicament, sempre que cap lot posterior hagi
   reservat el rebut. Cal resoldre qualsevol conflicte abans de continuar.
   Rectificar el vincle no modifica les imputacions de comptabilitat.
+
+## Tancament manual de la revisió (5.4)
+
+El tancament és una anotació administrativa independent de la presentació,
+els saldos i les reserves. L’administrador confirma la revisió del lot sencer.
+Cal que cada ordre tingui una imputació activa vinculada sense retorn vigent,
+un rebuig o cancel·lació definitius, o una devolució conciliada i revisada.
+Un lot completament rebutjat es pot tancar sense declarar-lo presentat.
+
+Cada tancament conserva actor, instant i empremta de la revisió. L’empremta
+inclou la versió bancària, les versions de les ordres i els canvis en les
+imputacions i devolucions vinculades, incloses les anul·lades. Un canvi deixa
+el tancament anterior a l’historial i marca el lot per revisar. Quan totes
+les ordres tornen a estar resoltes, cal una nova confirmació manual.
