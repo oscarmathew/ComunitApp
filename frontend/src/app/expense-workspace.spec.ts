@@ -91,6 +91,12 @@ async function setup() {
       return { ...row, categorySuggestion: { id: 'category-a', name: 'Aigua', source: 'Rule' } };
     if (url.endsWith('/statements/batch-a')) return batch;
     if (url.includes('/statements/batch-a/rows?')) return { items: [row], hasNext: false };
+    if (url.endsWith('/sepa-batches')) return [];
+    if (url.includes('/receipts?'))
+      return {
+        items: [], page: 1, hasNext: false, count: 0, asOf: '2026-12-08',
+        paid: '0.00', issued: '0.00', remaining: '0.00', overdue: '0.00', returned: '0.00',
+      };
     return { items: [], hasNext: false };
   });
   const layout = vi.fn(async (_url: string, _body: object): Promise<object> => noSuggestion);
@@ -391,6 +397,23 @@ it('groups economic views under primary tabs and keeps the selected tab on child
   expect(active()).toBe('Regles');
   expect(panel()?.getAttribute('aria-labelledby')).toBe(selected()?.id);
   expect(root.querySelector('app-allocation-rules')).not.toBeNull();
+});
+
+it('keeps saved SEPA batches as a view of the receipts tab', async () => {
+  const { root, click, fixture } = await setup();
+  const secondaryLabels = () =>
+    [...root.querySelectorAll('[role="tablist"]')[1].querySelectorAll('[role="tab"]')].map((tab) =>
+      tab.textContent?.trim(),
+    );
+  await click('Rebuts');
+  await fixture.whenStable();
+  expect(secondaryLabels()).toEqual(['Rebuts emesos', 'Lots SEPA']);
+  await click('Lots SEPA');
+  await fixture.whenStable();
+  const selected = root.querySelector('nav[aria-label="Pestanyes d’economia"] [aria-selected="true"]');
+  expect(selected?.textContent?.trim()).toBe('Rebuts');
+  expect(root.querySelector('app-sepa-batches')).not.toBeNull();
+  expect(root.querySelector('app-receipt-register')).toBeNull();
 });
 
 it('opens linked evidence and payment debits independently without writing to the bank statement', async () => {

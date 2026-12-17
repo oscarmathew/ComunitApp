@@ -106,6 +106,18 @@
     @for (id of [communityId()]; track id) {
       @defer (on immediate) { <app-receipt-register [communityId]="id" [timeZone]="timeZone()" /> }
     }
+  } @else if (view() === 'sepa-batches') {
+    @for (id of [communityId()]; track id) {
+      @defer (on immediate) {
+        <app-sepa-batches
+          [communityId]="id"
+          [batchId]="record()"
+          [timeZone]="timeZone()"
+          (open)="go('sepa-batches', $event)"
+          (back)="back('sepa-batches')"
+        />
+      }
+    }
   } @else if (view() === 'outstanding') {
     @defer (on immediate) { <app-outstanding-receipts [communityId]="communityId()" /> }
   } @else if (view() === 'assessments') {

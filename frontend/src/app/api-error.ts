@@ -38,6 +38,14 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`La data de cobrament ha de ser avui o posterior.`;
     if (codes.includes('sepa.batch.tooMany'))
       return $localize`Redueix el període. La previsualització admet fins a 5.000 rebuts.`;
+    if (codes.includes('sepa.batch.empty'))
+      return $localize`Marca almenys un rebut amb mandat vigent per desar el lot.`;
+    if (codes.includes('sepa.batch.profile.required'))
+      return $localize`Configura el creditor SEPA i fes-lo servir a la previsualització abans de desar el lot.`;
+    if (codes.includes('sepa.batch.items.invalid'))
+      return $localize`La selecció de rebuts no és vàlida. Torna a previsualitzar el lot.`;
+    if (codes.includes('sepa.batch.cancellation.reason.invalid'))
+      return $localize`Indica el motiu de la cancel·lació, amb un màxim de 1.000 caràcters.`;
     if (codes.includes('dues.revision.overallocated'))
       return $localize`L’import ja consolidat supera el pressupost revisat en alguna finca o en el seu fons de reserva. Cal revisar els imports abans de consolidar més quotes.`;
     if (codes.includes('dues.revision.periods'))

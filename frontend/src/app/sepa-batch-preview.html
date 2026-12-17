@@ -78,6 +78,30 @@
             Total amb mandat vigent <strong>{{ eur(result.total) }}</strong>
           </p>
         </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-muted p-3">
+          <p aria-live="polite" i18n>
+            Seleccionats <strong>{{ selection().length }}</strong> ·
+            <strong>{{ eurCents(selectedTotal()) }}</strong>
+          </p>
+          <button
+            z-button
+            type="button"
+            [zDisabled]="!profileMatches() || !selection().length || savingBatch()"
+            (click)="confirm()"
+            i18n
+          >
+            Desa l’esborrany del lot
+          </button>
+        </div>
+        @if (!profileMatches()) {
+          <p class="text-sm text-muted-foreground" i18n>
+            Per desar el lot cal fer servir l’identificador del creditor configurat.
+          </p>
+        } @else if (!selection().length) {
+          <p class="text-sm text-muted-foreground" i18n>
+            Marca almenys un rebut amb mandat vigent per desar el lot.
+          </p>
+        }
         <div
           class="overflow-x-auto rounded-lg border"
           role="region"
@@ -88,6 +112,7 @@
           <table z-table>
             <thead z-table-header>
               <tr z-table-row>
+                <th z-table-head class="w-10"><span class="sr-only" i18n>Inclou</span></th>
                 <th z-table-head i18n>Finca i pagador</th>
                 <th z-table-head i18n>Venciment</th>
                 <th z-table-head i18n>Mandat SEPA</th>
@@ -100,6 +125,18 @@
                 track row.kind + row.property + row.id
               ) {
                 <tr z-table-row>
+                  <td z-table-cell>
+                    @if (checks.get(key(row)); as check) {
+                      <z-checkbox
+                        [formControl]="check"
+                        [zDisabled]="savingBatch()"
+                        (checkChange)="include(row, $event)"
+                        ><span class="sr-only" i18n
+                          >Inclou {{ row.propertyName }} · {{ row.payerName }}</span
+                        ></z-checkbox
+                      >
+                    }
+                  </td>
                   <td z-table-cell>
                     {{ row.propertyName }}
                     <p class="text-muted-foreground">{{ row.payerName }}</p>
@@ -124,6 +161,19 @@
                       }
                       @case ('reserved') {
                         <z-badge zType="secondary" i18n>En un lot desat</z-badge>
+                        @if (row.reservedBatch) {
+                          <button
+                            z-button
+                            zType="link"
+                            zSize="sm"
+                            type="button"
+                            class="block px-0"
+                            (click)="openBatch(row.reservedBatch)"
+                            i18n
+                          >
+                            Obre el lot
+                          </button>
+                        }
                       }
                       @case ('returned') {
                         <z-badge zType="outline" class="text-destructive" i18n
@@ -164,7 +214,7 @@
                 </tr>
               } @empty {
                 <tr z-table-row>
-                  <td z-table-cell colspan="4" class="text-center text-muted-foreground" i18n>
+                  <td z-table-cell colspan="5" class="text-center text-muted-foreground" i18n>
                     Cap rebut pendent dins del període.
                   </td>
                 </tr>
@@ -183,6 +233,94 @@
           (sizeChange)="pageSize.set($event); page.set(1)"
         /> </z-card-footer
     ></z-card>
+  }
+  @if (confirming() && profile(); as profile) {
+    <app-form-modal
+      [open]="true"
+      [title]="confirmTitle"
+      [busy]="savingBatch()"
+      (closed)="confirming.set(false)"
+    >
+      <div class="space-y-4 text-sm break-words">
+        <p class="text-muted-foreground" i18n>
+          Desar l’esborrany reserva aquests rebuts perquè no entrin en cap altre lot. Encara no
+          es genera el fitxer ni es modifica el saldo dels rebuts. El podràs cancel·lar si cal.
+        </p>
+        <dl class="grid gap-3 sm:grid-cols-2">
+          <div>
+            <dt class="text-muted-foreground" i18n>Data de cobrament</dt>
+            <dd class="font-medium">{{ filters.controls.collectionDate.value | civilDate }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Creditor</dt>
+            <dd>{{ profile.creditorName }} · {{ profile.creditorIdentifier }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Compte de cobrament</dt>
+            <dd>{{ profile.bankAccountName }} {{ profile.maskedIban }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Ordres</dt>
+            <dd class="tabular-nums">{{ selection().length }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Import total</dt>
+            <dd class="font-medium tabular-nums">{{ eurCents(selectedTotal()) }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Rebuts exclosos</dt>
+            <dd class="tabular-nums">{{ excludedRows().length }}</dd>
+          </div>
+        </dl>
+        @if (excludedRows().length) {
+          <ul class="max-h-48 space-y-1 overflow-y-auto rounded-lg border p-3" aria-label="Rebuts exclosos" i18n-aria-label>
+            @for (row of excludedRows(); track key(row)) {
+              <li class="flex flex-wrap justify-between gap-2">
+                <span>{{ row.propertyName }} · {{ row.payerName }}</span>
+                <span class="text-muted-foreground">
+                  @switch (row.blocker) {
+                    @case ('missing') {
+                      <span i18n>Sense mandat vigent</span>
+                    }
+                    @case ('ambiguous') {
+                      <span i18n>Més d’un mandat vigent</span>
+                    }
+                    @case ('reserved') {
+                      <span i18n>En un lot desat</span>
+                    }
+                    @case ('returned') {
+                      <span i18n>Retornat, pendent de revisar</span>
+                    }
+                    @default {
+                      <span i18n>Desmarcat</span>
+                    }
+                  }
+                  · {{ eur(row.amount) }}
+                </span>
+              </li>
+            }
+          </ul>
+        }
+        @if (saveError()) {
+          <p role="alert" class="text-destructive">{{ saveError() }}</p>
+        }
+        <div class="flex flex-wrap justify-end gap-2">
+          <button
+            z-button
+            type="button"
+            zType="outline"
+            [zDisabled]="savingBatch()"
+            (click)="confirming.set(false)"
+            i18n
+          >
+            Torna a la revisió
+          </button>
+          <button z-button type="button" [zDisabled]="savingBatch()" (click)="saveBatch()" i18n>
+            Desa l’esborrany
+          </button>
+        </div>
+      </div>
+    </app-form-modal>
   }
   @if (reviewing(); as row) {
     <app-form-modal

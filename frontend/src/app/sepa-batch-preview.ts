@@ -1,6 +1,7 @@
 import {
   Component,
   DestroyRef,
+  computed,
   effect,
   inject,
   input,
@@ -8,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from './api-error';
 import { AppNavigation } from './app-navigation';
@@ -15,7 +17,9 @@ import { cents } from './budget-execution';
 import { money } from './finance-overview';
 import { SepaSettingsState } from './sepa-settings';
 import { SessionService } from './session.service';
+import { SepaBatchDetail } from './sepa-batches';
 import { CivilDatePipe } from './shared/civil-date.pipe';
+import { ZardCheckboxComponent } from './shared/checkbox';
 import { TablePager } from './shared/list-controls';
 import { UI_IMPORTS } from './shared/ui-imports';
 
@@ -23,10 +27,13 @@ interface BatchPreview {
   readyCount: number;
   blockedCount: number;
   total: string;
+  profileVersion?: number | null;
   items: {
     id: string;
     property: string;
     kind: string;
+    version?: number;
+    mandateId?: string | null;
     propertyName: string;
     payerName: string;
     dueDate: string;
@@ -45,12 +52,13 @@ type BatchRow = BatchPreview['items'][number];
 
 @Component({
   selector: 'app-sepa-batch-preview',
-  imports: [ReactiveFormsModule, CivilDatePipe, TablePager, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, CivilDatePipe, TablePager, ZardCheckboxComponent, ...UI_IMPORTS],
   templateUrl: './sepa-batch-preview.html',
 })
 export class SepaBatchPreview {
   readonly communityId = input.required<string>();
   readonly back = output();
+  readonly saved = output<string>();
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   private readonly navigation = inject(AppNavigation, { optional: true });
@@ -80,12 +88,44 @@ export class SepaBatchPreview {
     }),
   });
   protected readonly reviewTitle = $localize`Es pot tornar a cobrar`;
+  protected readonly confirmTitle = $localize`Confirma l’esborrany del lot`;
+  protected checks = new Map<string, FormControl<boolean>>();
+  private readonly excluded = signal<ReadonlySet<string>>(new Set());
+  protected readonly selection = computed(() => {
+    const excluded = this.excluded();
+    return (this.preview()?.items ?? []).filter(
+      (row) => !row.blocker && !!row.mandateId && !excluded.has(this.key(row)),
+    );
+  });
+  protected readonly selectedTotal = computed(() =>
+    this.selection().reduce((sum, row) => sum + cents(row.amount), 0n),
+  );
+  protected readonly excludedRows = computed(() => {
+    const selected = new Set(this.selection());
+    return (this.preview()?.items ?? []).filter((row) => !selected.has(row));
+  });
+  // Saving needs the reviewed creditor to be the configured profile the server will check.
+  protected readonly profileMatches = computed(() => {
+    const result = this.preview();
+    const profile = this.profile();
+    return (
+      !!result &&
+      !!profile &&
+      profile.version > 0 &&
+      result.profileVersion === profile.version
+    );
+  });
+  protected readonly confirming = signal(false);
+  protected readonly savingBatch = signal(false);
+  protected readonly saveError = signal('');
+  private pendingSave: { key: string; requestId: string } | null = null;
   private request = 0;
 
   constructor() {
     this.filters.valueChanges.subscribe(() => {
       this.preview.set(null);
       this.reviewing.set(null);
+      this.confirming.set(false);
       this.error.set('');
     });
     effect(() => {
@@ -94,6 +134,8 @@ export class SepaBatchPreview {
         ++this.request;
         this.busy.set(false);
         this.reviewing.set(null);
+        this.confirming.set(false);
+        this.pendingSave = null;
         this.filters.reset();
         void this.loadProfile(community);
       });
@@ -129,6 +171,90 @@ export class SepaBatchPreview {
 
   protected eur(value: string) {
     return money(cents(value));
+  }
+
+  protected eurCents(value: bigint) {
+    return money(value);
+  }
+
+  protected key(row: BatchRow) {
+    return `${row.kind}|${row.property}|${row.id}`;
+  }
+
+  protected include(row: BatchRow, checked: boolean) {
+    const next = new Set(this.excluded());
+    if (checked) next.delete(this.key(row));
+    else next.add(this.key(row));
+    this.excluded.set(next);
+  }
+
+  protected openBatch(batch: string) {
+    this.navigation?.detail('sepa-batches', batch);
+  }
+
+  protected confirm() {
+    if (!this.profileMatches() || !this.selection().length) return;
+    this.saveError.set('');
+    this.confirming.set(true);
+  }
+
+  // The request id survives retries of the same content, so a lost response never creates a second batch.
+  protected async saveBatch() {
+    const result = this.preview();
+    if (!result || !this.profileMatches() || !this.selection().length || this.savingBatch()) return;
+    const values = this.filters.getRawValue();
+    const body = {
+      creditorIdentifier: values.creditorIdentifier.trim().toUpperCase(),
+      from: values.from,
+      to: values.to,
+      collectionDate: values.collectionDate,
+      profileVersion: result.profileVersion,
+      items: this.selection().map((row) => ({
+        id: row.id,
+        property: row.property,
+        kind: row.kind,
+        version: row.version,
+        mandateId: row.mandateId,
+        amount: row.amount,
+        payerName: row.payerName,
+      })),
+    };
+    const key = JSON.stringify(body);
+    if (this.pendingSave?.key !== key) this.pendingSave = { key, requestId: crypto.randomUUID() };
+    const community = this.communityId();
+    this.savingBatch.set(true);
+    this.saveError.set('');
+    try {
+      const batch = await this.session.post<SepaBatchDetail>(
+        `/api/communities/${community}/sepa-batches`,
+        { requestId: this.pendingSave.requestId, ...body },
+      );
+      if (this.destroy.destroyed || community !== this.communityId()) return;
+      this.pendingSave = null;
+      this.confirming.set(false);
+      this.preview.set(null);
+      this.saved.emit(batch.id);
+      this.openBatch(batch.id);
+    } catch (error) {
+      if (this.destroy.destroyed || community !== this.communityId()) return;
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        this.pendingSave = null;
+        this.confirming.set(false);
+        this.preview.set(null);
+        this.error.set(
+          $localize`Els rebuts, els mandats o el creditor han canviat des de la revisió. No s’ha desat res. Torna a previsualitzar el lot i revisa’l abans de desar-lo.`,
+        );
+        void this.loadProfile(community);
+      } else
+        this.saveError.set(
+          apiErrorMessage(
+            error,
+            $localize`No s’ha pogut desar el lot. Pots tornar-ho a provar sense risc de duplicar-lo.`,
+          ),
+        );
+    } finally {
+      this.savingBatch.set(false);
+    }
   }
 
   protected review(row: BatchRow) {
@@ -167,6 +293,7 @@ export class SepaBatchPreview {
     if (this.filters.invalid || this.busy()) return;
     const values = this.filters.getRawValue();
     this.preview.set(null);
+    this.confirming.set(false);
     this.error.set('');
     if (values.from > values.to || values.to > values.collectionDate) {
       this.error.set(
@@ -187,6 +314,12 @@ export class SepaBatchPreview {
       );
       if (!this.destroy.destroyed && request === this.request && community === this.communityId()) {
         this.page.set(1);
+        this.checks = new Map(
+          result.items
+            .filter((row) => !row.blocker && row.mandateId)
+            .map((row) => [this.key(row), new FormControl(true, { nonNullable: true })]),
+        );
+        this.excluded.set(new Set());
         this.preview.set(result);
       }
     } catch (error) {

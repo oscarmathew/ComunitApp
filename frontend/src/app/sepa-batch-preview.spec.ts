@@ -27,6 +27,8 @@ function row(index: number, propertyName = `${index}-1`) {
     returnId: null as string | null,
     returnReason: null as string | null,
     issuedAmount: null as string | null,
+    version: 1,
+    mandateId: `mandate-${index}` as string | null,
   };
 }
 
@@ -71,6 +73,7 @@ async function setup(
   );
   const settings = vi.fn(profile);
   const open = vi.fn();
+  const detail = vi.fn();
   const post = vi.fn((_url: string, _body: object): Promise<unknown> => Promise.resolve({}));
   TestBed.configureTestingModule({
     imports: [SepaBatchPreview],
@@ -82,7 +85,7 @@ async function setup(
           post,
         },
       },
-      { provide: AppNavigation, useValue: { open } },
+      { provide: AppNavigation, useValue: { open, detail } },
     ],
   });
   const fixture = TestBed.createComponent(SepaBatchPreview);
@@ -116,7 +119,7 @@ async function setup(
     fixture.componentRef.setInput('communityId', community);
     await fixture.whenStable();
   };
-  return { root, fixture, get, pending, settle, fill, submit, switchTo, settings, open, post };
+  return { root, fixture, get, pending, settle, fill, submit, switchTo, settings, open, detail, post };
 }
 
 it('prefills the configured creditor without overwriting a manual entry', async () => {
@@ -375,7 +378,7 @@ it('keeps the review open with the server message when the approval fails', asyn
 });
 
 it('marks a receipt already reserved by a saved batch without offering a recollection', async () => {
-  const { root, pending, settle, fill, submit } = await setup();
+  const { root, pending, settle, fill, submit, detail } = await setup();
   await fill();
   await submit();
   pending[0].resolve({
@@ -392,6 +395,12 @@ it('marks a receipt already reserved by a saved batch without offering a recolle
   expect(rows[1]).not.toContain('M-2');
   expect(rows[1]).not.toContain('Es pot tornar a cobrar');
   expect(root.textContent).toContain('Bloquejats 1');
+  expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(1);
+
+  [...root.querySelectorAll<HTMLButtonElement>('tbody button')]
+    .find((button) => button.textContent!.includes('Obre el lot'))!
+    .click();
+  expect(detail).toHaveBeenCalledExactlyOnceWith('sepa-batches', 'batch-1');
 });
 
 it('labels a partly paid receipt and shows the issued amount next to the remaining one', async () => {
@@ -407,4 +416,150 @@ it('labels a partly paid receipt and shows the issued amount next to the remaini
   expect(rows[1]).toContain('Parcialment cobrat');
   expect(rows[1]).toMatch(/50,00\s€/);
   expect(rows[1]).toMatch(/Import del rebut\s+110,00\s€/);
+});
+
+async function openSavable() {
+  const context = await setup(() =>
+    Promise.resolve(configured('ES37000A00000000', 'Comunitat fictícia')),
+  );
+  await context.settle();
+  await context.fill();
+  await context.submit();
+  context.pending[0].resolve({
+    readyCount: 3,
+    blockedCount: 1,
+    total: '6.00',
+    profileVersion: 2,
+    items: [row(1), { ...row(2), amount: '2.00' }, { ...row(3), amount: '3.00' }, returned(4)],
+  });
+  await context.settle();
+  const button = (label: string) =>
+    [...context.root.querySelectorAll<HTMLButtonElement>('button')].find((item) =>
+      item.textContent!.includes(label),
+    )!;
+  const check = (index: number) =>
+    context.root.querySelectorAll<HTMLInputElement>('tbody z-checkbox input')[index];
+  const saved = vi.fn();
+  context.fixture.componentInstance.saved.subscribe(saved);
+  return { ...context, button, check, saved };
+}
+
+function item(index: number, amount: string) {
+  return {
+    id: `receipt-${index}`,
+    property: `property-${index}`,
+    kind: 'Assessment',
+    version: 1,
+    mandateId: `mandate-${index}`,
+    amount,
+    payerName: `Persona ${index}`,
+  };
+}
+
+it('saves only the marked receipts after confirming the summary and retries with the same request id', async () => {
+  const { root, post, settle, button, check, detail, saved } = await openSavable();
+  expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(3);
+  expect(root.textContent).toMatch(/Seleccionats\s*3\s*·\s*6,00\s€/);
+  check(1).click();
+  await settle();
+  expect(root.textContent).toMatch(/Seleccionats\s*2\s*·\s*4,00\s€/);
+
+  button('Desa l’esborrany del lot').click();
+  await settle();
+  const modal = openFormModal()!;
+  expect(modal.textContent).toContain('01/03/2027');
+  expect(modal.textContent).toContain('Comunitat fictícia · ES37000A00000000');
+  expect(modal.textContent).toContain('Compte de cobrament •••• 4321');
+  expect(modal.textContent).toMatch(/Ordres\s*2/);
+  expect(modal.textContent).toMatch(/Import total\s*4,00\s€/);
+  expect(modal.textContent).toMatch(/Rebuts exclosos\s*2/);
+  expect(modal.textContent).toMatch(/2-1 · Persona 2\s*Desmarcat/);
+  expect(modal.textContent).toMatch(/Retornat · Persona 4\s*Retornat, pendent de revisar/);
+  expect(post).not.toHaveBeenCalled();
+
+  post.mockRejectedValueOnce(new HttpErrorResponse({ status: 0 }));
+  modalButton('Desa l’esborrany').click();
+  await settle();
+  expect(openFormModal()!.querySelector('[role="alert"]')!.textContent).toContain(
+    'sense risc de duplicar-lo',
+  );
+  post.mockResolvedValueOnce({ id: 'batch-9' });
+  modalButton('Desa l’esborrany').click();
+  await settle();
+
+  expect(post).toHaveBeenCalledTimes(2);
+  const [url, body] = post.mock.calls[0];
+  expect(url).toBe('/api/communities/community-a/sepa-batches');
+  expect(body).toEqual({
+    requestId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    creditorIdentifier: 'ES37000A00000000',
+    from: '2027-02-01',
+    to: '2027-02-28',
+    collectionDate: '2027-03-01',
+    profileVersion: 2,
+    items: [item(1, '1.00'), item(3, '3.00')],
+  });
+  expect(post.mock.calls[1][1]).toEqual(body);
+  expect(saved).toHaveBeenCalledExactlyOnceWith('batch-9');
+  expect(detail).toHaveBeenCalledExactlyOnceWith('sepa-batches', 'batch-9');
+  expect(openFormModal()).toBeNull();
+});
+
+it('uses a new request id once the reviewed selection changes', async () => {
+  const { post, settle, button, check } = await openSavable();
+  post.mockRejectedValueOnce(new HttpErrorResponse({ status: 503 }));
+  button('Desa l’esborrany del lot').click();
+  await settle();
+  modalButton('Desa l’esborrany').click();
+  await settle();
+  modalButton('Torna a la revisió').click();
+  await settle();
+
+  check(0).click();
+  await settle();
+  post.mockResolvedValueOnce({ id: 'batch-2' });
+  button('Desa l’esborrany del lot').click();
+  await settle();
+  modalButton('Desa l’esborrany').click();
+  await settle();
+
+  const [first, second] = post.mock.calls.map(([, body]) => body as { requestId: string; items: unknown[] });
+  expect(first.items).toHaveLength(3);
+  expect(second.items).toEqual([item(2, '2.00'), item(3, '3.00')]);
+  expect(second.requestId).not.toBe(first.requestId);
+});
+
+it('discards the review and saves nothing when the server reports a change', async () => {
+  const { root, post, settle, button, detail, settings, saved } = await openSavable();
+  post.mockRejectedValueOnce(
+    new HttpErrorResponse({ status: 409, error: { code: 'resource.conflict' } }),
+  );
+  button('Desa l’esborrany del lot').click();
+  await settle();
+  modalButton('Desa l’esborrany').click();
+  await settle();
+
+  expect(openFormModal()).toBeNull();
+  expect(root.querySelector('tbody')).toBeNull();
+  expect(root.querySelector('[role="alert"]')!.textContent).toContain('No s’ha desat res');
+  expect(settings).toHaveBeenCalledTimes(2);
+  expect(detail).not.toHaveBeenCalled();
+  expect(saved).not.toHaveBeenCalled();
+});
+
+it('only saves a preview made with the configured creditor', async () => {
+  const { root, pending, settle, fill, submit } = await setup(() =>
+    Promise.resolve(configured('ES37000A00000000', 'Comunitat fictícia')),
+  );
+  await settle();
+  await fill({ '#sepa-batch-creditor': 'ES12000B00000000' });
+  await submit();
+  pending[0].resolve({ ...preview([row(1)]), profileVersion: null });
+  await settle();
+  const save = [...root.querySelectorAll<HTMLButtonElement>('button')].find((item) =>
+    item.textContent!.includes('Desa l’esborrany del lot'),
+  )!;
+
+  expect(save.disabled).toBe(true);
+  expect(root.textContent).toContain('cal fer servir l’identificador del creditor configurat');
 });

@@ -1,5 +1,6 @@
 import { SupplierCredits, type SupplierCreditEntry } from './supplier-credits';
 import { ReceiptRegister } from './receipt-register';
+import { SepaBatches } from './sepa-batches';
 import { StatementGroups } from './statement-groups';
 import { ExpenseCorrections, type Correction } from './expense-corrections';
 import { BankReturn } from './bank-return';
@@ -129,6 +130,7 @@ interface Choice {
     ReceiptMatches,
     BankReturn,
     ReceiptRegister,
+    SepaBatches,
     OutstandingReceipts,
     Treasury,
     FinanceDashboard,
@@ -285,6 +287,10 @@ export class ExpenseWorkspace {
     { id: 'outstanding', label: $localize`Impagats` },
     { id: 'accounts', label: $localize`Comptes bancaris` },
   ] as const;
+  protected readonly receiptViews = [
+    { id: 'receipts', label: $localize`Rebuts emesos` },
+    { id: 'sepa-batches', label: $localize`Lots SEPA` },
+  ] as const;
   protected readonly expenseViews = [
     { id: 'list', label: $localize`Registre` },
     { id: 'expense-report', label: $localize`Resum` },
@@ -301,6 +307,7 @@ export class ExpenseWorkspace {
       view === 'allocations'
     )
       return view;
+    if (view === 'sepa-batches') return 'receipts';
     if (
       view === 'treasury' ||
       view === 'outstanding' ||
@@ -321,6 +328,8 @@ export class ExpenseWorkspace {
         return this.budgetViews;
       case 'imports':
         return this.bankViews;
+      case 'receipts':
+        return this.receiptViews;
       default:
         return [];
     }
@@ -332,7 +341,7 @@ export class ExpenseWorkspace {
     const id = this.secondaryViews()[index]?.id;
     if (this.view() === 'budget') {
       if (id) this.go('budget', id === 'tracking' ? '' : id);
-    } else if (id && id !== this.view()) this.go(id);
+    } else if (id && (id !== this.view() || (id === 'sepa-batches' && this.record()))) this.go(id);
   }
   protected readonly subview = computed(() => {
     const view = this.view();
@@ -341,6 +350,7 @@ export class ExpenseWorkspace {
       return record === 'planning' || record === 'history' ? record : 'tracking';
     }
     if (view === 'treasury' || view === 'outstanding' || view === 'import-groups') return view;
+    if (view === 'receipts' || view === 'sepa-batches') return view;
     if (this.categoriesView()) return 'categories';
     if (view === 'accounts' || view === 'account-create') return 'accounts';
     if (this.economyTab() === 'imports') return 'imports';
@@ -481,6 +491,7 @@ export class ExpenseWorkspace {
       'account-create',
       'imports',
       'receipts',
+      'sepa-batches',
       'outstanding',
       'treasury',
       'import-upload',
@@ -538,6 +549,7 @@ export class ExpenseWorkspace {
       void this.lookup('accounts');
     } else if (
       view !== 'receipts' &&
+      view !== 'sepa-batches' &&
       view !== 'import-groups' &&
       view !== 'dashboard' &&
       view !== 'treasury' &&

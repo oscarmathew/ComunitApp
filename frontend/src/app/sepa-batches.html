@@ -1,0 +1,289 @@
+<section class="space-y-4">
+  @if (batchId()) {
+    <header class="flex flex-wrap items-center justify-between gap-3">
+      <h2 class="text-xl font-semibold" i18n>Lot SEPA</h2>
+      <button z-button zType="outline" type="button" (click)="back.emit()" i18n>
+        Torna als lots
+      </button>
+    </header>
+  } @else {
+    <header class="space-y-1">
+      <h2 class="text-xl font-semibold" i18n>Lots SEPA</h2>
+      <p class="text-sm text-muted-foreground" i18n>
+        Els esborranys reserven els rebuts que contenen perquè no es cobrin dues vegades. Per
+        preparar-ne un, ves a Rebuts emesos.
+      </p>
+    </header>
+  }
+  @if (notice()) {
+    <z-alert zRole="status" [zDescription]="notice()" />
+  }
+  @if (error()) {
+    <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+    <button z-button zType="outline" type="button" (click)="reload()" i18n>Torna-ho a provar</button>
+  }
+  @if (loading()) {
+    <p role="status" i18n>Carregant lots SEPA…</p>
+  }
+  @if (batches(); as list) {
+    <z-card
+      ><z-card-content class="min-w-0">
+        <div
+          class="overflow-x-auto rounded-lg border"
+          role="region"
+          aria-label="Lots SEPA"
+          i18n-aria-label
+          tabindex="0"
+        >
+          <table z-table>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Data de cobrament</th>
+                <th z-table-head i18n>Venciments</th>
+                <th z-table-head i18n>Estat</th>
+                <th z-table-head class="text-right" i18n>Ordres</th>
+                <th z-table-head class="text-right" i18n>Import</th>
+                <th z-table-head i18n>Desat</th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (
+                batch of list.slice((page() - 1) * pageSize(), page() * pageSize());
+                track batch.id
+              ) {
+                <tr z-table-row>
+                  <td z-table-cell>
+                    <button
+                      type="button"
+                      class="font-medium underline-offset-4 hover:underline"
+                      (click)="open.emit(batch.id)"
+                    >
+                      {{ batch.collectionDate | civilDate }}
+                    </button>
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap">
+                    {{ batch.from | civilDate }} – {{ batch.to | civilDate }}
+                  </td>
+                  <td z-table-cell>
+                    @if (batch.state === 'Draft') {
+                      <z-badge zType="secondary" i18n>Esborrany</z-badge>
+                    } @else {
+                      <z-badge zType="outline" class="text-muted-foreground" i18n
+                        >Cancel·lat</z-badge
+                      >
+                    }
+                  </td>
+                  <td z-table-cell class="text-right tabular-nums">{{ batch.itemCount }}</td>
+                  <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
+                    {{ eur(batch.total) }}
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap">{{ recorded(batch.createdAt) }}</td>
+                </tr>
+              } @empty {
+                <tr z-table-row>
+                  <td z-table-cell colspan="6" class="h-24 text-center text-muted-foreground" i18n>
+                    Encara no s’ha desat cap lot SEPA.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div></z-card-content
+      ><z-card-footer class="border-t py-4">
+        <app-table-pager
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [count]="list.slice((page() - 1) * pageSize(), page() * pageSize()).length"
+          [hasNext]="list.length > page() * pageSize()"
+          [disabled]="loading()"
+          (refresh)="reload()"
+          (pageChange)="page.set($event)"
+          (sizeChange)="pageSize.set($event); page.set(1)"
+        /> </z-card-footer
+    ></z-card>
+  }
+  @if (detail(); as batch) {
+    <z-card
+      ><z-card-content class="space-y-4 text-sm break-words">
+        <div class="flex flex-wrap items-center gap-2">
+          @if (batch.state === 'Draft') {
+            <z-badge zType="secondary" i18n>Esborrany</z-badge>
+          } @else {
+            <z-badge zType="outline" class="text-muted-foreground" i18n>Cancel·lat</z-badge>
+          }
+          <span class="text-muted-foreground" i18n
+            >Desat el {{ recorded(batch.createdAt) }}</span
+          >
+        </div>
+        <dl class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt class="text-muted-foreground" i18n>Data de cobrament</dt>
+            <dd class="font-medium">{{ batch.collectionDate | civilDate }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Venciments</dt>
+            <dd>{{ batch.from | civilDate }} – {{ batch.to | civilDate }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Creditor</dt>
+            <dd>{{ batch.creditorName }} · {{ batch.creditorIdentifier }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Compte de cobrament</dt>
+            <dd>{{ batch.bankAccountName }} {{ batch.maskedIban }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Ordres</dt>
+            <dd class="tabular-nums">{{ batch.itemCount }}</dd>
+          </div>
+          <div>
+            <dt class="text-muted-foreground" i18n>Import total</dt>
+            <dd class="font-medium tabular-nums">{{ eur(batch.total) }}</dd>
+          </div>
+        </dl>
+        @if (batch.state === 'Cancelled') {
+          <p>
+            <span i18n>Cancel·lat</span>
+            @if (batch.cancelledAt) {
+              {{ recorded(batch.cancelledAt) }}
+            }
+            · {{ batch.cancellationReason }}
+          </p>
+        } @else {
+          @if (changedCount()) {
+            <z-alert
+              zType="destructive"
+              zTitle="Hi ha rebuts que han canviat des que es va desar el lot"
+              i18n-zTitle
+              zDescription="El saldo, el rebut o el mandat ja no coincideixen amb la revisió. Cancel·la aquest esborrany i prepara’n un de nou abans de generar el fitxer."
+              i18n-zDescription
+            />
+          }
+          <div>
+            <button z-button zType="outline" type="button" (click)="startCancel()" i18n>
+              Cancel·la l’esborrany
+            </button>
+          </div>
+        }
+      </z-card-content></z-card
+    >
+    <z-card
+      ><z-card-content class="min-w-0">
+        <div
+          class="overflow-x-auto rounded-lg border"
+          role="region"
+          aria-label="Rebuts del lot SEPA"
+          i18n-aria-label
+          tabindex="0"
+        >
+          <table z-table>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Finca i pagador</th>
+                <th z-table-head i18n>Mandat SEPA</th>
+                <th z-table-head i18n>Estat</th>
+                <th z-table-head class="text-right" i18n>Import</th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (
+                line of batch.items.slice((page() - 1) * pageSize(), page() * pageSize());
+                track line.kind + line.property + line.id
+              ) {
+                <tr z-table-row>
+                  <td z-table-cell>
+                    {{ line.propertyName }}
+                    <p class="text-muted-foreground">{{ line.payerName }}</p>
+                    @if (line.kind === 'Ordinary') {
+                      <p class="text-xs text-muted-foreground" i18n>Quota</p>
+                    } @else {
+                      <p class="text-xs text-muted-foreground" i18n>Derrama</p>
+                    }
+                  </td>
+                  <td z-table-cell>
+                    {{ line.mandateReference }}
+                    <p class="text-muted-foreground">{{ line.maskedIban }}</p>
+                  </td>
+                  <td z-table-cell>
+                    @if (line.released) {
+                      <z-badge zType="outline" class="text-muted-foreground" i18n
+                        >Alliberat</z-badge
+                      >
+                    } @else if (line.changed) {
+                      <z-badge zType="outline" class="text-destructive" i18n>Ha canviat</z-badge>
+                    } @else {
+                      <z-badge zType="secondary" i18n>Reservat</z-badge>
+                    }
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
+                    {{ eur(line.amount) }}
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div></z-card-content
+      ><z-card-footer class="border-t py-4">
+        <app-table-pager
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [count]="batch.items.slice((page() - 1) * pageSize(), page() * pageSize()).length"
+          [hasNext]="batch.items.length > page() * pageSize()"
+          [disabled]="loading()"
+          (refresh)="reload()"
+          (pageChange)="page.set($event)"
+          (sizeChange)="pageSize.set($event); page.set(1)"
+        /> </z-card-footer
+    ></z-card>
+    @if (cancelling()) {
+      <app-form-modal
+        [open]="true"
+        [title]="cancelTitle"
+        [description]="cancelDescription(batch)"
+        [busy]="cancelBusy()"
+        (closed)="cancelling.set(false)"
+      >
+        <form [formGroup]="cancelForm" (ngSubmit)="cancel()" class="space-y-4">
+          <p class="text-sm text-muted-foreground" i18n>
+            Els rebuts quedaran alliberats i es podran incloure en un altre lot. El lot i el motiu
+            es conserven a l’historial i no es podran modificar.
+          </p>
+          <z-field>
+            <label z-field-label for="sepa-batch-cancel-reason" i18n>Motiu de la cancel·lació</label>
+            <textarea
+              z-textarea
+              id="sepa-batch-cancel-reason"
+              formControlName="reason"
+              maxlength="1000"
+              required
+            ></textarea>
+          </z-field>
+          @if (cancelError()) {
+            <p role="alert" class="text-sm text-destructive">{{ cancelError() }}</p>
+          }
+          <div class="flex flex-wrap justify-end gap-2">
+            <button
+              z-button
+              type="button"
+              zType="outline"
+              [zDisabled]="cancelBusy()"
+              (click)="cancelling.set(false)"
+              i18n
+            >
+              Torna
+            </button>
+            <button
+              z-button
+              type="submit"
+              zType="destructive"
+              [zDisabled]="cancelBusy() || cancelForm.invalid"
+              i18n
+            >
+              Cancel·la l’esborrany
+            </button>
+          </div>
+        </form>
+      </app-form-modal>
+    }
+  }
+</section>
