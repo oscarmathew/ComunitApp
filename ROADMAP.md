@@ -144,8 +144,9 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
   - [x] Selecció, confirmació i desament de l’esborrany a Rebuts, amb reintents segurs. Llista i detall dels lots a Rebuts → Lots SEPA, amb avís de rebuts canviats i cancel·lació amb motiu.
 - [x] Implementar el generador natiu CORE via `ISepaFileGenerator` per al cas inicial amb comptes espanyols i mandats sense modificacions. Validar l’XML fictici amb els esquemes ISO i EPC i provar totals, agrupació i dades invàlides.
 - [x] Comprovar l’XML fictici v3 amb «Test de ficheros» del BBVA. Format correcte, un fitxer correcte i cap d’incorrecte, dues ordres i 23,50 €.
-- [ ] Integrar el generador amb els lots i conservar la versió exacta del fitxer, la instantània i la traça de descàrrega.
+- [x] Integrar el generador amb els lots i conservar la versió exacta del fitxer, la instantània i la traça de descàrrega.
   - [x] Lectura autenticada dels IBAN xifrats de mandats i compte creditor, només per generar el fitxer.
+  - [x] Generació RCUR amb revisió de conceptes i confirmació documental per lot. XML xifrat immutable, SHA-256, revalidació i registre de cada descàrrega. Cancel·lació amb motiu i confirmació que no s’ha pujat al banc.
 - [x] Confirmar que el BBVA requereix doble signatura per al compte del pilot.
 - [ ] Abans del primer cobrament, verificar l’identificador complet del creditor, el permís de pujada, el circuit de doble signatura i l’acceptació del fitxer al BBVA. Obtenir autorització abans de presentar una remesa real.
 - [ ] Mantenir el lot pendent fins que el BBVA confirmi la presentació amb les dues signatures. Registrar la presentació i el resultat bancari per separat. Conciliar abonaments i devolucions amb extractes manuals. La sincronització bancària queda pendent i podrà alimentar el mateix circuit.

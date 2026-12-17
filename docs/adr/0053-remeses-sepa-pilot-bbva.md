@@ -165,9 +165,8 @@ Un rebut només pot tenir una reserva activa, sigui quina sigui la versió. Ho
 garanteixen dos índexs únics parcials sobre les línies no alliberades. Una línia
 només admet un canvi: passar d’activa a alliberada, una sola vegada. No es pot
 esborrar ni modificar. L’estat i la versió del lot surten de l’historial
-`sepa_batch_events`, que només admet addicions. Ara hi ha `Created` (esborrany) i
-`Cancelled`, que exigeix motiu. Els increments següents hi afegiran els estats de
-generació i presentació. El recompte i el total es calculen a partir de les línies.
+`sepa_batch_events`, que només admet addicions. Hi ha `Created` (esborrany), `Generated`,
+`Downloaded` i `Cancelled`, que exigeix motiu. El recompte i el total es calculen a partir de les línies.
 
 La cancel·lació d’un esborrany alliberarà les línies a la mateixa transacció que
 l’esdeveniment. Després de generar el fitxer, només s’alliberaran amb una acció
@@ -189,7 +188,7 @@ i el total es calculen al servidor.
 La idempotència es basa en el requestId i un hash de la comunitat, l’actor i el
 contingut. Un reintent idèntic retorna el lot desat, encara que hagi passat la
 data de cobrament; un contingut diferent amb la mateixa clau dona conflicte. La
-cancel·lació només s’admet sobre esborranys, exigeix motiu i la versió vigent,
+cancel·lació exigeix motiu i la versió vigent,
 allibera les línies a la mateixa transacció i és idempotent per al mateix motiu
 i actor.
 
@@ -206,3 +205,38 @@ import i exclosos abans de desar. Angular conserva el requestId mentre el
 contingut no canvia; un conflicte descarta la revisió. Els lots es consulten a
 Economia → Rebuts → Lots SEPA, amb llista i detall a l’URL, i el detall permet
 cancel·lar l’esborrany amb motiu.
+
+## Revisió i generació del fitxer (increment 4.2)
+
+En desar, cancel·lar, generar i descarregar prenem primer el bloqueig d’accés
+de la comunitat i després el financer. Si falla la comprovació final de permisos,
+es desfà la transacció. Els totals es calculen amb cèntims de precisió arbitrària
+o amb numeric a PostgreSQL. Revalidem la reserva, la versió i saldo del rebut,
+el perfil creditor, el mandat únic vigent del titular, les devolucions pendents
+i la data de cobrament al fus de la comunitat.
+
+La comunitat presenta les quotes com a RCUR des del primer cobrament. Només
+s’hi inclouen derrames cobertes pel mandat recurrent. Abans de generar, qui
+administra revisa els conceptes de totes les pàgines i acredita per a totes les
+línies la referència, signatura, creditor, titular, IBAN, vigència i evidència.
+Conservem actor i instant al fitxer vinculat als mandats reservats. La confirmació
+es repeteix per lot. Si manca acreditació, cal excloure el rebut i obtenir un
+mandat nou. La custòdia del document privat queda pendent.
+
+El concepte usa el mes i any de venciment de la quota o la referència de la
+derrama. Es normalitza a l’alfabet SEPA i es reserva espai per a la indicació
+de pagament parcial i la finca dins dels 140 caràcters. El servidor contrasta
+els conceptes revisats amb els vigents i en conserva una còpia per línia.
+
+Un lot té un sol XML, xifrat amb AES-GCM i vinculat a comunitat i lot.
+En una mateixa transacció desem el format, els bytes protegits, l’empremta
+SHA-256, els conceptes i l’esdeveniment de generació. Reintentar retorna
+el detall existent. Cada descàrrega autoritzada comprova la integritat i
+registra el lliurament del servidor, sense garantir que el navegador l’hagi
+desat. Les reserves continuen actives.
+
+Si un mandat deixa de ser vàlid, bloquegem la descàrrega. Per cancel·lar
+un lot generat o descarregat cal motiu i confirmació explícita que ningú
+l’ha pujat al banc. Cal destruir les còpies locals. Si ja s’ha pujat, fins
+i tot pendent de doble signatura, cal gestionar la incidència al BBVA i
+registrar-la a la conciliació. La descàrrega no acredita presentació ni cobrament.
