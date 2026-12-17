@@ -19,7 +19,7 @@ public sealed record SepaBatchLine(Guid Id, Guid Property, string Kind, string P
 public sealed record SepaBatchDetail(Guid Id, string State, int Version, int ProfileVersion, string CreditorName,
     string CreditorIdentifier, string BankAccountName, string MaskedIban, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, Guid CreatedBy, DateTimeOffset CreatedAt,
-    string? CancellationReason, DateTimeOffset? CancelledAt, IReadOnlyList<SepaBatchLine> Items);
+    string? CancellationReason, DateTimeOffset? CancelledAt, IReadOnlyList<SepaBatchLine> Items, bool ProfileChanged);
 
 public interface ISepaBatchRepository
 {

@@ -40,6 +40,7 @@ function batch(overrides: Partial<SepaBatchDetail> = {}): SepaBatchDetail {
     cancellationReason: null,
     cancelledAt: null,
     items: [line(1), line(2)],
+    profileChanged: false,
     ...overrides,
   };
 }
@@ -117,6 +118,16 @@ it('shows the reviewed creditor, account and lines and warns about receipts that
   const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
   expect(rows[0]).toContain('Reservat');
   expect(rows[1]).toContain('Ha canviat');
+  expect(root.textContent).not.toContain('El perfil creditor ha canviat');
+});
+
+it('warns when the creditor profile changed after saving a draft', async () => {
+  const { root } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(batch({ profileChanged: true })),
+  });
+
+  expect(root.textContent).toContain('El perfil creditor ha canviat des que es va desar el lot');
+  expect(root.textContent).not.toContain('Hi ha rebuts que han canviat');
 });
 
 it('reports a batch that does not exist or belongs to another community', async () => {

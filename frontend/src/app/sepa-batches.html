@@ -150,12 +150,21 @@
             · {{ batch.cancellationReason }}
           </p>
         } @else {
+          @if (batch.profileChanged) {
+            <z-alert
+              zType="destructive"
+              zTitle="El perfil creditor ha canviat des que es va desar el lot"
+              i18n-zTitle
+              zDescription="El compte de cobrament o les dades del creditor ja no coincideixen amb la revisió. Cancel·la aquest esborrany i prepara’n un de nou abans de generar el fitxer."
+              i18n-zDescription
+            />
+          }
           @if (changedCount()) {
             <z-alert
               zType="destructive"
               zTitle="Hi ha rebuts que han canviat des que es va desar el lot"
               i18n-zTitle
-              zDescription="El saldo, el rebut o el mandat ja no coincideixen amb la revisió. Cancel·la aquest esborrany i prepara’n un de nou abans de generar el fitxer."
+              zDescription="El saldo, el rebut, el mandat o una devolució pendent de revisar ja no coincideixen amb la revisió. Cancel·la aquest esborrany i prepara’n un de nou abans de generar el fitxer."
               i18n-zDescription
             />
           }

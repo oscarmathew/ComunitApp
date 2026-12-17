@@ -87,12 +87,41 @@ Cada fila identifica el rebut amb tipus, finca i ID. El pagador prové de la tit
 
 **Estat de la lectura de l’IBAN: fet a `7812999`.** [SepaIbanProtection](../src/Infrastructure/Collections/SepaIbanProtection.cs) ofereix `Reveal` per als mandats i `RevealCreditorAccount` per al compte creditor. Fan servir el mateix sobre v1 i el mateix context que `Protect`, de manera que llegeixen els IBAN ja desats sense migrar res. Si el context (comunitat, mandat o compte), la clau o el sobre no corresponen, falla amb `CryptographicException` sense incloure l’IBAN al missatge. Sense clau, falla amb `InvalidOperationException`. També rebutja un text desxifrat que no sigui un IBAN espanyol vàlid. Només el podrà cridar la generació del fitxer. Les proves són a [SepaIbanProtectionTests](../tests/Api.Tests/SepaIbanProtectionTests.cs) i inclouen un sobre construït a part per verificar la compatibilitat del format.
 
-**Decisions pendents abans de generar fitxers (17/12/2026).** El presentador ja està decidit: és la mateixa comunitat i el fitxer usa les dades del creditor. Falten:
+**Decisions confirmades pel responsable (17/12/2026).** El presentador és la mateixa comunitat i el fitxer usa les dades del creditor.
 
-- **Seqüència.** Des del Rulebook 9.0 de l’EPC (20/11/2016), FRST és opcional i un primer cobrament es pot enviar com a RCUR; el banc del deutor no el pot rebutjar per aquest motiu. Proposta: enviar sempre RCUR, perquè els mandats de quotes són recurrents, i no desar cap seqüència per mandat. OOFF i FNAL queden fora del pilot.
-- **Concepte.** És el text que el veí veu al seu extracte (fins a 140 caràcters, sense accents al fitxer). Proposta: «Quota» o «Derrama», la descripció del rebut, el venciment i la finca, per exemple «Quota febrer 2027 · 1r 1a».
-- **Mandats de la gestoria.** Proposta: abans del primer cobrament real, comprovar per a cada mandat que la referència, la data de signatura i el creditor coincideixen amb els que usava la gestoria. Si no es pot acreditar, no es cobra fins a tenir un mandat nou.
-- **Revocació després de generar.** Proposta: si un mandat es revoca quan el fitxer encara no s’ha pujat al banc, el detall avisa i cal cancel·lar el lot i generar-ne un altre. Si ja s’ha pujat, es gestiona al BBVA i es registra a la conciliació.
+- **Seqüència.** RCUR per defecte per als mandats recurrents, també en el primer cobrament (el Rulebook 9.0 de l’EPC fa FRST opcional). Les derrames poden usar RCUR si les cobreix el mandat recurrent. Cal mantenir la compatibilitat tècnica amb FRST, FNAL i OOFF. Abans de la primera remesa real s’ha de verificar la compatibilitat amb el BBVA.
+- **Concepte.** Es genera automàticament, amb 140 caràcters com a màxim i només amb els caràcters que admet el generador SEPA. Usa el període del rebut, conserva sempre la identificació de la finca i evita dades personals innecessàries. Exemples: «Quota febrer 2027 - 1r 1a», «Derrama rehabilitacio facana - 1r 1a», «Quota febrer 2027 - Pagament parcial - 1r 1a». El concepte definitiu es mostra abans de generar el fitxer.
+- **Mandats de la gestoria.** Abans del primer cobrament real cal verificar la referència original, la data de signatura, l’identificador del creditor, el titular i l’IBAN, i l’evidència documental i la vigència. Es registra qui ha verificat el mandat i quan. Si no es pot acreditar, el cobrament queda bloquejat fins que hi hagi un mandat nou.
+- **Revocació posterior a la generació.**
+  - Fitxer generat: se’n bloqueja la descàrrega si es detecta un mandat revocat.
+  - Fitxer descarregat però pendent de pujar: s’avisa que el fitxer queda invalidat i cal confirmar que no s’ha presentat abans d’alliberar les reserves.
+  - Fitxer pujat al BBVA: la incidència es gestiona al banc, també quan està pendent de doble signatura.
+  - Sempre es conserven l’historial, el fitxer original protegit, el hash i el motiu de cancel·lació.
+- **Condicions tècniques.**
+  - Corregir les incidències de l’última auditoria abans d’habilitar la generació.
+  - Revalidar permisos, saldos, mandats, perfil creditor, devolucions i reserves.
+  - Generació immutable i idempotent.
+  - SHA-256 i auditoria de cada descàrrega.
+  - Estats separats per a generació, descàrrega, pujada, presentació confirmada i cobrament.
+  - Actualitzar ADR 0053, ROADMAP.md i aquest document.
+
+**Traspàs (17/12/2026, 16:20): correccions de l’auditoria en curs, commit de treball sense validar del tot.** El backend compila i passen les 15 proves `SepaBatch` amb PostgreSQL (4 de noves). Falten la suite completa, el frontend i la prova de mutació. Les decisions anteriors encara no s’han traslladat a l’ADR 0053 ni al ROADMAP.
+
+- **🔴 Revocació de permisos durant el desament.** [SepaBatchRepository](../src/Infrastructure/Collections/SepaBatchRepository.cs) pren primer el bloqueig d’accés de la comunitat (`CommunityUserRepository.LockAsync`, el mateix que usen els canvis de permisos) i després `FinancialPersistence.LockAsync`, tant per desar com per cancel·lar. Cap altre codi pren els dos bloquejos en ordre invers. Si el detall final falla, no es fa `CommitAsync` i la transacció es desfà.
+- **🟡 Precisió dels totals.** `EuroMoney.Total` suma en cèntims amb `BigInteger`, perquè 5.000 imports a prop de 1e26 superen el rang de `decimal`. L’usen la previsualització i el detall. La llista fa la suma a PostgreSQL i la retorna com a text `numeric(1000,2)`.
+- **🟡 Detecció de canvis.** Una línia reservada també es marca si el titular té zero o més d’un mandat vigent, o un de diferent del reservat, o si hi ha una devolució pendent de revisar, encara que el saldo coincideixi. El detall inclou `ProfileChanged` quan el perfil creditor vigent és més nou que el del lot. Angular mostra un avís nou a [sepa-batches.html](../frontend/src/app/sepa-batches.html).
+- **Proves noves a [SepaBatchSaveTests](../tests/Api.Tests/SepaBatchSaveTests.cs):**
+  - revocació concurrent que reté el bloqueig d’accés, per a desar i per a cancel·lar;
+  - rollback quan el permís es perd dins de la mateixa transacció;
+  - segon mandat, devolució pendent amb el saldo restituït i perfil nou;
+  - totals exactes amb 1.000 rebuts de 99.999.999.999.999.999.999.999.999,99.
+  - També hi ha una prova nova a `sepa-batches.spec.ts` per a l’avís del perfil.
+- **Següents passos:**
+  1. Fet: les 15 proves de `--filter "FullyQualifiedName~SepaBatch"` passen (1 min 12 s).
+  2. Fer una prova de mutació: treure el bloqueig d’accés o el commit condicional ha de fer fallar alguna prova.
+  3. Executar la suite completa, el backend i `npx ng test --watch=false`, `npx ng build` i l’extracció i18n. Hi ha textos nous.
+  4. Registrar a l’ADR 0053 l’ordre dels bloquejos, el rollback, els totals exactes, la detecció ampliada i les decisions confirmades. Afegir una fila al registre i actualitzar el ROADMAP.
+  5. Començar la generació del fitxer (increment 4.2) segons les decisions confirmades.
 
 **Fet quan** dues descàrregues tinguin el mateix hash i la mateixa data de creació, les sumes i els recomptes coincideixin amb el detall i una fallada no deixi un lot generat sense artefacte recuperable. Valida mostres fictícies amb els esquemes ISO i EPC i conserva les proves de regressió del generador.
 

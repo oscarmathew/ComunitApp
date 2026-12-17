@@ -31,6 +31,6 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
 
         var ready = candidates.Where(r => r.Blocker is null).ToArray();
         return Outcome<SepaBatchPreview>.Success(new(rows, ready.Length, rows.Length - ready.Length,
-            EuroMoney.Text(ready.Sum(r => r.Amount)), profileVersion));
+            EuroMoney.Total(ready.Select(r => r.Amount)), profileVersion));
     }
 }

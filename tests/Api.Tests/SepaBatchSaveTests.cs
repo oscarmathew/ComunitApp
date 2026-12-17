@@ -1,14 +1,19 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
+using System.Numerics;
 using System.Text.Json;
 using ComunitApp.Application.Collections;
 using ComunitApp.Application.Common;
+using ComunitApp.Application.Finance;
 using ComunitApp.Infrastructure;
 using ComunitApp.Infrastructure.Collections;
+using ComunitApp.Infrastructure.Finance;
 using ComunitApp.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Xunit;
@@ -56,6 +61,45 @@ public sealed class SepaBatchSaveTests
 
     private static Task<long> CountAsync(NpgsqlConnection connection, string table, Guid community) =>
         ScalarAsync<long>(connection, $"SELECT count(*) FROM {table} WHERE community=$1", community);
+
+    private static async Task<(long Batches, long Events, long Lines, long Released)> CountAllAsync(
+        NpgsqlConnection connection, Guid community) =>
+        (await CountAsync(connection, "sepa_batches", community), await CountAsync(connection, "sepa_batch_events", community),
+            await CountAsync(connection, "sepa_batch_lines", community), await ScalarAsync<long>(connection,
+                "SELECT count(*) FROM sepa_batch_lines WHERE community=$1 AND released_at IS NOT NULL", community));
+
+    private static async Task<SepaBatchDetail> DetailAsync(ContractDatabase fixture, Scope scope, Guid batch)
+    {
+        await using var db = fixture.Context();
+        return (await new SepaBatchRepository(db, new At(Today)).ReadAsync(scope.Community, scope.Admin, batch, default)).Value!;
+    }
+
+    private static Task SetAdministratorAsync(NpgsqlConnection connection, Scope scope, bool value) =>
+        ExecuteAsync(connection, """
+            UPDATE "CommunityMemberships" SET "IsAdministrator"=$3 WHERE "CommunityId"=$1 AND "UserId"=$2
+            """, scope.Community, scope.Admin, value);
+
+    // Holds a revocation under the community access lock, as the permission repositories do,
+    // and commits it only once the SEPA write is waiting behind that lock (or has already finished).
+    private static async Task<T> RevokeWhileWritingAsync<T>(ContractDatabase fixture, Scope scope, Func<Task<T>> write)
+    {
+        await using var revoker = await OpenAsync(fixture);
+        await using var observer = await OpenAsync(fixture);
+        await using var tx = await revoker.BeginTransactionAsync();
+        await ExecuteAsync(revoker, "SELECT pg_advisory_xact_lock(hashtext($1))", "community-access:" + scope.Community);
+        await SetAdministratorAsync(revoker, scope, false);
+        var pending = write();
+        for (var attempt = 0; attempt < 200 && !pending.IsCompleted; attempt++)
+        {
+            if (await ScalarAsync<long>(observer, """
+                SELECT count(*) FROM pg_locks l JOIN pg_database d ON d.oid=l.database
+                WHERE l.locktype='advisory' AND NOT l.granted AND d.datname=current_database()
+                """) > 0) break;
+            await Task.Delay(50);
+        }
+        await tx.CommitAsync();
+        return await pending;
+    }
 
     [PostgresFact]
     public async Task SavedDraftReservesTheReviewedReceiptsUntilItIsCancelled()
@@ -190,6 +234,157 @@ public sealed class SepaBatchSaveTests
         }
         Assert.Equal(Failure.Conflict, (await SaveAsync(fixture, scope, Input(review, null, assessment))).Error);
         Assert.Equal("missing", (await PreviewAsync(fixture, scope)).Items.Single(r => r.Kind == SepaBatchService.Assessment).Blocker);
+    }
+
+    [PostgresFact]
+    public async Task ARevocationHoldingTheAccessLockStopsAPendingSaveOrCancellation()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var scope = await SeedAsync(fixture);
+        var review = await PreviewAsync(fixture, scope);
+        var ordinary = review.Items.Single(r => r.Kind == SepaBatchService.Ordinary);
+        var assessment = review.Items.Single(r => r.Kind == SepaBatchService.Assessment);
+        var saved = (await SaveAsync(fixture, scope, Input(review, null, ordinary))).Value!;
+        await using var connection = await OpenAsync(fixture);
+
+        Assert.Equal(Failure.NotFound, (await RevokeWhileWritingAsync(fixture, scope,
+            () => CancelAsync(fixture, scope, saved.Id, 1, "Sense permís"))).Error);
+        Assert.Equal((1L, 1L, 1L, 0L), await CountAllAsync(connection, scope.Community));
+
+        await SetAdministratorAsync(connection, scope, true);
+        Assert.Equal(Failure.NotFound, (await RevokeWhileWritingAsync(fixture, scope,
+            () => SaveAsync(fixture, scope, Input(review, null, assessment)))).Error);
+        Assert.Equal((1L, 1L, 1L, 0L), await CountAllAsync(connection, scope.Community));
+    }
+
+    [PostgresFact]
+    public async Task AWriteThatEndsWithoutPermissionIsRolledBack()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var scope = await SeedAsync(fixture);
+        var review = await PreviewAsync(fixture, scope);
+        await using var connection = await OpenAsync(fixture);
+
+        // Losing the permission inside the same transaction stands for any final check that fails after the inserts.
+        await ExecuteAsync(connection, $$"""
+            CREATE FUNCTION revoke_sepa_admin() RETURNS trigger LANGUAGE plpgsql AS $f$
+            BEGIN UPDATE "CommunityMemberships" SET "IsAdministrator"=false WHERE "UserId"='{{scope.Admin}}'; RETURN NULL; END $f$;
+            CREATE TRIGGER revoke_sepa_admin AFTER INSERT ON sepa_batch_lines
+                FOR EACH STATEMENT EXECUTE FUNCTION revoke_sepa_admin();
+            """);
+        Assert.Equal(Failure.NotFound, (await SaveAsync(fixture, scope, Input(review))).Error);
+        Assert.Equal((0L, 0L, 0L, 0L), await CountAllAsync(connection, scope.Community));
+        Assert.True(await ScalarAsync<bool>(connection, "SELECT comunitapp_can_administer($1,$2)", scope.Community, scope.Admin));
+
+        await ExecuteAsync(connection, "DROP TRIGGER revoke_sepa_admin ON sepa_batch_lines");
+        var saved = (await SaveAsync(fixture, scope, Input(review))).Value!;
+        await ExecuteAsync(connection, """
+            CREATE TRIGGER revoke_sepa_admin AFTER INSERT ON sepa_batch_events
+                FOR EACH STATEMENT EXECUTE FUNCTION revoke_sepa_admin();
+            """);
+        Assert.Equal(Failure.NotFound, (await CancelAsync(fixture, scope, saved.Id, 1, "Sense permís")).Error);
+        Assert.Equal((1L, 1L, 2L, 0L), await CountAllAsync(connection, scope.Community));
+        Assert.True(await ScalarAsync<bool>(connection, "SELECT comunitapp_can_administer($1,$2)", scope.Community, scope.Admin));
+    }
+
+    [PostgresFact]
+    public async Task DraftDetailFlagsASecondMandateAPendingReturnAndANewCreditorProfile()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var scope = await SeedAsync(fixture);
+        var saved = (await SaveAsync(fixture, scope, Input(await PreviewAsync(fixture, scope)))).Value!;
+        await using var connection = await OpenAsync(fixture);
+        bool[] Changed(SepaBatchDetail detail) =>
+            detail.Items.OrderBy(l => l.Kind).Select(l => l.Changed).ToArray(); // Assessment, Ordinary
+        var detail = await DetailAsync(fixture, scope, saved.Id);
+        Assert.Equal(new[] {false, false}, Changed(detail));
+        Assert.False(detail.ProfileChanged);
+
+        // A second active mandate for the payer makes the reserved one ambiguous until it is revoked.
+        var second = Guid.NewGuid();
+        await ExecuteAsync(connection, """
+            INSERT INTO "SepaMandates" ("CommunityId","Id","PersonId","CreditorIdentifier","Reference","SignedOn",
+                "ProtectedIban","IbanEnding","EvidenceReference","CreatedBy","CreatedAt")
+            SELECT "CommunityId",$3,"PersonId","CreditorIdentifier",'M-SEGON',"SignedOn","ProtectedIban",'9044',
+                "EvidenceReference","CreatedBy",now()
+            FROM "SepaMandates" WHERE "CommunityId"=$1 AND "Id"=$2
+            """, scope.Community, scope.Mandate, second);
+        Assert.Equal(new[] {true, true}, Changed(await DetailAsync(fixture, scope, saved.Id)));
+        await ExecuteAsync(connection, """
+            UPDATE "SepaMandates" SET "RevokedBy"=$2, "RevokedAt"=now(), "RevocationReason"='Duplicat fictici'
+            WHERE "CommunityId"=$1 AND "Id"=$3
+            """, scope.Community, scope.Admin, second);
+        Assert.Equal(new[] {false, false}, Changed(await DetailAsync(fixture, scope, saved.Id)));
+
+        // A return awaiting review keeps the line flagged even once the balance is back to the reserved amount.
+        await using (var db = fixture.Context())
+        {
+            var bank = await db.BankAccounts.SingleAsync(b => b.CommunityId == scope.Community && b.Name == "Cobrament");
+            var collections = new CollectionRepository(db);
+            var credit = await CollectionFixtures.ImportAsync(db, bank, "100.00", "Cobrament derrama");
+            Assert.Null((await collections.AllocateAsync(credit, scope.Admin, new(Guid.NewGuid(), 0,
+                [new(scope.Assessment, scope.Property, SepaBatchService.Assessment, 1, "100.00", "100.00")]), default)).Error);
+            Assert.Equal(new[] {true, false}, Changed(await DetailAsync(fixture, scope, saved.Id)));
+
+            var settlement = Assert.Single((await collections.CandidatesAsync(credit, scope.Admin, new(), default)).Value!.History).Id;
+            var debit = await CollectionFixtures.ImportAsync(db, bank, "-100.00", "Retorn");
+            Assert.Null((await new BankReturnRepository(db, new At(Today)).RegisterAsync(
+                new DebitKey(scope.Community, debit.Batch, debit.Row), scope.Admin,
+                new ReturnInput(Guid.NewGuid(), settlement, "Rebut retornat", null, false), default)).Error);
+            Assert.Equal("100.00", await ScalarAsync<string>(connection,
+                "SELECT remaining::text FROM receipt_balances WHERE community=$1 AND id=$2", scope.Community, scope.Assessment));
+            Assert.Equal(new[] {true, false}, Changed(await DetailAsync(fixture, scope, saved.Id)));
+
+            var bankReturn = await db.Database.SqlQuery<Guid>(
+                $"SELECT id AS \"Value\" FROM current_returns WHERE community={scope.Community}").SingleAsync();
+            Assert.Null((await new ReturnRecollectionRepository(db).RecordAsync(
+                scope.Community, scope.Admin, bankReturn, "El banc confirma el compte", default)).Error);
+            Assert.Equal(new[] {false, false}, Changed(await DetailAsync(fixture, scope, saved.Id)));
+        }
+
+        // A newer creditor profile invalidates the reviewed account and creditor data, but not the lines.
+        await ExecuteAsync(connection, """
+            INSERT INTO "SepaCreditorProfiles" ("CommunityId","Version","BankAccountId","CreditorName","CreditorIdentifier",
+                "ProtectedIban","IbanEnding","CreatedBy","CreatedAt")
+            SELECT "CommunityId",2,"BankAccountId",'Nom nou',"CreditorIdentifier","ProtectedIban","IbanEnding","CreatedBy",now()
+            FROM "SepaCreditorProfiles" WHERE "CommunityId"=$1 AND "Version"=1
+            """, scope.Community);
+        detail = await DetailAsync(fixture, scope, saved.Id);
+        Assert.Equal(new[] {false, false}, Changed(detail));
+        Assert.Equal((true, "Comunitat fictícia"), (detail.ProfileChanged, detail.CreditorName));
+        var cancelled = (await CancelAsync(fixture, scope, saved.Id, 1, "Perfil nou")).Value!;
+        Assert.Equal(new[] {false, false}, Changed(cancelled));
+        Assert.False(cancelled.ProfileChanged);
+    }
+
+    [PostgresFact]
+    public async Task TotalsStayExactBeyondTheDecimalRange()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var scope = await SeedAsync(fixture);
+        var before = await PreviewAsync(fixture, scope);
+        await using var connection = await OpenAsync(fixture);
+
+        // A thousand receipts at the largest allowed amount add up to about 1e29, beyond decimal.MaxValue.
+        const string largest = "99999999999999999999999999.99";
+        await ExecuteAsync(connection, """
+            INSERT INTO assessment_receipts (community,property,id,version,reference,due_date,amount,ownership,payer_name,actor)
+            SELECT a.community,a.property,gen_random_uuid(),1,'Derrama màxima '||g,a.due_date,$3::numeric,a.ownership,a.payer_name,a.actor
+            FROM assessment_receipts a CROSS JOIN generate_series(1,1000) g WHERE a.community=$1 AND a.id=$2
+            """, scope.Community, scope.Assessment, largest);
+        static BigInteger Cents(string text) => BigInteger.Parse(text.Replace(".", ""), CultureInfo.InvariantCulture);
+        var cents = Cents(largest) * 1000 + Cents(before.Total);
+        var expected = (cents / 100).ToString(CultureInfo.InvariantCulture) + "." +
+            (cents % 100).ToString("00", CultureInfo.InvariantCulture);
+
+        var review = await PreviewAsync(fixture, scope);
+        Assert.Equal((1002, expected), (review.ReadyCount, review.Total));
+        var saved = (await SaveAsync(fixture, scope, Input(review))).Value!;
+        Assert.Equal((1002, expected), (saved.ItemCount, saved.Total));
+        Assert.Equal(expected, (await DetailAsync(fixture, scope, saved.Id)).Total);
+        await using var db = fixture.Context();
+        var list = (await new SepaBatchRepository(db, new At(Today)).ListAsync(scope.Community, scope.Admin, default)).Value!;
+        Assert.Equal(expected, list.Single().Total);
     }
 
     [PostgresFact]

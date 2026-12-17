@@ -56,6 +56,7 @@ export interface SepaBatchDetail extends SepaBatchSummary {
   cancellationReason: string | null;
   cancelledAt: string | null;
   items: SepaBatchLine[];
+  profileChanged: boolean;
 }
 
 @Component({

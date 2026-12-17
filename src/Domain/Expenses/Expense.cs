@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Numerics;
 using ComunitApp.Domain.Communities;
 namespace ComunitApp.Domain.Expenses;
 
@@ -19,6 +20,21 @@ public static class EuroMoney
             CultureInfo.InvariantCulture, out amount) && (signed || amount > 0);
     }
     public static string Text(decimal amount) => amount.ToString("0.00", CultureInfo.InvariantCulture);
+
+    // Thousands of amounts just below 1e26 exceed decimal's range, so totals are summed in whole cents.
+    public static string Total(IEnumerable<decimal> amounts)
+    {
+        var cents = BigInteger.Zero;
+        foreach (var amount in amounts)
+        {
+            var scaled = amount * 100m;
+            if (scaled != decimal.Truncate(scaled)) throw new ArgumentException("Amounts must have whole cents.", nameof(amounts));
+            cents += new BigInteger(scaled);
+        }
+        var whole = BigInteger.DivRem(BigInteger.Abs(cents), 100, out var fraction);
+        return (cents.Sign < 0 ? "-" : "") + whole.ToString(CultureInfo.InvariantCulture) + "." +
+            fraction.ToString("00", CultureInfo.InvariantCulture);
+    }
 }
 public sealed class Expense
 {
