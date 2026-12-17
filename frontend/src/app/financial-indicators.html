@@ -6,12 +6,24 @@
         <p class="muted">
           {{ d.start | civilDate }} – {{ d.end | civilDate }} ·
           <span i18n>dades fins al {{ d.cutOff | civilDate }}</span>
-          @if (d.closed) {
-            <z-badge zType="secondary" class="ml-1" i18n>Tancat</z-badge>
-          }
+          <z-badge [zType]="d.closed ? 'secondary' : 'outline'" class="ml-1">{{
+            status(d)
+          }}</z-badge>
         </p>
       }
     </div>
+    @if (years().length) {
+      <z-field class="min-w-0 sm:w-64">
+        <label z-field-label for="indicators-year" i18n>Exercici</label>
+        <select z-native-select id="indicators-year" (change)="choose($any($event.target).value)">
+          @for (year of years(); track year.start) {
+            <option [value]="year.start" [selected]="year.start === shown()">
+              {{ year.start | civilDate }} – {{ year.end | civilDate }}
+            </option>
+          }
+        </select>
+      </z-field>
+    }
     @if (state() === 'ready') {
       <div class="flex flex-wrap gap-2">
         <button class="link" (click)="navigate.emit('imports')" i18n>Extractes</button>
@@ -40,6 +52,14 @@
       <button z-button zType="outline" class="self-start" (click)="navigate.emit('budget')" i18n>
         Obre el pressupost
       </button>
+    }
+    @case ('unavailable') {
+      <z-alert
+        zType="destructive"
+        zRole="alert"
+        zDescription="Aquest exercici no està disponible. Pot ser que ja no tinguis accés a l’administració de la comunitat o que el pressupost hagi canviat."
+        i18n-zDescription
+      />
     }
     @case ('ready') {
       @if (data(); as d) {

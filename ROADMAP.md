@@ -96,7 +96,12 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [ ] Mostrar indicadors per exercici amb data de tall, cobertura, diferències bancàries, pendents, errors i possibles duplicats. Permetre consultar els moviments que expliquen cada resultat.
   - [x] Targeta a Economia → Resum per compte: data de tall, darrer moviment i última importació, pendents, errors, saldo bancari i possibles duplicats ([ADR 0052](docs/adr/0052-indicadors-exercici.md)).
   - [x] Detall paginat de les files de cada indicador, amb accés a la revisió del moviment.
-  - [ ] Validar amb el pilot el criteri de files ignorades i permetre triar un exercici anterior a la interfície.
+  - [x] Selector d’exercici a la targeta (P1.1 de l’[auditoria](docs/AUDITORIA-ARQUITECTURA.md)). Reutilitza els pressupostos de la comunitat ja començats i conserva l’exercici que tria el servidor per defecte. La mateixa data d’inici es fa servir al resum, al detall i a la paginació. En canviar de comunitat es reinicien la selecció i el detall, i les respostes antigues es descarten.
+    - La targeta indica l’estat de l’exercici: en curs, pendent de tancar o tancat.
+    - Un exercici o unes files no disponibles es mostren amb un avís, no com una llista buida.
+    - Proves PostgreSQL a `FinanceRepositoryTests`: exercici no natural tancat amb el tall al final, exercici obert per defecte, saldos absents, data que no és l’inici de cap exercici, exercici d’una altra comunitat i accés revocat (resum i files).
+    - Proves Angular a `financial-indicators.spec.ts`: canvi ràpid, canvi de comunitat i exercici o files no disponibles. Una prova de mutació sense la guarda de respostes antigues fa fallar dues proves.
+  - [ ] Validar amb el pilot el criteri de files ignorades.
 - [ ] Exportar l’exercici amb totals, detall, referències d’origen i historial de canvis. Verificar imports i aïllament per comunitat amb dades fictícies.
 
 ### Pla de tancament de la fase 2
@@ -156,6 +161,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [x] Resum de totes les ordres de la remesa amb recomptes, imports originals i filtres per resultat i incidències.
 - [x] Tancament manual auditat de remeses amb totes les ordres resoltes i nova revisió després d’una devolució, anul·lació o rectificació. Independent de la presentació, sense alterar saldos ni reserves.
 - [ ] Resoldre els dos bloquejos de l’[auditoria SEPA](docs/SEPA-AUDIT.md) sobre el compte de la quota i les cancel·lacions obsoletes. Repetir les proves abans del pilot.
+  - Verificació P0 del 17/12/2026 sobre `cda29ab`: A1, A2 i M1–M3 continuen oberts al codi. `SepaOrderInput` no porta la versió del lot, el compte de la quota no es compara amb el del perfil, el límit per ordre només el comprova el generador i una clau absent provoca un 500. Aquest commit només ha corregit la transliteració i els bloquejos de nom i concepte.
 - [ ] Auditar el circuit complet abans de producció. La sincronització bancària queda pendent.
 
 ## Fase 4 — Operativa

@@ -79,4 +79,8 @@ obre la revisió del moviment existent; el detall no permet cap modificació.
   excloure de la comptabilitat i no només de la conciliació.
 - Les files sense data no pertanyen a cap exercici. Per això apareixen al detall
   d'errors de qualsevol exercici fins que es corregeixin.
-- Seleccionar un exercici diferent de l'actual només és possible per API.
+- La targeta permet triar qualsevol exercici pressupostari ja començat de la
+  comunitat. Per defecte mostra l’exercici que tria el servidor. Envia la mateixa
+  data d’inici al resum i al detall, i indica si l’exercici és en curs, pendent
+  de tancar o tancat. Una resposta 404 per a un exercici triat o per a les files
+  es mostra com a no disponible i no com a buida.

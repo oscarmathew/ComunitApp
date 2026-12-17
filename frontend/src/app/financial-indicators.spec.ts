@@ -52,10 +52,18 @@ const indicators: Indicators = {
   ],
 };
 
-function setup(get: ReturnType<typeof vi.fn>) {
+function setup(
+  get: ReturnType<typeof vi.fn>,
+  budgets: ReturnType<typeof vi.fn> = vi.fn().mockResolvedValue([]),
+) {
+  type Get = (path: string) => Promise<unknown>;
+  const session = {
+    get: (path: string) =>
+      path.endsWith('/budgets') ? (budgets as Get)(path) : (get as Get)(path),
+  };
   TestBed.configureTestingModule({
     imports: [FinancialIndicators],
-    providers: [{ provide: SessionService, useValue: { get } }],
+    providers: [{ provide: SessionService, useValue: session }],
   });
   const fixture = TestBed.createComponent(FinancialIndicators);
   fixture.componentRef.setInput('communityId', 'one');
@@ -178,4 +186,170 @@ it('lists the rows behind an indicator and opens the selected movement', async (
     fixture.detectChanges();
     expect(openFormModal()).toBeNull();
   });
+});
+
+const current: Indicators = {
+  ...indicators,
+  start: '2026-04-01',
+  end: '2027-03-31',
+  cutOff: '2026-12-12',
+  closed: false,
+};
+const budgetList = [
+  { start: '2027-04-01', end: '2028-03-31', version: 1 },
+  { start: '2026-04-01', end: '2027-03-31', version: 1 },
+  { start: '2025-04-01', end: '2026-02-28', version: 1 },
+  { start: '2025-04-01', end: '2026-03-31', version: 2 },
+];
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((ok, fail) => ((resolve = ok), (reject = fail)));
+  return { promise, resolve, reject };
+}
+
+function select(root: HTMLElement) {
+  return root.querySelector<HTMLSelectElement>('#indicators-year')!;
+}
+
+function pick(root: HTMLElement, start: string) {
+  const control = select(root);
+  control.value = start;
+  control.dispatchEvent(new Event('change'));
+}
+
+it('keeps the server year, lists started years and reads summary and rows of the chosen one', async () => {
+  const get = vi.fn((path: string) => {
+    if (path.includes('/rows?'))
+      return Promise.resolve({ items: [], page: 1, pageSize: 25, hasNext: false });
+    return Promise.resolve(path.includes('start=2025-04-01') ? indicators : current);
+  });
+  const { root, fixture, wait } = setup(get, vi.fn().mockResolvedValue(budgetList));
+  await wait('En curs');
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(select(root)).not.toBeNull();
+  });
+  expect(get).toHaveBeenCalledExactlyOnceWith('/api/communities/one/financial-indicators');
+  const options = [...select(root).options];
+  expect(options.map((o) => o.value)).toEqual(['2026-04-01', '2025-04-01']);
+  expect(options[1].textContent).toMatch(/31.03.2026|03.31.2026/);
+  expect(select(root).value).toBe('2026-04-01');
+
+  pick(root, '2025-04-01');
+  await wait('Tancat');
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/communities/one/financial-indicators?start=2025-04-01',
+  );
+  expect(root.textContent).toMatch(/dades fins al (31.03.2026|03.31.2026)/);
+  root
+    .querySelector<HTMLButtonElement>(
+      'button[aria-label="Mostra els 2 moviments pendents de Compte corrent"]',
+    )!
+    .click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(openFormModal()?.textContent).toContain('No hi ha files per mostrar.');
+  });
+  expect(new URLSearchParams(get.mock.calls.at(-1)![0].split('?')[1]).get('start')).toBe(
+    '2025-04-01',
+  );
+});
+
+it('labels a finished year that is still open and ignores answers for a previous choice', async () => {
+  const slow = deferred<Indicators>();
+  const get = vi.fn((path: string) => {
+    if (path.includes('start=2025-04-01')) return slow.promise;
+    if (path.includes('start=2024-04-01'))
+      return Promise.resolve({
+        ...indicators,
+        start: '2024-04-01',
+        end: '2025-03-31',
+        cutOff: '2025-03-31',
+        closed: false,
+        accounts: [],
+      });
+    return Promise.resolve(current);
+  });
+  const budgets = vi
+    .fn()
+    .mockResolvedValue([...budgetList, { start: '2024-04-01', end: '2025-03-31', version: 1 }]);
+  const { root, fixture, wait } = setup(get, budgets);
+  await wait('En curs');
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(select(root)?.options.length).toBe(3);
+  });
+  pick(root, '2025-04-01');
+  pick(root, '2024-04-01');
+  await wait('Pendent de tancar');
+  slow.resolve(indicators);
+  await new Promise((resolve) => setTimeout(resolve));
+  fixture.detectChanges();
+  expect(root.textContent).toContain('Pendent de tancar');
+  expect(root.textContent).toContain('No hi ha comptes bancaris registrats.');
+  expect(root.textContent).not.toContain('Compte corrent');
+  expect(select(root).value).toBe('2024-04-01');
+});
+
+it('resets the chosen year when the community changes and drops late answers', async () => {
+  const late = deferred<Indicators>();
+  const lateYears = deferred<typeof budgetList>();
+  const get = vi.fn((path: string) => {
+    if (path.startsWith('/api/communities/one/') && path.includes('start=')) return late.promise;
+    return Promise.resolve(
+      path.startsWith('/api/communities/two/') ? { ...current, accounts: [] } : current,
+    );
+  });
+  const budgets = vi.fn((path: string) =>
+    path.startsWith('/api/communities/one/') ? Promise.resolve(budgetList) : lateYears.promise,
+  );
+  const { root, fixture, wait } = setup(get, budgets);
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(select(root)).not.toBeNull();
+  });
+  pick(root, '2025-04-01');
+  fixture.componentRef.setInput('communityId', 'two');
+  fixture.detectChanges();
+  await wait('No hi ha comptes bancaris registrats.');
+  expect(get).toHaveBeenLastCalledWith('/api/communities/two/financial-indicators');
+  expect(select(root)).toBeNull();
+  late.resolve(indicators);
+  lateYears.resolve([{ start: '2020-01-01', end: '2020-12-31', version: 1 }]);
+  await new Promise((resolve) => setTimeout(resolve));
+  fixture.detectChanges();
+  expect(root.textContent).not.toContain('Compte corrent');
+  expect([...select(root).options].map((o) => o.value)).toEqual(['2020-01-01']);
+});
+
+it('explains an unavailable year and unavailable rows instead of showing them as empty', async () => {
+  const get = vi.fn((path: string) => {
+    if (path.includes('/rows?')) return Promise.reject(new HttpErrorResponse({ status: 404 }));
+    if (path.includes('start=2025-04-01'))
+      return Promise.reject(new HttpErrorResponse({ status: 404 }));
+    return Promise.resolve(current);
+  });
+  const { root, fixture, wait } = setup(get, vi.fn().mockResolvedValue(budgetList));
+  await wait('Compte corrent');
+  root
+    .querySelector<HTMLButtonElement>(
+      'button[aria-label="Mostra els 2 moviments pendents de Compte corrent"]',
+    )!
+    .click();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(openFormModal()?.textContent).toContain('Aquestes files no estan disponibles');
+  });
+  expect(openFormModal()!.textContent).not.toContain('No hi ha files per mostrar.');
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(select(root)).not.toBeNull();
+  });
+  pick(root, '2025-04-01');
+  await wait('Aquest exercici no està disponible');
+  expect(root.querySelector('table')).toBeNull();
+  expect(root.textContent).not.toContain('Encara no hi ha cap exercici');
+  expect(select(root)).not.toBeNull();
 });

@@ -41,6 +41,7 @@ export class IndicatorRows implements OnInit {
   private readonly locale = inject(LOCALE_ID);
   protected readonly data = signal<IndicatorRowPage | null>(null);
   protected readonly failed = signal(false);
+  protected readonly unavailable = signal(false);
   protected readonly failure = $localize`No s’han pogut carregar les files.`;
   protected readonly titles: Record<IndicatorRowKind, string> = {
     movements: $localize`Moviments de l’exercici`,
@@ -59,6 +60,7 @@ export class IndicatorRows implements OnInit {
   protected async load(page: number) {
     const current = ++this.request;
     this.failed.set(false);
+    this.unavailable.set(false);
     this.data.set(null);
     const query = new URLSearchParams({
       account: this.accountId(),
@@ -74,8 +76,7 @@ export class IndicatorRows implements OnInit {
       if (current === this.request) this.data.set(result);
     } catch (error) {
       if (current !== this.request) return;
-      if (error instanceof HttpErrorResponse && error.status === 404)
-        this.data.set({ items: [], page, pageSize: IndicatorRows.pageSize, hasNext: false });
+      if (error instanceof HttpErrorResponse && error.status === 404) this.unavailable.set(true);
       else this.failed.set(true);
     }
   }

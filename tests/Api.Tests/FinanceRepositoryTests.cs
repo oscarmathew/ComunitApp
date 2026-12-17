@@ -846,6 +846,57 @@ public sealed class FinanceRepositoryTests
         Assert.Equal(Failure.NotFound, (await Indicators(s.Member).ReadAsync(s.Community, start, default)).Error);
         Assert.Equal(Failure.NotFound, (await Indicators(s.User).ReadAsync(s.Other, start, default)).Error);
     }
+
+    [PostgresFact]
+    public async Task FinancialIndicatorsServeTheChosenYearOfTheCommunityOnlyWhileAccessLasts()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        await using var db = fixture.Context();
+        var s = await Seed(db);
+        DateOnly closed = new(2025, 4, 1), open = closed.AddYears(1), foreign = new(2024, 1, 1);
+        var clock = new TreasuryClock();
+        FinancialIndicatorService Indicators(Guid user) => new(new Current(user),
+            new YearEndRepository(db, clock), new FinancialIndicatorReader(db, clock));
+        var budgets = new BudgetRepository(db);
+        foreach (var start in new[] { closed, open })
+            Assert.Equal(1, (await budgets.SaveAsync(s.Community, start, new(start.AddYears(1).AddDays(-1), 0, null,
+                [new(s.Category, "100.00")]), s.User, default)).Value);
+        Assert.Equal(1, (await budgets.SaveAsync(s.Other, foreign, new(new(2024, 12, 31), 0, null,
+            [new(s.ForeignCategory, "100.00")]), s.User, default)).Value);
+        await budgets.ApproveAsync(s.Community, closed, new(1, closed, closed, "Acta", null), s.User, default);
+        var years = new YearEndService(new Current(s.User), new YearEndRepository(db, clock));
+        var review = (await years.ReviewAsync(s.Community, closed, default)).Value!;
+        Assert.Null((await years.CloseAsync(s.Community, closed, new(Guid.NewGuid(), review.Fingerprint, "Acta", true), default)).Error);
+
+        var standard = (await Indicators(s.User).ReadAsync(s.Community, null, default)).Value!;
+        Assert.Equal((open, new DateOnly(2027, 3, 31), new DateOnly(2026, 12, 12), false),
+            (standard.Start, standard.End, standard.CutOff, standard.Closed));
+        var past = (await Indicators(s.User).ReadAsync(s.Community, closed, default)).Value!;
+        Assert.Equal((closed, new DateOnly(2026, 3, 31), new DateOnly(2026, 3, 31), true),
+            (past.Start, past.End, past.CutOff, past.Closed));
+        var account = Assert.Single(past.Accounts);
+        Assert.Equal((0, (DateOnly?)null, "0.00"), (account.Movements, account.MovementsUntil, account.NetMovement));
+        Assert.Equal(((string?)null, (string?)null, (string?)null),
+            (account.OpeningBalance, account.ClosingBalance, account.Difference));
+        var rows = (await Indicators(s.User).RowsAsync(s.Community, s.Account, closed, IndicatorRowKind.Movements, new(), default)).Value!;
+        Assert.Empty(rows.Items);
+
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).ReadAsync(s.Community, closed.AddDays(1), default)).Error);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).RowsAsync(s.Community, s.Account, closed.AddDays(1),
+            IndicatorRowKind.Movements, new(), default)).Error);
+        Assert.NotNull((await Indicators(s.User).ReadAsync(s.Other, foreign, default)).Value);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).ReadAsync(s.Community, foreign, default)).Error);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).RowsAsync(s.Community, s.Account, foreign,
+            IndicatorRowKind.Movements, new(), default)).Error);
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE "CommunityMemberships" SET "IsAdministrator"=false WHERE "CommunityId"={s.Community} AND "UserId"={s.User}
+            """);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).ReadAsync(s.Community, null, default)).Error);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).ReadAsync(s.Community, closed, default)).Error);
+        Assert.Equal(Failure.NotFound, (await Indicators(s.User).RowsAsync(s.Community, s.Account, closed,
+            IndicatorRowKind.Movements, new(), default)).Error);
+    }
     private sealed class Access(Guid community) : ICommunityAccessPolicy { public Task<bool> CanReadAsync(Guid id, CancellationToken ct) => Task.FromResult(id == community); public Task<bool> CanAdministerAsync(Guid id, CancellationToken ct) => Task.FromResult(id == community); }
     private sealed class Current(Guid user) : ICurrentAccount { public Guid? UserId => user; public bool IsAuthenticated => true; public Task<Account?> GetAsync(CancellationToken ct) => Task.FromResult<Account?>(null); }
     private sealed class TreasuryClock : TimeProvider

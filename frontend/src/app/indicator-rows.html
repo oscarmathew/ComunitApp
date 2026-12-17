@@ -11,6 +11,13 @@
       <button z-button zType="outline" type="button" (click)="load(1)" i18n>
         Torna-ho a provar
       </button>
+    } @else if (unavailable()) {
+      <z-alert
+        zType="destructive"
+        zRole="alert"
+        zDescription="Aquestes files no estan disponibles. Pot ser que ja no tinguis accés a l’administració de la comunitat o que el compte o l’exercici hagin canviat."
+        i18n-zDescription
+      />
     } @else if (data(); as page) {
       <ul class="divide-y" aria-live="polite">
         @for (row of page.items; track row.id) {
