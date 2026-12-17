@@ -59,7 +59,10 @@ it('retries registration with the same request ID and refreshes the masked manda
   const path = '/api/communities/community-a/sepa-mandates';
   expect(get).toHaveBeenLastCalledWith(path + '?personId=person-a&page=1&pageSize=50');
   expect(post.mock.calls[0]).toEqual(post.mock.calls[1]);
-  expect(post.mock.calls[0][1]).toMatchObject({ personId: 'person-a', requestId: expect.any(String) });
+  expect(post.mock.calls[0][1]).toMatchObject({
+    personId: 'person-a',
+    requestId: expect.any(String),
+  });
   expect(root.textContent).toContain('•••• 9022');
   expect(component['registration'].getRawValue().iban).toBe('');
 
@@ -70,4 +73,45 @@ it('retries registration with the same request ID and refreshes the masked manda
   expect(post).toHaveBeenLastCalledWith(path + '/mandate/revocations', { reason: 'Baixa' });
   expect(root.textContent).toContain('Revocat');
   expect(root.textContent).toContain('Baixa');
+});
+
+it('forgets a typed IBAN when the form is cancelled or the person changes', async () => {
+  const get = vi.fn(async () => ({ items: [], page: 1, pageSize: 50, hasNext: false }));
+  TestBed.configureTestingModule({
+    imports: [SepaMandates],
+    providers: [{ provide: SessionService, useValue: { get, post: vi.fn() } }],
+  });
+  const fixture = TestBed.createComponent(SepaMandates);
+  fixture.componentRef.setInput('communityId', 'community-a');
+  fixture.componentRef.setInput('personId', 'person-a');
+  fixture.componentRef.setInput('personName', 'Persona fictícia');
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const click = async (label: string) => {
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .find((button) => button.textContent!.includes(label))!
+      .click();
+    await fixture.whenStable();
+  };
+  const typeIban = async () => {
+    await click('Afegeix un mandat');
+    const iban = root.querySelector<HTMLInputElement>('#sepa-iban')!;
+    expect(iban.value).toBe('');
+    iban.value = 'ES4421000418499090909022';
+    iban.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+  };
+
+  await typeIban();
+  await click('Cancel·la');
+  expect(root.querySelector('#sepa-iban')).toBeNull();
+  await typeIban();
+
+  fixture.componentRef.setInput('personId', 'person-b');
+  fixture.componentRef.setInput('personName', 'Una altra persona fictícia');
+  await fixture.whenStable();
+  expect(root.querySelector('#sepa-iban')).toBeNull();
+  expect(fixture.componentInstance['registration'].getRawValue().iban).toBe('');
+  await click('Afegeix un mandat');
+  expect(root.querySelector<HTMLInputElement>('#sepa-iban')!.value).toBe('');
 });
