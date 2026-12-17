@@ -151,7 +151,8 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [ ] Abans del primer cobrament, verificar l’identificador complet del creditor, el permís de pujada, les autoritzacions del compte i l’acceptació del fitxer al banc corresponent. Obtenir autorització abans de presentar una remesa real.
 - [x] Registrar manualment la pujada, les autoritzacions pendents i la presentació confirmada, inclosa la confirmació immediata. Historial bancari amb referències i data sobre el perfil original. Es conserven les reserves.
 - [x] Registrar resultats i rectificacions per ordre. Vincular imputacions exactes d’abonaments individuals o agrupats, revisar devolucions conciliades i alliberar selectivament reserves amb confirmació i justificant.
-- [ ] Afegir un resum operatiu de les ordres pendents, conciliades i amb incidències. La sincronització bancària queda pendent.
+- [x] Resum de totes les ordres de la remesa amb recomptes, imports originals i filtres per resultat i incidències.
+- [ ] Definir el tancament de remeses i el tractament dels canvis posteriors. La sincronització bancària queda pendent.
 
 ## Fase 4 — Operativa
 - [ ] Vincular justificants i actes als registres i informes aprovats. Afegir els justificants absents als indicadors i als recordatoris configurables.
