@@ -23,9 +23,20 @@ import { communityClock } from './shared/community-clock';
 import { TablePager } from './shared/list-controls';
 import { UI_IMPORTS } from './shared/ui-imports';
 
+type BankState = 'Uploaded' | 'PendingApproval' | 'Submitted';
+interface BankEvent {
+  state: BankState;
+  version: number;
+  bankDate: string;
+  reference: string;
+  evidence: string;
+  recordedAt: string;
+  actor: string;
+}
+
 export interface SepaBatchSummary {
   id: string;
-  state: 'Draft' | 'Generated' | 'Downloaded' | 'Cancelled';
+  state: 'Draft' | 'Generated' | 'Downloaded' | 'Cancelled' | BankState;
   version: number;
   from: string;
   to: string;
@@ -51,6 +62,7 @@ export interface SepaBatchLine {
 }
 
 export interface SepaBatchDetail extends SepaBatchSummary {
+  bankEvents?: BankEvent[];
   profileVersion: number;
   creditorName: string;
   creditorIdentifier: string;
@@ -100,6 +112,91 @@ export class SepaBatches {
   );
   protected readonly verified = new FormControl(false, { nonNullable: true });
   protected readonly notUploaded = new FormControl(false, { nonNullable: true });
+  protected readonly bankForm = new FormGroup({
+    state: new FormControl<BankState | ''>('', {
+      nonNullable: true,
+      validators: Validators.required,
+    }),
+    bankDate: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    reference: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.pattern(/\S/), Validators.required, Validators.maxLength(140)],
+    }),
+    evidence: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.pattern(/\S/), Validators.required, Validators.maxLength(250)],
+    }),
+    confirmed: new FormControl(false, { nonNullable: true, validators: Validators.requiredTrue }),
+  });
+  protected readonly bankLabels = {
+    Uploaded: $localize`Pujat al banc`,
+    PendingApproval: $localize`Pendent d’autoritzacions`,
+    Submitted: $localize`Presentació confirmada`,
+  };
+  protected readonly bankSteps = computed<BankState[]>(() => {
+    switch (this.detail()?.state) {
+      case 'Downloaded':
+        return ['Uploaded', 'PendingApproval', 'Submitted'];
+      case 'Uploaded':
+        return ['PendingApproval', 'Submitted'];
+      case 'PendingApproval':
+        return ['Submitted'];
+      default:
+        return [];
+    }
+  });
+  protected readonly atBank = computed(() => {
+    const state = this.detail()?.state;
+    return state === 'Uploaded' || state === 'PendingApproval' || state === 'Submitted';
+  });
+  protected readonly bankError = signal('');
+  protected async recordBankEvent() {
+    const batch = this.detail();
+    const { state, bankDate, reference, evidence } = this.bankForm.getRawValue();
+    if (
+      !batch ||
+      !state ||
+      !this.bankSteps().includes(state) ||
+      this.bankForm.invalid ||
+      this.fileBusy() ||
+      this.cancelling()
+    )
+      return;
+    const request = this.request;
+    this.fileBusy.set(true);
+    this.bankError.set('');
+    this.notice.set('');
+    try {
+      const updated = await this.session.post<SepaBatchDetail>(
+        `/api/communities/${this.communityId()}/sepa-batches/${batch.id}/bank-events`,
+        {
+          version: batch.version,
+          state,
+          bankDate,
+          reference: reference.trim(),
+          evidence: evidence.trim(),
+        },
+      );
+      if (!this.current(request)) return;
+      this.detail.set(updated);
+      this.bankForm.reset();
+      this.notice.set($localize`Registre bancari desat. Els rebuts continuen reservats.`);
+    } catch (error) {
+      if (!this.current(request)) return;
+      if (error instanceof HttpErrorResponse && error.status === 409) {
+        this.reload();
+        this.notice.set($localize`L’estat del lot ha canviat. Revisa l’historial bancari.`);
+      } else {
+        this.bankError.set(
+          error instanceof HttpErrorResponse && error.status === 400
+            ? $localize`Revisa les referències i la data. Ha de ser entre la generació o l’últim registre i avui.`
+            : $localize`No s’ha pogut registrar l’estat bancari. Revisa el lot abans de tornar-ho a provar.`,
+        );
+      }
+    } finally {
+      this.fileBusy.set(false);
+    }
+  }
   protected readonly fileBusy = signal(false);
   protected readonly ready = computed(() => {
     const batch = this.detail();
@@ -118,6 +215,7 @@ export class SepaBatches {
       !this.ready() ||
       this.fileBusy() ||
       this.cancelling() ||
+      this.atBank() ||
       batch.state === 'Cancelled'
     )
       return;
@@ -185,6 +283,8 @@ export class SepaBatches {
 
   private async load(community: string, batch: string) {
     const request = ++this.request;
+    this.bankForm.reset();
+    this.bankError.set('');
     this.verified.reset();
     this.loading.set(true);
     this.error.set('');
@@ -230,6 +330,7 @@ export class SepaBatches {
     const batch = this.detail();
     if (
       !batch ||
+      this.atBank() ||
       batch.state === 'Cancelled' ||
       (batch.state !== 'Draft' && !this.notUploaded.value) ||
       this.fileBusy() ||

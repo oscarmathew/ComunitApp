@@ -131,6 +131,47 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
     public Task<Outcome<SepaBatchDetail>> ReadAsync(Guid community, Guid actor, Guid batch, CancellationToken ct) =>
         DetailAsync(community, actor, batch, ct);
 
+    public async Task<Outcome<SepaBatchDetail>> RecordBankEventAsync(
+        Guid community, Guid actor, Guid batch, SepaBankInput input, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockAsync(community, ct);
+        var review = await DetailAsync(community, actor, batch, ct);
+        if (review.Value is not { } detail) return review;
+        var last = detail.BankEvents?.LastOrDefault();
+        if (last is not null && last.Version - 1 == input.Version && last.Actor == actor &&
+            last.State == input.State && last.BankDate == input.BankDate &&
+            last.Reference == input.Reference && last.Evidence == input.Evidence) return review;
+
+        var allowed = detail.State switch
+        {
+            "Downloaded" => input.State is "Uploaded" or "PendingApproval" or "Submitted",
+            "Uploaded" => input.State is "PendingApproval" or "Submitted",
+            "PendingApproval" => input.State == "Submitted",
+            _ => false
+        };
+        if (!allowed || detail.Version != input.Version)
+            return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
+
+        // Record external facts even if mandates or the current profile have since changed.
+        var zoneId = await db.Communities.Where(c => c.Id == community).Select(c => c.TimeZoneId).SingleAsync(ct);
+        var zone = TimeZoneInfo.FindSystemTimeZoneById(zoneId);
+        var generated = await db.Database.SqlQuery<DateTimeOffset>($"""
+            SELECT verified_at AS "Value" FROM sepa_files WHERE community={community} AND batch={batch}
+            """).SingleAsync(ct);
+        var earliest = last?.BankDate ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(generated, zone).DateTime);
+        if (input.BankDate < earliest || input.BankDate > DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), zone).DateTime))
+            return Outcome<SepaBatchDetail>.Invalid("bankDate", "sepa.bankDate.invalid");
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sepa_batch_events (community,batch,version,kind,actor,bank_date,bank_reference,evidence_reference)
+            VALUES ({community},{batch},{input.Version + 1},{input.State},{actor},{input.BankDate},{input.Reference},{input.Evidence})
+            """, ct);
+        var saved = await DetailAsync(community, actor, batch, ct);
+        if (saved.Error is null) await tx.CommitAsync(ct);
+        return saved;
+    }
+
     public async Task<Outcome<SepaBatchDetail>> CancelAsync(
         Guid community, Guid actor, Guid batch, int version, string reason, CancellationToken ct, bool confirmedNotUploaded = false)
     {
@@ -236,6 +277,15 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
             ORDER BY pr."Name", l.property, "Kind", "Id"
             """).ToListAsync(ct);
 
+        IReadOnlyList<SepaBankEvent> history = [];
+        if (header.State is "Uploaded" or "PendingApproval" or "Submitted")
+            history = await db.Database.SqlQuery<SepaBankEvent>($"""
+                SELECT version AS "Version", kind AS "State", bank_date AS "BankDate",
+                    bank_reference AS "Reference", evidence_reference AS "Evidence", actor AS "Actor", recorded_at AS "RecordedAt"
+                FROM sepa_batch_events WHERE community={community} AND batch={batch}
+                    AND bank_date IS NOT NULL AND version<={header.Version} ORDER BY version
+                """).ToListAsync(ct);
+
         return Outcome<SepaBatchDetail>.Success(new(header.Id, header.State, header.Version, header.ProfileVersion,
             header.CreditorName, header.CreditorIdentifier, header.BankAccountName, "•••• " + header.IbanEnding,
             header.From, header.To, header.CollectionDate, lines.Count, EuroMoney.Total(lines.Select(l => l.Amount)),
@@ -243,6 +293,6 @@ public sealed class SepaBatchRepository(CommunityDbContext db, TimeProvider cloc
             lines.Select(l => new SepaBatchLine(l.Id, l.Property, l.Kind, l.PropertyName, l.Version, l.PayerName,
                 l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed,
                 l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued))).ToArray(),
-            header.ProfileChanged, header.Sha256));
+            header.ProfileChanged, header.Sha256, history));
     }
 }

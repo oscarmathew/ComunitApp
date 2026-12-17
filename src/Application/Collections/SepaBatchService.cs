@@ -12,6 +12,10 @@ public sealed record SepaBatchInput(Guid RequestId, string CreditorIdentifier, D
     DateOnly CollectionDate, int ProfileVersion, IReadOnlyList<SepaBatchItemInput>? Items);
 public sealed record SepaBatchCancellationInput(int Version, string? Reason, bool ConfirmedNotUploaded = false);
 
+public sealed record SepaBankInput(int Version, string State, DateOnly BankDate, string Reference, string Evidence);
+public sealed record SepaBankEvent(int Version, string State, DateOnly BankDate, string Reference, string Evidence,
+    Guid Actor, DateTimeOffset RecordedAt);
+
 public sealed record SepaBatchSummary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt);
 public sealed record SepaBatchLine(Guid Id, Guid Property, string Kind, string PropertyName, int Version,
@@ -19,13 +23,15 @@ public sealed record SepaBatchLine(Guid Id, Guid Property, string Kind, string P
 public sealed record SepaBatchDetail(Guid Id, string State, int Version, int ProfileVersion, string CreditorName,
     string CreditorIdentifier, string BankAccountName, string MaskedIban, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, Guid CreatedBy, DateTimeOffset CreatedAt,
-    string? CancellationReason, DateTimeOffset? CancelledAt, IReadOnlyList<SepaBatchLine> Items, bool ProfileChanged, string? Sha256 = null);
+    string? CancellationReason, DateTimeOffset? CancelledAt, IReadOnlyList<SepaBatchLine> Items, bool ProfileChanged, string? Sha256 = null,
+    IReadOnlyList<SepaBankEvent>? BankEvents = null);
 
 public interface ISepaBatchRepository
 {
     Task<Outcome<SepaBatchDetail>> SaveAsync(Guid community, Guid actor, SepaBatchInput input, CancellationToken ct);
     Task<Outcome<IReadOnlyList<SepaBatchSummary>>> ListAsync(Guid community, Guid actor, CancellationToken ct);
     Task<Outcome<SepaBatchDetail>> ReadAsync(Guid community, Guid actor, Guid batch, CancellationToken ct);
+    Task<Outcome<SepaBatchDetail>> RecordBankEventAsync(Guid community, Guid actor, Guid batch, SepaBankInput input, CancellationToken ct);
     Task<Outcome<SepaBatchDetail>> CancelAsync(Guid community, Guid actor, Guid batch, int version, string reason,
         CancellationToken ct, bool confirmedNotUploaded = false);
 }
@@ -75,6 +81,19 @@ public sealed class SepaBatchService(
         await ActorAsync(community, ct) is Guid actor
             ? await repository.ReadAsync(community, actor, batch, ct)
             : Outcome<SepaBatchDetail>.Fail(Failure.NotFound);
+
+    public async Task<Outcome<SepaBatchDetail>> RecordBankEventAsync(
+        Guid community, Guid batch, SepaBankInput input, CancellationToken ct)
+    {
+        if (await ActorAsync(community, ct) is not Guid actor) return Outcome<SepaBatchDetail>.Fail(Failure.NotFound);
+        if (input.Version < 1 || input.State is not ("Uploaded" or "PendingApproval" or "Submitted") ||
+            input.BankDate == default || string.IsNullOrWhiteSpace(input.Reference) || input.Reference.Length > 140 ||
+            string.IsNullOrWhiteSpace(input.Evidence) || input.Evidence.Length > 250 ||
+            input.Reference.Any(char.IsControl) || input.Evidence.Any(char.IsControl))
+            return Outcome<SepaBatchDetail>.Fail(Failure.Invalid);
+        return await repository.RecordBankEventAsync(community, actor, batch,
+            input with { Reference = input.Reference.Trim(), Evidence = input.Evidence.Trim() }, ct);
+    }
 
     public async Task<Outcome<SepaBatchDetail>> CancelAsync(
         Guid community, Guid batch, SepaBatchCancellationInput input, CancellationToken ct)

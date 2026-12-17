@@ -33,6 +33,10 @@ public sealed class SepaBatchesController(
     public Task<IResult> Cancel(Guid community, Guid batch, SepaBatchCancellationInput input, CancellationToken ct) =>
         ExecuteWriteAsync(() => batches.CancelAsync(community, batch, input, ct));
 
+    [HttpPost("sepa-batches/{batch:guid}/bank-events")]
+    public Task<IResult> RecordBankEvent(Guid community, Guid batch, SepaBankInput input, CancellationToken ct) =>
+        ExecuteWriteAsync(() => batches.RecordBankEventAsync(community, batch, input, ct));
+
     [HttpPost("sepa-batches/{batch:guid}/generation")]
     public Task<IResult> Generate(Guid community, Guid batch, GenerateSepaFile input, CancellationToken ct) =>
         ExecuteWriteAsync(() => files.GenerateAsync(community, batch, input, ct));

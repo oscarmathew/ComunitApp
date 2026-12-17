@@ -390,17 +390,13 @@ public sealed class SepaBatchSaveTests
     }
 
     [PostgresFact]
-    public async Task AdministratorsSaveListReadAndCancelDraftsOverHttp()
+    public Task BankConfirmsImmediately() => RecordPresentationAsync(true);
+
+    [PostgresFact]
+    public Task BankRequiresApprovals() => RecordPresentationAsync(false);
+
+    private static async Task CreateUsersAsync(WebApplicationFactory<Program> factory, Scope scope, string password)
     {
-        const string password = "Fictional-batch!123";
-        await using var fixture = await ContractDatabase.CreateAsync();
-        var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        var scope = await SeedAsync(fixture, new SepaIbanProtection(new ConfigurationManager
-            { [SepaIbanProtection.KeySetting] = key }));
-        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
-            .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString)
-            .UseSetting(SepaIbanProtection.KeySetting, key)
-            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new At(Today))));
         await using (var services = factory.Services.CreateAsyncScope())
         {
             var users = services.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -420,7 +416,87 @@ public sealed class SepaBatchSaveTests
             db.CommunityMemberships.Add(MembershipFixtures.Create(db, scope.Community, resident.Id));
             await db.SaveChangesAsync();
         }
+    }
 
+    private static async Task RecordPresentationAsync(bool immediate)
+    {
+        const string password = "Fictional-batch!123";
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var scope = await SeedAsync(fixture, new SepaIbanProtection(new ConfigurationManager
+            { [SepaIbanProtection.KeySetting] = key }), immediate ? "ES8421000000661234567890" : "ES7301823013579090909011");
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString)
+            .UseSetting(SepaIbanProtection.KeySetting, key)
+            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new At(Today))));
+        await CreateUsersAsync(factory, scope, password);
+        using var adminClient = await LoginAsync(factory, "batch-admin@example.test", password);
+        using var residentClient = await LoginAsync(factory, "batch-resident@example.test", password);
+        var root = $"/api/communities/{scope.Community}/sepa-batches";
+        var review = await PreviewAsync(fixture, scope);
+        var input = Input(review);
+
+        using var created = await SendAsync(adminClient, root, input);
+        var draft = await created.Content.ReadFromJsonAsync<JsonElement>();
+        var path = $"{root}/{draft.GetProperty("id").GetGuid()}";
+        var events = path + "/bank-events";
+        var date = DateOnly.FromDateTime(Today.DateTime);
+        var step = new SepaBankInput(3, immediate ? "Submitted" : "Uploaded", date, "BANK-01", "Arxiu 23");
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, events, step with { Version = 1 })).StatusCode);
+        var concepts = draft.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("concept").GetString()!).ToArray();
+        (await SendAsync(adminClient, path + "/generation", new GenerateSepaFile(1, true, concepts))).EnsureSuccessStatusCode();
+        (await SendAsync(adminClient, path + "/downloads", new { })).EnsureSuccessStatusCode();
+        Assert.Equal(HttpStatusCode.BadRequest, (await adminClient.PostAsJsonAsync(events, step)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(residentClient, events, step)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, events, step with { Evidence = " " })).StatusCode);
+        foreach (var day in new[] { -1, 1 })
+            Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, events, step with { BankDate = date.AddDays(day) })).StatusCode);
+        // A manual report concerns the profile on the downloaded file, even after a profile change.
+        await using var connection = await OpenAsync(fixture);
+        await ExecuteAsync(connection, """
+            INSERT INTO "SepaCreditorProfiles" ("CommunityId","Version","BankAccountId","CreditorName","CreditorIdentifier",
+                "ProtectedIban","IbanEnding","CreatedBy","CreatedAt")
+            SELECT "CommunityId",2,"BankAccountId",'Nom nou',"CreditorIdentifier","ProtectedIban","IbanEnding","CreatedBy",now()
+            FROM "SepaCreditorProfiles" WHERE "CommunityId"=$1 AND "Version"=1
+            """, scope.Community);
+        foreach (var state in immediate ? new[] { "Submitted" } : new[] { "Uploaded", "PendingApproval", "Submitted" })
+        {
+            step = step with { State = state };
+            using var saved = await SendAsync(adminClient, events, step);
+            saved.EnsureSuccessStatusCode();
+            var detail = await saved.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(state, detail.GetProperty("state").GetString());
+            Assert.True(detail.GetProperty("profileChanged").GetBoolean());
+            Assert.Equal("Comunitat fictícia", detail.GetProperty("creditorName").GetString());
+            Assert.Equal(immediate ? "•••• 7890" : "•••• 9011", detail.GetProperty("maskedIban").GetString());
+            var history = detail.GetProperty("bankEvents");
+            Assert.Equal(step.Version - 2, history.GetArrayLength());
+            Assert.Equal(scope.Admin, history[history.GetArrayLength() - 1].GetProperty("actor").GetGuid());
+            Assert.Equal(detail.GetRawText(), await (await SendAsync(adminClient, events, step)).Content.ReadAsStringAsync());
+            Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, events, step with { Reference = "other" })).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, path + "/downloads", new { })).StatusCode);
+            Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, path + "/cancellations",
+                new { version = step.Version + 1, reason = "Cancel", confirmedNotUploaded = true })).StatusCode);
+            Assert.All(detail.GetProperty("items").EnumerateArray(), l => Assert.False(l.GetProperty("released").GetBoolean()));
+            step = step with { Version = step.Version + 1 };
+        }
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, events, step with { State = "Uploaded" })).StatusCode);
+        Assert.Equal(0, (await PreviewAsync(fixture, scope)).ReadyCount);
+    }
+
+    [PostgresFact]
+    public async Task AdministratorsSaveListReadAndCancelDraftsOverHttp()
+    {
+        const string password = "Fictional-batch!123";
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var scope = await SeedAsync(fixture, new SepaIbanProtection(new ConfigurationManager
+            { [SepaIbanProtection.KeySetting] = key }));
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString)
+            .UseSetting(SepaIbanProtection.KeySetting, key)
+            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new At(Today))));
+        await CreateUsersAsync(factory, scope, password);
         using var adminClient = await LoginAsync(factory, "batch-admin@example.test", password);
         using var residentClient = await LoginAsync(factory, "batch-resident@example.test", password);
         var root = $"/api/communities/{scope.Community}/sepa-batches";

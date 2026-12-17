@@ -33,7 +33,8 @@ public sealed class SepaBatchSchemaTests
     internal static readonly DateOnly Start = new(2027, 1, 1);
 
     // One community with an issued monthly quota, an assessment receipt, a mandate and creditor profile version 1.
-    internal static async Task<Scope> SeedAsync(ContractDatabase fixture, ComunitApp.Infrastructure.Collections.SepaIbanProtection? protection = null)
+    internal static async Task<Scope> SeedAsync(ContractDatabase fixture, ComunitApp.Infrastructure.Collections.SepaIbanProtection? protection = null,
+        string creditorIban = "ES1421000418409090909033")
     {
         await using var db = fixture.Context();
         var community = Guid.NewGuid();
@@ -94,8 +95,8 @@ public sealed class SepaBatchSchemaTests
         await ExecuteAsync(connection, """
             INSERT INTO "SepaCreditorProfiles" ("CommunityId","Version","BankAccountId","CreditorName",
                 "CreditorIdentifier","ProtectedIban","IbanEnding","CreatedBy","CreatedAt")
-            VALUES ($1,1,$2,'Comunitat fictícia','ES37000A00000000',$3,'9033',$4,now())
-            """, community, bank.Id, protection?.ProtectCreditorAccount(community, bank.Id, "ES1421000418409090909033") ?? new byte[53], admin);
+            VALUES ($1,1,$2,'Comunitat fictícia','ES37000A00000000',$3,$5,$4,now())
+            """, community, bank.Id, protection?.ProtectCreditorAccount(community, bank.Id, creditorIban) ?? new byte[53], admin, creditorIban[^4..]);
         return new(community, admin, home.Id, quota.Id, assessment.Id, mandate);
     }
 

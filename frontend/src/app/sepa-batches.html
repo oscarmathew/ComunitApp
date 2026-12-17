@@ -73,6 +73,12 @@
                       <z-badge i18n>Generat</z-badge>
                     } @else if (batch.state === 'Downloaded') {
                       <z-badge i18n>Descarregat</z-badge>
+                    } @else if (
+                      batch.state === 'Uploaded' ||
+                      batch.state === 'PendingApproval' ||
+                      batch.state === 'Submitted'
+                    ) {
+                      <z-badge>{{ bankLabels[batch.state] }}</z-badge>
                     } @else {
                       <z-badge zType="outline" class="text-muted-foreground" i18n
                         >Cancel·lat</z-badge
@@ -118,6 +124,12 @@
             <z-badge i18n>Generat</z-badge>
           } @else if (batch.state === 'Downloaded') {
             <z-badge i18n>Descarregat</z-badge>
+          } @else if (
+            batch.state === 'Uploaded' ||
+            batch.state === 'PendingApproval' ||
+            batch.state === 'Submitted'
+          ) {
+            <z-badge>{{ bankLabels[batch.state] }}</z-badge>
           } @else {
             <z-badge zType="outline" class="text-muted-foreground" i18n>Cancel·lat</z-badge>
           }
@@ -161,65 +173,149 @@
           @if (batch.sha256) {
             <p class="break-all text-xs">SHA-256 · {{ batch.sha256 }}</p>
             <p i18n>
-              Si ja has pujat el fitxer al banc, encara que faltin autoritzacions, gestiona qualsevol
-              incidència amb el banc i registra-la a la conciliació. No tornis a presentar el
-              fitxer.
+              Si ja has pujat el fitxer al banc, encara que faltin autoritzacions, gestiona
+              qualsevol incidència amb el banc i registra-la a la conciliació. No tornis a presentar
+              el fitxer.
             </p>
           }
-          @if (batch.profileChanged) {
-            <z-alert
-              zType="destructive"
-              zTitle="El perfil creditor ha canviat des que es va desar el lot"
-              i18n-zTitle
-              zDescription="El compte de cobrament o les dades del creditor ja no coincideixen amb la revisió. Si encara no has pujat el fitxer al banc, cancel·la el lot i prepara’n un de nou."
-              i18n-zDescription
-            />
-          }
-          @if (changedCount()) {
-            <z-alert
-              zType="destructive"
-              zTitle="Hi ha rebuts que han canviat des que es va desar el lot"
-              i18n-zTitle
-              zDescription="El saldo, el rebut, el mandat o una devolució pendent de revisar ja no coincideixen amb la revisió. Si encara no has pujat el fitxer al banc, cancel·la el lot i prepara’n un de nou."
-              i18n-zDescription
-            />
-          }
-          @if (ready()) {
-            @if (batch.state === 'Draft') {
-              <z-checkbox [formControl]="verified" i18n
-                >He revisat tots els conceptes i disposo de documentació vigent que acredita la
-                referència, la data de signatura, el creditor, el titular, l’IBAN i l’autorització
-                de càrrecs recurrents (RCUR) per a cada rebut, incloses les derrames
-                aplicables.</z-checkbox
-              >
+          @if (atBank()) {
+            <h3 class="font-semibold" i18n>Historial bancari</h3>
+            <ol class="space-y-2">
+              @for (entry of batch.bankEvents; track entry.version) {
+                <li class="rounded-md border p-3">
+                  <strong>{{ bankLabels[entry.state] }} · {{ entry.bankDate | civilDate }}</strong>
+                  <p i18n>Referència bancària · {{ entry.reference }}</p>
+                  <p i18n>Justificant · {{ entry.evidence }}</p>
+                  <p class="text-xs text-muted-foreground" i18n>
+                    Registrat el {{ recorded(entry.recordedAt) }}
+                  </p>
+                </li>
+              }
+            </ol>
+            <p i18n>Els rebuts continuen reservats. El cobrament es comprovarà a la conciliació.</p>
+            @if (batch.profileChanged || changedCount()) {
+              <p role="alert" class="text-destructive" i18n>
+                Han canviat dades del lot. Conserva el justificant i revisa la incidència amb el
+                banc.
+              </p>
+            }
+          } @else {
+            @if (batch.profileChanged) {
+              <z-alert
+                zType="destructive"
+                zTitle="El perfil creditor ha canviat des que es va desar el lot"
+                i18n-zTitle
+                zDescription="El compte de cobrament o les dades del creditor ja no coincideixen amb la revisió. Si encara no has pujat el fitxer al banc, cancel·la el lot i prepara’n un de nou."
+                i18n-zDescription
+              />
+            }
+            @if (changedCount()) {
+              <z-alert
+                zType="destructive"
+                zTitle="Hi ha rebuts que han canviat des que es va desar el lot"
+                i18n-zTitle
+                zDescription="El saldo, el rebut, el mandat o una devolució pendent de revisar ja no coincideixen amb la revisió. Si encara no has pujat el fitxer al banc, cancel·la el lot i prepara’n un de nou."
+                i18n-zDescription
+              />
+            }
+            @if (ready()) {
+              @if (batch.state === 'Draft') {
+                <z-checkbox [formControl]="verified" i18n
+                  >He revisat tots els conceptes i disposo de documentació vigent que acredita la
+                  referència, la data de signatura, el creditor, el titular, l’IBAN i l’autorització
+                  de càrrecs recurrents (RCUR) per a cada rebut, incloses les derrames
+                  aplicables.</z-checkbox
+                >
+                <button
+                  z-button
+                  type="button"
+                  [zDisabled]="fileBusy() || !verified.value"
+                  (click)="file()"
+                  i18n
+                >
+                  Genera l’XML
+                </button>
+              } @else {
+                <button z-button type="button" [zDisabled]="fileBusy()" (click)="file()" i18n>
+                  Descarrega l’XML
+                </button>
+              }
+            } @else if (!changedCount() && !batch.profileChanged) {
+              <p i18n>Revisa els conceptes i les reserves abans de continuar.</p>
+            }
+            <div>
               <button
                 z-button
+                zType="outline"
                 type="button"
-                [zDisabled]="fileBusy() || !verified.value"
-                (click)="file()"
-                i18n
+                [zDisabled]="fileBusy()"
+                (click)="startCancel()"
               >
-                Genera l’XML
+                {{ cancelTitle() }}
               </button>
-            } @else {
-              <button z-button type="button" [zDisabled]="fileBusy()" (click)="file()" i18n>
-                Descarrega l’XML
-              </button>
-            }
-          } @else if (!changedCount() && !batch.profileChanged) {
-            <p i18n>Revisa els conceptes i les reserves abans de continuar.</p>
+            </div>
           }
-          <div>
-            <button
-              z-button
-              zType="outline"
-              type="button"
-              [zDisabled]="fileBusy()"
-              (click)="startCancel()"
+          @if (bankSteps().length) {
+            <form
+              [formGroup]="bankForm"
+              (ngSubmit)="recordBankEvent()"
+              class="space-y-4 border-t pt-4"
             >
-              {{ cancelTitle() }}
-            </button>
-          </div>
+              <h3 class="font-semibold" i18n>Registra l’estat al banc</h3>
+              <p i18n>
+                Fes-ho només si ja has pujat l’XML. Aquest registre bloqueja la descàrrega i la
+                cancel·lació local. No envia res al banc.
+              </p>
+              <div class="grid gap-4 md:grid-cols-2">
+                <z-field
+                  ><label z-field-label for="bank-step" i18n>Estat acreditat pel banc</label>
+                  <select
+                    z-native-select
+                    id="bank-step"
+                    formControlName="state"
+                    required
+                    class="w-full"
+                  >
+                    <option value="" i18n>Selecciona l’estat</option>
+                    @for (step of bankSteps(); track step) {
+                      <option [value]="step">{{ bankLabels[step] }}</option>
+                    }
+                  </select></z-field
+                >
+                <z-field
+                  ><label z-field-label for="bank-date" i18n>Data del fet al banc</label>
+                  <input z-input type="date" id="bank-date" formControlName="bankDate" required
+                /></z-field>
+                <z-field
+                  ><label z-field-label for="bank-reference" i18n>Referència bancària</label>
+                  <input
+                    z-input
+                    id="bank-reference"
+                    formControlName="reference"
+                    maxlength="140"
+                    required
+                /></z-field>
+                <z-field
+                  ><label z-field-label for="bank-evidence" i18n>Referència del justificant</label>
+                  <input
+                    z-input
+                    id="bank-evidence"
+                    formControlName="evidence"
+                    maxlength="250"
+                    required
+                /></z-field>
+              </div>
+              <z-checkbox formControlName="confirmed" i18n
+                >He comprovat el lot, l’import i l’estat al justificant del banc.</z-checkbox
+              >
+              @if (bankError()) {
+                <p role="alert" class="text-destructive">{{ bankError() }}</p>
+              }
+              <button z-button type="submit" [zDisabled]="fileBusy() || bankForm.invalid" i18n>
+                Desa el registre bancari
+              </button>
+            </form>
+          }
         }
       </z-card-content></z-card
     >

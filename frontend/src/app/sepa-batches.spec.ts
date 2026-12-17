@@ -216,3 +216,64 @@ it('requires verification and sends the reviewed concepts before enabling downlo
   expect(root.textContent).toContain('abcd');
   expect(button('Descarrega')).toBeDefined();
 });
+
+it('records a bank confirmation only after review and removes local cancellation and download', async () => {
+  const downloaded = batch({
+    state: 'Downloaded',
+    version: 3,
+    sha256: 'abcd',
+    items: [line(1, { concept: 'Quota gener' })],
+  });
+  const { root, post, settle, button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(downloaded),
+  });
+  const entry = {
+    state: 'Submitted' as const,
+    bankDate: '2027-03-02',
+    reference: 'ABC',
+    evidence: 'Arxiu 23',
+  };
+  post.mockResolvedValueOnce({
+    ...downloaded,
+    state: 'Submitted',
+    version: 4,
+    bankEvents: [{ ...entry, version: 4, recordedAt: '2027-03-02T10:00:00Z' }],
+  });
+  for (const [id, value] of Object.entries({
+    step: entry.state,
+    date: entry.bankDate,
+    reference: entry.reference,
+    evidence: entry.evidence,
+  })) {
+    const input = root.querySelector<HTMLInputElement>('#bank-' + id)!;
+    input.value = value;
+    input.dispatchEvent(new Event(id === 'step' ? 'change' : 'input'));
+  }
+  await settle();
+  button('Desa el registre').click();
+  expect(post).not.toHaveBeenCalled();
+  root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  await settle();
+  button('Desa el registre').click();
+  await settle();
+  expect(post).toHaveBeenCalledExactlyOnceWith(`${base}/batch-1/bank-events`, {
+    version: 3,
+    ...entry,
+  });
+  expect(root.textContent).toContain('Arxiu 23');
+  expect(button('Cancel·la')).toBeUndefined();
+  expect(button('Descarrega')).toBeUndefined();
+  expect(root.querySelector('#bank-step')).toBeNull();
+});
+
+it('only offers confirmation after a pending approval even when the profile has changed', async () => {
+  const { root, button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () =>
+      Promise.resolve(batch({ state: 'PendingApproval', profileChanged: true })),
+  });
+  expect(
+    [...root.querySelectorAll<HTMLOptionElement>('#bank-step option')].map((o) => o.value),
+  ).toEqual(['', 'Submitted']);
+  expect(button('Cancel·la')).toBeUndefined();
+  expect(root.textContent).toContain('revisa la incidència');
+});
