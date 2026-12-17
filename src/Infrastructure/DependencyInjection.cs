@@ -20,6 +20,8 @@ public static class DependencyInjection
         services.AddSingleton<ComunitApp.Infrastructure.Collections.SepaIbanProtection>();
         services.AddScoped<ComunitApp.Application.Collections.ISepaMandateRepository, ComunitApp.Infrastructure.Collections.SepaMandateRepository>();
         services.AddScoped<ComunitApp.Application.Collections.SepaMandateService>();
+        services.AddScoped<ComunitApp.Application.Collections.ISepaBatchPreviewRepository, ComunitApp.Infrastructure.Collections.SepaBatchPreviewRepository>();
+        services.AddScoped<ComunitApp.Application.Collections.SepaBatchPreviewService>();
         services.AddScoped<ComunitApp.Application.Finance.IBankAccountRepository, ComunitApp.Infrastructure.Finance.BankAccountRepository>();
         services.AddScoped<ComunitApp.Application.Finance.ITreasuryRepository, ComunitApp.Infrastructure.Finance.TreasuryRepository>();
         services.AddScoped<ComunitApp.Application.Finance.IYearEndRepository, ComunitApp.Infrastructure.Finance.YearEndRepository>();

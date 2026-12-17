@@ -1,0 +1,222 @@
+<section class="space-y-4">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <h2 class="text-xl font-semibold" i18n>Mandats SEPA</h2>
+      <p class="text-sm text-muted-foreground">{{ personName() }}</p>
+    </div>
+    <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="back.emit()" i18n>
+      Torna a persones
+    </button>
+  </header>
+
+  @if (error()) {
+    <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+  }
+  @if (notice()) {
+    <p role="status" class="text-sm">{{ notice() }}</p>
+  }
+
+  @if (registering()) {
+    <z-card
+      ><z-card-content>
+        <h3 class="mb-4 font-semibold" i18n>Registra un mandat SEPA</h3>
+        <form [formGroup]="registration" (ngSubmit)="register()">
+          <fieldset [disabled]="busy()" class="grid gap-3 sm:grid-cols-2">
+            <z-field>
+              <label z-field-label for="sepa-creditor" i18n>Identificador del creditor</label>
+              <input
+                z-input
+                id="sepa-creditor"
+                formControlName="creditorIdentifier"
+                maxlength="16"
+                required
+              />
+            </z-field>
+            <z-field>
+              <label z-field-label for="sepa-reference" i18n>Referència del mandat</label>
+              <input
+                z-input
+                id="sepa-reference"
+                formControlName="reference"
+                maxlength="35"
+                required
+              />
+            </z-field>
+            <z-field>
+              <label z-field-label for="sepa-signed" i18n>Data de signatura</label>
+              <input z-input id="sepa-signed" type="date" formControlName="signedOn" required />
+            </z-field>
+            <z-field>
+              <label z-field-label for="sepa-iban" i18n>IBAN espanyol</label>
+              <input
+                z-input
+                id="sepa-iban"
+                formControlName="iban"
+                autocomplete="off"
+                spellcheck="false"
+                maxlength="32"
+                required
+              />
+            </z-field>
+            <z-field class="sm:col-span-2">
+              <label z-field-label for="sepa-evidence" i18n
+                >Referència del document acreditatiu</label
+              >
+              <input
+                z-input
+                id="sepa-evidence"
+                formControlName="evidenceReference"
+                maxlength="200"
+                required
+              />
+            </z-field>
+            <div class="flex flex-wrap gap-2 sm:col-span-2">
+              <button z-button type="submit" [zDisabled]="registration.invalid || busy()" i18n>
+                Registra el mandat
+              </button>
+              <button z-button zType="outline" type="button" (click)="cancel()" i18n>
+                Cancel·la
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </z-card-content></z-card
+    >
+  } @else if (revoking(); as mandate) {
+    <z-card
+      ><z-card-content>
+        <h3 class="mb-4 font-semibold" i18n>Revoca el mandat {{ mandate.reference }}</h3>
+        <form [formGroup]="revocation" (ngSubmit)="revoke()">
+          <fieldset [disabled]="busy()" class="space-y-3">
+            <z-field>
+              <label z-field-label for="sepa-revocation-reason" i18n>Motiu de revocació</label>
+              <textarea
+                z-textarea
+                id="sepa-revocation-reason"
+                formControlName="reason"
+                maxlength="200"
+                required
+              ></textarea>
+            </z-field>
+            <div class="flex flex-wrap gap-2">
+              <button
+                z-button
+                type="submit"
+                zType="destructive"
+                [zDisabled]="revocation.invalid || busy()"
+                i18n
+              >
+                Confirma la revocació
+              </button>
+              <button z-button zType="outline" type="button" (click)="cancel()" i18n>
+                Cancel·la
+              </button>
+            </div>
+          </fieldset>
+        </form>
+      </z-card-content></z-card
+    >
+  } @else {
+    @if (!archived()) {
+      <button
+        z-button
+        type="button"
+        [zDisabled]="loading()"
+        (click)="cancel(); registering.set(true)"
+        i18n
+      >
+        Afegeix un mandat
+      </button>
+    }
+    @if (loading()) {
+      <p role="status" i18n>Carregant mandats…</p>
+    }
+    @if (page(); as result) {
+      <z-card
+        ><z-card-content class="min-w-0">
+          <div
+            class="overflow-x-auto rounded-lg border"
+            role="region"
+            aria-label="Historial de mandats"
+            i18n-aria-label
+            tabindex="0"
+          >
+            <table z-table>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head i18n>Referència i creditor</th>
+                  <th z-table-head i18n>Signatura i evidència</th>
+                  <th z-table-head i18n>IBAN</th>
+                  <th z-table-head i18n>Estat</th>
+                  <th z-table-head><span class="sr-only" i18n>Accions</span></th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (mandate of result.items; track mandate.id) {
+                  <tr z-table-row>
+                    <td z-table-cell>
+                      {{ mandate.reference }}
+                      <p class="text-muted-foreground">{{ mandate.creditorIdentifier }}</p>
+                    </td>
+                    <td z-table-cell>
+                      {{ mandate.signedOn | civilDate }}
+                      <p class="max-w-60 whitespace-normal break-words text-muted-foreground">
+                        {{ mandate.evidenceReference }}
+                      </p>
+                    </td>
+                    <td z-table-cell>{{ mandate.maskedIban }}</td>
+                    <td z-table-cell>
+                      @if (mandate.revokedAt) {
+                        <z-badge zType="outline" i18n>Revocat</z-badge>
+                        <p>{{ mandate.revokedAt | date: 'mediumDate' }}</p>
+                        <p class="max-w-60 whitespace-normal break-words">
+                          {{ mandate.revocationReason }}
+                        </p>
+                      } @else {
+                        <z-badge zType="secondary" i18n>Vigent</z-badge>
+                      }
+                    </td>
+                    <td z-table-cell class="text-right">
+                      @if (!mandate.revokedAt) {
+                        <button
+                          z-button
+                          zType="outline"
+                          type="button"
+                          [zDisabled]="loading()"
+                          (click)="cancel(); revoking.set(mandate)"
+                          i18n
+                        >
+                          Revoca
+                        </button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr z-table-row>
+                    <td z-table-cell colspan="5" class="text-center text-muted-foreground" i18n>
+                      Cap mandat registrat.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div> </z-card-content
+        ><z-card-footer class="border-t py-4">
+          <app-table-pager
+            [page]="result.page"
+            [pageSize]="result.pageSize"
+            [count]="result.items.length"
+            [hasNext]="result.hasNext"
+            [disabled]="loading()"
+            (refresh)="load(result.page, result.pageSize)"
+            (pageChange)="load($event, result.pageSize)"
+            (sizeChange)="load(1, $event)"
+          /> </z-card-footer
+      ></z-card>
+    } @else if (error() && !loading()) {
+      <button z-button zType="outline" type="button" (click)="load()" i18n>
+        Torna-ho a provar
+      </button>
+    }
+  }
+</section>

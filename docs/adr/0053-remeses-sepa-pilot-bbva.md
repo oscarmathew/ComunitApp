@@ -58,5 +58,18 @@ mateix creditor dins de la comunitat.
 
 L’IBAN es xifra amb AES-256-GCM i un secret de desplegament separat de
 PostgreSQL. El xifrat vincula el valor a la comunitat i al mandat. L’API
-retorna només els quatre darrers dígits. La UI, el document acreditatiu
-privat i la integració amb els lots corresponen als increments següents.
+retorna només els quatre darrers dígits. La gestió de mandats és a Persones.
+El document acreditatiu privat queda pendent.
+
+## Previsualització del lot
+
+Des de Rebuts emesos, l’administrador indica el creditor, el període de
+venciments i la data prevista de cobrament. La consulta empra el saldo pendent
+i la titularitat de la versió vigent del rebut. Cada rebut apareix una sola
+vegada. Només compten al total els rebuts amb un únic mandat vigent del
+pagador per al creditor indicat. Els casos sense mandat i amb més d’un mandat
+vigent queden marcats com a bloquejats.
+
+La previsualització és de consulta. La configuració del compte creditor, el
+desament del lot, la prevenció de dobles presentacions i la generació del
+fitxer bancari es regeixen pels passos pendents del full de ruta.

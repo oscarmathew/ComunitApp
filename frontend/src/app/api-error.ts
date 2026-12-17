@@ -10,6 +10,24 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
   }
   if (error.error?.code === 'validation.failed') {
     const codes = Object.values(error.error.errors ?? {}).flat();
+    if (codes.includes('sepa.creditorIdentifier.invalid'))
+      return $localize`Indica un identificador de creditor SEPA espanyol vàlid.`;
+    if (codes.includes('sepa.mandate.reference.invalid'))
+      return $localize`Revisa la referència SEPA del mandat.`;
+    if (codes.includes('sepa.iban.invalid'))
+      return $localize`Indica un IBAN espanyol vàlid.`;
+    if (codes.includes('sepa.mandate.signedOn.invalid'))
+      return $localize`La data de signatura no pot ser futura.`;
+    if (codes.includes('sepa.mandate.evidence.invalid'))
+      return $localize`Indica la referència del document acreditatiu.`;
+    if (codes.includes('sepa.mandate.revocation.invalid'))
+      return $localize`Indica el motiu de revocació.`;
+    if (codes.includes('sepa.batch.dates.invalid'))
+      return $localize`Revisa el període i la data prevista de cobrament.`;
+    if (codes.includes('sepa.batch.collectionDate.invalid'))
+      return $localize`La data de cobrament ha de ser avui o posterior.`;
+    if (codes.includes('sepa.batch.tooMany'))
+      return $localize`Redueix el període. La previsualització admet fins a 5.000 rebuts.`;
     if (codes.includes('dues.revision.overallocated'))
       return $localize`L’import ja consolidat supera el pressupost revisat en alguna finca o en el seu fons de reserva. Cal revisar els imports abans de consolidar més quotes.`;
     if (codes.includes('dues.revision.periods'))

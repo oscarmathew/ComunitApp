@@ -93,3 +93,52 @@ it('blocks partial exports above the limit', async () => {
   await component['download']();
   expect(download).not.toHaveBeenCalled();
 });
+
+it('opens the SEPA preview, renders the blockers and clears results when filters change', async () => {
+  const { root, fixture, get } = await setup();
+  get.mockResolvedValueOnce({
+    readyCount: 0,
+    blockedCount: 1,
+    total: '0.00',
+    items: [
+      {
+        id: 'receipt-a',
+        property: 'home',
+        kind: 'Ordinary',
+        propertyName: '1-1',
+        payerName: 'Prova',
+        dueDate: '2026-12-01',
+        amount: '9.99',
+        blocker: 'missing',
+      },
+    ],
+  });
+  const button = Array.from(root.querySelectorAll('button')).find(
+    (item) => item.textContent?.trim() === 'Prepara un lot SEPA',
+  );
+  button!.click();
+  await fixture.whenStable();
+
+  const preview = root.querySelector('app-sepa-batch-preview')!;
+  const fill = (id: string, value: string) => {
+    const field = preview.querySelector<HTMLInputElement>(id)!;
+    field.value = value;
+    field.dispatchEvent(new Event('input'));
+  };
+  fill('#sepa-batch-creditor', 'ES37000A00000000');
+  fill('#sepa-batch-from', '2026-12-01');
+  fill('#sepa-batch-to', '2026-12-31');
+  fill('#sepa-batch-date', '2027-01-01');
+  await fixture.whenStable();
+  preview.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+  await fixture.whenStable();
+
+  expect(get).toHaveBeenLastCalledWith(
+    '/api/communities/community-a/sepa-batches/preview?creditorIdentifier=ES37000A00000000&from=2026-12-01&to=2026-12-31&collectionDate=2027-01-01',
+  );
+  expect(preview.textContent).toContain('Sense mandat vigent');
+  expect(preview.textContent).toContain('9,99 €');
+  fill('#sepa-batch-date', '2027-01-02');
+  await fixture.whenStable();
+  expect(preview.textContent).not.toContain('Sense mandat vigent');
+});

@@ -5,6 +5,8 @@ using System.Text;
 using System.Text.Json;
 using ComunitApp.Domain.Communities;
 using ComunitApp.Domain.People;
+using ComunitApp.Domain.Ownerships;
+using ComunitApp.Infrastructure.Services;
 using ComunitApp.Infrastructure;
 using ComunitApp.Infrastructure.Collections;
 using ComunitApp.Infrastructure.Identity;
@@ -36,6 +38,9 @@ public sealed class SepaMandatesHttpTests
         var member = Guid.NewGuid();
         var person = Guid.NewGuid();
         var otherPerson = Guid.NewGuid();
+        var property = Guid.NewGuid();
+        var receipt = Guid.NewGuid();
+        var dueDate = new DateOnly(2024, 2, 1);
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
@@ -52,7 +57,17 @@ public sealed class SepaMandatesHttpTests
                 MembershipFixtures.Create(db, community, member));
             db.People.AddRange(new Person(community, person, "Titular fictici", null),
                 new Person(other, otherPerson, "Un altre", null));
+            var ownership = new Ownership(community, Guid.NewGuid(), property, person,
+                new(2023, 1, 1), actor, DateTimeOffset.UtcNow);
+            db.Properties.Add(new Property(community, property, "1-1", PropertyKind.Residential));
+            db.Ownerships.Add(ownership);
             await db.SaveChangesAsync();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO assessment_receipts
+                    (community,property,id,version,reference,due_date,amount,ownership,payer_name,actor)
+                VALUES ({community},{property},{receipt},1,'Derrama fictícia',{dueDate},42.50,{ownership.Id},
+                    'Titular fictici',{actor})
+                """);
         }
 
         using var admin = await LoginAsync(factory, "sepa-admin@example.test");
@@ -80,6 +95,32 @@ public sealed class SepaMandatesHttpTests
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(admin, root, input with { iban = "ES1421000418409090909033" })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(admin, root, input with { requestId = Guid.NewGuid() })).StatusCode);
 
+        var collectionDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(10);
+        var previewPath = $"/api/communities/{community}/sepa-batches/preview?creditorIdentifier={input.creditorIdentifier}"
+            + $"&from={dueDate:yyyy-MM-dd}&to={dueDate:yyyy-MM-dd}&collectionDate={collectionDate:yyyy-MM-dd}";
+        Assert.Equal(HttpStatusCode.NotFound, (await resident.GetAsync(previewPath)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await admin.GetAsync(previewPath.Replace(community.ToString(), other.ToString()))).StatusCode);
+        using var prepared = await admin.GetAsync(previewPath);
+        prepared.EnsureSuccessStatusCode();
+        Assert.True(prepared.Headers.CacheControl!.NoStore);
+        var preview = await prepared.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(1, preview.GetProperty("readyCount").GetInt32());
+        Assert.Equal("42.50", preview.GetProperty("total").GetString());
+        var candidate = Assert.Single(preview.GetProperty("items").EnumerateArray());
+        Assert.Equal(receipt, candidate.GetProperty("id").GetGuid());
+        Assert.Equal(input.reference, candidate.GetProperty("mandateReference").GetString());
+        Assert.Equal("•••• 9022", candidate.GetProperty("maskedIban").GetString());
+        Assert.DoesNotContain(TestIban, preview.GetRawText());
+
+        var duplicate = input with { requestId = Guid.NewGuid(), reference = "MANDAT-TEST-2" };
+        (await SendAsync(admin, root, duplicate)).EnsureSuccessStatusCode();
+        var ambiguous = await admin.GetFromJsonAsync<JsonElement>(previewPath);
+        Assert.Equal(1, ambiguous.GetProperty("blockedCount").GetInt32());
+        Assert.Equal("0.00", ambiguous.GetProperty("total").GetString());
+        Assert.Equal("ambiguous", Assert.Single(ambiguous.GetProperty("items").EnumerateArray()).GetProperty("blocker").GetString());
+        (await SendAsync(admin, $"{root}/{duplicate.requestId}/revocations", new { reason = "Duplicat" })).EnsureSuccessStatusCode();
+
         var revoke = $"{root}/{input.requestId}/revocations";
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(resident, revoke, new { reason = "Baixa" })).StatusCode);
         (await SendAsync(admin, revoke, new { reason = "Baixa" })).EnsureSuccessStatusCode();
@@ -89,13 +130,16 @@ public sealed class SepaMandatesHttpTests
         var list = root + "?personId=" + person;
         Assert.Equal(HttpStatusCode.NotFound, (await resident.GetAsync(list)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await admin.GetAsync($"/api/communities/{other}/sepa-mandates?personId={person}")).StatusCode);
-        var item = Assert.Single((await admin.GetFromJsonAsync<JsonElement>(list)).GetProperty("items").EnumerateArray());
+        var missing = await admin.GetFromJsonAsync<JsonElement>(previewPath);
+        Assert.Equal("missing", Assert.Single(missing.GetProperty("items").EnumerateArray()).GetProperty("blocker").GetString());
+        var item = Assert.Single((await admin.GetFromJsonAsync<JsonElement>(list)).GetProperty("items").EnumerateArray(),
+            row => row.GetProperty("id").GetGuid() == input.requestId);
         Assert.Equal(actor, item.GetProperty("revokedBy").GetGuid());
         Assert.Equal("Baixa", item.GetProperty("revocationReason").GetString());
         Assert.DoesNotContain(TestIban, item.GetRawText());
 
         await using var context = fixture.Context();
-        var stored = await context.SepaMandates.SingleAsync();
+        var stored = await context.SepaMandates.SingleAsync(m => m.Id == input.requestId);
         Assert.DoesNotContain(TestIban, Encoding.ASCII.GetString(stored.ProtectedIban));
         Assert.Equal("9022", stored.IbanEnding);
         Assert.Equal(actor, stored.CreatedBy);

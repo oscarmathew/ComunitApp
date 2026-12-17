@@ -1,4 +1,7 @@
-<div class="space-y-4">
+@if (preparingSepa()) {
+  <app-sepa-batch-preview [communityId]="communityId()" (back)="preparingSepa.set(false)" />
+}
+<div class="space-y-4" [hidden]="preparingSepa()">
   <header class="flex flex-wrap items-center justify-between gap-3">
     <div>
       <h2 class="text-xl font-semibold tracking-tight" i18n>Rebuts emesos</h2>
@@ -9,17 +12,20 @@
         </p>
       }
     </div>
-    <button
-      z-button
-      zType="outline"
-      type="button"
-      (click)="download()"
-      [zDisabled]="
-        filters.dirty || downloading() || !report()?.count || (report()?.count ?? 0) > 5000
-      "
-    >
-      <ng-icon name="lucideDownload" aria-hidden="true" /> <span i18n>Exporta CSV</span>
-    </button>
+    <div class="flex flex-wrap gap-2">
+      <button z-button type="button" (click)="preparingSepa.set(true)" i18n>Prepara un lot SEPA</button>
+      <button
+        z-button
+        zType="outline"
+        type="button"
+        (click)="download()"
+        [zDisabled]="
+          filters.dirty || downloading() || !report()?.count || (report()?.count ?? 0) > 5000
+        "
+      >
+        <ng-icon name="lucideDownload" aria-hidden="true" /> <span i18n>Exporta CSV</span>
+      </button>
+    </div>
   </header>
   <form
     [formGroup]="filters"

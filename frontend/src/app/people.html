@@ -1,4 +1,12 @@
-@if (canEdit() ? accessPerson() : null; as person) {
+@if (canEdit() ? mandatePerson() : null; as person) {
+  <app-sepa-mandates
+    [communityId]="communityId()"
+    [personId]="person.id"
+    [personName]="person.name"
+    [archived]="!!person.isArchived"
+    (back)="backToList()"
+  />
+} @else if (canEdit() ? accessPerson() : null; as person) {
   <app-community-users
     [communityId]="communityId()"
     [timeZone]="timeZone()"
@@ -160,6 +168,17 @@
                     </td>
                     @if (canEdit()) {
                       <td z-table-cell class="whitespace-nowrap text-right">
+                        <button
+                          z-button
+                          zType="ghost"
+                          zSize="icon"
+                          type="button"
+                          (click)="showMandates(person)"
+                          [attr.aria-label]="mandateActionLabel + ': ' + person.name"
+                          [title]="mandateActionLabel"
+                        >
+                          <ng-icon name="lucideFileCheck" size="18" aria-hidden="true" />
+                        </button>
                         <button
                           z-button
                           zType="ghost"

@@ -2,11 +2,18 @@
 import { DestroyRef } from '@angular/core';
 import { AppNavigation, NavigationState } from './app-navigation';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { lucideHouse, lucideKeyRound, lucidePencil, lucidePlus } from '@ng-icons/lucide';
+import {
+  lucideFileCheck,
+  lucideHouse,
+  lucideKeyRound,
+  lucidePencil,
+  lucidePlus,
+} from '@ng-icons/lucide';
 import { apiErrorMessage } from './api-error';
 import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { SessionService } from './session.service';
+import { SepaMandates } from './sepa-mandates';
 import { PersonProperties } from './person-properties';
 import { CommunityUsers } from './community-users';
 import { LIST_IMPORTS } from './shared/list-controls';
@@ -24,13 +31,14 @@ interface PersonDetails {
 }
 
 @Component({
-  viewProviders: [provideIcons({ lucideHouse, lucideKeyRound, lucidePencil, lucidePlus })],
+  viewProviders: [provideIcons({ lucideFileCheck, lucideHouse, lucideKeyRound, lucidePencil, lucidePlus })],
   selector: 'app-people',
   imports: [
     ZardCheckboxComponent,
     NgIcon,
     ReactiveFormsModule,
     PersonProperties,
+    SepaMandates,
     CommunityUsers,
     ...LIST_IMPORTS,
     ...UI_IMPORTS,
@@ -46,6 +54,8 @@ export class People {
   readonly communityId = input.required<string>();
   readonly canEdit = input(false);
   readonly timeZone = input('UTC');
+  protected readonly mandatePerson = signal<PersonDetails | null>(null);
+  protected readonly mandateActionLabel = $localize`Mandats SEPA`;
   protected readonly accessPerson = signal<PersonDetails | null>(null);
   protected readonly accessLabels: Record<string, string> = {
     none: $localize`Sense accés`,
@@ -126,7 +136,8 @@ export class People {
     const request = ++this.routeRequest;
     if (route.section !== 'people' || route.community !== community) return;
     if (!canEdit || route.view === 'list') {
-      if (this.editorOpen() || this.selectedPerson() || this.accessPerson()) this.reset();
+      if (this.editorOpen() || this.selectedPerson() || this.accessPerson() || this.mandatePerson())
+        this.reset();
       return;
     }
     if (route.view === 'create') {
@@ -150,11 +161,12 @@ export class People {
       }
       return;
     }
-    if (!['edit', 'properties'].includes(route.view) || !route.record) {
+    if (!['edit', 'properties', 'mandates'].includes(route.view) || !route.record) {
       this.history?.detail('list', '', true);
       return;
     }
     if (route.view === 'edit' && this.editingId() === route.record) return;
+    if (route.view === 'mandates' && this.mandatePerson()?.id === route.record) return;
     if (route.view === 'properties' && this.selectedPerson()?.id === route.record) return;
 
     try {
@@ -166,6 +178,7 @@ export class People {
       if (request !== this.routeRequest || community !== this.communityId()) return;
       if (route.view === 'edit') this.edit(row);
       else if (route.view === 'properties') this.showProperties(row);
+      else this.showMandates(row);
     } catch {
       if (request !== this.routeRequest || community !== this.communityId()) return;
       this.reset();
@@ -173,6 +186,12 @@ export class People {
       this.history?.detail('list', '', true);
     }
   }
+  protected showMandates(person: PersonDetails): void {
+    this.reset();
+    this.mandatePerson.set(person);
+    this.history?.detail('mandates', person.id);
+  }
+
   protected backToList(): void {
     this.reset();
     this.history?.up();
@@ -307,6 +326,7 @@ export class People {
     ++this.mutation;
     this.busy.set(false);
     this.accessPerson.set(null);
+    this.mandatePerson.set(null);
     this.selectedPerson.set(null);
     this.editorOpen.set(false);
     this.editingId.set(null);

@@ -1,0 +1,138 @@
+<section class="space-y-4">
+  <header class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="text-xl font-semibold" i18n>Prepara un lot SEPA</h2>
+    <button z-button zType="outline" type="button" (click)="back.emit()" i18n>
+      Torna a rebuts emesos
+    </button>
+  </header>
+  <p class="text-sm text-muted-foreground" i18n>
+    Consulta els rebuts pendents i comprova els mandats abans de preparar la remesa.
+  </p>
+  <form [formGroup]="filters" (ngSubmit)="load()">
+    <fieldset [disabled]="busy()" class="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <z-field class="min-w-0">
+        <label z-field-label for="sepa-batch-creditor" i18n>Identificador del creditor</label>
+        <input
+          z-input
+          id="sepa-batch-creditor"
+          formControlName="creditorIdentifier"
+          maxlength="16"
+          required
+        />
+      </z-field>
+      <z-field class="min-w-0">
+        <label z-field-label for="sepa-batch-from" i18n>Venciment des de</label>
+        <input z-input id="sepa-batch-from" type="date" formControlName="from" required />
+      </z-field>
+      <z-field class="min-w-0">
+        <label z-field-label for="sepa-batch-to" i18n>Fins a</label>
+        <input z-input id="sepa-batch-to" type="date" formControlName="to" required />
+      </z-field>
+      <z-field class="min-w-0">
+        <label z-field-label for="sepa-batch-date" i18n>Data prevista de cobrament</label>
+        <input z-input id="sepa-batch-date" type="date" formControlName="collectionDate" required />
+      </z-field>
+      <div>
+        <button z-button type="submit" [zDisabled]="filters.invalid || busy()" i18n>
+          Previsualitza el lot
+        </button>
+      </div>
+    </fieldset>
+  </form>
+  @if (error()) {
+    <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+  }
+  @if (busy()) {
+    <p role="status" i18n>Comprovant els mandats dels rebuts…</p>
+  }
+  @if (preview(); as result) {
+    <z-card
+      ><z-card-content class="min-w-0 space-y-4">
+        <div class="grid gap-3 sm:grid-cols-3" aria-live="polite">
+          <p i18n>
+            Amb mandat vigent <strong>{{ result.readyCount }}</strong>
+          </p>
+          <p i18n>
+            Bloquejats <strong>{{ result.blockedCount }}</strong>
+          </p>
+          <p i18n>
+            Total amb mandat vigent <strong>{{ eur(result.total) }}</strong>
+          </p>
+        </div>
+        <div
+          class="overflow-x-auto rounded-lg border"
+          role="region"
+          aria-label="Previsualització del lot SEPA"
+          i18n-aria-label
+          tabindex="0"
+        >
+          <table z-table>
+            <thead z-table-header>
+              <tr z-table-row>
+                <th z-table-head i18n>Finca i pagador</th>
+                <th z-table-head i18n>Venciment</th>
+                <th z-table-head i18n>Mandat SEPA</th>
+                <th z-table-head class="text-right" i18n>Pendent</th>
+              </tr>
+            </thead>
+            <tbody z-table-body>
+              @for (
+                row of result.items.slice((page() - 1) * pageSize(), page() * pageSize());
+                track row.kind + row.property + row.id
+              ) {
+                <tr z-table-row>
+                  <td z-table-cell>
+                    {{ row.propertyName }}
+                    <p class="text-muted-foreground">{{ row.payerName }}</p>
+                    @if (row.kind === 'Ordinary') {
+                      <p class="text-xs text-muted-foreground" i18n>Quota</p>
+                    } @else {
+                      <p class="text-xs text-muted-foreground" i18n>Derrama</p>
+                    }
+                  </td>
+                  <td z-table-cell>{{ row.dueDate | civilDate }}</td>
+                  <td z-table-cell>
+                    @switch (row.blocker) {
+                      @case ('missing') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Sense mandat vigent</z-badge
+                        >
+                      }
+                      @case ('ambiguous') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Més d’un mandat vigent</z-badge
+                        >
+                      }
+                      @default {
+                        {{ row.mandateReference }}
+                        <p class="text-muted-foreground">{{ row.maskedIban }}</p>
+                      }
+                    }
+                  </td>
+                  <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
+                    {{ eur(row.amount) }}
+                  </td>
+                </tr>
+              } @empty {
+                <tr z-table-row>
+                  <td z-table-cell colspan="4" class="text-center text-muted-foreground" i18n>
+                    Cap rebut pendent dins del període.
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div> </z-card-content
+      ><z-card-footer class="border-t py-4">
+        <app-table-pager
+          [page]="page()"
+          [pageSize]="pageSize()"
+          [count]="result.items.slice((page() - 1) * pageSize(), page() * pageSize()).length"
+          [hasNext]="result.items.length > page() * pageSize()"
+          (refresh)="load()"
+          (pageChange)="page.set($event)"
+          (sizeChange)="pageSize.set($event); page.set(1)"
+        /> </z-card-footer
+    ></z-card>
+  }
+</section>
