@@ -4,7 +4,7 @@
 
 ## Encàrrec per a l’agent del PC
 
-L’increment 5.4 completa el tancament manual. Reprèn el treball amb l’auditoria del circuit i la custòdia documental. Abans de fer servir dades reals, revisa les condicions del pilot de l’increment 4. Fes un canvi verificable per increment i deixa al final d’aquest document el commit de codi, les proves executades, els bloquejos i el següent pas. Abans de reprendre la feina, comprova el codi i el registre de continuïtat per evitar repetir canvis. Si una decisió del pilot està pendent, avança les parts independents. Consulta el responsable abans d’implementar regles noves sobre diners, permisos o relació amb el banc, tal com indica [AGENTS.md](../AGENTS.md).
+L’increment 5.4 completa el tancament manual. Reprèn el treball amb A1 i A2 de l’[auditoria SEPA](SEPA-AUDIT.md). Afegeix proves de regressió, resol les observacions mitjanes i continua amb la custòdia documental. Abans de fer servir dades reals, revisa les condicions del pilot de l’increment 4. Fes un canvi verificable per increment i deixa al final d’aquest document el commit de codi, les proves executades, els bloquejos i el següent pas. Abans de reprendre la feina, comprova el codi i el registre de continuïtat per evitar repetir canvis. Si una decisió del pilot està pendent, avança les parts independents. Consulta el responsable abans d’implementar regles noves sobre diners, permisos o relació amb el banc, tal com indica [AGENTS.md](../AGENTS.md).
 
 1. Executa `git status -sb`, `git fetch origin main` i `git log -5 --oneline origin/main`. Conserva els canvis locals. Si treballes a main amb l’arbre net, actualitza amb `git merge --ff-only origin/main`. Comprova amb `git merge-base --is-ancestor c4fb827 HEAD` que tens la UI.
 2. Llegeix [PROJECT.md](../PROJECT.md), [ROADMAP.md](../ROADMAP.md), [ADR 0053](adr/0053-remeses-sepa-pilot-bbva.md) i [README.md](../README.md). Per a Angular, consulta també [ZardUI](../frontend/src/app/shared/ZARDUI.md). Els noms d’endpoints i taules dels increments futurs són propostes. Ajusta’ls al codi que trobis.
@@ -167,7 +167,7 @@ Aplica la migració `20261217210000_SepaClosures`. Cada lot amb un fet bancari t
 
 ### Pendent abans de producció
 
-- Auditar de principi a fi amb dades fictícies, inclosos canvis de permisos, còpia i restauració de claus i base de dades, accés entre comunitats i devolucions posteriors al tancament.
+- Repetir l’auditoria després de corregir A1 i A2. Completar les comprovacions pendents de l’[informe](SEPA-AUDIT.md) i repetir la devolució posterior al tancament.
 - La custòdia privada del document acreditatiu és una tasca separada. Mantén la referència existent i defineix permisos, conservació i descàrrega privada abans de carregar documents reals. Qualsevol prova al portal o presentació real requereix autorització explícita.
 
 ## Verificació i relleu

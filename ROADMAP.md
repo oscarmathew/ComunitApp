@@ -153,6 +153,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [x] Registrar resultats i rectificacions per ordre. Vincular imputacions exactes d’abonaments individuals o agrupats, revisar devolucions conciliades i alliberar selectivament reserves amb confirmació i justificant.
 - [x] Resum de totes les ordres de la remesa amb recomptes, imports originals i filtres per resultat i incidències.
 - [x] Tancament manual auditat de remeses amb totes les ordres resoltes i nova revisió després d’una devolució, anul·lació o rectificació. Independent de la presentació, sense alterar saldos ni reserves.
+- [ ] Resoldre els dos bloquejos de l’[auditoria SEPA](docs/SEPA-AUDIT.md) sobre el compte de la quota i les cancel·lacions obsoletes. Repetir les proves abans del pilot.
 - [ ] Auditar el circuit complet abans de producció. La sincronització bancària queda pendent.
 
 ## Fase 4 — Operativa

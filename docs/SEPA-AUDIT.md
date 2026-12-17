@@ -1,0 +1,37 @@
+# Auditoria tècnica SEPA després del 5.4
+
+Revisió de `9195241` amb dades fictícies. **Recomanació de bloquejar el pilot real fins a resoldre A1 i A2** i repetir el circuit complet. Es pot continuar desenvolupant i simulant. Febrer de 2027 és la primera finestra possible, subjecta a autorització explícita i a les comprovacions del banc escollit.
+
+## A1 · Alta · Es pot generar una quota impossible de conciliar després de canviar de compte
+
+1. Emet una quota ordinària associada al compte A i prepara també una derrama sense aquesta restricció.
+2. Canvia el perfil creditor al compte B abans de preparar el lot. Conserva mandats vigents i genera les dues ordres.
+3. Importa un abonament fictici a B. La derrama apareix entre les candidates. La quota queda fora i la imputació directa retorna conflicte.
+
+El filtre de [candidats](../src/Infrastructure/Collections/SepaBatchCandidates.cs#L40) admet la quota. La [imputació](../src/Infrastructure/Finance/CollectionRepository.cs#L23) exigeix A quan el rebut té compte assignat. La [vinculació SEPA](../src/Infrastructure/Collections/SepaBatchRepository.Orders.cs#L33) exigeix B, congelat al lot. L’XML supera els dos esquemes malgrat la incompatibilitat.
+
+**Criteri de correcció.** Comparar els identificadors de compte a la previsualització, al desament i a la generació. Explicar el bloqueig per línia. Provar A/A, A/B i rebut sense compte. Revisar els fitxers ja generats abans de permetre’n l’ús. Preservar l’original i l’historial. Acordar com regularitzar les quotes antigues sense reassignar-les automàticament.
+
+## A2 · Alta · Una cancel·lació obsoleta pot tornar a habilitar el cobrament
+
+1. Obre una ordre pendent, versió 0, amb el lot a `Uploaded` (versió 4). Prepara una cancel·lació amb confirmació manual, referència de justificant i motiu.
+2. Registra la presentació del lot en una altra operació (`Submitted`, versió 5).
+3. Envia la cancel·lació anterior. S’accepta, s’allibera la reserva i el rebut torna a aparèixer disponible. Hi ha risc de doble cobrament si es torna a presentar mentre la primera ordre continua vigent.
+
+La [UI](../frontend/src/app/sepa-order.ts#L110) i el [repositori](../src/Infrastructure/Collections/SepaBatchRepository.Orders.cs#L52) controlen la versió de l’ordre. Un canvi bancari del lot pot deixar-la intacta.
+
+**Criteri de correcció.** Enviar també la versió del lot que l’administrador revisava. Contrastar totes dues versions dins la transacció després del bloqueig. Una acció obsoleta ha de donar 409 sense crear esdeveniments ni alliberar reserves. Recarregar i exigir una nova revisió del justificant definitiu. Cobrir cancel·lació, rebuig i reintent idèntic d’una operació ja aplicada.
+
+## Altres observacions de gravetat mitjana per revisió de codi
+
+- **M1 · Identificació de moviments.** El [selector](../frontend/src/app/sepa-order.html#L47) mostra data, import de l’abonament i vuit caràcters d’un identificador intern. Provar dos abonaments iguals el mateix dia i un d’agrupat. Mostrar una referència bancària recognoscible i l’import imputat. Afegir autor i moment a l’historial visible per a usuaris autoritzats.
+- **M2 · Imports.** El [generador](../src/Infrastructure/Collections/SepaCoreFileGenerator.cs#L15) limita cada ordre a 999.999.999,99 €. [La prova de totals](../tests/Api.Tests/SepaBatchSaveTests.cs#L363) exercita imports molt superiors en preparar el lot. Validar el límit abans de reservar, amb missatge per rebut. Provar el màxim i un cèntim més. Conservar la cobertura aritmètica.
+- **M3 · Disponibilitat de la clau.** Una [clau absent o mal formada](../src/Infrastructure/Collections/SepaIbanProtection.cs#L114) pot produir InvalidOperationException. El [tractament de desxifratge](../src/Infrastructure/Collections/SepaFileRepository.cs#L116) captura CryptographicException. Provar tots dos errors de configuració per HTTP i garantir un error controlat, sense secrets ni canvis d’estat. Distingir-los d’una clau vàlida però incorrecta.
+
+## Evidència i límits
+
+- 47 proves d’API superades amb PostgreSQL 17 (filtre Sepa, Return o Collection), cap omesa. Inclouen revocació de permisos en desar o cancel·lar esborranys i devolució posterior al tancament. 43 proves Angular superades en quatre fitxers SEPA.
+- Prova diagnòstica temporal sobre una còpia del commit amb clau efímera. Reprodueix A1 i A2 al nivell de repositori amb operacions successives. No s’ha simulat un segon càrrec. En corregir-los, convertir els dos casos en proves permanents amb el resultat segur esperat.
+- XML de dues ordres per 210,00 € amb SHA-256 verificat. Validació correcta amb els XSD ISO pain.008.001.08 i EPC CORE. Cap enviament a portals bancaris.
+- La descàrrega des d’una altra comunitat retorna NotFound. Còpia de l’esquema amb `pg_dump -Fc` i restauració amb `pg_restore --exit-on-error` en una altra base. El primer intent va fallar perquè la còpia parcial no incloïa l’extensió `btree_gist`. Instal·lada l’extensió abans de restaurar, la clau equivocada retorna conflicte i la clau recuperada per separat permet descarregar exactament els bytes originals.
+- Resta provar la recuperació completa en un entorn independent amb el mecanisme definitiu de custòdia de claus, la revocació concurrent de permisos en modificar perfils i mandats, i la identificació de moviments ambigus des de la UI. La custòdia privada dels justificants encara s’ha de dissenyar.
