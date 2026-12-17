@@ -353,6 +353,7 @@ it('requires a new confirmation when switching order decisions and submits only 
   expect(post).toHaveBeenCalledExactlyOnceWith(`${base}/batch-1/orders/abc/events`, {
     kind: 'Cancelled',
     version: 0,
+    batchVersion: source.version,
     allocation: null,
     bankReturn: null,
     confirmed: true,

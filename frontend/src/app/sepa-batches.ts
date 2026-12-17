@@ -294,7 +294,7 @@ export class SepaBatches {
     try {
       const updated = await this.session.post<SepaBatchDetail>(
         `/api/communities/${this.communityId()}/sepa-batches/${batch.id}/orders/${order.endToEndId}/events`,
-        input,
+        { ...input, batchVersion: batch.version },
       );
       if (!this.current(request)) return;
       this.selected.set(null);

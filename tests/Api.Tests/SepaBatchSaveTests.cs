@@ -451,6 +451,7 @@ public sealed class SepaBatchSaveTests
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, events, step with { Evidence = " " })).StatusCode);
         foreach (var day in new[] { -1, 1 })
             Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, events, step with { BankDate = date.AddDays(day) })).StatusCode);
+        int? beforeSubmission = null;
         // A manual report concerns the profile on the downloaded file, even after a profile change.
         await using var connection = await OpenAsync(fixture);
         await ExecuteAsync(connection, """
@@ -462,10 +463,12 @@ public sealed class SepaBatchSaveTests
         foreach (var state in immediate ? new[] { "Submitted" } : new[] { "Uploaded", "PendingApproval", "Submitted" })
         {
             step = step with { State = state };
+            if (state == "Submitted") beforeSubmission = step.Version;
             using var saved = await SendAsync(adminClient, events, step);
             saved.EnsureSuccessStatusCode();
             var detail = await saved.Content.ReadFromJsonAsync<JsonElement>();
             Assert.Equal(state, detail.GetProperty("state").GetString());
+            Assert.Equal(step.Version + 1, detail.GetProperty("version").GetInt32());
             Assert.True(detail.GetProperty("profileChanged").GetBoolean());
             Assert.Equal("Comunitat fictícia", detail.GetProperty("creditorName").GetString());
             Assert.Equal(immediate ? "•••• 7890" : "•••• 9011", detail.GetProperty("maskedIban").GetString());
@@ -485,11 +488,21 @@ public sealed class SepaBatchSaveTests
         var submitted = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!;
         var line = submitted.Items.Single(i => i.Id == scope.Assessment);
         var order = $"{path}/orders/{line.Order!.EndToEndId}/events";
-        var reject = new SepaOrderInput(0, "Rejected", null, null, "Ref. banc 17", "Rebuig definitiu", true);
+        var reject = new SepaOrderInput(0, "Rejected", null, null, "Ref. banc 17", "Rebuig definitiu", true, submitted.Version);
         Assert.Equal(HttpStatusCode.BadRequest, (await adminClient.PostAsJsonAsync(order, reject)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(residentClient, order, reject)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, order, reject with { Confirmed = false })).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, order, reject with { Evidence = " " })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, order, reject with { BatchVersion = 0 })).StatusCode);
+        // A decision prepared before the last bank report is stale: no event, no release.
+        foreach (var kind in new[] { "Cancelled", "Rejected" })
+            Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, order,
+                reject with { Kind = kind, BatchVersion = beforeSubmission!.Value })).StatusCode);
+        var untouched = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        Assert.Equal(submitted.Version, untouched.Version);
+        Assert.All(untouched.Items, i => Assert.Empty(i.Order!.History));
+        Assert.All(untouched.Items, i => Assert.False(i.Released));
+        Assert.Equal(0, (await PreviewAsync(fixture, scope)).ReadyCount);
 
         async Task<SepaBatchLine> Record(SepaOrderInput change)
         {
@@ -500,7 +513,7 @@ public sealed class SepaBatchSaveTests
             Assert.False(updated.Items.Single(i => i.Id == scope.Ordinary).Released);
             return updated.Items.Single(i => i.Id == scope.Assessment);
         }
-        var correct = new SepaOrderInput(1, "Corrected", null, null, "Ref. 18", "Correcció del registre", true);
+        var correct = new SepaOrderInput(1, "Corrected", null, null, "Ref. 18", "Correcció del registre", true, submitted.Version);
         if (!immediate)
         {
             Assert.True((await Record(reject)).Released);

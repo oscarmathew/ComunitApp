@@ -22,8 +22,9 @@ public sealed record SepaClosureReview(string Status, string Revision, bool CanC
 
 public sealed record SepaBatchSummary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt, string? ClosureStatus = null);
+// BatchVersion is the batch revision the administrator reviewed; a bank change in between makes the input stale.
 public sealed record SepaOrderInput(int Version, string Kind, Guid? Allocation, Guid? BankReturn,
-    string Evidence, string Reason, bool Confirmed);
+    string Evidence, string Reason, bool Confirmed, int BatchVersion = 0);
 public sealed record SepaOrderEvent(Guid Line, int Version, string Kind, Guid? Allocation, Guid? BankReturn,
     string Evidence, string Reason, Guid Actor, DateTimeOffset RecordedAt);
 public sealed record SepaOrderPayment(Guid Line, Guid Allocation, DateOnly PaidOn, string CreditAmount,
@@ -109,7 +110,7 @@ public sealed class SepaBatchService(
         SepaOrderInput input, CancellationToken ct)
     {
         if (await ActorAsync(community, ct) is not Guid actor) return Outcome<SepaBatchDetail>.Fail(Failure.NotFound);
-        if (!input.Confirmed || input.Version < 0 ||
+        if (!input.Confirmed || input.Version < 0 || input.BatchVersion < 1 ||
             input.Kind is not ("Matched" or "Rejected" or "Cancelled" or "Returned" or "Corrected") ||
             (input.Kind == "Matched") != input.Allocation.HasValue ||
             (input.Kind == "Returned") != input.BankReturn.HasValue ||

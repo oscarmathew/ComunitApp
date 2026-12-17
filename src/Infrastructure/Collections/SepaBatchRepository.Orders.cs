@@ -57,6 +57,7 @@ public sealed partial class SepaBatchRepository
         if (last is not null && input.Version == last.Version - 1 && last.Actor == actor &&
             last.Kind == input.Kind && last.Allocation == input.Allocation && last.BankReturn == input.BankReturn &&
             last.Evidence == input.Evidence && last.Reason == input.Reason) return review;
+        if (input.BatchVersion != detail.Version) return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
 
         var pending = last is null or { Kind: "Corrected" };
         var allowed = input.Kind switch

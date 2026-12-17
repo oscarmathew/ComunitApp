@@ -22,6 +22,13 @@ La [UI](../frontend/src/app/sepa-order.ts#L110) i el [repositori](../src/Infrast
 
 **Criteri de correcció.** Enviar també la versió del lot que l’administrador revisava. Contrastar totes dues versions dins la transacció després del bloqueig. Una acció obsoleta ha de donar 409 sense crear esdeveniments ni alliberar reserves. Recarregar i exigir una nova revisió del justificant definitiu. Cobrir cancel·lació, rebuig i reintent idèntic d’una operació ja aplicada.
 
+**Estat: corregit.**
+- `SepaOrderInput.BatchVersion` és obligatori: el valor 0 retorna 400.
+- El repositori el compara amb la versió del lot després del bloqueig comunitari. Si no coincideix, retorna 409 sense crear cap esdeveniment ni alliberar cap reserva.
+- Un reintent idèntic d’una operació ja aplicada continua tornant el detall.
+- L’Angular envia la versió del detail que es revisava. Davant d’un 409, recarrega el detall i tanca el formulari.
+- Prova: `SepaBatchSaveTests.BankRequiresApprovals` i `BankConfirmsImmediately`. Una cancel·lació i un rebuig preparats abans de registrar la presentació donen 409. Si es treu la comprovació, totes dues proves fallen.
+
 ## Altres observacions de gravetat mitjana per revisió de codi
 
 - **M1 · Identificació de moviments.** El [selector](../frontend/src/app/sepa-order.html#L47) mostra data, import de l’abonament i vuit caràcters d’un identificador intern. Provar dos abonaments iguals el mateix dia i un d’agrupat. Mostrar una referència bancària recognoscible i l’import imputat. Afegir autor i moment a l’historial visible per a usuaris autoritzats.
