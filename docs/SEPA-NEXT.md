@@ -31,6 +31,13 @@ Cada fila identifica el rebut amb tipus, finca i ID. El pagador prové de la tit
 
 **Fet quan** les proves amb PostgreSQL demostrin la identitat, el saldo i els bloquejos de cada fila i la UI descarti dades obsoletes. Documenta qualsevol divergència abans de canviar el criteri financer.
 
+**Estat: fet a `4c0d6d7`.** Les proves són a [SepaBatchPreviewTests](../tests/Api.Tests/SepaBatchPreviewTests.cs), [sepa-batch-preview.spec.ts](../frontend/src/app/sepa-batch-preview.spec.ts) i [sepa-mandates.spec.ts](../frontend/src/app/sepa-mandates.spec.ts). No s’ha canviat cap criteri financer. Observacions per als increments següents:
+
+- Una devolució registrada torna a mostrar el rebut amb el pendent retornat i un mandat vigent. Per tant, compta com a llest. Cal decidir la política de tornar a cobrar abans de desar o generar lots.
+- Un mandat signat després d’avui a la zona de la comunitat surt com a `missing` fins al dia de signatura. El canvi de dia a Europe/Madrid afecta alhora aquest criteri i la data mínima de cobrament.
+- La prova de 5.000 files insereix les derrames amb SQL només per rendiment. La consulta de producció no s’ha modificat.
+- La correcció del pagador canvia el mandat i la terminació de l’IBAN de la fila. Persones amb noms semblants no comparteixen mandat.
+
 ## 2. Configurar el creditor i el compte de cobrament
 
 - Revisa el model BankAccount i la configuració de quotes. Confirma si la comunitat necessita més d’un perfil de cobrament i què cal fer amb rebuts associats a comptes diferents. Els comptes de tresoreria actuals no contenen l’IBAN. Evita duplicar comptes per afegir-hi dades SEPA.
@@ -92,3 +99,4 @@ En acabar cada increment, actualitza ROADMAP.md i l’ADR si s’ha pres una dec
 | Increment i commit | Proves superades, fallides o omeses | Decisions pendents | Següent acció |
 | --- | --- | --- | --- |
 | Base `c4fb827` | 423 backend i 235 Angular | Perfil creditor i política de reserves | Increment 1, proves de saldo i pagador |
+| 1 · `4c0d6d7` | 426 backend (245 Application, 181 Api amb PostgreSQL) i 242 Angular; 0 fallides ni omeses. Build Angular, `extract-i18n` i `git diff --check` correctes. Sense canvis d’UI, no cal revisió visual | Perfil creditor, política de reserves i tornar a cobrar després d’una devolució | Increment 2. Revisar BankAccount i la configuració de quotes i proposar el perfil creditor abans d’implementar-lo |
