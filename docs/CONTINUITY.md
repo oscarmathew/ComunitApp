@@ -1,11 +1,13 @@
 # Continuïtat del desenvolupament
 
-Actualitzat el 4 de desembre de 2026.
+Per continuar la fase 2, segueix la [guia de lots SEPA](SEPA-NEXT.md). Comença per les proves de saldo i pagador de l’increment 1.
+
+## Context històric del 4 de desembre de 2026
 
 ## Punt d'entrada
 
 Llegiu AGENTS.md, PROJECT.md, ROADMAP.md i els ADR abans de modificar el projecte.
-La fase 0 està aprovada. La fase activa és la 1. Weblate queda per a més endavant.
+La fase 0 està aprovada. La fase activa en aquella data era la 1. Weblate queda per a més endavant.
 
 ## Estat verificat
 
@@ -251,7 +253,7 @@ navegador: fallback explícit UTC, provat.
 Proves locals: 45 unitàries, 30 API/arquitectura/PostgreSQL, 28 Angular (103).
 Cobertura de rollback, dues correccions concurrents i finalització contra
 rectificació, migració amb dades anteriors i permisos. Build, model EF i
-recorregut real Chromium d'escriptori/mòbil correctes. La fase activa és la 1.
+recorregut real Chromium d'escriptori/mòbil correctes. La fase activa en aquella data era la 1.
 
 ## Consulta inversa de titularitats per persona
 

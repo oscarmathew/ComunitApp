@@ -124,6 +124,7 @@ Queden pendents la validació dels mínims d’activació amb el responsable del
 ## Fase 3 — Remeses
 
 El pilot de Teatre 8 farà servir BBVA Empreses per presentar les remeses manualment.
+Consulteu la [guia d’implementació dels lots SEPA](docs/SEPA-NEXT.md) per reprendre el desenvolupament.
 Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 
 - [x] Identificar el format de treball del pilot. La guia del BBVA documenta el Quadern 19-14, SEPA CORE en EUR, en XML `pain.008.001.08`. El portal mostra remeses CORE emeses i l’opció «Cobros → Subir fichero adeudos».
