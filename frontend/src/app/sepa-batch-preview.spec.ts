@@ -374,6 +374,26 @@ it('keeps the review open with the server message when the approval fails', asyn
   expect(openFormModal()).toBeNull();
 });
 
+it('marks a receipt already reserved by a saved batch without offering a recollection', async () => {
+  const { root, pending, settle, fill, submit } = await setup();
+  await fill();
+  await submit();
+  pending[0].resolve({
+    readyCount: 1,
+    blockedCount: 1,
+    total: '1.00',
+    items: [row(1), { ...row(2), blocker: 'reserved', reservedBatch: 'batch-1' }],
+  });
+  await settle();
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+
+  expect(rows[0]).not.toContain('En un lot desat');
+  expect(rows[1]).toContain('En un lot desat');
+  expect(rows[1]).not.toContain('M-2');
+  expect(rows[1]).not.toContain('Es pot tornar a cobrar');
+  expect(root.textContent).toContain('Bloquejats 1');
+});
+
 it('labels a partly paid receipt and shows the issued amount next to the remaining one', async () => {
   const { root, pending, settle, fill, submit } = await setup();
   await fill();

@@ -27,7 +27,7 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
             r.MandateCount == 1 ? "•••• " + r.IbanEnding : null, r.Blocker,
             r.ReturnId, r.ReturnReason,
             r.Amount < r.IssuedAmount ? EuroMoney.Text(r.IssuedAmount) : null,
-            r.Version, r.MandateCount == 1 ? r.MandateId : null)).ToArray();
+            r.Version, r.MandateCount == 1 ? r.MandateId : null, r.ReservedBatch)).ToArray();
 
         var ready = candidates.Where(r => r.Blocker is null).ToArray();
         return Outcome<SepaBatchPreview>.Success(new(rows, ready.Length, rows.Length - ready.Length,

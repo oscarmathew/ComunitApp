@@ -33,7 +33,8 @@ interface BatchPreview {
     amount: string;
     mandateReference: string | null;
     maskedIban: string | null;
-    blocker: 'missing' | 'ambiguous' | 'returned' | null;
+    blocker: 'missing' | 'ambiguous' | 'returned' | 'reserved' | null;
+    reservedBatch?: string | null;
     returnId?: string | null;
     returnReason?: string | null;
     issuedAmount?: string | null;

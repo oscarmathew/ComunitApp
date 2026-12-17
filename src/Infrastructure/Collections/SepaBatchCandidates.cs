@@ -6,9 +6,10 @@ namespace ComunitApp.Infrastructure.Collections;
 
 internal sealed record SepaBatchCandidate(Guid Id, Guid Property, string Kind, int Version, string PropertyName,
     string PayerName, DateOnly DueDate, decimal Amount, decimal IssuedAmount, int MandateCount, Guid? MandateId,
-    string? MandateReference, string? IbanEnding, Guid? ReturnId, string? ReturnReason)
+    string? MandateReference, string? IbanEnding, Guid? ReturnId, string? ReturnReason, Guid? ReservedBatch)
 {
-    public string? Blocker => ReturnId is not null ? "returned" : MandateCount switch { 0 => "missing", 1 => null, _ => "ambiguous" };
+    public string? Blocker => ReservedBatch is not null ? "reserved" : ReturnId is not null ? "returned"
+        : MandateCount switch { 0 => "missing", 1 => null, _ => "ambiguous" };
 }
 
 /// <summary>
@@ -33,13 +34,14 @@ internal static class SepaBatchCandidates
         // Match the ownership on the current receipt version, including payer corrections.
         // Partly paid receipts are collected for the remaining amount only.
         // Count only up to two mandates, since any ambiguity blocks the row.
+        // A receipt in a saved batch stays blocked until that line is released.
         var candidates = await db.Database.SqlQuery<SepaBatchCandidate>($"""
             SELECT r.id AS "Id", r.property AS "Property", r.kind AS "Kind", r.version AS "Version",
                 r.property_name AS "PropertyName", r.payer_name AS "PayerName",
                 r.due_date AS "DueDate", r.remaining AS "Amount", r.amount AS "IssuedAmount",
                 mandates.count AS "MandateCount", mandates.id AS "MandateId",
                 mandates.reference AS "MandateReference", mandates.ending AS "IbanEnding",
-                returned.id AS "ReturnId", returned.reason AS "ReturnReason"
+                returned.id AS "ReturnId", returned.reason AS "ReturnReason", reserved.batch AS "ReservedBatch"
             FROM receipt_balances r
             LEFT JOIN ordinary_receipt_state o ON r.kind='Ordinary'
                 AND o.community=r.community AND o.property=r.property AND o.id=r.id
@@ -68,6 +70,11 @@ internal static class SepaBatchCandidates
                 ORDER BY t.recorded_at, t.id
                 LIMIT 1
             ) returned ON true
+            LEFT JOIN LATERAL (
+                SELECT l.batch FROM sepa_batch_lines l
+                WHERE l.community=r.community AND l.property=r.property AND l.released_at IS NULL
+                    AND (r.kind='Ordinary' AND l.ordinary=r.id OR r.kind='Assessment' AND l.assessment=r.id)
+            ) reserved ON true
             WHERE r.community={community} AND comunitapp_can_administer(r.community,{actor})
                 AND r.remaining>0 AND r.due_date BETWEEN {query.From} AND {query.To}
             ORDER BY r.due_date, r.property_name, r.property, r.kind, r.id

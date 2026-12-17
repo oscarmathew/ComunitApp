@@ -8,7 +8,8 @@ namespace ComunitApp.Application.Collections;
 public sealed record SepaBatchQuery(string CreditorIdentifier, DateOnly From, DateOnly To, DateOnly CollectionDate);
 public sealed record SepaBatchRow(Guid Id, Guid Property, string Kind, string PropertyName, string PayerName,
     DateOnly DueDate, string Amount, string? MandateReference, string? MaskedIban, string? Blocker,
-    Guid? ReturnId = null, string? ReturnReason = null, string? IssuedAmount = null, int Version = 1, Guid? MandateId = null);
+    Guid? ReturnId = null, string? ReturnReason = null, string? IssuedAmount = null, int Version = 1, Guid? MandateId = null,
+    Guid? ReservedBatch = null);
 public sealed record SepaBatchPreview(IReadOnlyList<SepaBatchRow> Items, int ReadyCount, int BlockedCount, string Total,
     int? ProfileVersion = null);
 

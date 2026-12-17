@@ -28,12 +28,12 @@ public sealed class SepaBatchSchemaTests
         public Task<Account?> GetAsync(CancellationToken ct) => Task.FromResult<Account?>(new(id, false));
     }
 
-    private sealed record Scope(Guid Community, Guid Admin, Guid Property, Guid Ordinary, Guid Assessment, Guid Mandate);
+    internal sealed record Scope(Guid Community, Guid Admin, Guid Property, Guid Ordinary, Guid Assessment, Guid Mandate);
 
-    private static readonly DateOnly Start = new(2027, 1, 1);
+    internal static readonly DateOnly Start = new(2027, 1, 1);
 
     // One community with an issued monthly quota, an assessment receipt, a mandate and creditor profile version 1.
-    private static async Task<Scope> SeedAsync(ContractDatabase fixture)
+    internal static async Task<Scope> SeedAsync(ContractDatabase fixture)
     {
         await using var db = fixture.Context();
         var community = Guid.NewGuid();
@@ -99,28 +99,28 @@ public sealed class SepaBatchSchemaTests
         return new(community, admin, home.Id, quota.Id, assessment.Id, mandate);
     }
 
-    private static async Task<NpgsqlConnection> OpenAsync(ContractDatabase fixture)
+    internal static async Task<NpgsqlConnection> OpenAsync(ContractDatabase fixture)
     {
         var connection = new NpgsqlConnection(fixture.ConnectionString);
         await connection.OpenAsync();
         return connection;
     }
 
-    private static async Task ExecuteAsync(NpgsqlConnection connection, string sql, params object?[] values)
+    internal static async Task ExecuteAsync(NpgsqlConnection connection, string sql, params object?[] values)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var value in values) command.Parameters.Add(new NpgsqlParameter { Value = value ?? DBNull.Value });
         await command.ExecuteNonQueryAsync();
     }
 
-    private static async Task<T> ScalarAsync<T>(NpgsqlConnection connection, string sql, params object?[] values)
+    internal static async Task<T> ScalarAsync<T>(NpgsqlConnection connection, string sql, params object?[] values)
     {
         await using var command = new NpgsqlCommand(sql, connection);
         foreach (var value in values) command.Parameters.Add(new NpgsqlParameter { Value = value ?? DBNull.Value });
         return (T)(await command.ExecuteScalarAsync())!;
     }
 
-    private static async Task<string?> StateAsync(Func<Task> action)
+    internal static async Task<string?> StateAsync(Func<Task> action)
     {
         try
         {

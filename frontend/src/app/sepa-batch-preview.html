@@ -122,6 +122,9 @@
                           >Més d’un mandat vigent</z-badge
                         >
                       }
+                      @case ('reserved') {
+                        <z-badge zType="secondary" i18n>En un lot desat</z-badge>
+                      }
                       @case ('returned') {
                         <z-badge zType="outline" class="text-destructive" i18n
                           >Retornat, pendent de revisar</z-badge
