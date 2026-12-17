@@ -46,16 +46,29 @@ const labels = {
   Corrected: $localize`Rectificació`,
 };
 
+const statuses = {
+  Pending: $localize`Pendent de resultat`,
+  Paid: $localize`Cobrat i conciliat`,
+  Rejected: labels.Rejected,
+  Cancelled: labels.Cancelled,
+  Review: $localize`Devolució pendent de revisió`,
+  Returned: labels.Returned,
+  Reversed: $localize`Imputació anul·lada`,
+};
+
+export type OrderResult = keyof typeof statuses;
+
+export function orderResult(order?: Order | null): OrderResult {
+  const last = order?.history.at(-1);
+  if (!last || last.kind === 'Corrected') return 'Pending';
+  if (last.kind !== 'Matched') return last.kind;
+  const payment = order?.payments.find((p) => p.allocation === last.allocation);
+  if (!payment) return 'Reversed';
+  return payment.bankReturn ? 'Review' : 'Paid';
+}
+
 export function orderStatus(order: Order) {
-  const last = order.history.at(-1);
-  if (last?.kind === 'Matched') {
-    const payment = order.payments.find((p) => p.allocation === last.allocation);
-    if (!payment) return $localize`Imputació anul·lada`;
-    return payment.bankReturn
-      ? $localize`Devolució pendent de revisió`
-      : $localize`Cobrat i conciliat`;
-  }
-  return !last || last.kind === 'Corrected' ? $localize`Pendent de resultat` : labels[last.kind];
+  return statuses[orderResult(order)];
 }
 
 @Component({

@@ -381,3 +381,74 @@ it('offers a reviewed release only for a return on the linked payment', async ()
   modalButton('Torna').click();
   await settle();
 });
+
+it('summarises all pages in exact cents and filters mixed outcomes without treating a zero balance as paid', async () => {
+  const baseOrder = { endToEndId: 'id', remaining: '0.00', payments: [], history: [] };
+  const match = {
+    version: 1,
+    kind: 'Matched' as const,
+    allocation: 'p',
+    reason: 'Nota',
+    evidence: 'Doc',
+    recordedAt: '2027-03-01T10:00:00Z',
+  };
+  const payment = {
+    allocation: 'p',
+    sourceRow: 'row',
+    paidOn: '2027-03-01',
+    creditAmount: '500.00',
+    bankReturn: null,
+    returnReason: null,
+  };
+  const items = Array.from({ length: 25 }, (_, i) => line(i + 1, { order: baseOrder }));
+  items.push(
+    line(26, {
+      amount: '9007199254740993.01',
+      order: { ...baseOrder, history: [match], payments: [payment] },
+    }),
+    line(27, { order: { ...baseOrder, history: [match] } }),
+    line(28, {
+      order: { ...baseOrder, history: [match], payments: [{ ...payment, bankReturn: 'r' }] },
+    }),
+    line(29, { order: { ...baseOrder, history: [{ ...match, kind: 'Returned' }] } }),
+    line(30, { order: { ...baseOrder, history: [{ ...match, kind: 'Rejected' }] } }),
+    line(31, { order: { ...baseOrder, history: [{ ...match, kind: 'Cancelled' }] } }),
+    line(32, { order: { ...baseOrder, history: [{ ...match, kind: 'Corrected' }] } }),
+  );
+  const { root, settle } = await setup('batch-1', {
+    [`${base}/batch-1`]: () =>
+      Promise.resolve(
+        batch({ state: 'Submitted', items, itemCount: 32, total: '9007199254741303.01' }),
+      ),
+  });
+  const filter = (key: string) => root.querySelector<HTMLButtonElement>(`[data-result="${key}"]`)!;
+  const rows = () => root.querySelectorAll('tbody tr');
+  expect(rows()).toHaveLength(25);
+  expect(filter('All').textContent!.replaceAll('.', '')).toContain('9007199254741303,01');
+  expect(filter('Pending').textContent).toContain('260,00');
+  expect(filter('Incidents').textContent).toContain('50,00');
+  for (const [key, count] of [
+    ['Incidents', 5],
+    ['Reversed', 1],
+    ['Review', 1],
+    ['Returned', 1],
+    ['Paid', 1],
+    ['Pending', 25],
+  ] as const) {
+    filter(key).click();
+    await settle();
+    expect(filter(key).getAttribute('aria-pressed')).toBe('true');
+    expect(rows()).toHaveLength(count);
+    expect(filter('All').textContent).toContain('32');
+  }
+});
+
+it('shows an empty result without losing the batch totals', async () => {
+  const { root, settle } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(batch({ state: 'Uploaded' })),
+  });
+  root.querySelector<HTMLButtonElement>('[data-result="Paid"]')!.click();
+  await settle();
+  expect(root.textContent).toContain('Cap ordre amb aquest filtre');
+  expect(root.querySelector('[data-result="All"]')!.textContent).toContain('20,00');
+});

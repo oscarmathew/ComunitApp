@@ -1,4 +1,11 @@
-import { SepaOrder, orderStatus, type Order, type OrderInput } from './sepa-order';
+import {
+  SepaOrder,
+  orderStatus,
+  orderResult,
+  type OrderResult,
+  type Order,
+  type OrderInput,
+} from './sepa-order';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { downloadFile } from './shared/download-file';
 import {
@@ -23,6 +30,24 @@ import { CivilDatePipe } from './shared/civil-date.pipe';
 import { communityClock } from './shared/community-clock';
 import { TablePager } from './shared/list-controls';
 import { UI_IMPORTS } from './shared/ui-imports';
+
+const resultFilters = {
+  All: $localize`Totes`,
+  Pending: $localize`Pendents`,
+  Paid: $localize`Cobrades`,
+  Incidents: $localize`Incidències`,
+  Rejected: $localize`Rebutjades`,
+  Cancelled: $localize`Cancel·lades`,
+  Review: $localize`Retorns per revisar`,
+  Returned: $localize`Retorns revisats`,
+  Reversed: $localize`Imputacions anul·lades`,
+};
+type ResultFilter = keyof typeof resultFilters;
+
+function matchesResult(result: OrderResult, filter: ResultFilter) {
+  if (filter === 'Incidents') return result !== 'Paid' && result !== 'Pending';
+  return filter === 'All' || result === filter;
+}
 
 type BankState = 'Uploaded' | 'PendingApproval' | 'Submitted';
 interface BankEvent {
@@ -207,6 +232,39 @@ export class SepaBatches {
     }
   }
   protected readonly orderStatus = orderStatus;
+  protected readonly filter = signal<ResultFilter>('All');
+  private readonly results = computed(() =>
+    (this.detail()?.items ?? []).map((line) => ({ line, result: orderResult(line.order) })),
+  );
+  protected readonly totals = computed(() => {
+    const rows = this.results();
+    return (Object.keys(resultFilters) as ResultFilter[])
+      .map((key) => {
+        let count = 0,
+          amount = 0n;
+        for (const row of rows) {
+          if (!matchesResult(row.result, key)) continue;
+          count++;
+          amount += cents(row.line.amount);
+        }
+        return { key, label: resultFilters[key], count, amount: money(amount) };
+      })
+      .filter(
+        (t) => t.count || ['All', 'Pending', 'Paid', 'Incidents', this.filter()].includes(t.key),
+      );
+  });
+  protected readonly filtered = computed(() =>
+    this.results()
+      .filter((row) => matchesResult(row.result, this.filter()))
+      .map((row) => row.line),
+  );
+  protected readonly visible = computed(() =>
+    this.filtered().slice((this.page() - 1) * this.pageSize(), this.page() * this.pageSize()),
+  );
+  protected filterBy(key: ResultFilter) {
+    this.filter.set(key);
+    this.page.set(1);
+  }
   protected readonly selected = signal<SepaBatchLine | null>(null);
   protected readonly orderError = signal('');
   protected reviewOrder(line: SepaBatchLine) {
@@ -229,6 +287,8 @@ export class SepaBatches {
       if (!this.current(request)) return;
       this.selected.set(null);
       this.detail.set(updated);
+      if (!this.visible().length)
+        this.page.set(Math.max(1, Math.ceil(this.filtered().length / this.pageSize())));
       this.notice.set($localize`Resultat de l’ordre desat.`);
     } catch (error) {
       if (!this.current(request)) return;
@@ -338,6 +398,7 @@ export class SepaBatches {
     this.loading.set(true);
     this.error.set('');
     this.batches.set(null);
+    this.filter.set('All');
     this.detail.set(null);
     this.page.set(1);
     const base = `/api/communities/${community}/sepa-batches`;

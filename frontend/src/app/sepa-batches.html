@@ -321,6 +321,39 @@
     >
     <z-card
       ><z-card-content class="min-w-0">
+        @if (atBank()) {
+          <section class="mb-5 space-y-3" aria-labelledby="order-summary">
+            <h3 id="order-summary" class="font-semibold" i18n>Resultats de la remesa</h3>
+            <p class="text-sm text-muted-foreground" i18n>
+              Imports originals de totes les pàgines. Selecciona un resultat per filtrar les ordres.
+            </p>
+            <div class="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              @for (t of totals(); track t.key) {
+                <button
+                  z-button
+                  type="button"
+                  [zType]="filter() === t.key ? 'default' : 'outline'"
+                  class="h-auto min-w-0 flex-col items-start gap-1 whitespace-normal p-3 text-left"
+                  [attr.aria-pressed]="filter() === t.key"
+                  [attr.data-result]="t.key"
+                  (click)="filterBy(t.key)"
+                >
+                  <span>{{ t.label }} · {{ t.count }}</span>
+                  <span class="max-w-full break-all font-semibold tabular-nums">{{
+                    t.amount
+                  }}</span>
+                </button>
+              }
+            </div>
+            <p class="text-xs text-muted-foreground" i18n>
+              Les incidències inclouen rebutjos, cancel·lacions, devolucions i imputacions
+              anul·lades.
+            </p>
+            <p role="status" class="text-sm" i18n>
+              Ordres del filtre · {{ filtered().length }} de {{ batch.itemCount }}
+            </p>
+          </section>
+        }
         <div
           class="overflow-x-auto rounded-lg border"
           role="region"
@@ -338,10 +371,7 @@
               </tr>
             </thead>
             <tbody z-table-body>
-              @for (
-                line of batch.items.slice((page() - 1) * pageSize(), page() * pageSize());
-                track line.kind + line.property + line.id
-              ) {
+              @for (line of visible(); track line.kind + line.property + line.id) {
                 <tr z-table-row>
                   <td z-table-cell>
                     {{ line.propertyName }}
@@ -394,6 +424,12 @@
                     {{ eur(line.amount) }}
                   </td>
                 </tr>
+              } @empty {
+                <tr z-table-row>
+                  <td z-table-cell colspan="4" class="text-center" i18n>
+                    Cap ordre amb aquest filtre.
+                  </td>
+                </tr>
               }
             </tbody>
           </table>
@@ -402,8 +438,8 @@
         <app-table-pager
           [page]="page()"
           [pageSize]="pageSize()"
-          [count]="batch.items.slice((page() - 1) * pageSize(), page() * pageSize()).length"
-          [hasNext]="batch.items.length > page() * pageSize()"
+          [count]="visible().length"
+          [hasNext]="filtered().length > page() * pageSize()"
           [disabled]="loading()"
           (refresh)="reload()"
           (pageChange)="page.set($event)"
