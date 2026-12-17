@@ -151,6 +151,7 @@ public sealed class SepaBatchPreviewTests
             ("Assessment", "Marta Vila Puig", "MANDAT-ENTRANT", "100.00"));
         Assert.Equal([quota.Id, assessment.Id], issued.Items.Select(row => row.Id));
         Assert.All(issued.Items, row => Assert.Equal("•••• 9022", row.MaskedIban));
+        Assert.All(issued.Items, row => Assert.Null(row.IssuedAmount));
 
         var changes = new OrdinaryChangeService(account, new OrdinaryChangeRepository(db, new ReceiptRepository(db)));
         Task<Outcome<int>> Change(int version, string action, Guid? ownership) =>
@@ -171,8 +172,10 @@ public sealed class SepaBatchPreviewTests
         var firstCredit = await CollectionFixtures.ImportAsync(db, bank, "60.00", "Primer cobrament");
         Assert.Null((await collections.AllocateAsync(firstCredit, admin, new(Guid.NewGuid(), 0,
             [new(assessment.Id, home.Id, "Assessment", 1, "60.00", "100.00")]), default)).Error);
-        AssertRows(await Read(), ("Ordinary", "Marta Vila Puig", "MANDAT-ENTRANT", "110.00"),
+        var partial = await Read();
+        AssertRows(partial, ("Ordinary", "Marta Vila Puig", "MANDAT-ENTRANT", "110.00"),
             ("Assessment", "Marta Vila Puig", "MANDAT-ENTRANT", "40.00"));
+        Assert.Equal([null, "100.00"], partial.Items.Select(row => row.IssuedAmount));
 
         var secondCredit = await CollectionFixtures.ImportAsync(db, bank, "40.00", "Segon cobrament");
         Assert.Null((await collections.AllocateAsync(secondCredit, admin, new(Guid.NewGuid(), 0,
@@ -220,8 +223,8 @@ public sealed class SepaBatchPreviewTests
         {
             Assert.Equal([quota.Id, assessment.Id], preview.Items.Select(row => row.Id));
             var blocked = preview.Items[1];
-            Assert.Equal(("returned", bankReturn, reason, "40.00", "MANDAT-ENTRANT"),
-                (blocked.Blocker, blocked.ReturnId, blocked.ReturnReason, blocked.Amount, blocked.MandateReference));
+            Assert.Equal(("returned", bankReturn, reason, "40.00", "MANDAT-ENTRANT", "100.00"),
+                (blocked.Blocker, blocked.ReturnId, blocked.ReturnReason, blocked.Amount, blocked.MandateReference, blocked.IssuedAmount));
             Assert.Null(preview.Items[0].Blocker);
             Assert.Equal((1, 1, "110.00"), (preview.ReadyCount, preview.BlockedCount, preview.Total));
         }

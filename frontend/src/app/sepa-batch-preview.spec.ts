@@ -26,6 +26,7 @@ function row(index: number, propertyName = `${index}-1`) {
     blocker: null as string | null,
     returnId: null as string | null,
     returnReason: null as string | null,
+    issuedAmount: null as string | null,
   };
 }
 
@@ -371,4 +372,19 @@ it('keeps the review open with the server message when the approval fails', asyn
   modalButton('Cancel·la').click();
   await settle();
   expect(openFormModal()).toBeNull();
+});
+
+it('labels a partly paid receipt and shows the issued amount next to the remaining one', async () => {
+  const { root, pending, settle, fill, submit } = await setup();
+  await fill();
+  await submit();
+  pending[0].resolve(
+    preview([row(1), { ...row(2), amount: '50.00', issuedAmount: '110.00' }]),
+  );
+  await settle();
+  const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
+  expect(rows[0]).not.toContain('Parcialment cobrat');
+  expect(rows[1]).toContain('Parcialment cobrat');
+  expect(rows[1]).toMatch(/50,00\s€/);
+  expect(rows[1]).toMatch(/Import del rebut\s+110,00\s€/);
 });

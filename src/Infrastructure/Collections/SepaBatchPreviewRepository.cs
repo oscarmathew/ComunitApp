@@ -11,7 +11,7 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
     private const int Limit = 5000;
 
     private sealed record Candidate(Guid Id, Guid Property, string Kind, string PropertyName, string PayerName,
-        DateOnly DueDate, decimal Amount, int MandateCount, string? MandateReference, string? IbanEnding,
+        DateOnly DueDate, decimal Amount, decimal IssuedAmount, int MandateCount, string? MandateReference, string? IbanEnding,
         Guid? ReturnId, string? ReturnReason, string Total);
 
     public async Task<Outcome<SepaBatchPreview>> ReadAsync(
@@ -27,12 +27,13 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
             return Outcome<SepaBatchPreview>.Invalid("collectionDate", "sepa.batch.collectionDate.invalid");
 
         // Match the ownership on the current receipt version, including payer corrections.
+        // Partly paid receipts are collected for the remaining amount only.
         // Count only up to two mandates, since any ambiguity blocks the row.
         var candidates = await db.Database.SqlQuery<Candidate>($"""
             WITH candidates AS (
                 SELECT r.id AS "Id", r.property AS "Property", r.kind AS "Kind",
                     r.property_name AS "PropertyName", r.payer_name AS "PayerName",
-                    r.due_date AS "DueDate", r.remaining AS "Amount",
+                    r.due_date AS "DueDate", r.remaining AS "Amount", r.amount AS "IssuedAmount",
                     mandates.count AS "MandateCount", mandates.reference AS "MandateReference", mandates.ending AS "IbanEnding",
                     returned.id AS "ReturnId", returned.reason AS "ReturnReason"
                 FROM receipt_balances r
@@ -81,7 +82,8 @@ public sealed class SepaBatchPreviewRepository(CommunityDbContext db, TimeProvid
             r.DueDate, EuroMoney.Text(r.Amount), r.MandateCount == 1 ? r.MandateReference : null,
             r.MandateCount == 1 ? "•••• " + r.IbanEnding : null,
             r.ReturnId is not null ? "returned" : r.MandateCount switch { 0 => "missing", 1 => null, _ => "ambiguous" },
-            r.ReturnId, r.ReturnReason)).ToArray();
+            r.ReturnId, r.ReturnReason,
+            r.Amount < r.IssuedAmount ? EuroMoney.Text(r.IssuedAmount) : null)).ToArray();
 
         var readyCount = rows.Count(r => r.Blocker is null);
         return Outcome<SepaBatchPreview>.Success(new(rows, readyCount, rows.Length - readyCount,

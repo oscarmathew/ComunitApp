@@ -149,6 +149,14 @@
                   </td>
                   <td z-table-cell class="whitespace-nowrap text-right tabular-nums">
                     {{ eur(row.amount) }}
+                    @if (row.issuedAmount) {
+                      <div class="mt-1">
+                        <z-badge zType="secondary" i18n>Parcialment cobrat</z-badge>
+                      </div>
+                      <p class="text-xs text-muted-foreground">
+                        <span i18n>Import del rebut</span> {{ eur(row.issuedAmount) }}
+                      </p>
+                    }
                   </td>
                 </tr>
               } @empty {

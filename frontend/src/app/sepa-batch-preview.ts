@@ -36,6 +36,7 @@ interface BatchPreview {
     blocker: 'missing' | 'ambiguous' | 'returned' | null;
     returnId?: string | null;
     returnReason?: string | null;
+    issuedAmount?: string | null;
   }[];
 }
 
