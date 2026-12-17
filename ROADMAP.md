@@ -129,7 +129,9 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [x] Identificar el format de treball del pilot. La guia del BBVA documenta el Quadern 19-14, SEPA CORE en EUR, en XML `pain.008.001.08`. El portal mostra remeses CORE emeses i l’opció «Cobros → Subir fichero adeudos».
 - [ ] Configurar el creditor i el compte de cobrament per comunitat. Recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Protegir dades i documents bancaris.
 - [ ] Preparar un lot de rebuts emesos amb període, data de cobrament, nombre d’ordres i total. Validar els mandats i impedir que un rebut es presenti dues vegades.
-- [ ] Generar i validar l’XML amb dades fictícies. Conservar la versió exacta del fitxer, la instantània i la traça de descàrrega. Fer servir `ISepaFileGenerator` i concretar la implementació segons compatibilitat, cost i privacitat.
+- [x] Implementar el generador natiu CORE via `ISepaFileGenerator` per al cas inicial amb comptes espanyols i mandats sense modificacions. Validar l’XML fictici amb els esquemes ISO i EPC i provar totals, agrupació i dades invàlides.
+- [x] Comprovar l’XML fictici v3 amb «Test de ficheros» del BBVA. Format correcte, un fitxer correcte i cap d’incorrecte, dues ordres i 23,50 €.
+- [ ] Integrar el generador amb els lots i conservar la versió exacta del fitxer, la instantània i la traça de descàrrega.
 - [x] Confirmar que el BBVA requereix doble signatura per al compte del pilot.
 - [ ] Abans del primer cobrament, verificar l’identificador complet del creditor, el permís de pujada, el circuit de doble signatura i l’acceptació del fitxer al BBVA. Obtenir autorització abans de presentar una remesa real.
 - [ ] Mantenir el lot pendent fins que el BBVA confirmi la presentació amb les dues signatures. Registrar la presentació i el resultat bancari per separat. Conciliar abonaments i devolucions amb extractes manuals. La sincronització bancària queda pendent i podrà alimentar el mateix circuit.

@@ -91,7 +91,7 @@ Flux: quota/derrama → rebut → lot de cobrament → fitxer bancari → presen
 - El pilot utilitza BBVA Empreses i pren com a referència el Quadern 19-14 en XML `pain.008.001.08`, SEPA CORE en EUR. Vegeu [ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - Mandat: referència, creditor, deutor, IBAN, data de signatura, esquema, estat, document acreditatiu i historial.
 - Validar mandats i imports, duplicats, dates, identificador de creditor i format bancari. Confirmar versió pain.008 i requisits del banc abans de generar fitxers reals.
-- Interfície ISepaFileGenerator; valorar ConversorSEPA API o generador natiu després d'avaluar costos, privacitat i compatibilitat. No és una integració ja decidida ni verificada.
+- Generador natiu per al pilot darrere del contracte `ISepaFileGenerator`. Qualsevol integració futura amb un proveïdor s’avaluarà segons cost, privacitat i compatibilitat.
 - Estats proposats del lot: Draft, Validated, Generated, Downloaded, Submitted, Completed, Cancelled. Generació immutable amb hash i snapshot; rectificar amb un nou lot. Descarregar no equival a presentar, presentar no equival a cobrar. Estat individual de rebut i resultat bancari separats. Evitar dobles càrrecs.
 
 ## Pilot: estatuts del carrer del Teatre 8

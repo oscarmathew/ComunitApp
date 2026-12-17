@@ -32,6 +32,18 @@ La sincronització de lectura del compte es podrà incorporar més endavant.
 - Abans del primer cobrament real, comprovar el permís de pujada, el circuit de
   doble signatura, l’acceptació del lot al BBVA i l’autorització de la comunitat.
 
-La tria entre generació pròpia i un proveïdor continua oberta. El contracte
-`ISepaFileGenerator` mantindrà el format bancari separat de la preparació i la
-conciliació dels lots.
+El pilot disposa d’un generador natiu darrere del contracte
+`ISepaFileGenerator`. El primer increment admet comptes espanyols i mandats
+sense modificacions. El contracte manté el format bancari separat de la
+preparació i la conciliació dels lots.
+
+El fitxer fictici s’ha validat amb els esquemes ISO i EPC. El responsable del
+pilot confirma que disposa d’una eina de validació de fitxers al BBVA. La primera
+prova ha retornat que el compte de l’ordenant ha de ser del Grup BBVA. La segona
+prova ha descartat l’oficina receptora 0000 i els comptes ficticis amb codi
+d’entitat 9999. El generador comprova els dígits interns del compte espanyol i
+rebutja les oficines creditores 0000 i 9999 per a l’exportació BBVA. El portal
+«Test de ficheros» del BBVA ha confirmat el format de la tercera mostra fictícia.
+Ha comptat un fitxer correcte, cap d’incorrecte i dues ordres per un total de
+23,50 €. L’acceptació del format i la presentació d’una remesa en ferm es
+verifiquen per separat.
