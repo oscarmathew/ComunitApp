@@ -446,11 +446,12 @@
                     <p class="text-muted-foreground">{{ line.payerName }}</p>
                     @if (!line.debtorName && !line.released) {
                       <p class="text-xs text-destructive" i18n>
-                        Nom del pagador no admès per SEPA (màxim 70 caràcters, sense símbols com €).
+                        Titular del mandat sense verificar o no admès per SEPA (màxim 70 caràcters,
+                        sense símbols com €).
                       </p>
                     } @else if (line.debtorName && line.debtorName !== line.payerName) {
                       <p class="text-xs text-muted-foreground" i18n>
-                        Al fitxer · {{ line.debtorName }}
+                        Titular al fitxer · {{ line.debtorName }}
                       </p>
                     }
                     @if (line.kind === 'Ordinary') {
@@ -495,6 +496,10 @@
                     } @else if (line.issue === 'amount') {
                       <z-badge zType="outline" class="text-destructive" i18n
                         >Supera l’import màxim SEPA</z-badge
+                      >
+                    } @else if (line.issue === 'holder') {
+                      <z-badge zType="outline" class="text-destructive" i18n
+                        >Titular sense verificar</z-badge
                       >
                     } @else if (line.changed) {
                       <z-badge zType="outline" class="text-destructive" i18n>Ha canviat</z-badge>

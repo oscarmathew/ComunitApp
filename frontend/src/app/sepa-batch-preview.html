@@ -179,11 +179,19 @@
                       }
                       @case ('payerName') {
                         <z-badge zType="outline" class="text-destructive" i18n
-                          >Nom del pagador no admès per SEPA</z-badge
+                          >Titular del mandat no admès per SEPA</z-badge
                         >
                         <p class="text-xs text-muted-foreground" i18n>
-                          Màxim 70 caràcters, sense símbols com € o &lt;. Corregeix el nom de la
-                          persona.
+                          Màxim 70 caràcters, sense símbols com € o &lt;. Corregeix el titular al
+                          mandat de la persona.
+                        </p>
+                      }
+                      @case ('holder') {
+                        <z-badge zType="outline" class="text-destructive" i18n
+                          >Titular del mandat sense verificar</z-badge
+                        >
+                        <p class="text-xs text-muted-foreground" i18n>
+                          Registra el titular del compte tal com consta al mandat signat.
                         </p>
                       }
                       @case ('concept') {
@@ -331,7 +339,10 @@
                       <span i18n>Supera l’import màxim SEPA</span>
                     }
                     @case ('payerName') {
-                      <span i18n>Nom del pagador no admès per SEPA</span>
+                      <span i18n>Titular del mandat no admès per SEPA</span>
+                    }
+                    @case ('holder') {
+                      <span i18n>Titular del mandat sense verificar</span>
                     }
                     @case ('concept') {
                       <span i18n>Concepte no admès per SEPA</span>

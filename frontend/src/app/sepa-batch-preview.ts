@@ -54,6 +54,7 @@ interface BatchPreview {
       | 'account'
       | 'amount'
       | 'payerName'
+      | 'holder'
       | 'concept'
       | null;
     reservedBatch?: string | null;

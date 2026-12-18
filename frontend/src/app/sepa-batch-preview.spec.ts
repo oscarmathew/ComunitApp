@@ -422,15 +422,21 @@ it('explains which payer names and concepts cannot be written to the SEPA file',
   await submit();
   pending[0].resolve({
     readyCount: 1,
-    blockedCount: 2,
+    blockedCount: 3,
     total: '1.00',
-    items: [row(1), { ...row(2), blocker: 'payerName' }, { ...row(3), blocker: 'concept' }],
+    items: [
+      row(1),
+      { ...row(2), blocker: 'payerName' },
+      { ...row(3), blocker: 'concept' },
+      { ...row(4), blocker: 'holder' },
+    ],
   });
   await settle();
   const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
 
-  expect(rows[1]).toContain('Nom del pagador no admès per SEPA');
+  expect(rows[1]).toContain('Titular del mandat no admès per SEPA');
   expect(rows[2]).toContain('Concepte no admès per SEPA');
+  expect(rows[3]).toContain('Titular del mandat sense verificar');
   expect(root.querySelectorAll('tbody z-checkbox')).toHaveLength(1);
 });
 

@@ -33,4 +33,18 @@ public sealed class SepaMandatesController(SepaMandateService service, IAntiforg
         Response.Headers.CacheControl = "no-store";
         return ExecuteWriteAsync(() => service.RevokeAsync(community, mandate, input, ct));
     }
+
+    [HttpGet("{mandate:guid}/holders")]
+    public async Task<IResult> HoldersAsync(Guid community, Guid mandate, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return Respond(await service.HoldersAsync(community, mandate, ct));
+    }
+
+    [HttpPost("{mandate:guid}/holders")]
+    public Task<IResult> ChangeHolderAsync(Guid community, Guid mandate, ChangeSepaMandateHolder input, CancellationToken ct)
+    {
+        Response.Headers.CacheControl = "no-store";
+        return ExecuteWriteAsync(() => service.ChangeHolderAsync(community, mandate, input, ct));
+    }
 }

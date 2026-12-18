@@ -527,7 +527,12 @@ public sealed class SepaBatchSaveTests
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, events, step with { Version = 1 })).StatusCode);
         var concepts = draft.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("concept").GetString()!).ToArray();
         (await SendAsync(adminClient, path + "/generation", new GenerateSepaFile(1, true, concepts))).EnsureSuccessStatusCode();
+        // The generated XML already carries the debtor name, so the holder stays frozen until upload or cancellation.
+        var holders = $"/api/communities/{scope.Community}/sepa-mandates/{scope.Mandate}/holders";
+        var holder = new ChangeSepaMandateHolder(Guid.NewGuid(), 1, "Cònjuge fictici", "Arxiu fictici 2", "Compte del cònjuge", true);
+        await AssertInvalidAsync(adminClient, holders, holder, "mandate", "sepa.mandate.holder.inFile");
         (await SendAsync(adminClient, path + "/downloads", new { })).EnsureSuccessStatusCode();
+        await AssertInvalidAsync(adminClient, holders, holder, "mandate", "sepa.mandate.holder.inFile");
         Assert.Equal(HttpStatusCode.BadRequest, (await adminClient.PostAsJsonAsync(events, step)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(residentClient, events, step)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, events, step with { Evidence = " " })).StatusCode);
@@ -566,6 +571,7 @@ public sealed class SepaBatchSaveTests
             step = step with { Version = step.Version + 1 };
         }
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, events, step with { State = "Uploaded" })).StatusCode);
+        (await SendAsync(adminClient, holders, holder)).EnsureSuccessStatusCode();
         Assert.Equal(0, (await PreviewAsync(fixture, scope)).ReadyCount);
         var submitted = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!;
         var line = submitted.Items.Single(i => i.Id == scope.Assessment);

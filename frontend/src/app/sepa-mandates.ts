@@ -12,6 +12,7 @@ import {
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from './api-error';
 import { SessionService } from './session.service';
+import { ZardCheckboxComponent } from './shared/checkbox';
 import { CivilDatePipe } from './shared/civil-date.pipe';
 import { TablePager } from './shared/list-controls';
 import { PageWindow } from './shared/table-view';
@@ -26,11 +27,29 @@ interface Mandate {
   evidenceReference: string;
   revokedAt: string | null;
   revocationReason: string | null;
+  holderName: string | null;
+  holderVersion: number;
+}
+
+interface HolderChange {
+  version: number;
+  name: string;
+  evidenceReference: string;
+  reason: string | null;
+  actorName: string | null;
+  recordedAt: string;
 }
 
 @Component({
   selector: 'app-sepa-mandates',
-  imports: [ReactiveFormsModule, CivilDatePipe, DatePipe, TablePager, ...UI_IMPORTS],
+  imports: [
+    ReactiveFormsModule,
+    CivilDatePipe,
+    DatePipe,
+    TablePager,
+    ZardCheckboxComponent,
+    ...UI_IMPORTS,
+  ],
   templateUrl: './sepa-mandates.html',
 })
 export class SepaMandates {
@@ -49,6 +68,8 @@ export class SepaMandates {
   protected readonly notice = signal('');
   protected readonly registering = signal(false);
   protected readonly revoking = signal<Mandate | null>(null);
+  protected readonly holding = signal<Mandate | null>(null);
+  protected readonly holders = signal<HolderChange[] | null>(null);
   protected readonly registration = this.forms.group({
     creditorIdentifier: [
       '',
@@ -57,16 +78,25 @@ export class SepaMandates {
     reference: ['', [Validators.required, Validators.maxLength(35)]],
     signedOn: ['', Validators.required],
     iban: ['', [Validators.required, Validators.maxLength(32)]],
+    holderName: ['', [Validators.required, Validators.maxLength(70)]],
     evidenceReference: ['', [Validators.required, Validators.maxLength(200)]],
   });
   protected readonly revocation = this.forms.group({
     reason: ['', [Validators.required, Validators.maxLength(200)]],
   });
+  protected readonly holder = this.forms.group({
+    name: ['', [Validators.required, Validators.maxLength(70)]],
+    evidenceReference: ['', [Validators.required, Validators.maxLength(200)]],
+    reason: ['', [Validators.required, Validators.maxLength(200)]],
+    verified: [false, Validators.requiredTrue],
+  });
   private request = 0;
   private requestId = '';
+  private holderRequestId = '';
 
   constructor() {
     this.registration.valueChanges.subscribe(() => (this.requestId = ''));
+    this.holder.valueChanges.subscribe(() => (this.holderRequestId = ''));
     effect(() => {
       const community = this.communityId();
       const person = this.personId();
@@ -117,10 +147,61 @@ export class SepaMandates {
   protected cancel() {
     this.registration.reset();
     this.revocation.reset();
+    this.holder.reset();
     this.registering.set(false);
     this.revoking.set(null);
+    this.holding.set(null);
+    this.holders.set(null);
     this.error.set('');
     this.notice.set('');
+  }
+
+  // The account holder may differ from the owner; the payer name is only a starting point.
+  protected startRegistration() {
+    this.cancel();
+    this.registration.controls.holderName.setValue(this.personName().trim().slice(0, 70));
+    this.registering.set(true);
+  }
+
+  protected async openHolder(mandate: Mandate) {
+    this.cancel();
+    this.holding.set(mandate);
+    // The first holder of a legacy mandate needs no change reason.
+    const reason = this.holder.controls.reason;
+    if (mandate.holderVersion === 0) reason.setValidators(Validators.maxLength(200));
+    else reason.setValidators([Validators.required, Validators.maxLength(200)]);
+    reason.updateValueAndValidity();
+    const shown = () => !this.destroy.destroyed && this.holding() === mandate;
+    try {
+      const rows = await this.session.get<HolderChange[]>(
+        `${this.path(this.communityId())}/${mandate.id}/holders`,
+      );
+      if (shown()) this.holders.set(rows);
+    } catch {
+      if (shown()) this.error.set($localize`No s’ha pogut carregar l’historial del titular.`);
+    }
+  }
+
+  protected async changeHolder() {
+    const mandate = this.holding();
+    if (!mandate || mandate.revokedAt || this.archived() || this.holder.invalid || this.busy())
+      return;
+    const values = this.holder.getRawValue();
+    this.holderRequestId ||= crypto.randomUUID();
+    await this.save(
+      `/${mandate.id}/holders`,
+      {
+        requestId: this.holderRequestId,
+        version: mandate.holderVersion,
+        name: values.name,
+        evidenceReference: values.evidenceReference,
+        reason: values.reason.trim() || null,
+        verified: values.verified,
+      },
+      $localize`Titular del mandat actualitzat.`,
+      $localize`No s’ha pogut canviar el titular. Revisa les dades i torna-ho a provar.`,
+      this.page()?.page ?? 1,
+    );
   }
 
   protected async register() {

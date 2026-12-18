@@ -59,6 +59,24 @@
               />
             </z-field>
             <z-field class="sm:col-span-2">
+              <label z-field-label for="sepa-holder" i18n
+                >Titular del compte segons el mandat</label
+              >
+              <input
+                z-input
+                id="sepa-holder"
+                formControlName="holderName"
+                autocomplete="off"
+                maxlength="70"
+                required
+                aria-describedby="sepa-holder-hint"
+              />
+              <p id="sepa-holder-hint" class="text-sm text-muted-foreground" i18n>
+                Pot ser diferent del propietari o del pagador. Escriu-lo tal com consta al mandat
+                signat; serà el deutor del fitxer SEPA.
+              </p>
+            </z-field>
+            <z-field class="sm:col-span-2">
               <label z-field-label for="sepa-evidence" i18n
                 >Referència del document acreditatiu</label
               >
@@ -116,15 +134,121 @@
         </form>
       </z-card-content></z-card
     >
+  } @else if (holding(); as mandate) {
+    <z-card
+      ><z-card-content class="min-w-0 space-y-4">
+        <h3 class="font-semibold" i18n>Titular del mandat {{ mandate.reference }}</h3>
+        @if (!mandate.revokedAt && !archived()) {
+          <form [formGroup]="holder" (ngSubmit)="changeHolder()">
+            <fieldset [disabled]="busy()" class="grid gap-3 sm:grid-cols-2">
+              <z-field>
+                <label z-field-label for="sepa-holder-name" i18n>Nou titular del compte</label>
+                <input
+                  z-input
+                  id="sepa-holder-name"
+                  formControlName="name"
+                  autocomplete="off"
+                  maxlength="70"
+                  required
+                />
+              </z-field>
+              <z-field>
+                <label z-field-label for="sepa-holder-evidence" i18n
+                  >Referència del document acreditatiu</label
+                >
+                <input
+                  z-input
+                  id="sepa-holder-evidence"
+                  formControlName="evidenceReference"
+                  maxlength="200"
+                  required
+                />
+              </z-field>
+              <z-field class="sm:col-span-2">
+                <label z-field-label for="sepa-holder-reason" i18n>Motiu del canvi</label>
+                <textarea
+                  z-textarea
+                  id="sepa-holder-reason"
+                  formControlName="reason"
+                  maxlength="200"
+                  [required]="mandate.holderVersion > 0"
+                ></textarea>
+              </z-field>
+              <z-checkbox
+                class="sm:col-span-2"
+                formControlName="verified"
+                zId="sepa-holder-verified"
+                ><span i18n
+                  >He verificat el titular amb el mandat signat i el document acreditatiu.</span
+                ></z-checkbox
+              >
+              <div class="flex flex-wrap gap-2 sm:col-span-2">
+                <button z-button type="submit" [zDisabled]="holder.invalid || busy()" i18n>
+                  Desa el titular
+                </button>
+                <button z-button zType="outline" type="button" (click)="cancel()" i18n>
+                  Cancel·la
+                </button>
+              </div>
+            </fieldset>
+          </form>
+        } @else {
+          <button z-button zType="outline" type="button" (click)="cancel()" i18n>Tanca</button>
+        }
+        <h4 class="font-semibold" i18n>Historial del titular</h4>
+        @if (holders(); as rows) {
+          <div
+            class="overflow-x-auto rounded-lg border"
+            role="region"
+            aria-label="Historial del titular"
+            i18n-aria-label
+            tabindex="0"
+          >
+            <table z-table>
+              <thead z-table-header>
+                <tr z-table-row>
+                  <th z-table-head i18n>Versió</th>
+                  <th z-table-head i18n>Titular i evidència</th>
+                  <th z-table-head i18n>Motiu</th>
+                  <th z-table-head i18n>Registrat</th>
+                </tr>
+              </thead>
+              <tbody z-table-body>
+                @for (row of rows; track row.version) {
+                  <tr z-table-row>
+                    <td z-table-cell>{{ row.version }}</td>
+                    <td z-table-cell>
+                      {{ row.name }}
+                      <p class="max-w-60 whitespace-normal break-words text-muted-foreground">
+                        {{ row.evidenceReference }}
+                      </p>
+                    </td>
+                    <td z-table-cell class="max-w-60 whitespace-normal break-words">
+                      {{ row.reason ?? '—' }}
+                    </td>
+                    <td z-table-cell>
+                      {{ row.recordedAt | date: 'medium' }}
+                      <p class="text-muted-foreground">{{ row.actorName ?? '—' }}</p>
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr z-table-row>
+                    <td z-table-cell colspan="4" class="text-center text-muted-foreground" i18n>
+                      Titular pendent de verificar.
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else if (!error()) {
+          <p role="status" i18n>Carregant l’historial…</p>
+        }
+      </z-card-content></z-card
+    >
   } @else {
     @if (!archived()) {
-      <button
-        z-button
-        type="button"
-        [zDisabled]="loading()"
-        (click)="cancel(); registering.set(true)"
-        i18n
-      >
+      <button z-button type="button" [zDisabled]="loading()" (click)="startRegistration()" i18n>
         Afegeix un mandat
       </button>
     }
@@ -147,6 +271,7 @@
                   <th z-table-head i18n>Referència i creditor</th>
                   <th z-table-head i18n>Signatura i evidència</th>
                   <th z-table-head i18n>IBAN</th>
+                  <th z-table-head i18n>Titular del compte</th>
                   <th z-table-head i18n>Estat</th>
                   <th z-table-head><span class="sr-only" i18n>Accions</span></th>
                 </tr>
@@ -165,6 +290,13 @@
                       </p>
                     </td>
                     <td z-table-cell>{{ mandate.maskedIban }}</td>
+                    <td z-table-cell class="max-w-60 whitespace-normal break-words">
+                      @if (mandate.holderName) {
+                        {{ mandate.holderName }}
+                      } @else {
+                        <z-badge zType="destructive" i18n>Pendent de verificar</z-badge>
+                      }
+                    </td>
                     <td z-table-cell>
                       @if (mandate.revokedAt) {
                         <z-badge zType="outline" i18n>Revocat</z-badge>
@@ -177,23 +309,35 @@
                       }
                     </td>
                     <td z-table-cell class="text-right">
-                      @if (!mandate.revokedAt) {
+                      <div class="flex flex-wrap justify-end gap-2">
                         <button
                           z-button
                           zType="outline"
                           type="button"
                           [zDisabled]="loading()"
-                          (click)="cancel(); revoking.set(mandate)"
+                          (click)="openHolder(mandate)"
                           i18n
                         >
-                          Revoca
+                          Titular
                         </button>
-                      }
+                        @if (!mandate.revokedAt) {
+                          <button
+                            z-button
+                            zType="outline"
+                            type="button"
+                            [zDisabled]="loading()"
+                            (click)="cancel(); revoking.set(mandate)"
+                            i18n
+                          >
+                            Revoca
+                          </button>
+                        }
+                      </div>
                     </td>
                   </tr>
                 } @empty {
                   <tr z-table-row>
-                    <td z-table-cell colspan="5" class="text-center text-muted-foreground" i18n>
+                    <td z-table-cell colspan="6" class="text-center text-muted-foreground" i18n>
                       Cap mandat registrat.
                     </td>
                   </tr>

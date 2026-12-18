@@ -93,7 +93,7 @@ export interface SepaBatchLine {
   amount: string;
   released: boolean;
   changed: boolean;
-  issue?: 'account' | 'amount' | null;
+  issue?: 'account' | 'amount' | 'holder' | null;
   concept?: string | null;
   order?: Order | null;
   debtorName?: string | null;

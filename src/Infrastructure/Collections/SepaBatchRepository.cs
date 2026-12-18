@@ -21,7 +21,7 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
         DateTimeOffset? CancelledAt, string TimeZoneId, bool ProfileChanged, string? Sha256);
     private sealed record Line(Guid LineId, decimal? Remaining, Guid Id, Guid Property, string Kind, string PropertyName, int Version,
         string PayerName, string MandateReference, string IbanEnding, decimal Amount, bool Released, bool Changed, DateOnly? DueDate, string? Reference, decimal? Issued, string? Concept,
-        bool AccountMismatch);
+        bool AccountMismatch, string? HolderName);
     private sealed record Summary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
         DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt, string? ClosureStatus);
 
@@ -293,13 +293,15 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
                     )))
                     OR m."RevokedAt" IS NOT NULL OR active.count<>1 OR active.id<>l.mandate OR returned.pending
                     OR (r.account IS NOT NULL AND r.account<>bp."BankAccountId")) AS "Changed",
-                l.released_at IS NULL AND (r.account IS NOT NULL AND r.account<>bp."BankAccountId") AS "AccountMismatch"
+                l.released_at IS NULL AND (r.account IS NOT NULL AND r.account<>bp."BankAccountId") AS "AccountMismatch",
+                holder.name AS "HolderName"
             FROM sepa_batch_lines l
             JOIN sepa_batches b ON b.community=l.community AND b.id=l.batch
             JOIN "SepaCreditorProfiles" bp ON bp."CommunityId"=b.community AND bp."Version"=b.profile_version
             LEFT JOIN sepa_file_concepts fc ON fc.community=l.community AND fc.batch=l.batch AND fc.line=l.id
             JOIN "Properties" pr ON pr."CommunityId"=l.community AND pr."Id"=l.property
             JOIN "SepaMandates" m ON m."CommunityId"=l.community AND m."Id"=l.mandate
+            LEFT JOIN sepa_mandate_current_holders holder ON holder.community=l.community AND holder.mandate=l.mandate
             LEFT JOIN receipt_balances r ON r.community=l.community AND r.property=l.property
                 AND r.id=COALESCE(l.ordinary,l.assessment)
                 AND r.kind=CASE WHEN l.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END
@@ -351,8 +353,8 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
             lines.Select(l => new SepaBatchLine(l.Id, l.Property, l.Kind, l.PropertyName, l.Version, l.PayerName,
                 l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed || TooLarge(l),
                 l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued),
-                orders?[l.LineId], SpanishSepaData.NormalizeText(l.PayerName, SpanishSepaData.PartyNameLength),
-                l.AccountMismatch ? "account" : TooLarge(l) ? "amount" : null)).ToArray(),
+                orders?[l.LineId], SpanishSepaData.NormalizeText(l.HolderName, SpanishSepaData.PartyNameLength),
+                l.AccountMismatch ? "account" : TooLarge(l) ? "amount" : !l.Released && l.HolderName is null ? "holder" : null)).ToArray(),
             header.ProfileChanged, header.Sha256, history, orders is null ? null : await ClosureAsync(community, batch, ct)));
     }
 }

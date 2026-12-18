@@ -8,9 +8,10 @@ namespace ComunitApp.Infrastructure.Collections;
 internal sealed record SepaBatchCandidate(Guid Id, Guid Property, string Kind, int Version, string PropertyName,
     string PayerName, DateOnly DueDate, decimal Amount, decimal IssuedAmount, string? Reference, int MandateCount,
     Guid? MandateId, string? MandateReference, string? IbanEnding, Guid? ReturnId, string? ReturnReason, Guid? ReservedBatch,
-    Guid? Account = null, Guid? ProfileAccount = null)
+    Guid? Account = null, Guid? ProfileAccount = null, string? HolderName = null)
 {
     // A receipt issued for one collection account can only be reconciled against that account.
+    // The SEPA debtor is the holder accredited by the mandate, not the payer of the receipt.
     public string? Blocker => ReservedBatch is not null ? "reserved" : ReturnId is not null ? "returned"
         : Account is not null && ProfileAccount is not null && Account != ProfileAccount ? "account"
         : Amount > SepaCoreFileGenerator.MaximumDebit ? "amount"
@@ -18,7 +19,8 @@ internal sealed record SepaBatchCandidate(Guid Id, Guid Property, string Kind, i
         {
             0 => "missing",
             > 1 => "ambiguous",
-            _ when SpanishSepaData.NormalizeText(PayerName, SpanishSepaData.PartyNameLength) is null => "payerName",
+            _ when HolderName is null => "holder",
+            _ when SpanishSepaData.NormalizeText(HolderName, SpanishSepaData.PartyNameLength) is null => "payerName",
             _ when SepaConcept.Build(DueDate, Reference, PropertyName, Amount < IssuedAmount) is null => "concept",
             _ => null,
         };
@@ -54,7 +56,7 @@ internal static class SepaBatchCandidates
                 mandates.count AS "MandateCount", mandates.id AS "MandateId",
                 mandates.reference AS "MandateReference", mandates.ending AS "IbanEnding",
                 returned.id AS "ReturnId", returned.reason AS "ReturnReason", reserved.batch AS "ReservedBatch",
-                r.account AS "Account", profile."BankAccountId" AS "ProfileAccount"
+                r.account AS "Account", profile."BankAccountId" AS "ProfileAccount", holder.name AS "HolderName"
             FROM receipt_balances r
             LEFT JOIN LATERAL (
                 SELECT "BankAccountId" FROM "SepaCreditorProfiles"
@@ -77,6 +79,8 @@ internal static class SepaBatchCandidates
                     LIMIT 2
                 ) m
             ) mandates
+            LEFT JOIN sepa_mandate_current_holders holder ON mandates.count=1
+                AND holder.community=r.community AND holder.mandate=mandates.id
             LEFT JOIN LATERAL (
                 SELECT t.id, t.reason FROM current_returns t
                 JOIN payment_allocations p ON p.community=t.community AND p.id=t.allocation

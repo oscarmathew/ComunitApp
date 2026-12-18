@@ -34,6 +34,12 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`Indica la referència del document acreditatiu.`;
     if (codes.includes('sepa.mandate.revocation.invalid'))
       return $localize`Indica el motiu de revocació.`;
+    if (codes.includes('sepa.mandate.holder.invalid'))
+      return $localize`Revisa el nom del titular. Admet fins a 70 caràcters sense símbols com € o <.`;
+    if (codes.includes('sepa.mandate.holder.reason.invalid'))
+      return $localize`Indica el motiu del canvi de titular.`;
+    if (codes.includes('sepa.mandate.holder.inFile'))
+      return $localize`El mandat és en un fitxer SEPA generat i pendent de pujar. Cancel·la aquell lot abans de canviar el titular.`;
     if (codes.includes('sepa.batch.dates.invalid'))
       return $localize`Revisa el període i la data prevista de cobrament.`;
     if (codes.includes('sepa.batch.collectionDate.invalid'))

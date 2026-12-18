@@ -12,6 +12,8 @@ it('retries registration with the same request ID and refreshes the masked manda
     evidenceReference: 'Document fictici',
     revokedAt: null as string | null,
     revocationReason: null as string | null,
+    holderName: 'Titular fictici' as string | null,
+    holderVersion: 1,
   };
   let created = false;
   const get = vi.fn(async () => ({
@@ -49,6 +51,7 @@ it('retries registration with the same request ID and refreshes the masked manda
     reference: mandate.reference,
     signedOn: mandate.signedOn,
     iban: 'ES4421000418499090909022',
+    holderName: 'Titular fictici',
     evidenceReference: mandate.evidenceReference,
   });
   await component['register']();
@@ -61,6 +64,7 @@ it('retries registration with the same request ID and refreshes the masked manda
   expect(post.mock.calls[0]).toEqual(post.mock.calls[1]);
   expect(post.mock.calls[0][1]).toMatchObject({
     personId: 'person-a',
+    holderName: 'Titular fictici',
     requestId: expect.any(String),
   });
   expect(root.textContent).toContain('•••• 9022');
@@ -114,4 +118,83 @@ it('forgets a typed IBAN when the form is cancelled or the person changes', asyn
   expect(fixture.componentInstance['registration'].getRawValue().iban).toBe('');
   await click('Afegeix un mandat');
   expect(root.querySelector<HTMLInputElement>('#sepa-iban')!.value).toBe('');
+  expect(root.querySelector<HTMLInputElement>('#sepa-holder')!.value).toBe(
+    'Una altra persona fictícia',
+  );
+});
+
+it('changes the verified account holder with a reason and shows its history', async () => {
+  const mandate = {
+    id: 'mandate',
+    creditorIdentifier: 'ES37000A00000000',
+    reference: 'TEST-1',
+    signedOn: '2024-01-01',
+    maskedIban: '•••• 9022',
+    evidenceReference: 'Document fictici',
+    revokedAt: null,
+    revocationReason: null,
+    holderName: null as string | null,
+    holderVersion: 0,
+  };
+  const history = [
+    {
+      version: 1,
+      name: 'Cònjuge fictici',
+      evidenceReference: 'Arxiu 2',
+      reason: null,
+      actorName: 'Administradora fictícia',
+      recordedAt: '2024-01-03T10:00:00Z',
+    },
+  ];
+  const get = vi.fn(async (path: string) =>
+    path.endsWith('/holders')
+      ? mandate.holderVersion
+        ? history
+        : []
+      : { items: [mandate], page: 1, pageSize: 50, hasNext: false },
+  );
+  const post = vi.fn(async () => {
+    mandate.holderName = 'Cònjuge fictici';
+    mandate.holderVersion = 1;
+    return mandate;
+  });
+  TestBed.configureTestingModule({
+    imports: [SepaMandates],
+    providers: [{ provide: SessionService, useValue: { get, post } }],
+  });
+  const fixture = TestBed.createComponent(SepaMandates);
+  fixture.componentRef.setInput('communityId', 'community-a');
+  fixture.componentRef.setInput('personId', 'person-a');
+  fixture.componentRef.setInput('personName', 'Persona fictícia');
+  await fixture.whenStable();
+  const root = fixture.nativeElement as HTMLElement;
+  const component = fixture.componentInstance;
+  expect(root.textContent).toContain('Pendent de verificar');
+
+  await component['openHolder'](mandate);
+  await fixture.whenStable();
+  expect(root.textContent).toContain('Titular pendent de verificar.');
+  // A legacy mandate gets its first holder without a change reason, but only once verified.
+  component['holder'].patchValue({ name: 'Cònjuge fictici', evidenceReference: 'Arxiu 2' });
+  expect(component['holder'].invalid).toBe(true);
+  component['holder'].patchValue({ verified: true });
+  expect(component['holder'].valid).toBe(true);
+  await component['changeHolder']();
+  await fixture.whenStable();
+  expect(post).toHaveBeenCalledWith('/api/communities/community-a/sepa-mandates/mandate/holders', {
+    requestId: expect.any(String),
+    version: 0,
+    name: 'Cònjuge fictici',
+    evidenceReference: 'Arxiu 2',
+    reason: null,
+    verified: true,
+  });
+  expect(root.textContent).toContain('Titular del mandat actualitzat.');
+  expect(root.textContent).toContain('Cònjuge fictici');
+
+  await component['openHolder'](mandate);
+  await fixture.whenStable();
+  expect(root.textContent).toContain('Administradora fictícia');
+  component['holder'].patchValue({ name: 'Altre', evidenceReference: 'Arxiu 3', verified: true });
+  expect(component['holder'].invalid).toBe(true);
 });

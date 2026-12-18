@@ -54,11 +54,11 @@ public sealed class SepaBatchPreviewTests
     private static SepaMandateRepository Mandates(CommunityDbContext db) => new(db, Protection());
 
     private static async Task<Guid> MandateAsync(SepaMandateRepository mandates, Guid community, Guid actor, Guid person,
-        string creditor, string reference, DateOnly signedOn, string iban = BuyerIban)
+        string creditor, string reference, DateOnly signedOn, string iban = BuyerIban, string holder = "Titular fictici")
     {
         var id = Guid.NewGuid();
         var saved = await mandates.RegisterAsync(community, actor,
-            new(id, person, creditor, reference, signedOn, iban, "Arxiu fictici"),
+            new(id, person, creditor, reference, signedOn, iban, "Arxiu fictici", holder),
             new(2027, 3, 2, 12, 0, 0, TimeSpan.Zero), default);
         Assert.Null(saved.Error);
         return id;
@@ -258,15 +258,17 @@ public sealed class SepaBatchPreviewTests
         db.Users.Add(new ApplicationUser { Id = admin });
         db.Communities.Add(new Community(community, "A", "Europe/Madrid"));
         db.CommunityMemberships.Add(MembershipFixtures.Create(db, community, admin, true));
-        var rows = new (string Property, string Payer)[]
+        // The SEPA debtor is the mandate holder: the payer name no longer decides, and a legacy mandate has no holder.
+        var rows = new (string Property, string Payer, string? Holder)[]
         {
-            ("1\u00BA 2\u00AA", "Marcel\u00B7lí Puig & Fills"),
-            ("2-1", "Fruites € Verdures"),
-            ("3-1", new string('a', 71)),
-            ("Local €", "Titular fictici"),
+            ("1\u00BA 2\u00AA", "Pagador u", "Marcel\u00B7lí Puig & Fills"),
+            ("2-1", "Pagador dos", "Fruites € Verdures"),
+            ("3-1", new string('a', 71), "Cònjuge fictici"),
+            ("4-1", "Pagador quatre", null),
+            ("Local €", "Pagador local", "Titular fictici"),
         };
-        var owners = new List<(Property Home, Person Person, Ownership Ownership)>();
-        foreach (var (property, payer) in rows)
+        var owners = new List<(Property Home, Person Person, Ownership Ownership, string? Holder)>();
+        foreach (var (property, payer, holder) in rows)
         {
             var home = new Property(community, Guid.NewGuid(), property, PropertyKind.Residential);
             var person = new Person(community, Guid.NewGuid(), payer, null);
@@ -274,17 +276,26 @@ public sealed class SepaBatchPreviewTests
             db.Properties.Add(home);
             db.People.Add(person);
             db.Ownerships.Add(ownership);
-            owners.Add((home, person, ownership));
+            owners.Add((home, person, ownership, holder));
         }
         await db.SaveChangesAsync();
 
         var receipts = new ReceiptRepository(db);
         var mandates = Mandates(db);
-        foreach (var (home, person, ownership) in owners)
+        foreach (var (home, person, ownership, holder) in owners)
         {
             Assert.Null((await receipts.RecordAsync(community, home.Id, admin, null,
                 new("Instal\u00B7lació ascensor", new(2027, 2, 10), "10", ownership.Id, 0, null), default)).Error);
-            await MandateAsync(mandates, community, admin, person.Id, Creditor, "M-" + person.Id.ToString("N")[..8], new(2027, 1, 10));
+            if (holder is not null)
+                await MandateAsync(mandates, community, admin, person.Id, Creditor, "M-" + person.Id.ToString("N")[..8],
+                    new(2027, 1, 10), holder: holder);
+            else
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT INTO "SepaMandates" ("CommunityId","Id","PersonId","CreditorIdentifier","Reference","SignedOn",
+                        "ProtectedIban","IbanEnding","EvidenceReference","CreatedBy","CreatedAt")
+                    VALUES ({community},{Guid.NewGuid()},{person.Id},{Creditor},'M-ANTIC',{new DateOnly(2027, 1, 10)},
+                        {new byte[53]},'9022','Arxiu fictici',{admin},now())
+                    """);
         }
 
         var preview = await PreviewAsync(db, new DateTimeOffset(2027, 3, 1, 9, 0, 0, TimeSpan.Zero), community, admin,
@@ -293,10 +304,11 @@ public sealed class SepaBatchPreviewTests
         {
             ("1\u00BA 2\u00AA", null),
             ("2-1", "payerName"),
-            ("3-1", "payerName"),
+            ("3-1", null),
+            ("4-1", "holder"),
             ("Local €", "concept"),
         }, preview.Items.Select(row => (row.PropertyName, row.Blocker)).OrderBy(row => row.PropertyName, StringComparer.Ordinal));
-        Assert.Equal((1, 3, "10.00"), (preview.ReadyCount, preview.BlockedCount, preview.Total));
+        Assert.Equal((2, 3, "20.00"), (preview.ReadyCount, preview.BlockedCount, preview.Total));
     }
 
     [PostgresFact]

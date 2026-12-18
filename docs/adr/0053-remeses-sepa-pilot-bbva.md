@@ -61,6 +61,27 @@ PostgreSQL. El xifrat vincula el valor a la comunitat i al mandat. L’API
 retorna només els quatre darrers dígits. La gestió de mandats és a Persones.
 El document acreditatiu privat queda pendent.
 
+## Titular del compte del mandat
+
+El propietari, el pagador i el titular del compte poden ser persones diferents.
+El titular és un camp propi i obligatori del mandat. L’alta el proposa a partir
+de la persona, però l’administració l’ha d’escriure tal com consta al mandat
+signat. Es desa a `sepa_mandate_holders` amb versions consecutives, evidència,
+actor i instant, i és de només addició. Cada canvi exigeix un motiu i la
+confirmació que s’ha verificat amb el document. No s’accepta en un mandat
+revocat. El nom ha de cabre en 70 caràcters després de la transliteració SEPA.
+
+L’XML fa servir el titular vigent com a nom del deutor, no el pagador del rebut.
+Un mandat registrat abans d’aquest canvi no té titular i bloqueja el cobrament
+(`holder`) fins que se’n registra un. No hi ha migració automàtica. Abans del
+primer cobrament real cal revisar el titular de tots els mandats existents.
+
+Un fitxer generat ja conté el nom anterior. Mentre una línia no alliberada del
+mandat sigui en un lot generat o descarregat, el canvi es rebutja
+(`sepa.mandate.holder.inFile`): cal cancel·lar el lot abans. Un cop pujat o
+presentat, el fitxer conserva el nom que s’hi va enviar i el canvi s’aplica als
+lots següents.
+
 ## Previsualització del lot
 
 Des de Rebuts emesos, l’administrador indica el creditor, el període de

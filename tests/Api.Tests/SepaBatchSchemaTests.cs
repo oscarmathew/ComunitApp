@@ -94,6 +94,10 @@ public sealed class SepaBatchSchemaTests
             """, community, mandate, person.Id, "M-" + mandate.ToString("N")[..8], new DateOnly(2026, 12, 1),
             protection?.Protect(community, mandate, "ES4421000418499090909022") ?? new byte[53], admin);
         await ExecuteAsync(connection, """
+            INSERT INTO sepa_mandate_holders (community,mandate,version,request_id,name,evidence,actor)
+            VALUES ($1,$2,1,$2,$3,'Arxiu fictici',$4)
+            """, community, mandate, person.Name, admin);
+        await ExecuteAsync(connection, """
             INSERT INTO "SepaCreditorProfiles" ("CommunityId","Version","BankAccountId","CreditorName",
                 "CreditorIdentifier","ProtectedIban","IbanEnding","CreatedBy","CreatedAt")
             VALUES ($1,1,$2,'Comunitat fictícia','ES37000A00000000',$3,$5,$4,now())

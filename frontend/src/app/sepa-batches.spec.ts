@@ -255,8 +255,8 @@ it('explains per line which names or concepts cannot be written and withholds ge
     [`${base}/batch-1`]: () => Promise.resolve(batch({ items })),
   });
   const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
-  expect(rows[0]).toContain('Al fitxer · Marcel.li i Fills');
-  expect(rows[1]).toContain('Nom del pagador no admès per SEPA');
+  expect(rows[0]).toContain('Titular al fitxer · Marcel.li i Fills');
+  expect(rows[1]).toContain('Titular del mandat sense verificar o no admès per SEPA');
   expect(rows[2]).toContain('Concepte no admès per SEPA');
   expect(button('Genera')).toBeUndefined();
 });
