@@ -17,7 +17,12 @@
       }
     </div>
     <div class="flex flex-wrap gap-2">
-      <button z-button type="button" (click)="preparingSepa.set(true)" i18n>Prepara un lot SEPA</button>
+      <button z-button type="button" (click)="preparingSepa.set(true)" i18n>
+        Prepara un lot SEPA
+      </button>
+      <button z-button zType="outline" type="button" (click)="regularising.set(true)" i18n>
+        Regularitza comptes
+      </button>
       <button
         z-button
         zType="outline"
@@ -284,7 +289,15 @@
         <p class="font-semibold" i18n>Pendent · {{ eur(row.remaining) }}</p>
       </div>
       @if (row.kind === 'Ordinary') {
-        <button z-button zType="outline" type="button" (click)="selected.set(null); manageReceipt.set(row.id)" i18n>Gestiona el rebut</button>
+        <button
+          z-button
+          zType="outline"
+          type="button"
+          (click)="selected.set(null); manageReceipt.set(row.id)"
+          i18n
+        >
+          Gestiona el rebut
+        </button>
       }
       <h3 class="font-semibold" i18n>Historial de cobraments</h3>
       @if (historyFailed()) {
@@ -313,6 +326,20 @@
 }
 
 @if (manageReceipt(); as id) {
-  <app-ordinary-changes [receiptId]="id" [communityId]="communityId()" [timeZone]="timeZone()"
-    (closed)="manageReceipt.set(null)" (saved)="manageReceipt.set(null); load(1)" />
+  <app-ordinary-changes
+    [receiptId]="id"
+    [communityId]="communityId()"
+    [timeZone]="timeZone()"
+    (closed)="manageReceipt.set(null)"
+    (saved)="manageReceipt.set(null); load(1)"
+  />
+}
+
+@if (regularising()) {
+  <app-receipt-accounts
+    [communityId]="communityId()"
+    [timeZone]="timeZone()"
+    (closed)="regularising.set(false)"
+    (changed)="load(1)"
+  />
 }

@@ -76,14 +76,14 @@ public sealed class SepaBatchSaveTests
         return (await new SepaBatchRepository(db, new At(Today)).ReadAsync(scope.Community, scope.Admin, batch, default)).Value!;
     }
 
-    private static Task SetAdministratorAsync(NpgsqlConnection connection, Scope scope, bool value) =>
+    internal static Task SetAdministratorAsync(NpgsqlConnection connection, Scope scope, bool value) =>
         ExecuteAsync(connection, """
             UPDATE "CommunityMemberships" SET "IsAdministrator"=$3 WHERE "CommunityId"=$1 AND "UserId"=$2
             """, scope.Community, scope.Admin, value);
 
     // Holds a revocation under the community access lock, as the permission repositories do,
     // and commits it only once the SEPA write is waiting behind that lock (or has already finished).
-    private static async Task<T> RevokeWhileWritingAsync<T>(ContractDatabase fixture, Scope scope, Func<Task<T>> write)
+    internal static async Task<T> RevokeWhileWritingAsync<T>(ContractDatabase fixture, Scope scope, Func<Task<T>> write)
     {
         await using var revoker = await OpenAsync(fixture);
         await using var observer = await OpenAsync(fixture);
@@ -477,7 +477,7 @@ public sealed class SepaBatchSaveTests
     [PostgresFact]
     public Task BankRequiresApprovals() => RecordPresentationAsync(false);
 
-    private static async Task CreateUsersAsync(WebApplicationFactory<Program> factory, Scope scope, string password)
+    internal static async Task CreateUsersAsync(WebApplicationFactory<Program> factory, Scope scope, string password)
     {
         await using (var services = factory.Services.CreateAsyncScope())
         {
@@ -877,7 +877,7 @@ public sealed class SepaBatchSaveTests
         (await SendAsync(adminClient, release, new { version = 4, reason = "Baixa", confirmedNotUploaded = true })).EnsureSuccessStatusCode();
     }
 
-    private static async Task AssertInvalidAsync(HttpClient client, string path, object body, string key, string code)
+    internal static async Task AssertInvalidAsync(HttpClient client, string path, object body, string key, string code)
     {
         using var response = await SendAsync(client, path, body);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -885,7 +885,7 @@ public sealed class SepaBatchSaveTests
         Assert.Equal(code, problem.GetProperty("errors").GetProperty(key)[0].GetString());
     }
 
-    private static async Task<HttpClient> LoginAsync(WebApplicationFactory<Program> factory, string email, string password)
+    internal static async Task<HttpClient> LoginAsync(WebApplicationFactory<Program> factory, string email, string password)
     {
         var client = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") });
         using var login = await SendAsync(client, "/api/session/login", new { email, password });
@@ -893,7 +893,7 @@ public sealed class SepaBatchSaveTests
         return client;
     }
 
-    private static async Task<HttpResponseMessage> SendAsync(HttpClient client, string path, object body)
+    internal static async Task<HttpResponseMessage> SendAsync(HttpClient client, string path, object body)
     {
         var csrf = await client.GetFromJsonAsync<JsonElement>("/api/session/csrf");
         using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(body) };

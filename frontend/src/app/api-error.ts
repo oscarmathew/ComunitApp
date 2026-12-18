@@ -40,6 +40,18 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`Indica el motiu del canvi de titular.`;
     if (codes.includes('sepa.mandate.holder.inFile'))
       return $localize`El mandat és en un fitxer SEPA generat i pendent de pujar. Cancel·la aquell lot abans de canviar el titular.`;
+    if (codes.includes('receipt.account.same'))
+      return $localize`Tria un compte diferent de l’actual.`;
+    if (codes.includes('receipt.account.target.invalid'))
+      return $localize`Tria un compte bancari d’aquesta comunitat.`;
+    if (codes.includes('receipt.account.reason.invalid'))
+      return $localize`Indica el motiu del canvi, amb un màxim de 1.000 caràcters.`;
+    if (codes.includes('receipt.account.confirmation.required'))
+      return $localize`Confirma que has revisat la quota i el compte nou.`;
+    if (codes.includes('receipt.account.batch'))
+      return $localize`La quota és reservada en un lot SEPA. Cancel·la el lot abans de canviar el compte.`;
+    if (codes.includes('receipt.account.paid'))
+      return $localize`La quota té cobraments o devolucions. Revisa’ls abans de canviar el compte.`;
     if (codes.includes('sepa.batch.dates.invalid'))
       return $localize`Revisa el període i la data prevista de cobrament.`;
     if (codes.includes('sepa.batch.collectionDate.invalid'))

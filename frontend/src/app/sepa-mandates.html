@@ -198,7 +198,7 @@
         <h4 class="font-semibold" i18n>Historial del titular</h4>
         @if (holders(); as rows) {
           <div
-            class="overflow-x-auto rounded-lg border"
+            class="relative overflow-x-auto rounded-lg border"
             role="region"
             aria-label="Historial del titular"
             i18n-aria-label
@@ -217,7 +217,7 @@
                 @for (row of rows; track row.version) {
                   <tr z-table-row>
                     <td z-table-cell>{{ row.version }}</td>
-                    <td z-table-cell>
+                    <td z-table-cell class="min-w-48">
                       {{ row.name }}
                       <p class="max-w-60 whitespace-normal break-words text-muted-foreground">
                         {{ row.evidenceReference }}
@@ -259,7 +259,7 @@
       <z-card
         ><z-card-content class="min-w-0">
           <div
-            class="overflow-x-auto rounded-lg border"
+            class="relative overflow-x-auto rounded-lg border"
             role="region"
             aria-label="Historial de mandats"
             i18n-aria-label
@@ -289,7 +289,7 @@
                         {{ mandate.evidenceReference }}
                       </p>
                     </td>
-                    <td z-table-cell>{{ mandate.maskedIban }}</td>
+                    <td z-table-cell class="whitespace-nowrap">{{ mandate.maskedIban }}</td>
                     <td z-table-cell class="max-w-60 whitespace-normal break-words">
                       @if (mandate.holderName) {
                         {{ mandate.holderName }}
@@ -316,9 +316,9 @@
                           type="button"
                           [zDisabled]="loading()"
                           (click)="openHolder(mandate)"
-                          i18n
                         >
-                          Titular
+                          <span i18n>Titular</span
+                          ><span class="sr-only"> · {{ mandate.reference }}</span>
                         </button>
                         @if (!mandate.revokedAt) {
                           <button
@@ -327,9 +327,9 @@
                             type="button"
                             [zDisabled]="loading()"
                             (click)="cancel(); revoking.set(mandate)"
-                            i18n
                           >
-                            Revoca
+                            <span i18n>Revoca</span
+                            ><span class="sr-only"> · {{ mandate.reference }}</span>
                           </button>
                         }
                       </div>

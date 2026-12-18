@@ -4,6 +4,7 @@ import { NgIcon, provideIcons } from '@ng-icons/core';
 import { lucideDownload, lucideEye } from '@ng-icons/lucide';
 import { SepaBatchPreview } from './sepa-batch-preview';
 import { OrdinaryChanges } from './ordinary-changes';
+import { ReceiptAccounts } from './receipt-accounts';
 import { SessionService } from './session.service';
 import { cents } from './budget-execution';
 import { money } from './finance-overview';
@@ -46,7 +47,16 @@ interface Movement {
 
 @Component({
   selector: 'app-receipt-register',
-  imports: [SepaBatchPreview, OrdinaryChanges, ReactiveFormsModule, NgIcon, CivilDatePipe, ...UI_IMPORTS, ...LIST_IMPORTS],
+  imports: [
+    SepaBatchPreview,
+    OrdinaryChanges,
+    ReceiptAccounts,
+    ReactiveFormsModule,
+    NgIcon,
+    CivilDatePipe,
+    ...UI_IMPORTS,
+    ...LIST_IMPORTS,
+  ],
   viewProviders: [provideIcons({ lucideEye, lucideDownload })],
   templateUrl: './receipt-register.html',
 })
@@ -54,6 +64,7 @@ export class ReceiptRegister implements OnInit {
   readonly communityId = input.required<string>();
   protected readonly preparingSepa = signal(false);
   protected readonly manageReceipt = signal<string | null>(null);
+  protected readonly regularising = signal(false);
   readonly timeZone = input.required<string>();
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);

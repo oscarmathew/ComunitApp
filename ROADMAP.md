@@ -186,8 +186,8 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
     - M2 i M3: import màxim i clau absent o mal formada (`6685012`).
     - M1: identificació de moviments i autoria a l’historial.
   - Cada correcció té proves de PostgreSQL i del frontend.
+  - Regularització manual i auditada de les quotes A1 des de Rebuts emesos, amb motiu, confirmació, historial i bloqueig per lots actius, cobraments o exercici tancat.
   - Pendent:
-    - Decidir com es regularitzen les quotes antigues emeses per a un altre compte. No hi ha reassignació automàtica.
     - Repetir les proves amb el banc abans del pilot.
 - [ ] Auditar el circuit complet abans de producció. La sincronització bancària queda pendent.
 

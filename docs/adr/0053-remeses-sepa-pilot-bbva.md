@@ -285,8 +285,20 @@ compte. Per això, la previsualització la bloqueja amb el motiu `account` si el
 perfil vigent apunta a un altre compte. El desament la rebutja i el detall
 d’un lot marca la línia com a canviada respecte al compte del perfil congelat,
 cosa que impedeix generar i descarregar. Els rebuts sense compte assignat no
-queden afectats. La regularització de quotes antigues queda pendent d’una
-decisió del responsable, sense reassignació automàtica.
+queden afectats.
+
+La regularització de quotes antigues és manual, explícita i auditada, sense
+migració automàtica. Rebuts emesos llista les quotes pendents amb un compte
+diferent del perfil vigent. L’administrador en tria el compte nou de la
+comunitat, n’indica el motiu i confirma la revisió. Cada canvi s’afegeix a
+`ordinary_receipt_accounts` amb versió consecutiva, identificador de
+petició, actor i instant, i `issued_receipts` exposa el darrer compte. El
+compte original es conserva i l’historial és de només addició. Es rebutja si
+la quota és anul·lada, reservada en un lot no alliberat, amb cobraments
+vigents o en un exercici tancat. Els cobraments parcials es revisen abans; un
+cobrament anul·lat no bloqueja. Un activador de PostgreSQL repeteix les regles
+per a qualsevol escriptor. Després del canvi, els cobraments només es poden
+conciliar al compte nou.
 
 Cada ordre està limitada a 999.999.999,99 €, com al generador. Un rebut amb un
 saldo superior queda bloquejat amb el motiu `amount` abans de reservar-lo, i
