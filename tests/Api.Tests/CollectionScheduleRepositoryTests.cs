@@ -120,6 +120,42 @@ public sealed class CollectionScheduleRepositoryTests
         Assert.Equal(3L, await ScalarAsync<long>(connection, "SELECT count(*) FROM sepa_bank_schedules WHERE community=$1", scope.Community));
     }
 
+    // M4: a bank confirmation belongs to the terms it was given for; it is never carried over to new contractual terms.
+    [PostgresFact]
+    public async Task ChangedContractualTermsDoNotInheritTheBankConfirmation()
+    {
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var scope = await SeedAsync(fixture);
+        var account = await AccountAsync(fixture, scope.Community);
+        var confirmed = Terms with { ConfirmationReference = "Correu del banc 1" };
+        Assert.Equal(1, (await SaveAsync(fixture, scope.Community, account, confirmed, scope.Admin)).Value);
+
+        var next = confirmed with { ExpectedVersion = 1 };
+        foreach (var changed in new[]
+        {
+            next with { LeadBusinessDays = 3 },
+            next with { LeadBusinessDays = 3, ConfirmationReference = "  Correu del banc 1 " },
+            next with { Cutoff = new TimeOnly(13, 0) },
+            next with { TimeZoneId = "Europe/Lisbon" },
+            next with { Calendar = CollectionCalendars.Weekdays },
+            next with { Signatures = 1 },
+        })
+            Assert.Equal("sepa.schedule.confirmation.inherited", (await SaveAsync(fixture, scope.Community, account,
+                changed, scope.Admin)).ValidationErrors!["confirmationReference"][0]);
+
+        // The internal safety margin is not a bank term, and the same terms may be saved again with their confirmation.
+        Assert.Equal(2, (await SaveAsync(fixture, scope.Community, account, next with { SafetyBusinessDays = 3 }, scope.Admin)).Value);
+        Assert.Equal(3, (await SaveAsync(fixture, scope.Community, account,
+            next with { ExpectedVersion = 2, SafetyBusinessDays = 3 }, scope.Admin)).Value);
+        Assert.Equal(4, (await SaveAsync(fixture, scope.Community, account,
+            next with { ExpectedVersion = 3, LeadBusinessDays = 3, ConfirmationReference = null }, scope.Admin)).Value);
+        var simulated = (await GetAsync(fixture, scope.Community, account, scope.Admin)).Value!;
+        Assert.Equal((4, false, 3), (simulated.Version, simulated.Terms!.Confirmed, simulated.Terms.LeadBusinessDays));
+        Assert.Equal(5, (await SaveAsync(fixture, scope.Community, account,
+            next with { ExpectedVersion = 4, LeadBusinessDays = 3, ConfirmationReference = "Correu del banc 2" }, scope.Admin)).Value);
+        Assert.True((await GetAsync(fixture, scope.Community, account, scope.Admin)).Value!.Terms!.Confirmed);
+    }
+
     [PostgresFact]
     public async Task OtherCommunitiesAndRevokedAdministratorsCannotReadOrChangeTheTerms()
     {

@@ -21,7 +21,8 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
         DateTimeOffset? CancelledAt, string TimeZoneId, bool ProfileChanged, string? Sha256);
     private sealed record Line(Guid LineId, decimal? Remaining, Guid Id, Guid Property, string Kind, string PropertyName, int Version,
         string PayerName, string MandateReference, string IbanEnding, decimal Amount, bool Released, bool Changed, DateOnly? DueDate, string? Reference, decimal? Issued, string? Concept,
-        bool AccountMismatch, string? HolderName);
+        bool AccountMismatch, string? HolderName, int? HolderVersion, bool InFile, int? FileHolderVersion,
+        string? FileDebtorName, string? FileDebtorSource);
     private sealed record Summary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
         DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt, string? ClosureStatus);
 
@@ -294,7 +295,9 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
                     OR m."RevokedAt" IS NOT NULL OR active.count<>1 OR active.id<>l.mandate OR returned.pending
                     OR (r.account IS NOT NULL AND r.account<>bp."BankAccountId")) AS "Changed",
                 l.released_at IS NULL AND (r.account IS NOT NULL AND r.account<>bp."BankAccountId") AS "AccountMismatch",
-                holder.name AS "HolderName"
+                holder.name AS "HolderName", holder.version AS "HolderVersion", fd.line IS NOT NULL AS "InFile",
+                fd.holder_version AS "FileHolderVersion", fd.debtor_name AS "FileDebtorName",
+                coalesce(fh.name, l.payer_name) AS "FileDebtorSource"
             FROM sepa_batch_lines l
             JOIN sepa_batches b ON b.community=l.community AND b.id=l.batch
             JOIN "SepaCreditorProfiles" bp ON bp."CommunityId"=b.community AND bp."Version"=b.profile_version
@@ -302,6 +305,9 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
             JOIN "Properties" pr ON pr."CommunityId"=l.community AND pr."Id"=l.property
             JOIN "SepaMandates" m ON m."CommunityId"=l.community AND m."Id"=l.mandate
             LEFT JOIN sepa_mandate_current_holders holder ON holder.community=l.community AND holder.mandate=l.mandate
+            LEFT JOIN sepa_file_debtors fd ON fd.community=l.community AND fd.batch=l.batch AND fd.line=l.id
+            LEFT JOIN sepa_mandate_holders fh ON fh.community=fd.community AND fh.mandate=fd.mandate
+                AND fh.version=fd.holder_version
             LEFT JOIN receipt_balances r ON r.community=l.community AND r.property=l.property
                 AND r.id=COALESCE(l.ordinary,l.assessment)
                 AND r.kind=CASE WHEN l.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END
@@ -345,6 +351,13 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
 
         // Lines saved before the per-order limit was enforced cannot be written to the file.
         bool TooLarge(Line l) => !l.Released && l.Amount > SepaCoreFileGenerator.MaximumDebit;
+        // Lines in a file report the debtor written to its XML, whatever the mandate holder is now. Files
+        // older than the snapshot are reconstructed from the holder history (or the payer name used then);
+        // without a recorded holder version they stay blocked until the batch is cancelled and saved again.
+        string? Debtor(Line l) => l.InFile
+            ? l.FileDebtorName ?? SpanishSepaData.NormalizeText(l.FileDebtorSource, SpanishSepaData.PartyNameLength)
+            : SpanishSepaData.NormalizeText(l.HolderName, SpanishSepaData.PartyNameLength);
+        int? Holder(Line l) => l.InFile ? l.FileHolderVersion : l.HolderVersion;
         var orders = history.Count == 0 ? null : await OrdersAsync(community, batch, lines, ct);
         return Outcome<SepaBatchDetail>.Success(new(header.Id, header.State, header.Version, header.ProfileVersion,
             header.CreditorName, header.CreditorIdentifier, header.BankAccountName, "•••• " + header.IbanEnding,
@@ -353,8 +366,9 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
             lines.Select(l => new SepaBatchLine(l.Id, l.Property, l.Kind, l.PropertyName, l.Version, l.PayerName,
                 l.MandateReference, "•••• " + l.IbanEnding, EuroMoney.Text(l.Amount), l.Released, l.Changed || TooLarge(l),
                 l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued),
-                orders?[l.LineId], SpanishSepaData.NormalizeText(l.HolderName, SpanishSepaData.PartyNameLength),
-                l.AccountMismatch ? "account" : TooLarge(l) ? "amount" : !l.Released && l.HolderName is null ? "holder" : null)).ToArray(),
+                orders?[l.LineId], Debtor(l),
+                l.AccountMismatch ? "account" : TooLarge(l) ? "amount" : !l.Released && Holder(l) is null ? "holder" : null,
+                Holder(l))).ToArray(),
             header.ProfileChanged, header.Sha256, history, orders is null ? null : await ClosureAsync(community, batch, ct)));
     }
 }

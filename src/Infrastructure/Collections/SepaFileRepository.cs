@@ -31,7 +31,7 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
     private static bool Valid(SepaBatchDetail detail, DateTimeOffset now) =>
         !detail.ProfileChanged && detail.CollectionDate >= DateOnly.FromDateTime(now.DateTime) &&
         detail.Items.Count > 0 && detail.Items.All(l => !l.Released && !l.Changed && l.Concept is not null &&
-            l.DebtorName is not null);
+            l.DebtorName is not null && l.Issue is null);
 
     public async Task<Outcome<SepaBatchDetail>> GenerateAsync(Guid community, Guid actor, Guid batch,
         GenerateSepaFile input, CancellationToken ct)
@@ -39,8 +39,10 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var review = await ReviewAsync(community, actor, batch, ct);
         if (review.Value is not { } detail) return review;
-        if (!input.MandatesVerified || input.Version != 1 || input.Concepts is null ||
-            !detail.Items.Select(l => l.Concept).SequenceEqual(input.Concepts))
+        // The administrator confirmed these concepts and these holder versions; any change needs a new review.
+        if (!input.MandatesVerified || input.Version != 1 || input.Concepts is null || input.HolderVersions is null ||
+            !detail.Items.Select(l => l.Concept).SequenceEqual(input.Concepts) ||
+            !detail.Items.Select(l => l.HolderVersion).SequenceEqual(input.HolderVersions.Select(v => (int?)v)))
             return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
         if (detail.State is "Generated" or "Downloaded") return review;
         var now = await LocalNowAsync(community, ct);
@@ -61,6 +63,8 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
         if (sources.Count != detail.ItemCount) return Outcome<SepaBatchDetail>.Fail(Failure.Conflict);
         var reviewed = detail.Items.ToDictionary(l => (l.Kind, l.Property, l.Id));
         var concepts = sources.Select(s => reviewed[(s.Kind, s.Property, s.Receipt)].Concept!).ToArray();
+        var debtors = sources.Select(s => reviewed[(s.Kind, s.Property, s.Receipt)].DebtorName!).ToArray();
+        var holders = sources.Select(s => reviewed[(s.Kind, s.Property, s.Receipt)].HolderVersion!.Value).ToArray();
         byte[] xml;
         try
         {
@@ -71,7 +75,7 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
             {
                 var line = reviewed[(s.Kind, s.Property, s.Receipt)];
                 return new SepaDebit(s.Line.ToString("N"), line.MandateReference, s.SignedOn,
-                    SepaDebitSequence.Recurring, line.DebtorName!, protection.Reveal(community, s.Mandate, s.Envelope),
+                    SepaDebitSequence.Recurring, debtors[index], protection.Reveal(community, s.Mandate, s.Envelope),
                     s.Amount, concepts[index]);
             }).ToArray();
             xml = generator.Generate(new(batch.ToString("N")[..30], now, detail.CollectionDate, presenter, creditor,
@@ -95,6 +99,12 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO sepa_file_concepts (community,batch,line,concept)
             SELECT {community},{batch},line,concept FROM unnest({ids},{concepts}) AS x(line,concept)
+            """, ct);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO sepa_file_debtors (community,batch,line,mandate,holder_version,debtor_name)
+            SELECT {community},{batch},x.line,l.mandate,x.holder,x.name
+            FROM unnest({ids},{holders},{debtors}) AS x(line,holder,name)
+            JOIN sepa_batch_lines l ON l.community={community} AND l.id=x.line
             """, ct);
         if (!await RecordAsync(community, actor, batch, detail.Version, "Generated", ct))
             return Outcome<SepaBatchDetail>.Fail(Failure.NotFound);

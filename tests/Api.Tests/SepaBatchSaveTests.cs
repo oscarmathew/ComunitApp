@@ -526,7 +526,8 @@ public sealed class SepaBatchSaveTests
         var step = new SepaBankInput(3, immediate ? "Submitted" : "Uploaded", date, "BANK-01", "Arxiu 23");
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, events, step with { Version = 1 })).StatusCode);
         var concepts = draft.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("concept").GetString()!).ToArray();
-        (await SendAsync(adminClient, path + "/generation", new GenerateSepaFile(1, true, concepts))).EnsureSuccessStatusCode();
+        var reviewedHolders = draft.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("holderVersion").GetInt32()).ToArray();
+        (await SendAsync(adminClient, path + "/generation", new GenerateSepaFile(1, true, concepts, reviewedHolders))).EnsureSuccessStatusCode();
         // The generated XML already carries the debtor name, so the holder stays frozen until upload or cancellation.
         var holders = $"/api/communities/{scope.Community}/sepa-mandates/{scope.Mandate}/holders";
         var holder = new ChangeSepaMandateHolder(Guid.NewGuid(), 1, "Cònjuge fictici", "Arxiu fictici 2", "Compte del cònjuge", true);
@@ -574,6 +575,8 @@ public sealed class SepaBatchSaveTests
         (await SendAsync(adminClient, holders, holder)).EnsureSuccessStatusCode();
         Assert.Equal(0, (await PreviewAsync(fixture, scope)).ReadyCount);
         var submitted = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        // A4: the submitted orders keep the debtor written to their XML, not the new holder.
+        Assert.All(submitted.Items, i => Assert.Equal(("Marcel.li Fictici i Fills", 1), (i.DebtorName, i.HolderVersion)));
         var line = submitted.Items.Single(i => i.Id == scope.Assessment);
         var order = $"{path}/orders/{line.Order!.EndToEndId}/events";
         var reject = new SepaOrderInput(0, "Rejected", null, null, "Ref. banc 17", "Rebuig definitiu", true, submitted.Version);
@@ -733,7 +736,8 @@ public sealed class SepaBatchSaveTests
         using var client = await LoginAsync(valid, "batch-admin@example.test", password);
         var draft = (await SaveAsync(fixture, scope, Input(await PreviewAsync(fixture, scope)))).Value!;
         var root = $"/api/communities/{scope.Community}/sepa-batches/{draft.Id}";
-        var confirm = new GenerateSepaFile(1, true, draft.Items.Select(l => l.Concept!).ToArray());
+        var confirm = new GenerateSepaFile(1, true, draft.Items.Select(l => l.Concept!).ToArray(),
+            draft.Items.Select(l => l.HolderVersion!.Value).ToArray());
         await using var connection = await OpenAsync(fixture);
         string[] misconfigured = ["", "no-base64!", Convert.ToBase64String(RandomNumberGenerator.GetBytes(16))];
         var wrong = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
@@ -832,11 +836,15 @@ public sealed class SepaBatchSaveTests
         var generation = $"{root}/{draftId}/generation";
         var downloads = $"{root}/{draftId}/downloads";
         var concepts = draft.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("concept").GetString()!).ToArray();
-        var confirm = new GenerateSepaFile(1, true, concepts);
+        var confirm = new GenerateSepaFile(1, true, concepts,
+            draft.GetProperty("items").EnumerateArray().Select(i => i.GetProperty("holderVersion").GetInt32()).ToArray());
         Assert.Equal(HttpStatusCode.BadRequest, (await adminClient.PostAsJsonAsync(generation, confirm)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SendAsync(residentClient, generation, confirm)).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, generation, confirm with { MandatesVerified = false })).StatusCode);
-        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, generation, confirm with { Concepts = ["Canvi"] })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, generation, confirm with { HolderVersions = null })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await SendAsync(adminClient, generation, confirm with { HolderVersions = [1] })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, generation, confirm with { HolderVersions = [2, 2] })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, generation, confirm with { Concepts = ["Canvi", .. concepts[1..]] })).StatusCode);
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, downloads, new { })).StatusCode);
         using var generated = await SendAsync(adminClient, generation, confirm);
         generated.EnsureSuccessStatusCode();
@@ -875,6 +883,92 @@ public sealed class SepaBatchSaveTests
         var release = $"{root}/{draftId}/cancellations";
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, release, new { version = 4, reason = "Baixa" })).StatusCode);
         (await SendAsync(adminClient, release, new { version = 4, reason = "Baixa", confirmedNotUploaded = true })).EnsureSuccessStatusCode();
+    }
+
+    // A3: generation is bound to the holder versions the administrator reviewed.
+    // A4: each order keeps the debtor written to its XML, whatever happens to the mandate holder afterwards.
+    [PostgresFact]
+    public async Task GenerationIsBoundToTheReviewedHolderAndKeepsTheDebtorWrittenToTheFile()
+    {
+        const string password = "Fictional-batch!123";
+        await using var fixture = await ContractDatabase.CreateAsync();
+        var key = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var scope = await SeedAsync(fixture, new SepaIbanProtection(new ConfigurationManager
+            { [SepaIbanProtection.KeySetting] = key }));
+        using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseSetting("ConnectionStrings:Postgres", fixture.ConnectionString)
+            .UseSetting(SepaIbanProtection.KeySetting, key)
+            .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new At(Today))));
+        await CreateUsersAsync(factory, scope, password);
+        using var admin = await LoginAsync(factory, "batch-admin@example.test", password);
+        var root = $"/api/communities/{scope.Community}/sepa-batches";
+        using var created = await SendAsync(admin, root, Input(await PreviewAsync(fixture, scope)));
+        created.EnsureSuccessStatusCode();
+        var reviewed = (await created.Content.ReadFromJsonAsync<SepaBatchDetail>())!;
+        var path = $"{root}/{reviewed.Id}";
+        GenerateSepaFile Confirm(SepaBatchDetail detail) => new(1, true, detail.Items.Select(l => l.Concept!).ToArray(),
+            detail.Items.Select(l => l.HolderVersion!.Value).ToArray());
+        Assert.All(reviewed.Items, l => Assert.Equal(("Marcel.li Fictici i Fills", 1), (l.DebtorName, l.HolderVersion)));
+
+        var holders = $"/api/communities/{scope.Community}/sepa-mandates/{scope.Mandate}/holders";
+        (await SendAsync(admin, holders, new ChangeSepaMandateHolder(Guid.NewGuid(), 1, "Cònjuge fictici",
+            "Arxiu fictici 2", "Compte del cònjuge", true))).EnsureSuccessStatusCode();
+        await using var connection = await OpenAsync(fixture);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(admin, path + "/generation", Confirm(reviewed))).StatusCode);
+        Assert.Equal(0L, await CountAsync(connection, "sepa_files", scope.Community));
+
+        var current = (await admin.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        Assert.All(current.Items, l => Assert.Equal(2, l.HolderVersion));
+        var spouse = current.Items.Select(l => l.DebtorName).Distinct().Single()!;
+        Assert.NotEqual("Marcel.li Fictici i Fills", spouse);
+        (await SendAsync(admin, path + "/generation", Confirm(current))).EnsureSuccessStatusCode();
+        // The idempotent retry is checked against the versions written to the file.
+        Assert.Equal(HttpStatusCode.OK, (await SendAsync(admin, path + "/generation", Confirm(current))).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(admin, path + "/generation", Confirm(reviewed))).StatusCode);
+        using var download = await SendAsync(admin, path + "/downloads", new { });
+        download.EnsureSuccessStatusCode();
+        var document = System.Xml.Linq.XDocument.Parse(System.Text.Encoding.UTF8.GetString(await download.Content.ReadAsByteArrayAsync()));
+        var ns = document.Root!.Name.Namespace;
+        Assert.Equal(spouse, document.Descendants(ns + "Dbtr").Select(d => d.Element(ns + "Nm")!.Value).Distinct().Single());
+
+        // The snapshot is evidence: it cannot be rewritten.
+        Assert.Equal("23514", await StateAsync(() => ExecuteAsync(connection,
+            "UPDATE sepa_file_debtors SET debtor_name='Altre' WHERE community=$1", scope.Community)));
+        Assert.Equal("23514", await StateAsync(() => ExecuteAsync(connection,
+            "DELETE FROM sepa_file_debtors WHERE community=$1", scope.Community)));
+
+        // Files generated before the snapshot are reconstructed from the holder history in force at generation.
+        async Task ReplaceSnapshotAsync(string sql)
+        {
+            await ExecuteAsync(connection, "ALTER TABLE sepa_file_debtors DISABLE TRIGGER USER");
+            await ExecuteAsync(connection, "DELETE FROM sepa_file_debtors WHERE community=$1", scope.Community);
+            await ExecuteAsync(connection, "ALTER TABLE sepa_file_debtors ENABLE TRIGGER USER");
+            await ExecuteAsync(connection, sql, scope.Community);
+        }
+        await ReplaceSnapshotAsync("""
+            INSERT INTO sepa_file_debtors (community,batch,line,mandate,reconstructed)
+            SELECT community,batch,line,(SELECT l.mandate FROM sepa_batch_lines l WHERE l.community=c.community AND l.id=c.line),true
+            FROM sepa_file_concepts c WHERE community=$1
+            """);
+        var legacy = (await admin.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        Assert.All(legacy.Items, l => Assert.Equal(("holder", (int?)null), (l.Issue, l.HolderVersion)));
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(admin, path + "/downloads", new { })).StatusCode);
+        await ReplaceSnapshotAsync("DELETE FROM sepa_file_debtors WHERE community=$1");
+        await ExecuteAsync(connection, ComunitApp.Infrastructure.Migrations.SepaFileDebtors.Backfill);
+        var rebuilt = (await admin.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        Assert.All(rebuilt.Items, l => Assert.Equal((spouse, 2, (string?)null), (l.DebtorName, l.HolderVersion, l.Issue)));
+        Assert.Equal(rebuilt.Items.Count, await ScalarAsync<long>(connection,
+            "SELECT count(*) FROM sepa_file_debtors WHERE community=$1 AND reconstructed AND debtor_name IS NULL", scope.Community));
+        (await SendAsync(admin, path + "/downloads", new { })).EnsureSuccessStatusCode();
+
+        // Once the file is withdrawn the holder may change again; the batch history still shows the file's debtor.
+        (await SendAsync(admin, path + "/cancellations", new { version = rebuilt.Version + 1, reason = "Titular nou",
+            confirmedNotUploaded = true })).EnsureSuccessStatusCode();
+        (await SendAsync(admin, holders, new ChangeSepaMandateHolder(Guid.NewGuid(), 2, "Tercer titular",
+            "Arxiu fictici 3", "Canvi de compte", true))).EnsureSuccessStatusCode();
+        var cancelled = (await admin.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        Assert.Equal("Cancelled", cancelled.State);
+        Assert.All(cancelled.Items, l => Assert.Equal((spouse, 2), (l.DebtorName, l.HolderVersion)));
     }
 
     internal static async Task AssertInvalidAsync(HttpClient client, string path, object body, string key, string code)

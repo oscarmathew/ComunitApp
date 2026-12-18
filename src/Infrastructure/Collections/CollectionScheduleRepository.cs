@@ -14,6 +14,8 @@ public sealed class CollectionScheduleRepository(CommunityDbContext db)
     private sealed record Row(int Version, int LeadBusinessDays, int SafetyBusinessDays, TimeOnly Cutoff, string TimeZoneId,
         string Calendar, int Signatures, string? ConfirmationReference, Guid UpdatedBy, string? UpdatedByName,
         DateTimeOffset UpdatedAt);
+    private sealed record Terms(int LeadBusinessDays, TimeOnly Cutoff, string TimeZoneId, string Calendar, int Signatures,
+        string? ConfirmationReference);
 
     public async Task<CollectionScheduleView?> GetAsync(Guid community, Guid account, Guid actor, CancellationToken ct)
     {
@@ -52,6 +54,21 @@ public sealed class CollectionScheduleRepository(CommunityDbContext db)
             SELECT coalesce(max(version),0) AS "Value" FROM sepa_bank_schedules WHERE community={community} AND account={account}
             """).SingleAsync(ct);
         if (current != input.ExpectedVersion) return Outcome<int>.Fail(Failure.Conflict);
+
+        // A bank confirmation covers the contractual terms it was given for. New terms keep no confirmation
+        // unless a new one is recorded; the internal safety margin is not a bank term.
+        if (current > 0 && input.ConfirmationReference is { } reference)
+        {
+            var terms = await Context.Database.SqlQuery<Terms>($"""
+                SELECT lead_days::int AS "LeadBusinessDays", cutoff AS "Cutoff", time_zone AS "TimeZoneId",
+                    calendar AS "Calendar", signatures::int AS "Signatures", confirmation_reference AS "ConfirmationReference"
+                FROM sepa_bank_schedules WHERE community={community} AND account={account} AND version={current}
+                """).SingleAsync(ct);
+            if (string.Equals(terms.ConfirmationReference, reference, StringComparison.Ordinal) &&
+                terms with { ConfirmationReference = null } != new Terms(input.LeadBusinessDays, input.Cutoff,
+                    input.TimeZoneId, input.Calendar, input.Signatures, null))
+                return Outcome<int>.Invalid("confirmationReference", "sepa.schedule.confirmation.inherited");
+        }
 
         var version = current + 1;
         var written = await Context.Database.ExecuteSqlInterpolatedAsync($"""
