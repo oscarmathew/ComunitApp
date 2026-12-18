@@ -1,6 +1,6 @@
 # Continuïtat del desenvolupament
 
-Consulteu l’[auditoria global](AUDITORIA-ARQUITECTURA.md). Per a economia, el següent increment independent és el selector d’exercici. Per a SEPA, comproveu els commits de correcció contra l’[auditoria](SEPA-AUDIT.md) i la [guia de lots](SEPA-NEXT.md).
+Consulteu l’[auditoria global](AUDITORIA-ARQUITECTURA.md). Per a economia, continueu amb [P1.3](ECONOMIA-NEXT.md), pendent de confirmar el tractament dels altres ingressos. Per a SEPA, la descàrrega contrasta els titulars reconstruïts amb l’XML. Consulteu la [guia de lots](SEPA-NEXT.md) i la proposta de [lectura bancària](adr/0054-sincronitzacio-bancaria-lectura.md).
 
 ## Context històric del 4 de desembre de 2026
 
