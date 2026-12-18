@@ -422,3 +422,14 @@ inclou la versió bancària, les versions de les ordres i els canvis en les
 imputacions i devolucions vinculades, incloses les anul·lades. Un canvi deixa
 el tancament anterior a l’historial i marca el lot per revisar. Quan totes
 les ordres tornen a estar resoltes, cal una nova confirmació manual.
+
+
+### Contrast dels titulars reconstruïts
+
+Les marques temporals de l’historial poden coincidir. La reconstrucció dels
+fitxers antics és una estimació i el detall ho identifica amb
+`debtorReconstructed`. En descarregar, es comprova el nom normalitzat contra
+l’XML desxifrat i verificat amb SHA-256, enllaçant cada ordre amb el seu
+EndToEndId. Una discrepància retorna 409 sense registrar la descàrrega.
+Es conserva el fitxer original. Els fitxers nous continuen utilitzant la
+instantània exacta desada en generar-los.

@@ -956,15 +956,40 @@ public sealed class SepaBatchSaveTests
         await ReplaceSnapshotAsync("DELETE FROM sepa_file_debtors WHERE community=$1");
         await ExecuteAsync(connection, ComunitApp.Infrastructure.Migrations.SepaFileDebtors.Backfill);
         var rebuilt = (await admin.GetFromJsonAsync<SepaBatchDetail>(path))!;
-        Assert.All(rebuilt.Items, l => Assert.Equal((spouse, 2, (string?)null), (l.DebtorName, l.HolderVersion, l.Issue)));
+        Assert.All(rebuilt.Items, l => Assert.Equal((spouse, 2, (string?)null, true),
+            (l.DebtorName, l.HolderVersion, l.Issue, l.DebtorReconstructed)));
         Assert.Equal(rebuilt.Items.Count, await ScalarAsync<long>(connection,
             "SELECT count(*) FROM sepa_file_debtors WHERE community=$1 AND reconstructed AND debtor_name IS NULL", scope.Community));
         (await SendAsync(admin, path + "/downloads", new { })).EnsureSuccessStatusCode();
 
+        // A later holder sharing the file timestamp makes the legacy backfill ambiguous.
+        await ExecuteAsync(connection, """
+            INSERT INTO sepa_mandate_holders (community,mandate,version,request_id,name,evidence,reason,actor,recorded_at)
+            SELECT $1,$2,3,$3,'Titular posterior','Prova fictícia','Canvi posterior',$4,verified_at
+            FROM sepa_files WHERE community=$1 AND batch=$5
+            """, scope.Community, scope.Mandate, Guid.NewGuid(), scope.Admin, rebuilt.Id);
+        await ReplaceSnapshotAsync("DELETE FROM sepa_file_debtors WHERE community=$1");
+        await ExecuteAsync(connection, ComunitApp.Infrastructure.Migrations.SepaFileDebtors.Backfill);
+        var ambiguous = (await admin.GetFromJsonAsync<SepaBatchDetail>(path))!;
+        Assert.All(ambiguous.Items, l => Assert.Equal(("Titular posterior", 3, true),
+            (l.DebtorName, l.HolderVersion, l.DebtorReconstructed)));
+        var eventsBefore = await ScalarAsync<long>(connection,
+            "SELECT count(*) FROM sepa_batch_events WHERE community=$1", scope.Community);
+        Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(admin, path + "/downloads", new { })).StatusCode);
+        Assert.Equal(eventsBefore, await ScalarAsync<long>(connection,
+            "SELECT count(*) FROM sepa_batch_events WHERE community=$1", scope.Community));
+
+        // Restore the correctly reconstructed metadata to continue the existing cancellation scenario.
+        await ReplaceSnapshotAsync("""
+            INSERT INTO sepa_file_debtors (community,batch,line,mandate,holder_version,reconstructed)
+            SELECT c.community,c.batch,c.line,l.mandate,2,true FROM sepa_file_concepts c
+            JOIN sepa_batch_lines l ON l.community=c.community AND l.id=c.line WHERE c.community=$1
+            """);
+
         // Once the file is withdrawn the holder may change again; the batch history still shows the file's debtor.
         (await SendAsync(admin, path + "/cancellations", new { version = rebuilt.Version + 1, reason = "Titular nou",
             confirmedNotUploaded = true })).EnsureSuccessStatusCode();
-        (await SendAsync(admin, holders, new ChangeSepaMandateHolder(Guid.NewGuid(), 2, "Tercer titular",
+        (await SendAsync(admin, holders, new ChangeSepaMandateHolder(Guid.NewGuid(), 3, "Tercer titular",
             "Arxiu fictici 3", "Canvi de compte", true))).EnsureSuccessStatusCode();
         var cancelled = (await admin.GetFromJsonAsync<SepaBatchDetail>(path))!;
         Assert.Equal("Cancelled", cancelled.State);

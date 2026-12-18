@@ -22,7 +22,7 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
     private sealed record Line(Guid LineId, decimal? Remaining, Guid Id, Guid Property, string Kind, string PropertyName, int Version,
         string PayerName, string MandateReference, string IbanEnding, decimal Amount, bool Released, bool Changed, DateOnly? DueDate, string? Reference, decimal? Issued, string? Concept,
         bool AccountMismatch, string? HolderName, int? HolderVersion, bool InFile, int? FileHolderVersion,
-        string? FileDebtorName, string? FileDebtorSource);
+        string? FileDebtorName, string? FileDebtorSource, bool DebtorReconstructed);
     private sealed record Summary(Guid Id, string State, int Version, DateOnly From, DateOnly To,
         DateOnly CollectionDate, int ItemCount, string Total, DateTimeOffset CreatedAt, string? ClosureStatus);
 
@@ -297,7 +297,7 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
                 l.released_at IS NULL AND (r.account IS NOT NULL AND r.account<>bp."BankAccountId") AS "AccountMismatch",
                 holder.name AS "HolderName", holder.version AS "HolderVersion", fd.line IS NOT NULL AS "InFile",
                 fd.holder_version AS "FileHolderVersion", fd.debtor_name AS "FileDebtorName",
-                coalesce(fh.name, l.payer_name) AS "FileDebtorSource"
+                coalesce(fh.name, l.payer_name) AS "FileDebtorSource", coalesce(fd.reconstructed,false) AS "DebtorReconstructed"
             FROM sepa_batch_lines l
             JOIN sepa_batches b ON b.community=l.community AND b.id=l.batch
             JOIN "SepaCreditorProfiles" bp ON bp."CommunityId"=b.community AND bp."Version"=b.profile_version
@@ -368,7 +368,7 @@ public sealed partial class SepaBatchRepository(CommunityDbContext db, TimeProvi
                 l.Concept ?? SepaConcept.Build(l.DueDate, l.Reference, l.PropertyName, l.Amount < l.Issued),
                 orders?[l.LineId], Debtor(l),
                 l.AccountMismatch ? "account" : TooLarge(l) ? "amount" : !l.Released && Holder(l) is null ? "holder" : null,
-                Holder(l))).ToArray(),
+                Holder(l), l.DebtorReconstructed)).ToArray(),
             header.ProfileChanged, header.Sha256, history, orders is null ? null : await ClosureAsync(community, batch, ct)));
     }
 }

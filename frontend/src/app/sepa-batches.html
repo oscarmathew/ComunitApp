@@ -444,12 +444,18 @@
                       </p>
                     }
                     <p class="text-muted-foreground">{{ line.payerName }}</p>
+                    @if (line.debtorReconstructed) {
+                      <p class="text-xs text-muted-foreground" i18n>
+                        Titular reconstruït de l’historial · {{ line.debtorName }}.
+                        Es contrasta amb l’XML abans de descarregar.
+                      </p>
+                    }
                     @if (!line.debtorName && !line.released) {
                       <p class="text-xs text-destructive" i18n>
                         Titular del mandat sense verificar o no admès per SEPA (màxim 70 caràcters,
                         sense símbols com €).
                       </p>
-                    } @else if (line.debtorName && line.debtorName !== line.payerName) {
+                    } @else if (line.debtorName && line.debtorName !== line.payerName && !line.debtorReconstructed) {
                       <p class="text-xs text-muted-foreground" i18n>
                         Titular al fitxer · {{ line.debtorName }}
                       </p>

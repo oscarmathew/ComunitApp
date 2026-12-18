@@ -98,6 +98,7 @@ export interface SepaBatchLine {
   order?: Order | null;
   debtorName?: string | null;
   holderVersion?: number | null;
+  debtorReconstructed?: boolean;
 }
 
 export interface SepaBatchDetail extends SepaBatchSummary {

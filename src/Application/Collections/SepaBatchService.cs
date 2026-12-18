@@ -35,7 +35,7 @@ public sealed record SepaOrder(string EndToEndId, string? Remaining, IReadOnlyLi
     IReadOnlyList<SepaOrderPayment> Payments);
 public sealed record SepaBatchLine(Guid Id, Guid Property, string Kind, string PropertyName, int Version,
     string PayerName, string MandateReference, string MaskedIban, string Amount, bool Released, bool Changed, string? Concept = null, SepaOrder? Order = null,
-    string? DebtorName = null, string? Issue = null, int? HolderVersion = null);
+    string? DebtorName = null, string? Issue = null, int? HolderVersion = null, bool DebtorReconstructed = false);
 public sealed record SepaBatchDetail(Guid Id, string State, int Version, int ProfileVersion, string CreditorName,
     string CreditorIdentifier, string BankAccountName, string MaskedIban, DateOnly From, DateOnly To,
     DateOnly CollectionDate, int ItemCount, string Total, Guid CreatedBy, DateTimeOffset CreatedAt,

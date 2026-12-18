@@ -273,6 +273,7 @@ it('explains per line which names or concepts cannot be written and withholds ge
       concept: 'Derrama pati 1-1',
       payerName: 'Marcel·lí & Fills',
       debtorName: 'Marcel.li i Fills',
+      debtorReconstructed: true,
     }),
     line(2, { concept: 'Derrama pati 2-1', payerName: 'Fruites € Verdures', debtorName: null }),
     line(3, { concept: null }),
@@ -281,7 +282,9 @@ it('explains per line which names or concepts cannot be written and withholds ge
     [`${base}/batch-1`]: () => Promise.resolve(batch({ items })),
   });
   const rows = [...root.querySelectorAll('tbody tr')].map((tr) => tr.textContent!);
-  expect(rows[0]).toContain('Titular al fitxer · Marcel.li i Fills');
+  expect(rows[0]).not.toContain('Titular al fitxer');
+  expect(rows[0]).toContain('Marcel.li i Fills');
+  expect(rows[0]).toContain('Titular reconstruït de l’historial');
   expect(rows[1]).toContain('Titular del mandat sense verificar o no admès per SEPA');
   expect(rows[2]).toContain('Concepte no admès per SEPA');
   expect(button('Genera')).toBeUndefined();

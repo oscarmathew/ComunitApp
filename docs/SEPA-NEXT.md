@@ -225,3 +225,17 @@ En acabar cada increment, actualitza ROADMAP.md i l’ADR si s’ha pres una dec
 | Regularització A1 | 215 proves d’API amb PostgreSQL (sis esperes esgotades sota càrrega, correctes en repetir-les) i 253 d’Application. 299 Angular (cinc esperes esgotades sota càrrega, correctes en repetir-les). Proves noves `ReceiptAccountTests`: canvi amb motiu i confirmació, reintent idempotent, versió obsoleta, historial amb el compte original, bloqueig per lot actiu i per cobrament parcial, conciliació al compte nou, exercici tancat (P4701), immutabilitat, aïllament, revocació durant l’escriptura i circuit HTTP. Angular: compte del creditor proposat, motiu i confirmació obligatoris, reintent amb la mateixa petició, fila bloquejada i historial. La primera versió de la vista feia esgotar el temps de la prova de 5.000 ordres; s’ha substituït per una consulta per clau primària. Build, i18n (2.600 missatges) i diff correctes. | Cap. | Configuració de terminis per perfil bancari (simulada, sense valors reals del BBVA). |
 | Terminis per perfil bancari | 3 proves noves d’API amb PostgreSQL (`CollectionScheduleRepositoryTests`: versions consecutives i immutables, termini calculat, primera data possible, confirmació, aïllament, revocació i circuit HTTP amb CSRF, conflicte i validació) i 7 de domini (TARGET2, Pasqua, canvi d’hora i propietat sobre dos anys). Subconjunt SEPA, cobraments, rebuts, devolucions i migracions: 61 d’API, cap fallida. 260 d’Application. Angular: 4 proves del component nou, 2 de la previsualització (avís de simulació i fallada sense bloqueig) i 1 de configuració; 36 de les tres especificacions, cap fallida. i18n (2.654 missatges) i diff correctes. | Termini contractual i hora límit del BBVA per confirmar. Decidir si un lot fora de termini s’ha de bloquejar. Festius autonòmics i locals no inclosos. | Proves de regressió de les ordres 1–4 i revisió amb el banc. |
 | Correccions A3, A4 i M4 | API completa amb PostgreSQL: 225 proves, cap fallida. 260 d’Application. Proves noves: `GenerationIsBoundToTheReviewedHolderAndKeepsTheDebtorWrittenToTheFile` (409 sense fitxer si el titular canvia després de la revisió, XML amb el titular nou revisat, instàntania immutable, reconstrucció de fitxers anteriors i bloqueig sense versió, detall històric després de cancel·lar i canviar el titular) i `ChangedContractualTermsDoNotInheritTheBankConfirmation`. El circuit de presentació comprova el deutor després de canviar el titular. Angular: 28 proves de lots i terminis (versions enviades, 409, referència esborrada en canviar termes). Build i i18n (2.657 missatges) correctes. | Revisar amb el banc si cal una confirmació nova quan només canvia el marge intern (ara no). | Revisió amb el banc i custòdia privada dels documents. |
+
+
+### Contrast de reconstruccions antigues
+
+La resposta del detall identifica `debtorReconstructed`. El nom reconstruït
+es mostra com a tal. Abans de descarregar, el servidor contrasta cada deutor
+reconstruït amb l’ordre de l’XML original desxifrat i verificat amb SHA-256.
+Si hi ha discrepància retorna 409, sense crear un esdeveniment de descàrrega.
+
+Verificació amb dades fictícies. 13 proves de SepaBatchSaveTests amb PostgreSQL,
+22 proves Angular dels lots, build de producció, extracció i18n amb 2.658
+missatges i revisió a Chromium a 1440 × 900 i 390 × 844. Cap fallida ni prova
+omesa. Es prova explícitament una versió posterior del titular amb el mateix
+instant que el fitxer, així com la reconstrucció correcta i la seva descàrrega.

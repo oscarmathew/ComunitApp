@@ -1,4 +1,6 @@
 using System.Security.Cryptography;
+using System.Xml;
+using System.Xml.Linq;
 using ComunitApp.Application.Collections;
 using ComunitApp.Application.Common;
 using ComunitApp.Domain.Banking;
@@ -14,6 +16,7 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
     private sealed record Source(Guid Line, Guid Receipt, Guid Property, string Kind, Guid Mandate,
         DateOnly SignedOn, byte[] Envelope, decimal Amount);
     private sealed record Stored(byte[] ProtectedXml, byte[] Digest);
+    private sealed record ReconstructedDebtor(Guid Line, string Name);
 
     private async Task<Outcome<SepaBatchDetail>> ReviewAsync(Guid community, Guid actor, Guid batch, CancellationToken ct)
     {
@@ -129,10 +132,44 @@ public sealed class SepaFileRepository(CommunityDbContext db, TimeProvider clock
         catch (CryptographicException) { return Outcome<byte[]>.Fail(Failure.Conflict); }
         if (!CryptographicOperations.FixedTimeEquals(SHA256.HashData(xml), file.Digest))
             return Outcome<byte[]>.Fail(Failure.Conflict);
+        // A timestamp backfill is an estimate. Check it against the immutable XML before releasing the file.
+        var reconstructed = await db.Database.SqlQuery<ReconstructedDebtor>($"""
+            SELECT d.line AS "Line", coalesce(h.name,l.payer_name) AS "Name"
+            FROM sepa_file_debtors d
+            JOIN sepa_batch_lines l ON l.community=d.community AND l.id=d.line
+            LEFT JOIN sepa_mandate_holders h ON h.community=d.community AND h.mandate=d.mandate AND h.version=d.holder_version
+            WHERE d.community={community} AND d.batch={batch} AND d.reconstructed
+            """).ToListAsync(ct);
+        if (reconstructed.Count > 0 && !MatchesDebtors(xml, reconstructed))
+        {
+            CryptographicOperations.ZeroMemory(xml);
+            return Outcome<byte[]>.Fail(Failure.Conflict);
+        }
         if (!await RecordAsync(community, actor, batch, detail.Version, "Downloaded", ct))
             return Outcome<byte[]>.Fail(Failure.NotFound);
         await tx.CommitAsync(ct);
         return Outcome<byte[]>.Success(xml);
+    }
+
+    private static bool MatchesDebtors(byte[] xml, IReadOnlyList<ReconstructedDebtor> expected)
+    {
+        try
+        {
+            using var stream = new MemoryStream(xml, writable: false);
+            using var reader = XmlReader.Create(stream, new XmlReaderSettings
+                { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null });
+            var document = XDocument.Load(reader);
+            XNamespace ns = SepaCoreFileGenerator.XmlNamespace;
+            var orders = document.Descendants(ns + "DrctDbtTxInf").ToArray();
+            return expected.All(debtor =>
+            {
+                var matches = orders.Where(o => (string?)o.Element(ns + "PmtId")?.Element(ns + "EndToEndId")
+                    == debtor.Line.ToString("N")).ToArray();
+                return matches.Length == 1 && (string?)matches[0].Element(ns + "Dbtr")?.Element(ns + "Nm")
+                    == SpanishSepaData.NormalizeText(debtor.Name, SpanishSepaData.PartyNameLength);
+            });
+        }
+        catch (XmlException) { return false; }
     }
 
     private async Task<bool> RecordAsync(Guid community, Guid actor, Guid batch, int version, string kind, CancellationToken ct) =>
