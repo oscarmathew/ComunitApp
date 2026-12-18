@@ -770,12 +770,18 @@
               <z-alert zDescription="Possible ingrés duplicat. Hi ha un altre moviment al mateix compte amb data, import, concepte i referència iguals." i18n-zDescription />
             }
             <z-tab-group zExternalPanel zLabel="Destinació de l’ingrés" i18n-zLabel
-              [zSelectedIndex]="creditRow() === item.id ? 1 : 0"
-              (zTabChange)="creditRow.set($event.index === 1 ? item.id : '')">
+              [zSelectedIndex]="incomeRow() === item.id ? 2 : creditRow() === item.id ? 1 : 0"
+              (zTabChange)="creditRow.set($event.index === 1 ? item.id : ''); incomeRow.set($event.index === 2 ? item.id : '')">
               <z-tab label="Rebuts" i18n-label />
               <z-tab label="Abonaments de proveïdors" i18n-label />
+              <z-tab label="Altres ingressos" i18n-label />
             </z-tab-group>
-            @if (creditRow() === item.id) {
+            @if (incomeRow() === item.id) {
+              @defer (on immediate) {
+                <app-other-incomes [timeZone]="timeZone()" [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/other-incomes'"
+                  (changed)="reload()" />
+              }
+            } @else if (creditRow() === item.id) {
               @defer (on immediate) {
                 <app-supplier-credits [endpoint]="base() + '/statements/' + record() + '/rows/' + item.id + '/supplier-credits'"
                   (changed)="reload()" (viewExpense)="go('expense-view', $event)" />

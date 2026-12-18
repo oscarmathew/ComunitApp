@@ -137,7 +137,7 @@ public sealed class YearEndExportTests
 
         // E1: no marker, payer, holder, IBAN or account holder's name in any file, headers included.
         var raw = RawText(file.Content);
-        Assert.Equal(6, raw.Count);
+        Assert.Equal(7, raw.Count);
         foreach (var (name, text) in raw)
             foreach (var forbidden in new[] { "MARK", "Marcel", "Fictici", "Derrama fictícia", "Account fixture", "Arxiu fictici",
                 "ES44", "ES14", "Descripció", "Motiu", "Acord", "Tancat per" })

@@ -42,6 +42,8 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
                     Id(r.Id), Kind(r.Kind), r.Version is { } version ? Number(version) : "", SafeText(r.Property),
                     Date(r.DueDate), Money(r.Amount), Money(r.Remaining),
                 })));
+            Add(zip, stamp, "altres-ingressos.csv", Csv(["ID", "Moviment", "Data", "Import (EUR)"],
+                (export.OtherIncomes ?? []).Select(i => new[] { Id(i.Id), Id(i.Movement), Date(i.Date), Money(i.Amount) })));
             Add(zip, stamp, "moviments.csv", Csv(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)", "Estat",
                 "Codis d’error"], export.Movements.Select(m => new[]
                 {
@@ -89,6 +91,7 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
                 "posterior afegeix una fila i no modifica les anteriors."],
             ["Despeses (EUR)", Money(review.Totals.Expenses)],
             ["Pendent de pagar a la fi (EUR)", Money(review.Totals.Payable)],
+            ["Altres ingressos (EUR)", Money(review.Totals.OtherIncome)],
             ["Emès (EUR)", Money(review.Totals.Issued)],
             ["Pendent de cobrar a la fi (EUR)", Money(review.Totals.Receivable)],
             ["Ajustos d’exercicis anteriors (EUR)", Money(review.Totals.PriorAdjustments)],
@@ -126,10 +129,11 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
 
     private static string Kind(string kind) => kind == "Ordinary" ? "Quota ordinària" : kind == "Assessment" ? "Derrama" : SafeText(kind);
 
-    private static string Target(string target) => target == "Expense" ? "Despesa" : Kind(target);
+    private static string Target(string target) => target == "OtherIncome" ? "Altre ingrés" : target == "Expense" ? "Despesa" : Kind(target);
 
     private static string Event(string kind) => kind switch
     {
+        "OtherIncome" => "Altre ingrés",
         "ExpensePayment" => "Pagament de despesa",
         "SupplierCredit" => "Abonament de proveïdor",
         "ReceiptPayment" => "Cobrament de rebut",

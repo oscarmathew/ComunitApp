@@ -18,6 +18,7 @@ interface Review {
     issued: string;
     receivable: string;
     priorAdjustments?: string | null;
+    otherIncome?: string | null;
   };
   closure: { agreement: string; recordedAt: string } | null;
   fingerprint: string;
@@ -59,7 +60,8 @@ export class YearEndReview implements OnChanges {
   });
   private retry?: { agreement: string; requestId: string };
 
-  protected money(value: string) {
+  protected money(value: string | null) {
+    if (value === null) return $localize`No disponible`;
     return value.replace('.', ',') + ' €';
   }
 

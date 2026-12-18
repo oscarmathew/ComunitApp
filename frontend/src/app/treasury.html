@@ -57,9 +57,12 @@
               </div>
               <dl class="space-y-2 text-sm tabular-nums">
                 <div class="flex flex-wrap justify-between gap-1">
-                  <dt i18n>Cobraments</dt>
+                  <dt i18n>Ingressos conciliats</dt>
                   <dd class="font-medium [overflow-wrap:anywhere]">
                     {{ euros(account.collected) }}
+                    @if (account.otherIncome && account.otherIncome !== '0.00') {
+                      <p class="text-xs text-muted-foreground" i18n>Altres ingressos inclosos · {{ euros(account.otherIncome) }}</p>
+                    }
                   </dd>
                 </div>
                 <div class="flex flex-wrap justify-between gap-1">

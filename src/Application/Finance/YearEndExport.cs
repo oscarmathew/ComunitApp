@@ -7,6 +7,7 @@ namespace ComunitApp.Application.Finance;
 // and people's names) may carry personal data, so only IDs, relations, amounts, dates and configured names are read.
 // Names come from the ledger saved at closure; a missing origin stays null so it is never shown as zero.
 public sealed record YearEndExpenseLine(Guid Id, DateOnly Date, string Category, string? Origin, string Amount, string Remaining);
+public sealed record YearEndIncomeLine(Guid Id, Guid Movement, DateOnly Date, string Amount);
 public sealed record YearEndReceiptLine(Guid Id, string Kind, int? Version, string Property, DateOnly DueDate,
     string Amount, string Remaining);
 // ErrorCodes are the importer's technical codes; an empty value marks a valid row.
@@ -21,7 +22,8 @@ public sealed record YearEndTraceLine(Guid Event, string Action, string Kind, Gu
 
 public sealed record YearEndExport(string Community, YearEndReview Review,
     IReadOnlyList<YearEndExpenseLine> Expenses, IReadOnlyList<YearEndReceiptLine> Receipts,
-    IReadOnlyList<YearEndMovementLine> Movements, IReadOnlyList<YearEndTraceLine> Trace)
+    IReadOnlyList<YearEndMovementLine> Movements, IReadOnlyList<YearEndTraceLine> Trace,
+    IReadOnlyList<YearEndIncomeLine>? OtherIncomes = null)
 {
     public bool Provisional => Review.Closure is null;
 }

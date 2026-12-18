@@ -1,0 +1,116 @@
+<section class="space-y-4 pt-3">
+  <p class="text-sm text-muted-foreground" i18n>
+    Classifica només l’import que no correspon a rebuts, abonaments de proveïdors ni traspassos
+    entre comptes. Es mostrarà com a altre ingrés a tresoreria i a l’exercici, sense modificar els
+    rebuts.
+  </p>
+  @if (error()) {
+    <p role="alert" class="text-sm text-destructive">{{ error() }}</p>
+  }
+  @if (busy()) {
+    <p role="status" i18n>Actualitzant…</p>
+  }
+  @if (review(); as data) {
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <h4 class="font-semibold" i18n>Disponible · {{ data.available.replace('.', ',') }} €</h4>
+      <button z-button zType="outline" type="button" [zDisabled]="busy()" (click)="load()" i18n>
+        Actualitza
+      </button>
+    </div>
+    @if (data.available !== '0.00' || reversing()) {
+      <form class="space-y-3 rounded-lg border p-4" [formGroup]="form" (ngSubmit)="submit()">
+        @if (reversing(); as entry) {
+          <p i18n>
+            Anul·la la classificació de {{ entry.amount.replace('.', ',') }} €. L’import tornarà a
+            quedar disponible.
+          </p>
+        } @else {
+          <z-field>
+            <label z-field-label for="income-amount" i18n>Import de l’altre ingrés (€)</label>
+            <input id="income-amount" z-input inputmode="decimal" formControlName="amount" />
+          </z-field>
+          @if (!validAmount()) {
+            <p class="text-sm text-destructive" i18n>
+              Indica un import positiu amb fins a dos decimals dins del disponible.
+            </p>
+          }
+          @if (data.duplicate) {
+            <z-checkbox formControlName="duplicate" zId="income-duplicate">
+              <span i18n>He comprovat que l’ingrés no està duplicat.</span>
+            </z-checkbox>
+          }
+        }
+        <z-field>
+          <label z-field-label for="income-reason" i18n>Motiu</label>
+          <input id="income-reason" z-input formControlName="reason" maxlength="1000" required />
+        </z-field>
+        <z-checkbox formControlName="confirmed" zId="income-confirmed">
+          <span i18n>He revisat el moviment, l’import i el motiu.</span>
+        </z-checkbox>
+        <div class="flex flex-wrap gap-2">
+          @if (reversing()) {
+            <button
+              type="button"
+              z-button
+              zType="outline"
+              [zDisabled]="busy()"
+              (click)="reverse(null)"
+              i18n
+            >
+              Cancel·la
+            </button>
+          }
+          <button
+            type="submit"
+            z-button
+            [zDisabled]="
+              busy() ||
+              form.invalid ||
+              (!reversing() &&
+                (!validAmount() || (data.duplicate && !form.controls.duplicate.value)))
+            "
+          >
+            @if (reversing()) {
+              <span i18n>Confirma l’anul·lació</span>
+            } @else {
+              <span i18n>Classifica com a altre ingrés</span>
+            }
+          </button>
+        </div>
+      </form>
+    }
+    @for (entry of data.history; track entry.id) {
+      <div class="space-y-2 rounded-lg border p-3 text-sm break-words">
+        <p class="font-semibold" i18n>Altre ingrés · {{ entry.amount.replace('.', ',') }} €</p>
+        <p>{{ entry.reason }}</p>
+        <p class="text-xs text-muted-foreground">
+          <span i18n>Registrat per</span> {{ entry.actorName || administrator }} ·
+          {{ recorded(entry.recordedAt) }}
+        </p>
+        @if (entry.reversal) {
+          <p i18n>Anul·lat · {{ entry.reversal }}</p>
+          @if (entry.reversedAt) {
+            <p class="text-xs text-muted-foreground">
+              <span i18n>Anul·lat per</span> {{ entry.reversedByName || administrator }} ·
+              {{ recorded(entry.reversedAt) }}
+            </p>
+          }
+        } @else {
+          <button
+            type="button"
+            z-button
+            zType="outline"
+            zSize="sm"
+            [zDisabled]="busy()"
+            (click)="reverse(entry)"
+            i18n
+          >
+            Anul·la la classificació
+          </button>
+        }
+      </div>
+    }
+  } @else if (!busy()) {
+    <button z-button type="button" zType="outline" (click)="load()" i18n>Torna-ho a provar</button>
+  }
+</section>

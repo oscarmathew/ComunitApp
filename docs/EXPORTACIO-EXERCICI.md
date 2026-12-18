@@ -177,3 +177,12 @@ La modalitat detallada queda pendent de la validació RGPD i de les necessitats 
 - `year-end-review.spec.ts` comprova l’etiqueta provisional, la crida de descàrrega i l’error amb el seu reintent. També comprova que el navegador desa el nom que envia el servidor a `Content-Disposition` (si un altre administrador tanca l’exercici mentre la pantalla el mostra obert, el fitxer es diu tancat), el nom alternatiu quan no n’hi ha, i que només s’accepten noms simples (sense rutes, fitxers ocults ni codificacions invàlides). No s’ha verificat en un navegador real.
 
 Pendent: validar el contingut amb el pilot i amb la gestoria. La modalitat detallada no s’implementa fins aleshores.
+
+
+## Altres ingressos · increment P1.3
+
+El ZIP estàndard incorpora altres-ingressos.csv amb ID, moviment, data i import.
+El total es conserva a la revisió del tancament, separat dels rebuts emesos i de
+les despeses. La traça inclou registres i anul·lacions. Els tancaments anteriors
+a l’increment mostren «No disponible» al total d’altres ingressos i un CSV nou
+sense línies, perquè el detall no es va congelar. Vegeu [ADR 0055](adr/0055-altres-ingressos.md).

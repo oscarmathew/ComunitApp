@@ -75,6 +75,11 @@ despeses, amb pagaments parcials i agrupats, historial i anul·lació amb motiu
 
 Els abonaments de proveïdors vinculats a ingressos d’extracte es poden assignar a factures pagades. Es registren amb la data de l’ingrés i es distingeixen els ajustos d’exercicis anteriors ([ADR 0049](docs/adr/0049-abonaments-proveidors.md)).
 
+Els imports d’extracte que no corresponen a rebuts es poden classificar manualment
+com a altres ingressos, amb motiu, confirmació i historial. Comparteixen disponible
+amb cobraments i abonaments de proveïdors. Es mostren separats al tancament i a
+l’exportació anual ([ADR 0055](docs/adr/0055-altres-ingressos.md)).
+
 ## Traçabilitat econòmica
 
 Cada operació econòmica nova ha de poder-se reconstruir des de l’informe fins al registre d’origen, amb comunitat, autor, instant i historial de canvis. L’[ADR 0047](docs/adr/0047-tracabilitat-economica.md) defineix els controls vigents i les proves exigibles per al tancament anual. La confirmació d’un saldo bancari no tanca l’exercici.

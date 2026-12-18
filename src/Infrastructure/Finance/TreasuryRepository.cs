@@ -64,7 +64,7 @@ public sealed class TreasuryRepository(CommunityDbContext db, TimeProvider clock
                 (m.collected+0.00)::text AS "Collected",(m.paid+0.00)::text AS "Paid",(m.returned+0.00)::text AS "Returned",
                 (m.collected-m.paid-m.returned+0.00)::text AS "Net",m.pending AS "Pending",m.errors AS "Errors",
                 closing.closing_date AS "ClosingDate",(closing.amount+0.00)::text AS "Balance",
-                coalesce(closing.revision,0) AS "Revision"
+                coalesce(closing.revision,0) AS "Revision", (m.other_income+0.00)::text AS "OtherIncome"
             FROM accounts a
             LEFT JOIN LATERAL (
                 SELECT closing_date,amount,revision FROM treasury_closings
@@ -74,6 +74,8 @@ public sealed class TreasuryRepository(CommunityDbContext db, TimeProvider clock
                 SELECT max(b."CreatedAt") AS imported,
                     max(s."Date") FILTER (WHERE s."ErrorCodes"='' AND s."Status"<>'Ignored' AND s."Date"<={today}) AS last_date,
                     coalesce(sum(c.paid) FILTER (WHERE s."Date"<={today} AND s."Date">coalesce(closing.closing_date,'-infinity'::date)),0) AS collected,
+                    coalesce(sum((SELECT sum(i.amount) FROM active_other_incomes i WHERE i.community=s."CommunityId" AND i.source_row=s."Id"))
+                        FILTER (WHERE s."Date"<={today} AND s."Date">coalesce(closing.closing_date,'-infinity'::date)),0) AS other_income,
                     coalesce(sum(d.paid) FILTER (WHERE s."Date"<={today} AND s."Date">coalesce(closing.closing_date,'-infinity'::date)),0) AS paid,
                     coalesce(sum(p.amount) FILTER (WHERE s."Date"<={today} AND s."Date">coalesce(closing.closing_date,'-infinity'::date)),0) AS returned,
                     count(*) FILTER (WHERE s."ErrorCodes"='' AND s."Status"<>'Ignored' AND s."Date"<={today}

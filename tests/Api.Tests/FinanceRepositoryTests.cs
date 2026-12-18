@@ -266,7 +266,7 @@ public sealed class FinanceRepositoryTests
         static string Field(Dictionary<string, List<string[]>> files, string name) => files["resum.csv"].Single(r => r[0] == name)[1];
         static decimal Sum(List<string[]> rows, int column) =>
             rows.Skip(1).Sum(r => decimal.Parse(r[column].Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture));
-        string[] frozen = ["resum.csv", "comptes.csv", "despeses.csv", "rebuts.csv", "moviments.csv"];
+        string[] frozen = ["resum.csv", "altres-ingressos.csv", "comptes.csv", "despeses.csv", "rebuts.csv", "moviments.csv"];
         var provisional = await Export(s.Community, year);
         var closed = await Close(year);
         Assert.Equal("15.00", closed.Totals.Expenses);
@@ -277,7 +277,7 @@ public sealed class FinanceRepositoryTests
         var atClosure = await Export(s.Community, year);
         Assert.Equal("comunitapp-exercici-2025-01-01-provisional.zip", provisional.Name);
         Assert.Equal("comunitapp-exercici-2025-01-01.zip", atClosure.Name);
-        Assert.Equal(["comptes.csv", "despeses.csv", "moviments.csv", "rebuts.csv", "resum.csv", "traca.csv"], atClosure.Files.Keys.Order());
+        Assert.Equal(["altres-ingressos.csv", "comptes.csv", "despeses.csv", "moviments.csv", "rebuts.csv", "resum.csv", "traca.csv"], atClosure.Files.Keys.Order());
         Assert.StartsWith("Provisional", Field(provisional.Files, "Estat"));
         Assert.Equal("Tancat", Field(atClosure.Files, "Estat"));
         // Standard export: neither the closing agreement nor the closer's name.
@@ -331,14 +331,17 @@ public sealed class FinanceRepositoryTests
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO financial_year_closures(community,start_date,end_date,version,request_id,fingerprint,agreement,actor,review,ledger)
             SELECT {s.Other},start_date,end_date,version,{Guid.NewGuid()},fingerprint,agreement,actor,
-                review #- {new[] { "Totals", "PriorAdjustments" }}, ledger
+                review #- {new[] { "Totals", "PriorAdjustments" }} #- {new[] { "Totals", "OtherIncome" }},
+                ledger - 'otherIncomes'
             FROM financial_year_closures WHERE community={s.Community} AND start_date={empty}
             """);
         var legacy = (await service.ReviewAsync(s.Other, empty, default)).Value!;
         Assert.Null(legacy.Totals.PriorAdjustments);
+        Assert.Null(legacy.Totals.OtherIncome);
         Assert.Equal("0.00", legacy.Totals.Expenses);
         // The old closure has no prior-year total: the export says so instead of printing zero.
         Assert.Equal("No disponible", Field((await Export(s.Other, empty)).Files, "Ajustos d’exercicis anteriors (EUR)"));
+        Assert.Equal("No disponible", Field((await Export(s.Other, empty)).Files, "Altres ingressos (EUR)"));
         var member = new YearEndService(new Current(s.Member), new YearEndRepository(db, new TreasuryClock()));
         Assert.Equal(Failure.NotFound, (await member.ReviewAsync(s.Community, year, default)).Error);
         Assert.Equal(Failure.NotFound, (await member.ReviewAsync(s.Other, empty, default)).Error);

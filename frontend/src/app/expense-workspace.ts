@@ -1,3 +1,4 @@
+import { OtherIncomes } from './other-incomes';
 import { SupplierCredits, type SupplierCreditEntry } from './supplier-credits';
 import { ReceiptRegister } from './receipt-register';
 import { SepaBatches } from './sepa-batches';
@@ -127,6 +128,7 @@ interface Choice {
     ExpenseCorrections,
     StatementGroups,
     SupplierCredits,
+    OtherIncomes,
     ReceiptMatches,
     BankReturn,
     ReceiptRegister,
@@ -175,6 +177,7 @@ export class ExpenseWorkspace {
   protected readonly batch = signal<Batch | null>(null);
   protected readonly deleting = signal<Batch | null>(null);
   protected readonly creditRow = signal('');
+  protected readonly incomeRow = signal('');
   protected readonly row = signal<Review | null>(null);
   protected readonly lookupRows = signal<Choice[]>([]);
   protected readonly lookupPage = signal(1);

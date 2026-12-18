@@ -61,7 +61,8 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Conciliació manual de cobraments i pagaments parcials i agrupats, devolucions individuals i anul·lacions d’assignacions.
 - [x] Corregir el pagador, anul·lar i tornar a emetre rebuts ordinaris amb historial i bloqueig per cobraments o devolucions vigents ([ADR 0046](docs/adr/0046-rectificacio-rebuts-ordinaris.md)).
 - [x] Abonaments totals i parcials sobre factures pagades, conciliació, historial, anul·lació, ajustos entre exercicis, informe i exportació ([ADR 0049](docs/adr/0049-abonaments-proveidors.md)).
-- [ ] Definir altres ingressos sense rebut i transferències entre comptes propis. Vegeu [P1.3](docs/ECONOMIA-NEXT.md), amb el tractament pendent de confirmació.
+- [x] Altres ingressos sense rebut, amb disponible compartit, revisió, historial, anul·lació, tresoreria i exportació anual ([ADR 0055](docs/adr/0055-altres-ingressos.md)).
+- [ ] Definir les transferències entre comptes propis i els casos pendents de [P1.3](docs/ECONOMIA-NEXT.md).
 - [x] Lector CSV independent amb port d'Application, mapping explícit, imports exactes, errors per fila i límits de recursos; sense altes econòmiques.
 - [x] Importació CSV amb columnes explícites, revisió persistent i errors per fila (ADR 0016/0017).
 - [x] Perfils CSV de columnes persistents per compte, amb cerca i aplicació explícita.
@@ -952,4 +953,20 @@ desar en PDF amb el navegador. El CSV detallat es conserva. [ADR 0030](docs/adr/
 
 - Contrast dels deutors reconstruïts amb l’XML abans de descarregar i identificació de la reconstrucció al detall. Es conserva l’evidència immutable.
 - [Proposta de lectura bancària multibanc](docs/adr/0054-sincronitzacio-bancaria-lectura.md), amb BBVA Reconciliation com a candidat. Pendents contracte tècnic, requisits d’accés i cost.
-- [P1.3](docs/ECONOMIA-NEXT.md) concreta les dependències dels ingressos sense rebut. El tractament monetari s’ha sotmès al responsable abans d’implementar-lo.
+- [P1.3](docs/ECONOMIA-NEXT.md) concreta les dependències dels ingressos sense rebut. La continuació s’ha autoritzat i el primer increment d’altres ingressos està implementat.
+
+
+## P1.3.1 · Altres ingressos
+
+Classificació manual del disponible bancari sense rebut, amb motiu i
+confirmació, històric immutable i anul·lació. Els imports comparteixen
+disponible i revisió amb cobraments i abonaments de proveïdors. Hi ha
+proteccions de concurrència, permisos, duplicats i exercici tancat.
+Tresoreria mostra els altres ingressos inclosos i el tancament conserva un
+total separat. El ZIP estàndard afegeix altres-ingressos.csv i la traça,
+sense motius ni autors identificables.
+
+Verificació i incidències de proves resoltes al [registre P1.3](docs/ECONOMIA-NEXT.md#registre-de-verificació-de-p131).
+26 casos d’API i 46 Angular verificats, build de producció, i18n i recorregut
+Chromium en escriptori i mòbil. [ADR 0055](docs/adr/0055-altres-ingressos.md).
+Pendents traspassos, comissions i devolucions parcials o agrupades.

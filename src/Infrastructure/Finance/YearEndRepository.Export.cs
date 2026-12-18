@@ -40,6 +40,12 @@ public sealed partial class YearEndRepository
                 AS x(id uuid,kind text,version integer,property_name text,due_date date,amount numeric,remaining numeric)
             ORDER BY x.due_date,x.property_name,x.kind,x.id
             """).ToListAsync(ct);
+        var incomes = await Context.Database.SqlQuery<YearEndIncomeLine>($"""
+            SELECT x.id AS "Id",x.source_row AS "Movement",x.date AS "Date",(x.amount+0.00)::text AS "Amount"
+            FROM jsonb_to_recordset(coalesce(nullif({ledger}::jsonb->'otherIncomes','null'::jsonb),'[]'::jsonb))
+                AS x(id uuid,source_row uuid,date date,amount numeric)
+            ORDER BY x.date,x.id
+            """).ToListAsync(ct);
         // Statement rows are immutable, so the saved IDs resolve to the same evidence after closure.
         var movements = await Context.Database.SqlQuery<YearEndMovementLine>($"""
             SELECT s."Id", b."AccountId" AS "Account", s."RowNumber", s."Date", s."ValueDate",
@@ -57,6 +63,7 @@ public sealed partial class YearEndRepository
             WITH lines AS (
                 SELECT (x->>'id')::uuid AS id FROM jsonb_array_elements(coalesce(nullif({ledger}::jsonb->'expenses','null'::jsonb),'[]'::jsonb)) x
                 UNION SELECT (x->>'id')::uuid FROM jsonb_array_elements(coalesce(nullif({ledger}::jsonb->'receipts','null'::jsonb),'[]'::jsonb)) x
+                UNION SELECT (x->>'id')::uuid FROM jsonb_array_elements(coalesce(nullif({ledger}::jsonb->'otherIncomes','null'::jsonb),'[]'::jsonb)) x
             ), events AS (
                 SELECT p.id, 'ExpensePayment' AS kind, p.debit AS movement, 'Expense' AS target, p.expense AS target_id,
                     p.expense AS line, NULL::uuid AS origin, p.amount, p.recorded_at, v.recorded_at AS undone_at
@@ -76,6 +83,10 @@ public sealed partial class YearEndRepository
                     coalesce(p.ordinary,p.assessment), coalesce(p.ordinary,p.assessment), p.id, p.amount, r.recorded_at, r.cancelled_at
                 FROM bank_returns r JOIN payment_allocations p ON p.community=r.community AND p.id=r.allocation
                 WHERE r.community={community}
+                UNION ALL
+                SELECT c.id,'OtherIncome',c.source_row,'OtherIncome',c.id,c.id,NULL,c.amount,c.recorded_at,v.recorded_at
+                FROM other_incomes c LEFT JOIN other_income_reversals v ON v.community=c.community AND v.income=c.id
+                WHERE c.community={community}
             ), actions AS (
                 SELECT e.*, 'Registration' AS action, e.recorded_at AS at FROM events e
                 UNION ALL
@@ -91,6 +102,6 @@ public sealed partial class YearEndRepository
             ORDER BY s."Date" NULLS LAST,a.at,a.kind,a.id,a.action
             """).ToListAsync(ct);
         await tx.CommitAsync(ct);
-        return new(name, review, expenses, receipts, movements, trace);
+        return new(name, review, expenses, receipts, movements, trace, incomes);
     }
 }

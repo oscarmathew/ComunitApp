@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 namespace ComunitApp.Infrastructure.Finance;
 
 // Only payments and returns dated on or before year end affect that year's open items.
-internal sealed record YearEndLedger(string Details, string Expenses, string Payable, string Issued, string Receivable, string PriorAdjustments)
+internal sealed record YearEndLedger(string Details, string Expenses, string Payable, string Issued, string Receivable, string PriorAdjustments, string OtherIncome)
 {
     internal static Task<YearEndLedger> ReadAsync(CommunityDbContext db, Guid community, DateOnly start, DateOnly end, CancellationToken ct) =>
         db.Database.SqlQuery<YearEndLedger>($"""
@@ -31,7 +31,12 @@ internal sealed record YearEndLedger(string Details, string Expenses, string Pay
                     ),0) AS remaining
                 FROM issued_receipts r WHERE r.community={community} AND r.due_date BETWEEN {start} AND {end}
             )
-            SELECT jsonb_build_object('expenses',(SELECT jsonb_agg(e ORDER BY e.id,e.origin) FROM expenses e),
+            , incomes AS (
+                SELECT id,source_row,received_on AS date,amount FROM active_other_incomes
+                WHERE community={community} AND received_on BETWEEN {start} AND {end}
+            )
+            SELECT jsonb_build_object('otherIncomes',(SELECT coalesce(jsonb_agg(i ORDER BY i.date,i.id),'[]'::jsonb) FROM incomes i),
+                'expenses',(SELECT jsonb_agg(e ORDER BY e.id,e.origin) FROM expenses e),
                 'receipts',(SELECT jsonb_agg(r ORDER BY r.kind,r.property,r.id) FROM receipts r),
                 'movements',(SELECT jsonb_agg(s."Id" ORDER BY s."Id") FROM "StatementRows" s
                     WHERE s."CommunityId"={community} AND s."Date" BETWEEN {start} AND {end} AND s."Status"<>'Ignored')
@@ -40,6 +45,7 @@ internal sealed record YearEndLedger(string Details, string Expenses, string Pay
                 (SELECT (coalesce(sum(amount),0)+0.00)::text FROM expenses WHERE origin='PriorAdjustment') AS "PriorAdjustments",
                 (SELECT (coalesce(sum(remaining),0)+0.00)::text FROM expenses) AS "Payable",
                 (SELECT (coalesce(sum(amount),0)+0.00)::text FROM receipts) AS "Issued",
-                (SELECT (coalesce(sum(remaining),0)+0.00)::text FROM receipts) AS "Receivable"
+                (SELECT (coalesce(sum(remaining),0)+0.00)::text FROM receipts) AS "Receivable",
+                (SELECT (coalesce(sum(amount),0)+0.00)::text FROM incomes) AS "OtherIncome"
             """).SingleAsync(ct);
 }

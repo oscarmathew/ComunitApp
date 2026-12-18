@@ -7,7 +7,7 @@ namespace ComunitApp.Application.Finance;
 public sealed record ConfirmClosing(DateOnly Date, string Amount, int ExpectedRevision);
 public sealed record TreasuryAccount(Guid Id, string Name, DateTimeOffset? ImportedAt, DateOnly? LastMovement,
     string Collected, string Paid, string Returned, string Net, int Pending, int Errors,
-    DateOnly? ClosingDate, string? Balance, int Revision);
+    DateOnly? ClosingDate, string? Balance, int Revision, string OtherIncome = "0.00");
 
 public interface ITreasuryRepository
 {

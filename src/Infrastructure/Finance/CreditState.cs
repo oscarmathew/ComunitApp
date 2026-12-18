@@ -14,6 +14,9 @@ internal sealed record CreditState(decimal Available, int Revision, bool Duplica
                     WHERE p.community=s."CommunityId" AND p.source_row=s."Id") +
                 (SELECT (count(*)+count(v.credit))::int FROM supplier_credits p
                     LEFT JOIN supplier_credit_reversals v ON v.community=p.community AND v.credit=p.id
+                    WHERE p.community=s."CommunityId" AND p.source_row=s."Id") +
+                (SELECT (count(*)+count(v.income))::int FROM other_incomes p
+                    LEFT JOIN other_income_reversals v ON v.community=p.community AND v.income=p.id
                     WHERE p.community=s."CommunityId" AND p.source_row=s."Id") AS "Revision",
                 EXISTS(SELECT 1 FROM "StatementRows" o JOIN "StatementBatches" x
                     ON x."CommunityId"=o."CommunityId" AND x."Id"=o."BatchId"

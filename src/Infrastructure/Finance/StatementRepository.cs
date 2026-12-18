@@ -21,6 +21,7 @@ public sealed class StatementRepository(CommunityDbContext db) : BaseRepository<
         WHERE b."CommunityId"={community} AND NOT EXISTS (
             SELECT 1 FROM "StatementRows" s WHERE s."CommunityId"=b."CommunityId" AND s."BatchId"=b."Id" AND (
                 s."Status"<>'Pending' OR s."ExpenseId" IS NOT NULL
+                OR EXISTS (SELECT 1 FROM other_incomes p WHERE p.community=s."CommunityId" AND p.source_row=s."Id")
                 OR EXISTS (SELECT 1 FROM supplier_credits p WHERE p.community=s."CommunityId" AND p.source_row=s."Id")
                 OR EXISTS (SELECT 1 FROM payment_allocations p WHERE p.community=s."CommunityId" AND p.source_row=s."Id")
                 OR EXISTS (SELECT 1 FROM bank_returns r WHERE r.community=s."CommunityId" AND r.debit=s."Id")

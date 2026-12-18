@@ -27,6 +27,7 @@ interface TreasuryAccount {
   importedAt: string | null;
   lastMovement: string | null;
   collected: string;
+  otherIncome?: string;
   paid: string;
   returned: string;
   net: string;
