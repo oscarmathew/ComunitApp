@@ -9,8 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ComunitApp.Infrastructure.Finance;
 
-public sealed class YearEndRepository(CommunityDbContext db, TimeProvider clock)
-    : BaseRepository<Community>(db), IYearEndRepository
+public sealed partial class YearEndRepository(CommunityDbContext db, TimeProvider clock)
+    : BaseRepository<Community>(db), IYearEndRepository, IYearEndExportReader
 {
     private sealed record Period(DateOnly End, int Latest, int? Approved);
 

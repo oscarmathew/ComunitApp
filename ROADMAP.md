@@ -113,7 +113,13 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
       - l’ajust d’exercici anterior es conserva;
       - en un tancament antic, `PriorAdjustments` queda absent i no zero;
       - es denega l’accés sense administració.
-  - [ ] Increment 2: format, camps i dades personals pendents de validar amb el pilot abans d’oferir la descàrrega.
+  - [x] Increment 2: descàrrega ZIP amb sis CSV (resum, comptes, despeses, rebuts, moviments i traça), descrita a [EXPORTACIO-EXERCICI.md](docs/EXPORTACIO-EXERCICI.md#5-increment-2--descàrrega-de-lexercici).
+    - Només per a administradors (`404` en qualsevol altre cas), amb `no-store` i `nosniff`.
+    - Noms en tancar. Un exercici obert s’exporta com a provisional.
+    - «No disponible» en lloc de zero. Una nova exportació és idèntica byte a byte, i els esdeveniments posteriors se separen a la traça.
+    - No inclou pagadors, IBAN ni dades de contacte.
+    - Proves PostgreSQL i HTTP, tres mutacions del generador detectades i proves Angular.
+  - [ ] Validar amb el pilot i la gestoria el contingut i la presència del concepte bancari (RGPD).
 
 ### Pla de tancament de la fase 2
 
@@ -130,7 +136,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
 - [x] Verificar 60,00 € de despesa, 0,00 € pendent de pagar, 22,50 € pendent de cobrar i 1.837,50 € de saldo bancari confirmat. Contrastar el resum de despesa i el CSV amb els imports del tancament.
 - [x] Repetir la sol·licitud de tancament amb la mateixa clau, conservar els totals i rebutjar una despesa retroactiva. Verificar que el lot no sigui accessible sota la URL d’una altra comunitat. Consultar el tancament i el pendent a la pantalla de revisió a 1440/390 px.
 
-Queden pendents la validació dels mínims d’activació amb el responsable del pilot, l’exportació integral de l’exercici i els casos excepcionals de conciliació de la llista anterior. L’assaig utilitza extractes manuals i no inclou cap cobrament real.
+Queden pendents la validació dels mínims d’activació amb el responsable del pilot, la validació de l’exportació de l’exercici i els casos excepcionals de conciliació de la llista anterior. L’assaig utilitza extractes manuals i no inclou cap cobrament real.
 
 ### Ingressos d’extracte · casos de validació
 

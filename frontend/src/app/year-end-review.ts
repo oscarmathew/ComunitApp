@@ -4,6 +4,7 @@ import { Component, input, OnChanges, signal } from '@angular/core';
 import { SessionService } from './session.service';
 import { UI_IMPORTS } from './shared/ui-imports';
 import { CivilDatePipe } from './shared/civil-date.pipe';
+import { downloadFile } from './shared/download-file';
 
 interface Review {
   start: string;
@@ -11,7 +12,13 @@ interface Review {
   today: string;
   latestVersion: number;
   approvedVersion: number | null;
-  totals: { expenses: string; payable: string; issued: string; receivable: string; priorAdjustments?: string | null };
+  totals: {
+    expenses: string;
+    payable: string;
+    issued: string;
+    receivable: string;
+    priorAdjustments?: string | null;
+  };
   closure: { agreement: string; recordedAt: string } | null;
   fingerprint: string;
   canClose: boolean;
@@ -41,6 +48,8 @@ export class YearEndReview implements OnChanges {
   protected readonly confirming = signal(false);
   protected readonly saving = signal(false);
   protected readonly saveError = signal(false);
+  protected readonly downloading = signal(false);
+  protected readonly downloadError = signal(false);
   protected readonly form = new FormGroup({
     agreement: new FormControl('', {
       nonNullable: true,
@@ -96,6 +105,28 @@ export class YearEndReview implements OnChanges {
 
   constructor(private readonly session: SessionService) {}
 
+  protected async download() {
+    const data = this.review();
+    if (!data || this.downloading()) return;
+    const current = this.request;
+    this.downloading.set(true);
+    this.downloadError.set(false);
+    try {
+      const file = await this.session.download(
+        `/api/communities/${this.communityId()}/financial-years/${data.start}/export`,
+      );
+      if (current === this.request)
+        downloadFile(
+          file,
+          `comunitapp-exercici-${data.start}${data.closure ? '' : '-provisional'}.zip`,
+        );
+    } catch {
+      if (current === this.request) this.downloadError.set(true);
+    } finally {
+      if (current === this.request) this.downloading.set(false);
+    }
+  }
+
   ngOnChanges() {
     void this.load();
   }
@@ -103,6 +134,8 @@ export class YearEndReview implements OnChanges {
   protected async load() {
     const current = ++this.request;
     this.saving.set(false);
+    this.downloading.set(false);
+    this.downloadError.set(false);
     this.cancel();
     this.review.set(null);
     this.failed.set(false);

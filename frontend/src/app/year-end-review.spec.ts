@@ -25,10 +25,14 @@ const result = {
   ],
 };
 
-async function setup(get: ReturnType<typeof vi.fn>, post = vi.fn()) {
+async function setup(
+  get: ReturnType<typeof vi.fn>,
+  post = vi.fn(),
+  download = vi.fn(async () => new Blob(['zip'])),
+) {
   await TestBed.configureTestingModule({
     imports: [YearEndReview],
-    providers: [{ provide: SessionService, useValue: { get, post } }],
+    providers: [{ provide: SessionService, useValue: { get, post, download } }],
   }).compileComponents();
   const fixture = TestBed.createComponent(YearEndReview);
   fixture.componentRef.setInput('communityId', 'a');
@@ -114,4 +118,47 @@ it('does not offer closing when reconciliation is incomplete', async () => {
   expect(fixture.nativeElement.textContent).toContain('Resol els moviments');
   expect(fixture.nativeElement.textContent).not.toContain('Tanca l’exercici');
   expect(post).not.toHaveBeenCalled();
+});
+
+it('labels an open year export as provisional and reports a failed download', async () => {
+  const download = vi
+    .fn()
+    .mockRejectedValueOnce(new Error())
+    .mockResolvedValue(new Blob(['zip']));
+  const fixture = await setup(vi.fn().mockResolvedValue(result), vi.fn(), download);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  const exportButton = () =>
+    [...root.querySelectorAll('button')].find((b) => b.textContent!.includes('Exporta'))!;
+  expect(exportButton().textContent).toContain('Exporta (provisional)');
+  expect(root.textContent).toContain('l’exportació és provisional');
+  exportButton().click();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(download).toHaveBeenCalledWith('/api/communities/a/financial-years/2025-04-01/export');
+  expect(root.querySelector('[role=alert]')!.textContent).toContain('No s’ha pogut exportar');
+  exportButton().click();
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(download).toHaveBeenCalledTimes(2);
+  expect(root.querySelector('[role=alert]')).toBeNull();
+});
+
+it('exports a closed year without the provisional label', async () => {
+  const closed = {
+    ...result,
+    closure: { agreement: 'Acta 1', recordedAt: '2026-05-01T10:00:00Z' },
+  };
+  const download = vi.fn(async () => new Blob(['zip']));
+  const fixture = await setup(vi.fn().mockResolvedValue(closed), vi.fn(), download);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  const root: HTMLElement = fixture.nativeElement;
+  expect(root.textContent).toContain('Exporta l’exercici');
+  expect(root.textContent).not.toContain('provisional');
+  await fixture.componentInstance['download']();
+  expect(download).toHaveBeenCalledExactlyOnceWith(
+    '/api/communities/a/financial-years/2025-04-01/export',
+  );
 });

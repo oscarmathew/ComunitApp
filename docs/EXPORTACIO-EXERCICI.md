@@ -1,6 +1,6 @@
-# Exportació de l’exercici — inventari de dades (P1.2, increment 1)
+# Exportació de l’exercici (P1.2)
 
-Aquest document respon al primer punt de la P1.2 de l’[auditoria d’arquitectura](AUDITORIA-ARQUITECTURA.md). Hi ha la taula camp → origen → data de referència → permisos, el que es pot reconstruir a PostgreSQL i les llacunes que cal decidir abans d’oferir cap descàrrega. No s’hi decideix cap migració, cap format ni cap regla econòmica nova.
+Aquest document respon a la P1.2 de l’[auditoria d’arquitectura](AUDITORIA-ARQUITECTURA.md). Les seccions 1 a 4 són l’increment 1: la taula camp → origen → data de referència → permisos, el que es pot reconstruir a PostgreSQL i les llacunes detectades. La secció 5 descriu la descàrrega implementada a l’increment 2.
 
 Comprovació: `FinanceRepositoryTests.ClosedYearLedgersKeepTheirDetailAndResolveMovementsAfterLaterEvents` (PostgreSQL real).
 
@@ -94,6 +94,52 @@ Els esdeveniments posteriors són un pagament de 10 € al gener i el canvi de n
 5. **Dades personals.** El ledger no inclou pagadors, IBAN ni dades de contacte. Afegir el pagador o la referència del rebut requereix la validació del pilot (RGPD).
 6. **Relació moviment → despesa o rebut.** No és al ledger. Es reconstrueix des de les taules de pagaments, totes amb actor i `recorded_at`.
 
-## 5. Següent increment (pendent de validació)
+## 5. Increment 2 — descàrrega de l’exercici
 
-Proposta de fitxer: resum, despeses, rebuts, moviments i traça, amb els esdeveniments posteriors separats. Abans d’implementar la descàrrega cal validar amb el pilot els camps, el format i les dades personals.
+Decisions del responsable (P1.2): noms com en el moment del tancament, exercicis oberts exportables com a provisionals, i format i dades personals a criteri tècnic.
+
+### Accés i format
+
+- La ruta és `GET /api/communities/{id}/financial-years/{start}/export`, amb el botó «Exporta l’exercici» a la revisió anual. Si l’exercici és obert, el botó diu «Exporta (provisional)».
+- Només hi té accés l’administrador de la comunitat. Qualsevol altre cas (un membre, una altra comunitat o un exercici sense pressupost) retorna `404`.
+- La resposta porta `Cache-Control: no-store` i `X-Content-Type-Options: nosniff`.
+- El fitxer és un ZIP (`comunitapp-exercici-AAAA-MM-DD[-provisional].zip`) amb sis CSV:
+  - UTF-8 amb BOM, separador `;` i totes les cel·les entre cometes;
+  - decimals amb coma;
+  - dates civils `AAAA-MM-DD` i instants UTC ISO 8601;
+  - el text que comença per `= + - @` (després d’espais inicials) porta un apòstrof davant, per protegir el full de càlcul contra la injecció de fórmules.
+
+### Fitxers del ZIP
+
+| Fitxer | Contingut |
+|---|---|
+| `resum.csv` | Comunitat, període, estat (tancat o provisional), versions del pressupost, acord, qui el va tancar i quan, empremta i totals. |
+| `comptes.csv` | Per compte: moviments, pendents, errors, saldo confirmat a la fi i revisió. Nom del compte **en tancar** (`review.Accounts`). |
+| `despeses.csv` | ID, data, categoria (nom en tancar), descripció, origen, import i pendent de pagar a la fi. |
+| `rebuts.csv` | ID, tipus, versió, finca (nom en tancar), venciment, import i pendent de cobrar a la fi. |
+| `moviments.csv` | ID, compte, fila, data, data valor, import, concepte, referència i emissor de cada moviment del ledger. |
+| `traca.csv` | Pagaments de despeses, abonaments de proveïdor, cobraments i devolucions (també les cancel·lades), amb anul·lacions i motiu. Inclou les columnes «Període» (anterior, dins o posterior a l’exercici, segons la data bancària) i «Registrat després del tancament». |
+
+### Regles
+
+- **Font.** Un exercici tancat es llegeix de la instantània desada (revisió i ledger). Un exercici obert es reconstrueix en directe i el fitxer queda marcat com a provisional al nom i al resum. Tota la lectura es fa en una transacció `RepeatableRead`.
+- **Absències.** Les dades absents als tancaments antics (ajustos d’exercicis anteriors, origen, saldo o revisió) es mostren com a «No disponible», mai com a zero.
+- **Esdeveniments posteriors.** Després del tancament, els fitxers del ledger no canvien. Els esdeveniments posteriors només afegeixen files a `traca.csv`, marcades com a «Posterior a l’exercici» i «Sí».
+- **Reproductibilitat.** La data interna de les entrades del ZIP és la fi de l’exercici. Per això, dues exportacions sense canvis són idèntiques byte a byte.
+- **Dades personals.** No s’hi inclouen pagadors, IBAN ni dades de contacte. El concepte, la referència i l’emissor del moviment es mantenen com a evidència de l’extracte bancari. Cal revisar-ho amb el pilot (RGPD) abans de l’ús en producció.
+
+### Proves
+
+- `FinanceRepositoryTests.ClosedYearLedgersKeepTheirDetailAndResolveMovementsAfterLaterEvents` (PostgreSQL real) comprova:
+  - que l’exportació provisional i la tancada tenen el mateix detall;
+  - que els totals quadren amb el detall;
+  - l’ajust d’exercici anterior i la protecció de fórmules (`'=SUM(A1)`);
+  - que una nova exportació, després del pagament de gener i del canvi de nom de la categoria, és idèntica byte a byte, amb una sola fila posterior a la traça;
+  - un exercici buit;
+  - «No disponible» als tancaments antics;
+  - la denegació a un membre i després de revocar l’administració.
+- `FinanceHttpTests.HttpFlowRequiresCsrfEurAdministrationAndExplicitReview` comprova la resposta 200 amb el ZIP, el nom provisional i les capçaleres, i els 404 per a un membre, una altra comunitat i un exercici sense pressupost.
+- Es van provar tres mutacions al generador, i les proves les van detectar totes: treure la protecció de fórmules, convertir un absent en `0,00` i canviar el límit del període.
+- `year-end-review.spec.ts` comprova l’etiqueta provisional, la crida de descàrrega i l’error amb el seu reintent.
+
+Pendent: validar el contingut amb el pilot i amb la gestoria.

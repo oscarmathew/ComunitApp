@@ -138,6 +138,28 @@ public sealed class FinanceHttpTests
         Assert.Equal(1, (await client.GetFromJsonAsync<JsonElement>(root + "/expenses")).GetProperty("items").GetArrayLength());
         using var denied = factory.CreateClient(new() { BaseAddress = new Uri("https://localhost") }); await SignIn(denied, "member@example.test", password); Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(reportPath)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await denied.GetAsync(groups)).StatusCode);
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<CommunityDbContext>();
+            await new ComunitApp.Infrastructure.Services.BudgetRepository(db).SaveAsync(community, new(2026, 1, 1),
+                new(new(2026, 12, 31), 0, null, [new(category, "100.00")]), admin, default);
+        }
+        var yearExport = root + "/financial-years/2026-01-01/export";
+        var exportedYear = await client.GetAsync(yearExport);
+        exportedYear.EnsureSuccessStatusCode();
+        Assert.Equal("application/zip", exportedYear.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("comunitapp-exercici-2026-01-01-provisional.zip", exportedYear.Content.Headers.ContentDisposition!.ToString());
+        Assert.True(exportedYear.Headers.CacheControl!.NoStore);
+        Assert.Contains("nosniff", exportedYear.Headers.GetValues("X-Content-Type-Options"));
+        var yearFiles = CsvZip.Read(await exportedYear.Content.ReadAsByteArrayAsync());
+        Assert.Contains(yearFiles["despeses.csv"], r => r[5] == "12,30");
+        foreach (var (reader, refusedPath) in new[] { (denied, yearExport), (client, $"/api/communities/{other}/financial-years/2026-01-01/export"),
+            (client, root + "/financial-years/2024-01-01/export") })
+        {
+            var refused = await reader.GetAsync(refusedPath);
+            Assert.Equal(HttpStatusCode.NotFound, refused.StatusCode);
+            Assert.True(refused.Headers.CacheControl?.NoStore);
+        }
         Assert.Equal(HttpStatusCode.NotFound, (await Post(denied, groups, groupRequest)).StatusCode);
         var payments = root + $"/statements/{batch}/rows/{rowId}/expense-payments";
         var paymentLine = new { expense, amount = "12.30", remaining = "12.30" };

@@ -2,18 +2,39 @@
   <z-card-content class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h3 class="font-semibold" i18n>Tancament de l’exercici</h3>
-      <button
-        z-button
-        zSize="sm"
-        zType="outline"
-        type="button"
-        [zDisabled]="loading() || saving()"
-        (click)="load()"
-        i18n
-      >
-        Actualitza la revisió
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button
+          z-button
+          zSize="sm"
+          zType="outline"
+          type="button"
+          [zDisabled]="loading() || saving()"
+          (click)="load()"
+          i18n
+        >
+          Actualitza la revisió
+        </button>
+        <button
+          z-button
+          zSize="sm"
+          zType="outline"
+          type="button"
+          [zDisabled]="!review() || loading() || downloading()"
+          (click)="download()"
+        >
+          @if (review()?.closure === null) {
+            <ng-container i18n>Exporta (provisional)</ng-container>
+          } @else {
+            <ng-container i18n>Exporta l’exercici</ng-container>
+          }
+        </button>
+      </div>
     </div>
+    @if (downloadError()) {
+      <p role="alert" class="text-sm text-destructive" i18n>
+        No s’ha pogut exportar l’exercici. Actualitza la revisió i torna-ho a provar.
+      </p>
+    }
     @if (loading()) {
       <p role="status" i18n>Consultant els comptes…</p>
     } @else if (failed()) {
@@ -30,6 +51,12 @@
         @if (data.approvedVersion !== data.latestVersion) {
           <p i18n>Hi ha un pressupost pendent d’aprovació.</p>
         }
+        @if (!data.closure) {
+          <p i18n>
+            L’exercici és obert: l’exportació és provisional i pot canviar si es registren nous
+            moviments.
+          </p>
+        }
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <div class="rounded-lg bg-muted/60 p-4">
@@ -38,7 +65,9 @@
             {{ money(data.totals.expenses) }}
           </p>
           @if (data.totals.priorAdjustments && data.totals.priorAdjustments !== '0.00') {
-            <p class="text-sm" i18n>Ajustos d’exercicis anteriors inclosos · {{ money(data.totals.priorAdjustments) }}</p>
+            <p class="text-sm" i18n>
+              Ajustos d’exercicis anteriors inclosos · {{ money(data.totals.priorAdjustments) }}
+            </p>
           }
           <p class="text-sm" i18n>Pendent de pagar · {{ money(data.totals.payable) }}</p>
         </div>
