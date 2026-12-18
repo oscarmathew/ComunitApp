@@ -117,7 +117,7 @@ Decisions del responsable (P1.2): noms com en el moment del tancament, exercicis
 | `comptes.csv` | Per compte: moviments, pendents, errors, saldo confirmat a la fi i revisió. Nom del compte **en tancar** (`review.Accounts`). |
 | `despeses.csv` | ID, data, categoria (nom en tancar), descripció, origen, import i pendent de pagar a la fi. |
 | `rebuts.csv` | ID, tipus, versió, finca (nom en tancar), venciment, import i pendent de cobrar a la fi. |
-| `moviments.csv` | ID, compte, fila, data, data valor, import, concepte, referència i emissor de cada moviment del ledger. |
+| `moviments.csv` | ID, compte, fila, data, data valor i import de cada moviment del ledger. Sense concepte, referència ni emissor del banc (modalitat estàndard). |
 | `traca.csv` | Pagaments de despeses, abonaments de proveïdor, cobraments i devolucions (també les cancel·lades), amb anul·lacions i motiu. Inclou les columnes «Període» (anterior, dins o posterior a l’exercici, segons la data bancària) i «Registrat després del tancament». |
 
 ### Regles
@@ -126,7 +126,20 @@ Decisions del responsable (P1.2): noms com en el moment del tancament, exercicis
 - **Absències.** Les dades absents als tancaments antics (ajustos d’exercicis anteriors, origen, saldo o revisió) es mostren com a «No disponible», mai com a zero.
 - **Esdeveniments posteriors.** Després del tancament, els fitxers del ledger no canvien. Els esdeveniments posteriors només afegeixen files a `traca.csv`, marcades com a «Posterior a l’exercici» i «Sí».
 - **Reproductibilitat.** La data interna de les entrades del ZIP és la fi de l’exercici. Per això, dues exportacions sense canvis són idèntiques byte a byte.
-- **Dades personals.** No s’hi inclouen pagadors, IBAN ni dades de contacte. El concepte, la referència i l’emissor del moviment es mantenen com a evidència de l’extracte bancari. Cal revisar-ho amb el pilot (RGPD) abans de l’ús en producció.
+- **Dades personals (modalitat estàndard).** No s’hi inclouen pagadors, IBAN ni dades de contacte. Tampoc el concepte, la referència ni l’emissor del moviment bancari, perquè són text lliure del banc que pot contenir noms o IBAN. El moviment s’identifica pel compte, el número de fila, la data i l’import. La descripció de la despesa sí que hi és: és text comptable revisat per l’administrador.
+
+### Modalitats
+
+| Contingut | Estàndard (implementada) | Detallada (pendent) |
+|---|---|---|
+| Imports, dates i categories | Sí | Sí |
+| Referències internes (ID i fila) | Sí | Sí |
+| Conciliacions i traça | Sí | Sí |
+| Historial de modificacions (anul·lacions i motius) | Sí | Sí |
+| Concepte, referència i emissor bancaris | No | Opcional |
+| IBAN complet | No | No |
+
+La modalitat detallada queda pendent de la validació RGPD i de les necessitats de la gestoria. No s’implementarà fins que estigui validada.
 
 ### Proves
 
@@ -135,6 +148,7 @@ Decisions del responsable (P1.2): noms com en el moment del tancament, exercicis
   - que els totals quadren amb el detall;
   - l’ajust d’exercici anterior i la protecció de fórmules (`'=SUM(A1)`);
   - que una nova exportació, després del pagament de gener i del canvi de nom de la categoria, és idèntica byte a byte, amb una sola fila posterior a la traça;
+  - que cap fitxer conté el concepte ni la referència bancaris;
   - un exercici buit;
   - «No disponible» als tancaments antics;
   - la denegació a un membre i després de revocar l’administració.

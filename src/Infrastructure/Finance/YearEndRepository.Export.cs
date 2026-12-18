@@ -47,8 +47,7 @@ public sealed partial class YearEndRepository
         // Statement rows are immutable, so the saved IDs resolve to the same evidence after closure.
         var movements = await Context.Database.SqlQuery<YearEndMovementLine>($"""
             SELECT s."Id", b."AccountId" AS "Account", s."RowNumber", s."Date", s."ValueDate",
-                CASE WHEN s."SignedAmount" ~ '^-?[0-9]+([.][0-9][0-9]?)?$' THEN (s."SignedAmount"::numeric+0.00)::text END AS "Amount",
-                s."Description", s."Reference", s."Emitter"
+                CASE WHEN s."SignedAmount" ~ '^-?[0-9]+([.][0-9][0-9]?)?$' THEN (s."SignedAmount"::numeric+0.00)::text END AS "Amount"
             FROM jsonb_array_elements_text(coalesce(nullif({ledger}::jsonb->'movements','null'::jsonb),'[]'::jsonb)) m
             JOIN "StatementRows" s ON s."CommunityId"={community} AND s."Id"=m::uuid
             JOIN "StatementBatches" b ON b."CommunityId"=s."CommunityId" AND b."Id"=s."BatchId"

@@ -8,8 +8,9 @@ public sealed record YearEndExpenseLine(Guid Id, DateOnly Date, string Category,
     string Amount, string Remaining);
 public sealed record YearEndReceiptLine(Guid Id, string Kind, int? Version, string Property, DateOnly DueDate,
     string Amount, string Remaining);
+// Standard export: bank concept, reference and issuer are free text that may carry personal data, so they are omitted.
 public sealed record YearEndMovementLine(Guid Id, Guid Account, int RowNumber, DateOnly? Date, DateOnly? ValueDate,
-    string? Amount, string Description, string? Reference, string? Emitter);
+    string? Amount);
 public sealed record YearEndTraceLine(string Kind, Guid Movement, DateOnly? BankDate, string Target, Guid TargetId,
     string Amount, DateTimeOffset RecordedAt, DateTimeOffset? UndoneAt, string? Reason);
 

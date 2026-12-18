@@ -39,12 +39,11 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
                     Id(r.Id), Kind(r.Kind), r.Version is { } version ? Number(version) : "", SafeText(r.Property),
                     Date(r.DueDate), Money(r.Amount), Money(r.Remaining),
                 })));
-            Add(zip, stamp, "moviments.csv", Csv(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)", "Concepte",
-                "Referència", "Emissor"], export.Movements.Select(m => new[]
+            Add(zip, stamp, "moviments.csv", Csv(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)"],
+                export.Movements.Select(m => new[]
                 {
                     Id(m.Id), SafeText(accounts.GetValueOrDefault(m.Account) ?? Unavailable), Number(m.RowNumber),
-                    Date(m.Date), Date(m.ValueDate), Money(m.Amount), SafeText(m.Description), SafeText(m.Reference ?? ""),
-                    SafeText(m.Emitter ?? ""),
+                    Date(m.Date), Date(m.ValueDate), Money(m.Amount),
                 })));
             Add(zip, stamp, "traca.csv", Csv(["Tipus", "Moviment", "Data bancària", "Període", "Destí", "ID destí",
                 "Import (EUR)", "Registrat (UTC)", "Desfet (UTC)", "Motiu", "Registrat després del tancament"],

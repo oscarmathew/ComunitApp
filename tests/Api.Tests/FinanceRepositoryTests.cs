@@ -294,6 +294,10 @@ public sealed class FinanceRepositoryTests
             expenseRows.Single(r => r[0] == current.ToString()));
         Assert.Equal(["Compte de proves"], atClosure.Files["moviments.csv"].Skip(1).Select(r => r[1]).Distinct());
         Assert.Equal(2, atClosure.Files["moviments.csv"].Count - 1);
+        // Standard export: no bank concept or reference from the statement rows in any file.
+        Assert.Equal(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)"], atClosure.Files["moviments.csv"][0]);
+        Assert.DoesNotContain(atClosure.Files.Values.SelectMany(f => f).SelectMany(r => r),
+            cell => cell is "Desembre" or "Factura" or "C");
         var traceAtClosure = atClosure.Files["traca.csv"].Skip(1).ToList();
         Assert.Equal(["Abonament de proveïdor", "Pagament de despesa"], traceAtClosure.Select(r => r[0]));
         Assert.All(traceAtClosure, r => Assert.Equal(("Dins l’exercici", "No"), (r[3], r[10])));
