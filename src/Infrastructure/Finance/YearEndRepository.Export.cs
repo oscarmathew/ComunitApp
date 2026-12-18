@@ -24,17 +24,13 @@ public sealed partial class YearEndRepository
         else if (await BuildAsync(community, actor, start, ct) is { } live) (review, ledger) = live;
         else return null;
 
+        // Standard export: the saved description, the agreement and the closer's name are not read (free text, people).
         var name = await ReadOnlyQuery.Where(c => c.Id == community).Select(c => c.Name).SingleAsync(ct);
-        var closedBy = review.Closure is { } closure ? await Context.Database.SqlQuery<string>($"""
-            SELECT p."Name" AS "Value" FROM "CommunityMemberships" m
-            JOIN "People" p ON p."CommunityId"=m."CommunityId" AND p."Id"=m."PersonId"
-            WHERE m."CommunityId"={community} AND m."UserId"={closure.Actor} LIMIT 1
-            """).SingleOrDefaultAsync(ct) : null;
         var expenses = await Context.Database.SqlQuery<YearEndExpenseLine>($"""
-            SELECT x.id AS "Id", x.date AS "Date", x.name AS "Category", x.description AS "Description",
+            SELECT x.id AS "Id", x.date AS "Date", x.name AS "Category",
                 x.origin AS "Origin", (x.amount+0.00)::text AS "Amount", (x.remaining+0.00)::text AS "Remaining"
             FROM jsonb_to_recordset(coalesce(nullif({ledger}::jsonb->'expenses','null'::jsonb),'[]'::jsonb))
-                AS x(id uuid,date date,name text,description text,origin text,amount numeric,remaining numeric)
+                AS x(id uuid,date date,name text,origin text,amount numeric,remaining numeric)
             ORDER BY x.date,x.id,x.origin
             """).ToListAsync(ct);
         var receipts = await Context.Database.SqlQuery<YearEndReceiptLine>($"""
@@ -47,7 +43,8 @@ public sealed partial class YearEndRepository
         // Statement rows are immutable, so the saved IDs resolve to the same evidence after closure.
         var movements = await Context.Database.SqlQuery<YearEndMovementLine>($"""
             SELECT s."Id", b."AccountId" AS "Account", s."RowNumber", s."Date", s."ValueDate",
-                CASE WHEN s."SignedAmount" ~ '^-?[0-9]+([.][0-9][0-9]?)?$' THEN (s."SignedAmount"::numeric+0.00)::text END AS "Amount"
+                CASE WHEN s."SignedAmount" ~ '^-?[0-9]+([.][0-9][0-9]?)?$' THEN (s."SignedAmount"::numeric+0.00)::text END AS "Amount",
+                s."ErrorCodes"
             FROM jsonb_array_elements_text(coalesce(nullif({ledger}::jsonb->'movements','null'::jsonb),'[]'::jsonb)) m
             JOIN "StatementRows" s ON s."CommunityId"={community} AND s."Id"=m::uuid
             JOIN "StatementBatches" b ON b."CommunityId"=s."CommunityId" AND b."Id"=s."BatchId"
@@ -55,40 +52,45 @@ public sealed partial class YearEndRepository
             ORDER BY s."Date",b."AccountId",s."RowNumber",s."Id"
             """).ToListAsync(ct);
         // Links touching the year's movements or its saved lines, including undone ones and later events.
+        // Registration and undo are separate rows with their own instant; reasons are free text and are not read.
         var trace = await Context.Database.SqlQuery<YearEndTraceLine>($"""
             WITH lines AS (
                 SELECT (x->>'id')::uuid AS id FROM jsonb_array_elements(coalesce(nullif({ledger}::jsonb->'expenses','null'::jsonb),'[]'::jsonb)) x
                 UNION SELECT (x->>'id')::uuid FROM jsonb_array_elements(coalesce(nullif({ledger}::jsonb->'receipts','null'::jsonb),'[]'::jsonb)) x
             ), events AS (
-                SELECT 'ExpensePayment' AS kind, p.debit AS movement, 'Expense' AS target, p.expense AS target_id, NULL::uuid AS line,
-                    p.amount, p.recorded_at, v.recorded_at AS undone_at, v.reason
+                SELECT p.id, 'ExpensePayment' AS kind, p.debit AS movement, 'Expense' AS target, p.expense AS target_id,
+                    p.expense AS line, NULL::uuid AS origin, p.amount, p.recorded_at, v.recorded_at AS undone_at
                 FROM expense_payments p LEFT JOIN expense_payment_reversals v ON v.community=p.community AND v.payment=p.id
                 WHERE p.community={community}
                 UNION ALL
-                SELECT 'SupplierCredit', c.source_row, 'Expense', c.expense, c.id, c.amount, c.recorded_at, v.recorded_at,
-                    coalesce(v.reason,c.reason)
+                SELECT c.id, 'SupplierCredit', c.source_row, 'Expense', c.expense, c.id, NULL, c.amount, c.recorded_at, v.recorded_at
                 FROM supplier_credits c LEFT JOIN supplier_credit_reversals v ON v.community=c.community AND v.credit=c.id
                 WHERE c.community={community}
                 UNION ALL
-                SELECT 'ReceiptPayment', p.source_row, CASE WHEN p.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END,
-                    coalesce(p.ordinary,p.assessment), NULL, p.amount, p.recorded_at, v.recorded_at, v.reason
+                SELECT p.id, 'ReceiptPayment', p.source_row, CASE WHEN p.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END,
+                    coalesce(p.ordinary,p.assessment), coalesce(p.ordinary,p.assessment), NULL, p.amount, p.recorded_at, v.recorded_at
                 FROM payment_allocations p LEFT JOIN payment_reversals v ON v.community=p.community AND v.allocation=p.id
                 WHERE p.community={community}
                 UNION ALL
-                SELECT 'BankReturn', r.debit, CASE WHEN p.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END,
-                    coalesce(p.ordinary,p.assessment), NULL, p.amount, r.recorded_at, r.cancelled_at, coalesce(r.cancellation,r.reason)
+                SELECT r.id, 'BankReturn', r.debit, CASE WHEN p.ordinary IS NULL THEN 'Assessment' ELSE 'Ordinary' END,
+                    coalesce(p.ordinary,p.assessment), coalesce(p.ordinary,p.assessment), p.id, p.amount, r.recorded_at, r.cancelled_at
                 FROM bank_returns r JOIN payment_allocations p ON p.community=r.community AND p.id=r.allocation
                 WHERE r.community={community}
+            ), actions AS (
+                SELECT e.*, 'Registration' AS action, e.recorded_at AS at FROM events e
+                UNION ALL
+                SELECT e.*, 'Reversal', e.undone_at FROM events e WHERE e.undone_at IS NOT NULL
             )
-            SELECT e.kind AS "Kind", e.movement AS "Movement", s."Date" AS "BankDate", e.target AS "Target",
-                e.target_id AS "TargetId", (e.amount+0.00)::text AS "Amount", e.recorded_at AS "RecordedAt",
-                e.undone_at AS "UndoneAt", e.reason AS "Reason"
-            FROM events e JOIN "StatementRows" s ON s."CommunityId"={community} AND s."Id"=e.movement
+            SELECT a.id AS "Event", a.action AS "Action", a.kind AS "Kind", a.movement AS "Movement", s."Date" AS "BankDate",
+                a.target AS "Target", a.target_id AS "TargetId", a.target_id IN (SELECT id FROM lines) AS "TargetIncluded",
+                a.line AS "Line", a.line IN (SELECT id FROM lines) AS "LineIncluded", a.origin AS "Origin",
+                (a.amount+0.00)::text AS "Amount", a.at AS "RecordedAt"
+            FROM actions a JOIN "StatementRows" s ON s."CommunityId"={community} AND s."Id"=a.movement
             WHERE comunitapp_can_administer({community},{actor}) AND (s."Date" BETWEEN {start} AND {review.End}
-                OR e.target_id IN (SELECT id FROM lines) OR e.line IN (SELECT id FROM lines))
-            ORDER BY s."Date" NULLS LAST,e.recorded_at,e.kind,e.movement,e.target_id
+                OR a.target_id IN (SELECT id FROM lines) OR a.line IN (SELECT id FROM lines))
+            ORDER BY s."Date" NULLS LAST,a.at,a.kind,a.id,a.action
             """).ToListAsync(ct);
         await tx.CommitAsync(ct);
-        return new(name, review, closedBy, expenses, receipts, movements, trace);
+        return new(name, review, expenses, receipts, movements, trace);
     }
 }

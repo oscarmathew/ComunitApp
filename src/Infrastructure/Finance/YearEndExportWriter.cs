@@ -6,17 +6,21 @@ using static ComunitApp.Infrastructure.Finance.CsvCells;
 
 namespace ComunitApp.Infrastructure.Finance;
 
-// No payer names, IBANs or contact data: receipts are identified by property as saved at closure.
+// Standard export: an explicit field list with IDs, relations, amounts, dates and configured names (community, accounts,
+// categories, properties). No free text (bank concepts, descriptions, reasons, the agreement) and no people's names.
 public sealed class YearEndExportWriter : IYearEndExportWriter
 {
     internal const string Unavailable = "No disponible";
+    private static readonly DateOnly FirstZipDate = new(1980, 1, 1), LastZipDate = new(2107, 12, 31);
 
     public byte[] Write(YearEndExport export)
     {
         var review = export.Review;
         var accounts = review.Accounts.ToDictionary(a => a.Id, a => a.Name);
-        // A fixed entry time keeps repeated exports of the same snapshot byte-identical.
-        var stamp = new DateTimeOffset(review.End.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        // A fixed entry time keeps repeated exports of the same snapshot byte-identical. ZIP entries only store
+        // 1980–2107, so years outside it use the nearest boundary; the CSV keeps the real dates.
+        var date = review.End < FirstZipDate ? FirstZipDate : review.End > LastZipDate ? LastZipDate : review.End;
+        var stamp = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
         using var output = new MemoryStream();
         using (var zip = new ZipArchive(output, ZipArchiveMode.Create, true))
         {
@@ -27,11 +31,10 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
                     SafeText(a.Name), Number(a.Movements), Number(a.Pending), Number(a.Errors), Number(a.UndatedErrors),
                     Money(a.ConfirmedBalance), a.BalanceRevision is { } revision ? Number(revision) : Unavailable,
                 })));
-            Add(zip, stamp, "despeses.csv", Csv(["ID", "Data", "Categoria", "Descripció", "Origen", "Import (EUR)",
+            Add(zip, stamp, "despeses.csv", Csv(["ID", "Data", "Categoria", "Origen", "Import (EUR)",
                 "Pendent de pagar a la fi (EUR)"], export.Expenses.Select(e => new[]
                 {
-                    Id(e.Id), Date(e.Date), SafeText(e.Category), SafeText(e.Description), Origin(e.Origin),
-                    Money(e.Amount), Money(e.Remaining),
+                    Id(e.Id), Date(e.Date), SafeText(e.Category), Origin(e.Origin), Money(e.Amount), Money(e.Remaining),
                 })));
             Add(zip, stamp, "rebuts.csv", Csv(["ID", "Tipus", "Versió", "Finca", "Venciment", "Import (EUR)",
                 "Pendent de cobrar a la fi (EUR)"], export.Receipts.Select(r => new[]
@@ -39,19 +42,22 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
                     Id(r.Id), Kind(r.Kind), r.Version is { } version ? Number(version) : "", SafeText(r.Property),
                     Date(r.DueDate), Money(r.Amount), Money(r.Remaining),
                 })));
-            Add(zip, stamp, "moviments.csv", Csv(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)"],
-                export.Movements.Select(m => new[]
+            Add(zip, stamp, "moviments.csv", Csv(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)", "Estat",
+                "Codis d’error"], export.Movements.Select(m => new[]
                 {
                     Id(m.Id), SafeText(accounts.GetValueOrDefault(m.Account) ?? Unavailable), Number(m.RowNumber),
-                    Date(m.Date), Date(m.ValueDate), Money(m.Amount),
+                    Date(m.Date), Date(m.ValueDate), Money(m.Amount), m.ErrorCodes.Length == 0 ? Valid : WithErrors,
+                    SafeText(m.ErrorCodes),
                 })));
-            Add(zip, stamp, "traca.csv", Csv(["Tipus", "Moviment", "Data bancària", "Període", "Destí", "ID destí",
-                "Import (EUR)", "Registrat (UTC)", "Desfet (UTC)", "Motiu", "Registrat després del tancament"],
+            Add(zip, stamp, "traca.csv", Csv(["ID de l’esdeveniment", "Acció", "Tipus", "Moviment", "Data bancària",
+                "Període", "Destí", "ID destí", "Destí inclòs al ZIP", "Línia afectada", "Línia inclosa al ZIP",
+                "Operació d’origen", "Import (EUR)", "Registrat (UTC)", "Registrat després del tancament"],
                 export.Trace.Select(t => new[]
                 {
-                    Event(t.Kind), Id(t.Movement), Date(t.BankDate), Period(t.BankDate, review), Target(t.Target),
-                    Id(t.TargetId), Money(t.Amount), Instant(t.RecordedAt), t.UndoneAt is { } undone ? Instant(undone) : "",
-                    SafeText(t.Reason ?? ""), AfterClosure(t, review.Closure),
+                    Id(t.Event), Action(t.Action), Event(t.Kind), Id(t.Movement), Date(t.BankDate), Period(t.BankDate, review),
+                    Target(t.Target), Id(t.TargetId), YesNo(t.TargetIncluded), Id(t.Line), YesNo(t.LineIncluded),
+                    t.Origin is { } origin ? Id(origin) : "", Money(t.Amount), Instant(t.RecordedAt),
+                    AfterClosure(t, review.Closure),
                 })));
         }
         return output.ToArray();
@@ -65,15 +71,22 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
         [
             ["Camp", "Valor"],
             ["Comunitat", SafeText(export.Community)],
+            ["Modalitat", "Estàndard: sense text lliure (conceptes, descripcions, motius ni acord) ni noms de persones"],
             ["Inici", Date(review.Start)],
             ["Fi", Date(review.End)],
             ["Estat", export.Provisional ? "Provisional: exercici obert, les dades poden canviar" : "Tancat"],
             ["Versió aprovada del pressupost", review.ApprovedVersion is { } approved ? Number(approved) : Unavailable],
             ["Última versió del pressupost", Number(review.LatestVersion)],
-            ["Acord de tancament", closure is null ? "" : SafeText(closure.Agreement)],
-            ["Tancat per", closure is null ? "" : SafeText(export.ClosedBy ?? Unavailable)],
             ["Tancat el (UTC)", closure is null ? "" : Instant(closure.RecordedAt)],
-            ["Empremta", review.Fingerprint],
+            ["Empremta de la revisió", review.Fingerprint],
+            ["Abast de l’empremta", "Cobreix la revisió: comptes, totals i línies de despeses i rebuts. No cobreix el ZIP " +
+                "sencer: el nom de la comunitat, el detall dels moviments i la traça es llegeixen en exportar."],
+            ["Regla dels moviments", "moviments.csv conté les files no ignorades amb data dins de l’exercici. Les «" + Valid +
+                "» són els moviments de comptes.csv; les «" + WithErrors + "» són els errors i no s’han de sumar com a moviments."],
+            ["Errors sense data", "Les files amb error sense data no es poden assignar a cap exercici. No surten a " +
+                "moviments.csv i es compten a «Errors sense data» de comptes.csv."],
+            ["Traça", "Una fila per registre i una altra per anul·lació, amb el mateix ID de l’esdeveniment. Una anul·lació " +
+                "posterior afegeix una fila i no modifica les anteriors."],
             ["Despeses (EUR)", Money(review.Totals.Expenses)],
             ["Pendent de pagar a la fi (EUR)", Money(review.Totals.Payable)],
             ["Emès (EUR)", Money(review.Totals.Issued)],
@@ -133,5 +146,16 @@ public sealed class YearEndExportWriter : IYearEndExportWriter
     };
 
     private static string AfterClosure(YearEndTraceLine line, YearEndClosure? closure) => closure is null ? "" :
-        line.RecordedAt > closure.RecordedAt || line.UndoneAt > closure.RecordedAt ? "Sí" : "No";
+        line.RecordedAt > closure.RecordedAt ? "Sí" : "No";
+
+    private const string Valid = "Vàlid", WithErrors = "Amb error";
+
+    private static string YesNo(bool value) => value ? "Sí" : "No";
+
+    private static string Action(string action) => action switch
+    {
+        "Registration" => "Registre",
+        "Reversal" => "Anul·lació",
+        _ => SafeText(action),
+    };
 }

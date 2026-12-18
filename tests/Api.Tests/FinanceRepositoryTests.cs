@@ -279,29 +279,36 @@ public sealed class FinanceRepositoryTests
         Assert.Equal("comunitapp-exercici-2025-01-01.zip", atClosure.Name);
         Assert.Equal(["comptes.csv", "despeses.csv", "moviments.csv", "rebuts.csv", "resum.csv", "traca.csv"], atClosure.Files.Keys.Order());
         Assert.StartsWith("Provisional", Field(provisional.Files, "Estat"));
-        Assert.Equal(("Tancat", "Acta", "Account fixture " + s.User), (Field(atClosure.Files, "Estat"),
-            Field(atClosure.Files, "Acord de tancament"), Field(atClosure.Files, "Tancat per")));
+        Assert.Equal("Tancat", Field(atClosure.Files, "Estat"));
+        // Standard export: neither the closing agreement nor the closer's name.
+        Assert.DoesNotContain(atClosure.Files.Values.SelectMany(f => f).SelectMany(r => r),
+            cell => cell.Contains("Acta") || cell.Contains("Account fixture"));
         foreach (var name in frozen.Skip(1))
             Assert.Equal(CsvZip.Text(provisional.Files[name]), CsvZip.Text(atClosure.Files[name]));
         var expenseRows = atClosure.Files["despeses.csv"];
         Assert.Equal(("15,00", "10,00", "-5,00"), (Field(atClosure.Files, "Despeses (EUR)"),
             Field(atClosure.Files, "Pendent de pagar a la fi (EUR)"), Field(atClosure.Files, "Ajustos d’exercicis anteriors (EUR)")));
-        Assert.Equal((15.00m, 10.00m), (Sum(expenseRows, 5), Sum(expenseRows, 6)));
-        Assert.Equal(["2025-03-01", "Aigua", "Ajust d’exercici anterior", "-5,00", "0,00"],
-            expenseRows.Single(r => r[4] == "Ajust d’exercici anterior").Where((_, i) => i is 1 or 2 or 4 or 5 or 6));
-        // December invoice: 20 € with 10 € paid in December; the description is neutralised against formulas.
-        Assert.Equal([current.ToString(), "2025-12-31", "Aigua", "'=SUM(A1)", "Manual", "20,00", "10,00"],
+        Assert.Equal((15.00m, 10.00m), (Sum(expenseRows, 4), Sum(expenseRows, 5)));
+        var adjustmentRow = expenseRows.Single(r => r[3] == "Ajust d’exercici anterior");
+        Assert.Equal(["2025-03-01", "Aigua", "Ajust d’exercici anterior", "-5,00", "0,00"], adjustmentRow[1..]);
+        // December invoice: 20 € with 10 € paid in December; its free-text description is not exported.
+        Assert.Equal(["ID", "Data", "Categoria", "Origen", "Import (EUR)", "Pendent de pagar a la fi (EUR)"], expenseRows[0]);
+        Assert.Equal([current.ToString(), "2025-12-31", "Aigua", "Manual", "20,00", "10,00"],
             expenseRows.Single(r => r[0] == current.ToString()));
         Assert.Equal(["Compte de proves"], atClosure.Files["moviments.csv"].Skip(1).Select(r => r[1]).Distinct());
         Assert.Equal(2, atClosure.Files["moviments.csv"].Count - 1);
+        Assert.All(atClosure.Files["moviments.csv"].Skip(1), r => Assert.Equal(("Vàlid", ""), (r[6], r[7])));
         // Standard export: no bank concept or reference from the statement rows in any file.
-        Assert.Equal(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)"], atClosure.Files["moviments.csv"][0]);
+        Assert.Equal(["ID", "Compte", "Fila", "Data", "Data valor", "Import (EUR)", "Estat", "Codis d’error"],
+            atClosure.Files["moviments.csv"][0]);
         Assert.DoesNotContain(atClosure.Files.Values.SelectMany(f => f).SelectMany(r => r),
-            cell => cell is "Desembre" or "Factura" or "C");
+            cell => cell is "Desembre" or "Factura" or "C" or "Abonament" || cell.Contains("SUM(A1)"));
         var traceAtClosure = atClosure.Files["traca.csv"].Skip(1).ToList();
-        Assert.Equal(["Abonament de proveïdor", "Pagament de despesa"], traceAtClosure.Select(r => r[0]));
-        Assert.All(traceAtClosure, r => Assert.Equal(("Dins l’exercici", "No"), (r[3], r[10])));
-        Assert.Equal((current.ToString(), "10,00"), (traceAtClosure[1][5], traceAtClosure[1][6]));
+        Assert.Equal(["Abonament de proveïdor", "Pagament de despesa"], traceAtClosure.Select(r => r[2]));
+        Assert.All(traceAtClosure, r => Assert.Equal(("Registre", "Dins l’exercici", "No"), (r[1], r[5], r[14])));
+        Assert.Equal((current.ToString(), "10,00"), (traceAtClosure[1][7], traceAtClosure[1][12]));
+        // The credit keeps its link to the 2024 invoice outside this ZIP and points to its own line in despeses.csv.
+        Assert.Equal([old.ToString(), "No", adjustmentRow[0], "Sí"], traceAtClosure[0][7..11]);
         // Later events: a January payment of the December invoice and a category rename.
         Assert.Null((await payments.PayAsync(new(s.Community, batch, rows[3].Id), s.User,
             new(Guid.NewGuid(), 0, [new(current, "10.00", "10.00")], false), default)).Error);
@@ -316,7 +323,7 @@ public sealed class FinanceRepositoryTests
         var laterTrace = afterward.Files["traca.csv"].Skip(1).ToList();
         Assert.Equal(CsvZip.Text(traceAtClosure), CsvZip.Text(laterTrace[..2]));
         Assert.Equal(["Pagament de despesa", "2026-01-15", "Posterior a l’exercici", "10,00", "Sí"],
-            laterTrace[2].Where((_, i) => i is 0 or 2 or 3 or 6 or 10));
+            laterTrace[2].Where((_, i) => i is 2 or 4 or 5 or 12 or 14));
         var emptyExport = await Export(s.Community, empty);
         Assert.Equal(("0,00", "0,00"), (Field(emptyExport.Files, "Despeses (EUR)"), Field(emptyExport.Files, "Ajustos d’exercicis anteriors (EUR)")));
         Assert.All(new[] { "despeses.csv", "rebuts.csv", "moviments.csv", "traca.csv" }, name => Assert.Single(emptyExport.Files[name]));

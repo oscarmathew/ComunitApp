@@ -3,18 +3,23 @@ using ComunitApp.Application.Identity;
 
 namespace ComunitApp.Application.Finance;
 
+// Standard export: free text (bank concept, reference and issuer, expense descriptions, reasons, the closing agreement
+// and people's names) may carry personal data, so only IDs, relations, amounts, dates and configured names are read.
 // Names come from the ledger saved at closure; a missing origin stays null so it is never shown as zero.
-public sealed record YearEndExpenseLine(Guid Id, DateOnly Date, string Category, string Description, string? Origin,
-    string Amount, string Remaining);
+public sealed record YearEndExpenseLine(Guid Id, DateOnly Date, string Category, string? Origin, string Amount, string Remaining);
 public sealed record YearEndReceiptLine(Guid Id, string Kind, int? Version, string Property, DateOnly DueDate,
     string Amount, string Remaining);
-// Standard export: bank concept, reference and issuer are free text that may carry personal data, so they are omitted.
+// ErrorCodes are the importer's technical codes; an empty value marks a valid row.
 public sealed record YearEndMovementLine(Guid Id, Guid Account, int RowNumber, DateOnly? Date, DateOnly? ValueDate,
-    string? Amount);
-public sealed record YearEndTraceLine(string Kind, Guid Movement, DateOnly? BankDate, string Target, Guid TargetId,
-    string Amount, DateTimeOffset RecordedAt, DateTimeOffset? UndoneAt, string? Reason);
+    string? Amount, string ErrorCodes);
+// One row per registration and one per undo, linked by the event ID, so a later undo never rewrites an earlier row.
+// Line is the expense or receipt line the event changes (the credit line itself for supplier credits); Origin is the
+// payment allocation a bank return reverses.
+public sealed record YearEndTraceLine(Guid Event, string Action, string Kind, Guid Movement, DateOnly? BankDate,
+    string Target, Guid TargetId, bool TargetIncluded, Guid Line, bool LineIncluded, Guid? Origin, string Amount,
+    DateTimeOffset RecordedAt);
 
-public sealed record YearEndExport(string Community, YearEndReview Review, string? ClosedBy,
+public sealed record YearEndExport(string Community, YearEndReview Review,
     IReadOnlyList<YearEndExpenseLine> Expenses, IReadOnlyList<YearEndReceiptLine> Receipts,
     IReadOnlyList<YearEndMovementLine> Movements, IReadOnlyList<YearEndTraceLine> Trace)
 {
