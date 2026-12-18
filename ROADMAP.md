@@ -117,7 +117,7 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
     - Només per a administradors (`404` en qualsevol altre cas), amb `no-store` i `nosniff`.
     - Noms en tancar. Un exercici obert s’exporta com a provisional.
     - «No disponible» en lloc de zero. Una nova exportació és idèntica byte a byte, i els esdeveniments posteriors se separen a la traça.
-    - No inclou pagadors, IBAN, dades de contacte ni el concepte, la referència o l’emissor bancaris (modalitat estàndard).
+- La modalitat estàndard omet el concepte, la referència i l’emissor bancaris. Els camps lliures poden contenir dades personals. Vegeu l’[auditoria del ZIP](docs/AUDITORIA-EXPORTACIO-EXERCICI.md) abans de compartir-lo.
     - Proves PostgreSQL i HTTP, tres mutacions del generador detectades i proves Angular.
   - [ ] Modalitat detallada amb el concepte bancari opcional, pendent de la validació RGPD i de la gestoria.
 
