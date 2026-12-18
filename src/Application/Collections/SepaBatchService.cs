@@ -26,9 +26,11 @@ public sealed record SepaBatchSummary(Guid Id, string State, int Version, DateOn
 public sealed record SepaOrderInput(int Version, string Kind, Guid? Allocation, Guid? BankReturn,
     string Evidence, string Reason, bool Confirmed, int BatchVersion = 0);
 public sealed record SepaOrderEvent(Guid Line, int Version, string Kind, Guid? Allocation, Guid? BankReturn,
-    string Evidence, string Reason, Guid Actor, DateTimeOffset RecordedAt);
+    string Evidence, string Reason, Guid Actor, DateTimeOffset RecordedAt, string? ActorName = null);
+// BankReference is the statement reference (or its description when empty), so equal credits on one day can be told apart.
 public sealed record SepaOrderPayment(Guid Line, Guid Allocation, DateOnly PaidOn, string CreditAmount,
-    Guid SourceRow, Guid? BankReturn, string? ReturnReason);
+    Guid SourceRow, Guid? BankReturn, string? ReturnReason, string AllocatedAmount = "", string BankReference = "",
+    int RowNumber = 0);
 public sealed record SepaOrder(string EndToEndId, string? Remaining, IReadOnlyList<SepaOrderEvent> History,
     IReadOnlyList<SepaOrderPayment> Payments);
 public sealed record SepaBatchLine(Guid Id, Guid Property, string Kind, string PropertyName, int Version,

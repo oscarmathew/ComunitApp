@@ -1,8 +1,9 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, LOCALE_ID, computed, inject, input, output } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { cents } from './budget-execution';
 import { money } from './finance-overview';
 import { CivilDatePipe } from './shared/civil-date.pipe';
+import { communityClock } from './shared/community-clock';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { UI_IMPORTS } from './shared/ui-imports';
 
@@ -14,6 +15,7 @@ interface OrderEvent {
   reason: string;
   evidence: string;
   recordedAt: string;
+  actorName?: string | null;
 }
 export interface Order {
   endToEndId: string;
@@ -23,6 +25,9 @@ export interface Order {
     allocation: string;
     paidOn: string;
     creditAmount: string;
+    allocatedAmount: string;
+    bankReference: string;
+    rowNumber: number;
     sourceRow: string;
     bankReturn: string | null;
     returnReason: string | null;
@@ -82,9 +87,12 @@ export class SepaOrder {
   readonly submitted = input.required<boolean>();
   readonly busy = input.required<boolean>();
   readonly error = input.required<string>();
+  readonly timeZone = input('');
   readonly closed = output();
   readonly save = output<OrderInput>();
+  private readonly locale = inject(LOCALE_ID);
   protected readonly labels = labels;
+  protected readonly administratorLabel = $localize`Administrador`;
   protected readonly title = $localize`Revisa l’ordre SEPA`;
   protected readonly latest = computed(() => this.order().history.at(-1));
   protected readonly linked = computed(() =>
@@ -107,6 +115,9 @@ export class SepaOrder {
   });
   protected eur(value: string) {
     return money(cents(value));
+  }
+  protected recorded(value: string) {
+    return communityClock(this.locale, this.timeZone()).formatter.format(new Date(value));
   }
   protected submit() {
     if (this.busy() || this.form.invalid) return;

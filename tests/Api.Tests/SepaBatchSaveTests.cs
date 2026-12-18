@@ -640,9 +640,15 @@ public sealed class SepaBatchSaveTests
              new(scope.Ordinary, scope.Property, "Ordinary", 1, "110.00", "110.00")]), default)).Error);
         var grouped = (await adminClient.GetFromJsonAsync<SepaBatchDetail>(path))!;
         Assert.All(grouped.Items, i => Assert.Equal(credit.Row, Assert.Single(i.Order!.Payments).SourceRow));
+        // A grouped credit shows the bank row and the part imputed to each order, not only the whole credit.
+        var groupedPayment = grouped.Items.Single(i => i.Id == scope.Assessment).Order!.Payments.Single();
+        Assert.Equal(("210.00", "100.00", "Remesa", 2), (groupedPayment.CreditAmount, groupedPayment.AllocatedAmount,
+            groupedPayment.BankReference, groupedPayment.RowNumber));
+        Assert.Equal("110.00", grouped.Items.Single(i => i.Id == scope.Ordinary).Order!.Payments.Single().AllocatedAmount);
         var match = reject with { Kind = "Matched", Allocation = grouped.Items.Single(i => i.Id == scope.Assessment).Order!.Payments.Single().Allocation };
         Assert.Equal(HttpStatusCode.Conflict, (await SendAsync(adminClient, order, match with { Allocation = allocation })).StatusCode);
         var matched = await Record(match);
+        Assert.Equal("Account fixture " + scope.Admin, Assert.Single(matched.Order!.History).ActorName);
         Assert.False(matched.Released);
         Assert.False(matched.Changed);
         Assert.Single((await Record(match)).Order!.History);

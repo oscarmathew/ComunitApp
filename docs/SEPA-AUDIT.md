@@ -39,6 +39,12 @@ La [UI](../frontend/src/app/sepa-order.ts#L110) i el [repositori](../src/Infrast
 ## Altres observacions de gravetat mitjana per revisió de codi
 
 - **M1 · Identificació de moviments.** El [selector](../frontend/src/app/sepa-order.html#L47) mostra data, import de l’abonament i vuit caràcters d’un identificador intern. Provar dos abonaments iguals el mateix dia i un d’agrupat. Mostrar una referència bancària recognoscible i l’import imputat. Afegir autor i moment a l’historial visible per a usuaris autoritzats.
+  **Estat: corregit.**
+  - Cada opció del selector mostra la data, l’import imputat a l’ordre i l’import total de l’abonament («imputat X de Y»). També mostra la referència bancària, o la descripció si no n’hi ha, retallada a 60 caràcters, i el número de fila de l’extracte. Ja no mostra l’identificador intern.
+  - L’historial de l’ordre mostra qui l’ha registrat i quan, en l’hora local de la comunitat. Si la persona no es pot resoldre, mostra «Administrador».
+  - Proves:
+    - Backend (`BankConfirmsImmediately` i `BankRequiresApprovals`): un abonament agrupat retorna la fila, la referència i l’import imputat de cada ordre, i l’historial porta el nom de l’autor.
+    - Frontend: dos abonaments iguals el mateix dia tenen opcions diferents, un abonament agrupat mostra l’import imputat, i es mostra l’autor o el text per defecte.
 - **M2 · Imports.** El [generador](../src/Infrastructure/Collections/SepaCoreFileGenerator.cs#L15) limita cada ordre a 999.999.999,99 €. [La prova de totals](../tests/Api.Tests/SepaBatchSaveTests.cs#L363) exercita imports molt superiors en preparar el lot. Validar el límit abans de reservar, amb missatge per rebut. Provar el màxim i un cèntim més. Conservar la cobertura aritmètica.
   **Estat: corregit.**
   - La previsualització bloqueja amb el motiu `amount` («Supera l’import màxim SEPA») tot rebut amb saldo superior a `SepaCoreFileGenerator.MaximumDebit`.

@@ -171,8 +171,17 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [x] Registrar resultats i rectificacions per ordre. Vincular imputacions exactes d’abonaments individuals o agrupats, revisar devolucions conciliades i alliberar selectivament reserves amb confirmació i justificant.
 - [x] Resum de totes les ordres de la remesa amb recomptes, imports originals i filtres per resultat i incidències.
 - [x] Tancament manual auditat de remeses amb totes les ordres resoltes i nova revisió després d’una devolució, anul·lació o rectificació. Independent de la presentació, sense alterar saldos ni reserves.
-- [ ] Resoldre els dos bloquejos de l’[auditoria SEPA](docs/SEPA-AUDIT.md) sobre el compte de la quota i les cancel·lacions obsoletes. Repetir les proves abans del pilot.
-  - Verificació P0 del 17/12/2026 sobre `cda29ab`: A1, A2 i M1–M3 continuen oberts al codi. `SepaOrderInput` no porta la versió del lot, el compte de la quota no es compara amb el del perfil, el límit per ordre només el comprova el generador i una clau absent provoca un 500. Aquest commit només ha corregit la transliteració i els bloquejos de nom i concepte.
+- [x] Resoldre els dos bloquejos de l’[auditoria SEPA](docs/SEPA-AUDIT.md) sobre el compte de la quota i les cancel·lacions obsoletes.
+  - Verificació P0 del 17/12/2026 sobre `cda29ab`: A1, A2 i M1–M3 continuaven oberts al codi.
+  - Corregits després:
+    - A2: cancel·lacions obsoletes (`49f4c8a`).
+    - A1: compte de la quota (`f07bf61`).
+    - M2 i M3: import màxim i clau absent o mal formada (`6685012`).
+    - M1: identificació de moviments i autoria a l’historial.
+  - Cada correcció té proves de PostgreSQL i del frontend.
+  - Pendent:
+    - Decidir com es regularitzen les quotes antigues emeses per a un altre compte. No hi ha reassignació automàtica.
+    - Repetir les proves amb el banc abans del pilot.
 - [ ] Auditar el circuit complet abans de producció. La sincronització bancària queda pendent.
 
 ## Fase 4 — Operativa

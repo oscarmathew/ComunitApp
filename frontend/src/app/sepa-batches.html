@@ -538,6 +538,7 @@
           [submitted]="batch.state === 'Submitted'"
           [busy]="fileBusy()"
           [error]="orderError()"
+          [timeZone]="timeZone()"
           (closed)="selected.set(null)"
           (save)="saveOrder($event)"
         />

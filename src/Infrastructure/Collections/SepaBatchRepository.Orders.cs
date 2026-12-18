@@ -12,7 +12,10 @@ public sealed partial class SepaBatchRepository
         var history = (await db.Database.SqlQuery<SepaOrderEvent>($"""
             SELECT e.line AS "Line", e.version AS "Version", e.kind AS "Kind", e.allocation AS "Allocation",
                 e.bank_return AS "BankReturn", e.evidence AS "Evidence", e.reason AS "Reason",
-                e.actor AS "Actor", e.recorded_at AS "RecordedAt"
+                e.actor AS "Actor", e.recorded_at AS "RecordedAt",
+                (SELECT p."Name" FROM "CommunityMemberships" m
+                    JOIN "People" p ON p."CommunityId"=m."CommunityId" AND p."Id"=m."PersonId"
+                    WHERE m."CommunityId"=e.community AND m."UserId"=e.actor LIMIT 1) AS "ActorName"
             FROM sepa_order_events e JOIN sepa_batch_lines l ON l.community=e.community AND l.id=e.line
             WHERE l.community={community} AND l.batch={batch} ORDER BY e.version
             """).ToListAsync(ct)).ToLookup(e => e.Line);
@@ -20,7 +23,9 @@ public sealed partial class SepaBatchRepository
         // Only exact allocations, never the gross amount of a grouped statement credit.
         var payments = (await db.Database.SqlQuery<SepaOrderPayment>($"""
             SELECT l.id AS "Line", p.id AS "Allocation", s."Date" AS "PaidOn", s."SignedAmount" AS "CreditAmount",
-                p.source_row AS "SourceRow", t.id AS "BankReturn", t.reason AS "ReturnReason"
+                p.source_row AS "SourceRow", t.id AS "BankReturn", t.reason AS "ReturnReason",
+                p.amount::numeric(1000,2)::text AS "AllocatedAmount", s."RowNumber",
+                left(COALESCE(NULLIF(btrim(s."Reference"),''),btrim(s."Description")),60) AS "BankReference"
             FROM sepa_batch_lines l
             JOIN sepa_batches b ON b.community=l.community AND b.id=l.batch
             JOIN "SepaCreditorProfiles" c ON c."CommunityId"=b.community AND c."Version"=b.profile_version

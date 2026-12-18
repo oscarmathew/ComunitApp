@@ -406,6 +406,9 @@ it('offers a reviewed release only for a return on the linked payment', async ()
         sourceRow: 'row',
         paidOn: '2027-03-01',
         creditAmount: '10.00',
+        allocatedAmount: '10.00',
+        bankReference: 'REF',
+        rowNumber: 1,
         bankReturn: 'return-id',
         returnReason: 'Retorn',
       },
@@ -427,6 +430,70 @@ it('offers a reviewed release only for a return on the linked payment', async ()
   await settle();
 });
 
+it('tells equal credits apart by bank reference and allocated amount and shows who recorded each result', async () => {
+  const credit = (allocation: string, reference: string, row: number, amount = '10.00') => ({
+    allocation,
+    sourceRow: 'row-' + allocation,
+    paidOn: '2027-03-05',
+    creditAmount: amount,
+    allocatedAmount: '10.00',
+    bankReference: reference,
+    rowNumber: row,
+    bankReturn: null,
+    returnReason: null,
+  });
+  const order = {
+    endToEndId: 'abc',
+    remaining: '10.00',
+    history: [
+      {
+        kind: 'Corrected' as const,
+        version: 1,
+        allocation: null,
+        reason: 'Revisió',
+        evidence: 'Doc',
+        recordedAt: '2027-03-01T10:00:00Z',
+        actorName: 'Gestora Fictícia',
+      },
+      {
+        kind: 'Corrected' as const,
+        version: 2,
+        allocation: null,
+        reason: 'Revisió',
+        evidence: 'Doc',
+        recordedAt: '2027-03-02T10:00:00Z',
+        actorName: null,
+      },
+    ],
+    payments: [
+      credit('a', 'RCB 0001', 3),
+      credit('b', 'RCB 0002', 4),
+      credit('c', 'REMESA FEBRER', 5, '250.00'),
+    ],
+  };
+  const { button, settle } = await setup('batch-1', {
+    [`${base}/batch-1`]: () =>
+      Promise.resolve(batch({ state: 'Submitted', items: [line(1, { order })] })),
+  });
+  button('Revisa l’ordre').click();
+  await settle();
+  const modal = openFormModal()!;
+  const options = [...modal.querySelectorAll<HTMLOptionElement>('#order-action option')]
+    .filter((o) => ['a', 'b', 'c'].includes(o.value))
+    .map((o) => o.textContent!.replace(/\s+/g, ' '));
+  expect(options).toHaveLength(3);
+  expect(new Set(options).size).toBe(3);
+  expect(options[0]).toContain('RCB 0001');
+  expect(options[0]).toContain('fila 3');
+  expect(options[1]).toContain('RCB 0002');
+  expect(options[2]).toMatch(/imputat 10,00\s€ de 250,00\s€/);
+  expect(options.join()).not.toContain('row-');
+  expect(modal.textContent).toContain('Registrat per Gestora Fictícia');
+  expect(modal.textContent).toContain('Registrat per Administrador');
+  modalButton('Torna').click();
+  await settle();
+});
+
 it('summarises all pages in exact cents and filters mixed outcomes without treating a zero balance as paid', async () => {
   const baseOrder = { endToEndId: 'id', remaining: '0.00', payments: [], history: [] };
   const match = {
@@ -442,6 +509,9 @@ it('summarises all pages in exact cents and filters mixed outcomes without treat
     sourceRow: 'row',
     paidOn: '2027-03-01',
     creditAmount: '500.00',
+    allocatedAmount: '500.00',
+    bankReference: 'REF',
+    rowNumber: 1,
     bankReturn: null,
     returnReason: null,
   };

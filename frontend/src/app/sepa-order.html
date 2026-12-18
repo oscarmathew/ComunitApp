@@ -13,6 +13,10 @@
     @for (event of order().history; track event.version) {
       <div class="rounded-md border p-3">
         <strong>{{ event.version }} · {{ labels[event.kind] }}</strong>
+        <p class="text-xs text-muted-foreground">
+          <span i18n>Registrat per</span> {{ event.actorName || administratorLabel }} ·
+          {{ recorded(event.recordedAt) }}
+        </p>
         <p>{{ event.reason }}</p>
         <p i18n>Justificant · {{ event.evidence }}</p>
       </div>
@@ -46,8 +50,10 @@
           @if (submitted()) {
             @for (payment of order().payments; track payment.allocation) {
               <option [value]="payment.allocation" i18n>
-                Vincula · {{ payment.paidOn | civilDate }} · {{ eur(payment.creditAmount) }} ·
-                {{ payment.sourceRow.slice(0, 8) }}
+                Vincula · {{ payment.paidOn | civilDate }} · imputat
+                {{ eur(payment.allocatedAmount) }} de {{ eur(payment.creditAmount) }} ·
+                {{ payment.bankReference }} · fila
+                {{ payment.rowNumber }}
               </option>
             }
           }
