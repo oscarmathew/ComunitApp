@@ -97,6 +97,7 @@ export interface SepaBatchLine {
   concept?: string | null;
   order?: Order | null;
   debtorName?: string | null;
+  holderVersion?: number | null;
 }
 
 export interface SepaBatchDetail extends SepaBatchSummary {
@@ -366,7 +367,10 @@ export class SepaBatches {
       batch &&
       !batch.profileChanged &&
       batch.items.length &&
-      batch.items.every((l) => !l.changed && !l.released && l.concept && l.debtorName)
+      batch.items.every(
+        (l) =>
+          !l.changed && !l.released && !l.issue && l.concept && l.debtorName && l.holderVersion,
+      )
     );
   });
 
@@ -392,6 +396,7 @@ export class SepaBatches {
           version: batch.version,
           mandatesVerified: true,
           concepts: batch.items.map((l) => l.concept),
+          holderVersions: batch.items.map((l) => l.holderVersion),
         });
         if (this.current(request)) this.detail.set(result);
       } else {
@@ -400,11 +405,13 @@ export class SepaBatches {
         downloadFile(blob, `sepa-${batch.id}.xml`);
         this.reload();
       }
-    } catch {
+    } catch (error) {
       if (!this.current(request)) return;
       this.reload();
       this.notice.set(
-        $localize`No s’ha pogut completar l’operació. Revisa l’estat del lot, la data de cobrament, les dades bancàries i els mandats abans de tornar-ho a provar.`,
+        batch.state === 'Draft' && error instanceof HttpErrorResponse && error.status === 409
+          ? $localize`El lot ha canviat des de la revisió (titulars, conceptes, imports o mandats). Revisa’l de nou abans de generar el fitxer.`
+          : $localize`No s’ha pogut completar l’operació. Revisa l’estat del lot, la data de cobrament, les dades bancàries i els mandats abans de tornar-ho a provar.`,
       );
     } finally {
       this.fileBusy.set(false);

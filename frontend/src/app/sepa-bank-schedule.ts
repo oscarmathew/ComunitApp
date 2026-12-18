@@ -9,6 +9,7 @@ import {
   signal,
   untracked,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { apiErrorMessage } from './api-error';
 import { SessionService } from './session.service';
@@ -70,6 +71,7 @@ export class SepaBankSchedule {
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
+  protected readonly confirmationCleared = signal(false);
   protected readonly calendarLabel = scheduleCalendarLabel;
   private request = 0;
   protected readonly form = new FormGroup({
@@ -106,6 +108,24 @@ export class SepaBankSchedule {
         void this.load(community, account);
       });
     });
+    this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.guardConfirmation());
+  }
+
+  // A bank confirmation covers the terms it was given for; the safety margin is internal and keeps it.
+  private guardConfirmation() {
+    const terms = this.view()?.terms;
+    if (!this.editing() || !terms?.confirmationReference) return;
+    const value = this.form.getRawValue();
+    const changed =
+      Number(value.leadBusinessDays) !== terms.leadBusinessDays ||
+      (value.cutoff ?? '').slice(0, 5) !== this.cutoffLabel(terms.cutoff) ||
+      (value.timeZoneId ?? '').trim() !== terms.timeZoneId ||
+      value.calendar !== terms.calendar ||
+      Number(value.signatures) !== terms.signatures;
+    if (changed && (value.confirmationReference ?? '').trim() === terms.confirmationReference) {
+      this.form.controls.confirmationReference.setValue('', { emitEvent: false });
+      this.confirmationCleared.set(true);
+    }
   }
 
   private path(community = this.communityId(), account = this.accountId()) {
@@ -157,6 +177,7 @@ export class SepaBankSchedule {
       confirmationReference: terms?.confirmationReference ?? '',
     });
     this.message.set('');
+    this.confirmationCleared.set(false);
     this.editing.set(true);
   }
 

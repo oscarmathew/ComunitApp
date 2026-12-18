@@ -66,6 +66,8 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`Les signatures necessàries han d’estar entre 1 i 5.`;
     if (codes.includes('sepa.schedule.confirmation.invalid'))
       return $localize`La referència de confirmació no pot superar els 200 caràcters.`;
+    if (codes.includes('sepa.schedule.confirmation.inherited'))
+      return $localize`Les condicions han canviat: la confirmació anterior del banc no les cobreix. Indica una confirmació nova o deixa-la buida.`;
     if (codes.includes('sepa.batch.dates.invalid'))
       return $localize`Revisa el període i la data prevista de cobrament.`;
     if (codes.includes('sepa.batch.collectionDate.invalid'))

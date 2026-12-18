@@ -157,6 +157,57 @@ it('keeps the form open with the server message when the version changed', async
   expect(modal.querySelector('z-alert')).not.toBeNull();
 });
 
+const confirmed: CollectionScheduleView = {
+  ...simulated,
+  version: 2,
+  terms: { ...simulated.terms!, confirmationReference: 'Correu BBVA ficticí 1', confirmed: true },
+};
+
+it('keeps the confirmation for an internal margin change but drops it when bank terms change', async () => {
+  const { post, click, field, fill } = await setup(confirmed);
+  await click('Modifica els terminis');
+  const reference = () => field<HTMLInputElement>('#sepa-schedule-confirmation').value;
+  const cleared = () => openFormModal()!.querySelector('#sepa-schedule-confirmation-cleared');
+  expect(reference()).toBe('Correu BBVA ficticí 1');
+
+  await fill('#sepa-schedule-safety', '3');
+  expect(reference()).toBe('Correu BBVA ficticí 1');
+  expect(cleared()).toBeNull();
+
+  await fill('#sepa-schedule-cutoff', '13:00');
+  expect(reference()).toBe('');
+  expect(cleared()?.textContent).toContain('la confirmació anterior no les cobreix');
+  await click('Desa els terminis');
+  expect(post.mock.calls[0][1]).toMatchObject({
+    expectedVersion: 2,
+    safetyBusinessDays: 3,
+    cutoff: '13:00:00',
+    confirmationReference: null,
+  });
+});
+
+it('accepts a new confirmation for changed terms and explains a rejected inherited one', async () => {
+  const { post, click, fill } = await setup(confirmed);
+  post.mockRejectedValueOnce(
+    new HttpErrorResponse({
+      status: 400,
+      error: {
+        code: 'validation.failed',
+        errors: { confirmationReference: ['sepa.schedule.confirmation.inherited'] },
+      },
+    }),
+  );
+  await click('Modifica els terminis');
+  await fill('#sepa-schedule-lead', '3');
+  await fill('#sepa-schedule-confirmation', 'Correu BBVA ficticí 2');
+  await click('Desa els terminis');
+  expect(post.mock.calls[0][1]).toMatchObject({
+    leadBusinessDays: 3,
+    confirmationReference: 'Correu BBVA ficticí 2',
+  });
+  expect(openFormModal()!.textContent).toContain('la confirmació anterior del banc no les cobreix');
+});
+
 it('rejects out of range values before sending them', async () => {
   const { post, click, fill, button } = await setup(simulated);
   await click('Modifica els terminis');

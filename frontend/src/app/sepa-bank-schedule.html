@@ -200,8 +200,14 @@
         <p z-field-description id="sepa-schedule-confirmation-help" i18n>
           Per exemple, la data i el número del correu o del contracte on el banc fixa aquests
           terminis.
-        </p></z-field
-      >
+        </p>
+        @if (confirmationCleared()) {
+          <p z-field-description id="sepa-schedule-confirmation-cleared" role="status" i18n>
+            Has canviat condicions del banc: la confirmació anterior no les cobreix. Indica una
+            confirmació nova o desa-les com a simulació.
+          </p>
+        }
+      </z-field>
       <div class="flex flex-wrap gap-2">
         <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || invalid" i18n>
           Desa els terminis</button

@@ -13,6 +13,7 @@ function line(index: number, overrides: Partial<SepaBatchLine> = {}): SepaBatchL
     version: 1,
     payerName: `Persona ${index}`,
     debtorName: `Persona ${index}`,
+    holderVersion: 1,
     mandateReference: `M-${index}`,
     maskedIban: '•••• 9022',
     amount: '10.00',
@@ -221,7 +222,7 @@ it('reloads the batch when someone else changed it before cancelling', async () 
 
 it('requires verification and sends the reviewed concepts before enabling download', async () => {
   const concepts = ['Derrama pati 1-1', 'Derrama pati 2-1'];
-  const items = concepts.map((concept, i) => line(i + 1, { concept }));
+  const items = concepts.map((concept, i) => line(i + 1, { concept, holderVersion: i + 2 }));
   const { root, post, settle, button } = await setup('batch-1', {
     [`${base}/batch-1`]: () => Promise.resolve(batch({ items })),
   });
@@ -236,9 +237,34 @@ it('requires verification and sends the reviewed concepts before enabling downlo
     version: 1,
     mandatesVerified: true,
     concepts,
+    holderVersions: [2, 3],
   });
   expect(root.textContent).toContain('abcd');
   expect(button('Descarrega')).toBeDefined();
+});
+
+it('reloads and asks for a new review when the holder changed since the review', async () => {
+  const items = [line(1, { concept: 'Derrama pati 1-1' })];
+  const { root, get, post, settle, button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(batch({ items })),
+  });
+  post.mockRejectedValueOnce(new HttpErrorResponse({ status: 409 }));
+  root.querySelector<HTMLInputElement>('input[type=checkbox]')!.click();
+  await settle();
+  button('Genera').click();
+  await settle();
+
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(root.textContent).toContain('El lot ha canviat des de la revisió');
+  expect(root.textContent).not.toContain('abcd');
+});
+
+it('withholds generation for a line without a reviewed holder version', async () => {
+  const items = [line(1, { concept: 'Derrama pati 1-1', holderVersion: null, issue: 'holder' })];
+  const { button } = await setup('batch-1', {
+    [`${base}/batch-1`]: () => Promise.resolve(batch({ items })),
+  });
+  expect(button('Genera')).toBeUndefined();
 });
 
 it('explains per line which names or concepts cannot be written and withholds generation', async () => {
