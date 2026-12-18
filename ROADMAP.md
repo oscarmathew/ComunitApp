@@ -116,9 +116,17 @@ Primer increment d'API: model de comptes, comunitats i pertinences, migració in
   - [x] Increment 2: descàrrega ZIP amb sis CSV (resum, comptes, despeses, rebuts, moviments i traça), descrita a [EXPORTACIO-EXERCICI.md](docs/EXPORTACIO-EXERCICI.md#5-increment-2--descàrrega-de-lexercici).
     - Només per a administradors (`404` en qualsevol altre cas), amb `no-store` i `nosniff`.
     - Noms en tancar. Un exercici obert s’exporta com a provisional.
-    - «No disponible» en lloc de zero. Una nova exportació és idèntica byte a byte, i els esdeveniments posteriors se separen a la traça.
-- La modalitat estàndard omet el concepte, la referència i l’emissor bancaris. Els camps lliures poden contenir dades personals. Vegeu l’[auditoria del ZIP](docs/AUDITORIA-EXPORTACIO-EXERCICI.md) abans de compartir-lo.
+    - «No disponible» en lloc de zero. Els totals històrics es reprodueixen sempre; dues exportacions són idèntiques byte a byte només si cap font ha canviat. Els esdeveniments posteriors se separen a la traça.
     - Proves PostgreSQL i HTTP, tres mutacions del generador detectades i proves Angular.
+  - [x] Correccions de l’[auditoria del ZIP](docs/AUDITORIA-EXPORTACIO-EXERCICI.md) (E1–E6):
+    - E1: la modalitat estàndard té una llista explícita de camps sense text lliure ni noms de persones (sense conceptes, referències, emissors, descripcions de despeses, motius, acord ni qui va tancar).
+    - E2: la traça porta l’ID de l’esdeveniment, de la línia afectada i de l’operació d’origen, també entre exercicis.
+    - E3: registre i anul·lació en files separades, cadascuna amb el seu instant.
+    - E4: estat «Vàlid» o «Amb error» i codis d’error a `moviments.csv`, amb la regla de còmput al resum.
+    - E5: el navegador desa el nom que envia el servidor, amb un nom alternatiu segur.
+    - E6: la data interna de les entrades ZIP es limita a 1980–2107; els CSV conserven les dates reals.
+    - Proves `YearEndExportTests` (PostgreSQL real i generador) i `year-end-review.spec.ts`.
+  - [ ] Validar el contingut de la modalitat estàndard amb el pilot i la gestoria abans de compartir el ZIP amb tercers.
   - [ ] Modalitat detallada amb el concepte bancari opcional, pendent de la validació RGPD i de la gestoria.
 
 ### Pla de tancament de la fase 2

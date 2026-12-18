@@ -49,3 +49,19 @@ Prova temporal en .NET 10 amb el generador compilat del commit i dades fictície
 - E6. Confirmar ValidPeriod i executar Write amb cada data final. En tots dos casos falla l’assignació de la marca temporal.
 - E2, E4 i E5 són observacions de revisió estàtica. Cal afegir els casos d’integració descrits.
 - 18 proves superades amb PostgreSQL 17 (FinanceHttpTests i FinanceRepositoryTests), cap omesa. Inclouen permisos, revocació, totals històrics, reexportació, absències i capçaleres HTTP. Sis proves Angular de year-end-review superades. El simulador avisa que no implementa la navegació a un altre document. No s’ha verificat el nom desat en un navegador real.
+
+## Resolució
+
+Totes les incidències estan resoltes. El detall de camps i regles és a la [guia](EXPORTACIO-EXERCICI.md#5-increment-2--descàrrega-de-lexercici).
+
+| Incidència | Estat | Correcció | Prova |
+|---|---|---|---|
+| E1 | Resolta | Modalitat estàndard amb llista explícita de camps. S’eliminen la descripció de despeses (també antigues i abonaments), els motius, l’acord i el nom de qui va tancar. Els moviments ja no portaven concepte, referència ni emissor. La guia ja no afirma que el ZIP exclou qualsevol dada personal: les etiquetes de configuració (comunitat, comptes, categories i finques) són el límit residual. | `YearEndExportTests.StandardExportOmitsEveryFreeTextFieldAndKeepsEachLinkAndErrorRowIdentifiable`: un marcador per camp, cercat a tots sis CSV descomprimits. |
+| E2 | Resolta | `traca.csv` porta l’ID de l’esdeveniment, el destí i la línia afectada (l’abonament en el cas d’abonaments), si són al ZIP, i l’operació d’origen d’una devolució. | Mateixa prova: dos abonaments iguals i una devolució entre cobraments parcials. `FinanceRepositoryTests` comprova l’enllaç entre exercicis. |
+| E3 | Resolta | Una fila «Registre» i una «Anul·lació» per esdeveniment, amb el mateix ID i el seu instant. «Registrat després del tancament» es calcula per fila. El resum explica l’abast de l’empremta. | `AnUndoAfterClosureAddsItsOwnRowAndLeavesTheRegistrationUnchanged` i la prova PostgreSQL. |
+| E4 | Resolta | `moviments.csv` afegeix «Estat» i «Codis d’error». El resum explica la regla de còmput i els errors sense data. | La prova PostgreSQL quadra els recomptes de `comptes.csv` amb el detall provisional. |
+| E5 | Resolta | Angular llegeix el nom de `Content-Disposition` i només accepta noms simples. Si no n’hi ha, usa el nom calculat a la pantalla. | `year-end-review.spec.ts`: dues sessions (pantalla oberta, servidor tancat), nom alternatiu i noms rebutjats. Pendent de verificar en un navegador real. |
+| E6 | Resolta | La data interna de les entrades ZIP es limita a 1980-01-01..2107-12-31. Els CSV conserven les dates reals. | `ZipEntryTimesStayInRangeWhileTheCsvKeepsTheRealDates` (1979, 2108 i 2027). |
+| Coherència documental | Resolta | La guia indica que el nom del compte surt de `review.Accounts` en tancar, que el nom de la comunitat és el vigent en exportar, l’abast de l’empremta i la diferència entre totals històrics i identitat byte a byte. | — |
+
+La recomanació es manté: no distribuir el ZIP a tercers fins a validar-ne el contingut amb el pilot i la gestoria. La modalitat detallada continua pendent d’aquesta validació.

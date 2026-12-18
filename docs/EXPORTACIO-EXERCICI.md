@@ -16,7 +16,7 @@ Comprovació: `FinanceRepositoryTests.ClosedYearLedgersKeepTheirDetailAndResolve
 | `payment_allocations` / `payment_reversals` / `bank_returns` | Enllaç fila d’abonament → rebut, amb anul·lacions i devolucions. | Immutables, excepte la cancel·lació d’una devolució. Es bloquegen si la fila bancària és d’un exercici tancat. |
 | `supplier_credits` / `supplier_credit_reversals` | Abonaments de proveïdor, amb `prior_year` per als ajustos d’exercicis anteriors. | Immutables. L’abonament s’imputa a l’exercici de la seva fila bancària. |
 | `expense_corrections`, `ordinary_receipt_changes`, versions d’`assessment_receipts` | Rectificacions amb motiu, actor i `recorded_at`. | Immutables. Es bloquegen si la despesa o el rebut són d’un exercici tancat. |
-| `ExpenseCategories`, `Properties`, `BankAccounts` | Noms actuals. | **Mutables.** El nom vigent pot diferir del nom en tancar. |
+| `ExpenseCategories`, `Properties`, `BankAccounts` | Noms actuals. | **Mutables.** El nom vigent pot diferir del nom en tancar. Els noms en tancar es conserven a la instantània: categoria i finca al ledger, i compte a `review.Accounts`. |
 
 ## 2. Taula de camps
 
@@ -28,7 +28,7 @@ Permís de lectura actual, per a totes les files: administrador de la comunitat 
 |---|---|---|
 | Inici i fi de l’exercici | `review.Start`, `review.End` | Pressupost aprovat |
 | Versió aprovada i última versió | `review.ApprovedVersion`, `review.LatestVersion` | Tancament |
-| Acord, responsable i data del tancament | `financial_year_closures.agreement`, `actor`, `recorded_at` | `recorded_at` (instant UTC) |
+| Acord, responsable i data del tancament | `financial_year_closures.agreement`, `actor`, `recorded_at` | `recorded_at` (instant UTC). La modalitat estàndard només exporta la data; l’acord i el responsable no hi surten. |
 | Empremta | `financial_year_closures.fingerprint` | Tancament |
 | Despeses, pendent de pagar, emès i pendent de cobrar | `review.Totals.*` | Fi de l’exercici (pagaments i devolucions amb data bancària ≤ fi) |
 | Ajustos d’exercicis anteriors | `review.Totals.PriorAdjustments` | Fi de l’exercici. **Absent** als tancaments anteriors a `b0d3696`. |
@@ -55,7 +55,7 @@ El ledger no desa el pagador (`payer_name`), la referència del rebut ni el comp
 
 ### Moviments (`ledger.movements[*]`)
 
-El ledger només desa l’ID dels moviments no ignorats del període. La resta es reconstrueix des de `StatementRows`, que és immutable: data, data valor, import, concepte, emissor, referència, estat, nota i qui els ha revisat. El compte s’obté a través del lot, i el nom del compte és el vigent.
+El ledger només desa l’ID dels moviments no ignorats del període. La resta es reconstrueix des de `StatementRows`, que és immutable: data, data valor, import, concepte, emissor, referència, estat, nota i qui els ha revisat. El compte s’obté a través del lot. El nom del compte d’un exercici tancat és el desat a `review.Accounts` en tancar; el d’un exercici obert, el vigent.
 
 ### Traça i esdeveniments posteriors
 
@@ -88,7 +88,7 @@ Els esdeveniments posteriors són un pagament de 10 € al gener i el canvi de n
 ## 4. Llacunes (per decidir abans de la descàrrega)
 
 1. **Moviments només per ID.** El detall es pot reconstruir perquè les files són immutables, però no forma part de l’instantània ni de l’empremta. Opcions: llegir-lo en directe (opció actual) o desar-lo en tancaments futurs. No cal cap migració per llegir-lo.
-2. **Noms mutables.** Categoria i finca estan congelades al ledger. El nom del compte bancari, no. Cal decidir si l’exportació mostra el nom en tancar, el vigent o tots dos.
+2. **Noms mutables.** Categoria i finca estan congelades al ledger, i el nom del compte a `review.Accounts`. Resolt a l’increment 2: l’exportació mostra el nom en tancar.
 3. **Tancaments antics.** No tenen `origin` ni `PriorAdjustments`. L’exportació ha de mostrar-los com a «no disponible», no com a zero.
 4. **Exercicis oberts.** No hi ha instantània, i el resultat pot canviar. L’auditoria prioritza els exercicis tancats.
 5. **Dades personals.** El ledger no inclou pagadors, IBAN ni dades de contacte. Afegir el pagador o la referència del rebut requereix la validació del pilot (RGPD).
@@ -109,24 +109,36 @@ Decisions del responsable (P1.2): noms com en el moment del tancament, exercicis
   - dates civils `AAAA-MM-DD` i instants UTC ISO 8601;
   - el text que comença per `= + - @` (després d’espais inicials) porta un apòstrof davant, per protegir el full de càlcul contra la injecció de fórmules.
 
-### Fitxers del ZIP
+### Fitxers del ZIP (modalitat estàndard)
 
-| Fitxer | Contingut |
+Llista explícita de camps. Cap fitxer conté text lliure: ni conceptes, referències o emissors bancaris, ni descripcions de despeses, ni motius, ni l’acord de tancament, ni noms de persones (pagadors, qui va tancar, actors).
+
+| Fitxer | Camps |
 |---|---|
-| `resum.csv` | Comunitat, període, estat (tancat o provisional), versions del pressupost, acord, qui el va tancar i quan, empremta i totals. |
-| `comptes.csv` | Per compte: moviments, pendents, errors, saldo confirmat a la fi i revisió. Nom del compte **en tancar** (`review.Accounts`). |
-| `despeses.csv` | ID, data, categoria (nom en tancar), descripció, origen, import i pendent de pagar a la fi. |
+| `resum.csv` | Comunitat (nom **vigent en exportar**), modalitat, inici, fi, estat (tancat o provisional), versions del pressupost, instant del tancament, empremta de la revisió i el seu abast, regla dels moviments, regla dels errors sense data, regla de la traça i totals. |
+| `comptes.csv` | Compte (nom **en tancar**, de `review.Accounts`), moviments, pendents, errors, errors sense data, saldo confirmat a la fi i revisió del saldo. |
+| `despeses.csv` | ID, data, categoria (nom en tancar), origen, import i pendent de pagar a la fi. Sense descripció, també a les despeses antigues sense origen. |
 | `rebuts.csv` | ID, tipus, versió, finca (nom en tancar), venciment, import i pendent de cobrar a la fi. |
-| `moviments.csv` | ID, compte, fila, data, data valor i import de cada moviment del ledger. Sense concepte, referència ni emissor del banc (modalitat estàndard). |
-| `traca.csv` | Pagaments de despeses, abonaments de proveïdor, cobraments i devolucions (també les cancel·lades), amb anul·lacions i motiu. Inclou les columnes «Període» (anterior, dins o posterior a l’exercici, segons la data bancària) i «Registrat després del tancament». |
+| `moviments.csv` | ID, compte, fila, data, data valor, import, estat («Vàlid» o «Amb error») i codis d’error tècnics. |
+| `traca.csv` | ID de l’esdeveniment, acció («Registre» o «Anul·lació»), tipus, moviment, data bancària, període, destí i el seu ID, si el destí és al ZIP, línia afectada i si és al ZIP, operació d’origen, import, instant de registre i si és posterior al tancament. |
 
 ### Regles
 
 - **Font.** Un exercici tancat es llegeix de la instantània desada (revisió i ledger). Un exercici obert es reconstrueix en directe i el fitxer queda marcat com a provisional al nom i al resum. Tota la lectura es fa en una transacció `RepeatableRead`.
 - **Absències.** Les dades absents als tancaments antics (ajustos d’exercicis anteriors, origen, saldo o revisió) es mostren com a «No disponible», mai com a zero.
-- **Esdeveniments posteriors.** Després del tancament, els fitxers del ledger no canvien. Els esdeveniments posteriors només afegeixen files a `traca.csv`, marcades com a «Posterior a l’exercici» i «Sí».
-- **Reproductibilitat.** La data interna de les entrades del ZIP és la fi de l’exercici. Per això, dues exportacions sense canvis són idèntiques byte a byte.
-- **Dades personals (modalitat estàndard).** No s’hi inclouen pagadors, IBAN ni dades de contacte. Tampoc el concepte, la referència ni l’emissor del moviment bancari, perquè són text lliure del banc que pot contenir noms o IBAN. El moviment s’identifica pel compte, el número de fila, la data i l’import. La descripció de la despesa sí que hi és: és text comptable revisat per l’administrador.
+- **Moviments i errors.** `moviments.csv` conté les files no ignorades amb data dins de l’exercici. Les «Vàlid» són els moviments de `comptes.csv`; les «Amb error» són els errors i porten els codis tècnics (mai el text de l’extracte). No s’han de sumar com a moviments. Les files amb error sense data no es poden assignar a cap exercici: no surten a `moviments.csv` i només es compten a «Errors sense data».
+- **Traça.** Pagaments de despeses, abonaments de proveïdor, cobraments i devolucions, també les cancel·lades. Cada esdeveniment té una fila «Registre» i, si s’ha anul·lat o cancel·lat, una fila «Anul·lació» amb el mateix ID i el seu propi instant. «Registrat després del tancament» es calcula per fila. Els enllaços es reconstrueixen per ID:
+  - «Destí» i «ID destí»: la despesa o el rebut afectat, encara que sigui d’un altre exercici («Destí inclòs al ZIP» = «No»);
+  - «Línia afectada»: la línia de `despeses.csv` o `rebuts.csv`; en un abonament de proveïdor és l’ID de l’abonament, que distingeix dos abonaments del mateix import a la mateixa factura;
+  - «Operació d’origen»: en una devolució, el cobrament concret que retorna.
+- **Període.** La data bancària determina el període (anterior, dins o posterior a l’exercici) i és independent de l’instant de registre.
+- **Esdeveniments posteriors.** Després del tancament, els fitxers del ledger no canvien. Els esdeveniments posteriors i les anul·lacions només afegeixen files a `traca.csv`; les files anteriors es mantenen iguals.
+- **Empremta.** L’empremta de la revisió cobreix comptes, totals i línies de despeses i rebuts desats en tancar. No és una suma de control del ZIP: el nom de la comunitat, el detall dels moviments i la traça es llegeixen en exportar.
+- **Reproductibilitat.** Cal distingir dues garanties:
+  - *Totals històrics*: un exercici tancat sempre reprodueix els totals i les línies desats, encara que hi hagi pagaments posteriors o canvis de nom de categories, finques o comptes.
+  - *Identitat byte a byte*: dues exportacions només són idèntiques si cap font ha canviat (nom de la comunitat, traça i moviments inclosos). La data interna de les entrades del ZIP és la fi de l’exercici, limitada a l’interval admès pel format ZIP (1980-01-01 a 2107-12-31); els CSV conserven les dates reals.
+- **Dades personals (modalitat estàndard).** No s’hi inclou cap camp de text lliure ni cap nom de persona: ni pagadors, ni IBAN, ni dades de contacte, ni el concepte, la referència o l’emissor bancaris, ni la descripció de la despesa (que pot copiar el concepte bancari), ni motius, ni l’acord, ni qui va tancar. El moviment s’identifica pel compte, el número de fila, la data i l’import.
+- **Límit residual.** Els noms de la comunitat, dels comptes, de les categories i de les finques són etiquetes de configuració que defineix l’administrador. Si algú hi escrivís un nom de persona o un IBAN, apareixeria al ZIP. Cal mantenir-les com a etiquetes descriptives.
 
 ### Modalitats
 
@@ -135,7 +147,9 @@ Decisions del responsable (P1.2): noms com en el moment del tancament, exercicis
 | Imports, dates i categories | Sí | Sí |
 | Referències internes (ID i fila) | Sí | Sí |
 | Conciliacions i traça | Sí | Sí |
-| Historial de modificacions (anul·lacions i motius) | Sí | Sí |
+| Historial de modificacions (registres i anul·lacions) | Sí | Sí |
+| Motius, acord de tancament i descripcions de despeses | No | Opcional |
+| Noms de persones (qui va tancar, actors, pagadors) | No | Per decidir |
 | Concepte, referència i emissor bancaris | No | Opcional |
 | IBAN complet | No | No |
 
@@ -147,13 +161,19 @@ La modalitat detallada queda pendent de la validació RGPD i de les necessitats 
   - que l’exportació provisional i la tancada tenen el mateix detall;
   - que els totals quadren amb el detall;
   - l’ajust d’exercici anterior i la protecció de fórmules (`'=SUM(A1)`);
-  - que una nova exportació, després del pagament de gener i del canvi de nom de la categoria, és idèntica byte a byte, amb una sola fila posterior a la traça;
-  - que cap fitxer conté el concepte ni la referència bancaris;
+  - que una nova exportació, després del pagament de gener i del canvi de nom de la categoria, conserva els fitxers del ledger i les files anteriors de la traça, amb una sola fila posterior;
+  - que dues exportacions seguides sense canvis a les fonts són idèntiques byte a byte;
+  - que un abonament d’exercici anterior enllaça la factura d’un altre exercici («Destí inclòs al ZIP» = «No») i la seva pròpia línia («Sí»);
+  - que cap fitxer conté el concepte, la referència ni l’acord de tancament;
   - un exercici buit;
   - «No disponible» als tancaments antics;
   - la denegació a un membre i després de revocar l’administració.
+- `YearEndExportTests` (E1–E4 i E6):
+  - `StandardExportOmitsEveryFreeTextFieldAndKeepsEachLinkAndErrorRowIdentifiable` (PostgreSQL real): un marcador diferent a cada camp de text lliure (concepte, referència, emissor, descripció de despesa creada des de l’extracte, motius d’anul·lació i de devolució, nota de revisió) i cap apareix als sis CSV descomprimits, capçaleres incloses; tampoc pagadors, titulars ni IBAN. Dos abonaments iguals a la mateixa factura es distingeixen per la línia; una devolució entre dos cobraments parcials identifica el cobrament d’origen; cada anul·lació té la seva fila; les files amb error porten estat i codis, i els recomptes de `comptes.csv` quadren amb el detall provisional.
+  - `AnUndoAfterClosureAddsItsOwnRowAndLeavesTheRegistrationUnchanged`: un registre anterior al tancament es manté «No» i l’anul·lació posterior afegeix una fila «Sí».
+  - `ZipEntryTimesStayInRangeWhileTheCsvKeepsTheRealDates`: anys 1979, 2108 i 2027.
 - `FinanceHttpTests.HttpFlowRequiresCsrfEurAdministrationAndExplicitReview` comprova la resposta 200 amb el ZIP, el nom provisional i les capçaleres, i els 404 per a un membre, una altra comunitat i un exercici sense pressupost.
 - Es van provar tres mutacions al generador, i les proves les van detectar totes: treure la protecció de fórmules, convertir un absent en `0,00` i canviar el límit del període.
-- `year-end-review.spec.ts` comprova l’etiqueta provisional, la crida de descàrrega i l’error amb el seu reintent.
+- `year-end-review.spec.ts` comprova l’etiqueta provisional, la crida de descàrrega i l’error amb el seu reintent. També comprova que el navegador desa el nom que envia el servidor a `Content-Disposition` (si un altre administrador tanca l’exercici mentre la pantalla el mostra obert, el fitxer es diu tancat), el nom alternatiu quan no n’hi ha, i que només s’accepten noms simples (sense rutes, fitxers ocults ni codificacions invàlides). No s’ha verificat en un navegador real.
 
-Pendent: validar el contingut amb el pilot i amb la gestoria.
+Pendent: validar el contingut amb el pilot i amb la gestoria. La modalitat detallada no s’implementa fins aleshores.
