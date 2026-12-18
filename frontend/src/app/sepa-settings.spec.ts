@@ -44,6 +44,14 @@ async function setup(
   let state = typeof initial === 'function' ? null : initial;
   const get = vi.fn((url: string) => {
     if (url.includes('/bank-accounts?')) return Promise.resolve(accounts);
+    if (url.includes('/sepa-settings/schedules/'))
+      return Promise.resolve({
+        accountId: 'account-1',
+        accountName: 'Compte principal',
+        version: 0,
+        terms: null,
+        check: null,
+      });
     return typeof initial === 'function' ? initial(url) : Promise.resolve(state);
   });
   const post = vi.fn(async () => {
@@ -105,6 +113,16 @@ it('shows only the masked collection account of the current profile', async () =
   expect(root.textContent).toContain('Compte principal · •••• 9022');
   expect(root.textContent).toContain('No indicat');
   expect(root.textContent).not.toContain('ES44');
+  expect(get).toHaveBeenCalledWith(
+    '/api/communities/community-a/sepa-settings/schedules/account-1',
+  );
+  expect(root.textContent).toContain('Terminis del banc');
+});
+
+it('asks for the collection account before the bank terms', async () => {
+  const { root, get } = await setup(empty);
+  expect(root.textContent).not.toContain('Terminis del banc');
+  expect(get.mock.calls.some(([url]) => url.includes('/schedules/'))).toBe(false);
 });
 
 it('requires the IBAN for the first profile and sends normalized values', async () => {

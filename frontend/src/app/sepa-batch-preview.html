@@ -102,6 +102,57 @@
             Marca almenys un rebut amb mandat vigent per desar el lot.
           </p>
         }
+        @if (schedule(); as schedule) {
+          @if (schedule.terms; as terms) {
+            <div class="space-y-2 rounded-lg border p-3 text-sm" data-testid="sepa-schedule-check">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-medium" i18n>Terminis del banc</span>
+                @if (terms.confirmed) {
+                  <z-badge zType="outline" i18n>Confirmats per l’entitat</z-badge>
+                } @else {
+                  <z-badge zType="secondary" class="whitespace-normal" i18n
+                    >Simulació, pendent de confirmar amb l’entitat</z-badge
+                  >
+                }
+              </div>
+              @if (schedule.check; as check) {
+                <dl class="grid gap-x-6 gap-y-2 sm:grid-cols-3">
+                  <div class="min-w-0">
+                    <dt class="text-muted-foreground" i18n>Primera data possible</dt>
+                    <dd class="tabular-nums">{{ check.earliestCollectionDate | civilDate }}</dd>
+                  </div>
+                  @if (check.deadline) {
+                    <div class="min-w-0">
+                      <dt class="text-muted-foreground" i18n>Presentar abans de</dt>
+                      <dd class="break-words tabular-nums">{{ deadlineLabel(schedule) }}</dd>
+                    </div>
+                  }
+                  <div class="min-w-0">
+                    <dt class="text-muted-foreground" i18n>Signatures necessàries</dt>
+                    <dd>{{ terms.signatures }}</dd>
+                  </div>
+                </dl>
+                @if (check.businessDay === false) {
+                  <p role="status" class="text-destructive" i18n>
+                    La data prevista no és un dia hàbil del calendari bancari.
+                  </p>
+                }
+                @if (check.late) {
+                  <p role="status" class="text-destructive" i18n>
+                    Amb aquests terminis ja no hi ha temps de presentar el lot per a la data
+                    prevista. Tria una data a partir de la primera data possible.
+                  </p>
+                }
+              }
+              @if (!terms.confirmed) {
+                <p class="text-muted-foreground" i18n>
+                  Avís orientatiu: no bloqueja el lot. Confirma els terminis amb l’entitat abans de
+                  presentar cap remesa real.
+                </p>
+              }
+            </div>
+          }
+        }
         <div
           class="overflow-x-auto rounded-lg border"
           role="region"

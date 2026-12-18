@@ -307,6 +307,38 @@ està configurada o està mal formada, l’API respon 503 amb el codi
 `sepa.key.unavailable`, sense detalls ni canvis d’estat. Si la clau és vàlida
 però no correspon a les dades, l’API respon 409.
 
+## Terminis per perfil bancari
+
+ComunitApp no incorpora cap termini d’un banc concret com a regla general.
+Cada compte de cobrament té uns terminis propis i versionats a
+`sepa_bank_schedules`:
+
+- dies hàbils d’antelació (0–15) i marge de seguretat intern (0–10);
+- hora límit de presentació en minuts exactes i zona horària IANA;
+- calendari bancari: TARGET2 (caps de setmana, 1 de gener, Divendres Sant,
+  Dilluns de Pasqua, 1 de maig, 25 i 26 de desembre) o dies laborables;
+- signatures necessàries (1–5), només informatives;
+- referència opcional de la confirmació escrita de l’entitat.
+
+Cada canvi afegeix una versió consecutiva amb actor i instant. Un activador
+de PostgreSQL impedeix modificar-les o esborrar-les. Només els
+administradors de la comunitat en poden consultar i desar, amb control de
+versió esperada i revalidació del permís dins de la transacció.
+
+El termini es calcula retrocedint l’antelació més el marge en dies hàbils
+des de la data de cobrament i aplicant-hi l’hora límit a la zona indicada.
+Si el canvi d’hora salta l’hora límit, s’avança fins a la primera hora local
+vàlida; si la repeteix, s’agafa la primera ocurrència. La previsualització
+del lot mostra la primera data possible, l’hora límit, les signatures i si la
+data és inhàbil o fora de termini.
+
+Mentre no hi hagi referència de confirmació, els terminis són una simulació
+i la interfície ho indica. El càlcul és orientatiu i no bloqueja desar ni
+generar lots: fer-ho seria una regla econòmica nova que requereix confirmar
+primer els terminis amb l’entitat. Els festius autonòmics i locals no
+hi són inclosos. El termini contractual i l’hora límit del BBVA estan
+pendents de confirmació i no s’han introduït valors reals.
+
 ## Registre manual de presentació (5.1)
 
 L’administrador registra fets ja produïts al banc. Des de Downloaded es pot

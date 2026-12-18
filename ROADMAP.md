@@ -187,8 +187,10 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
     - M1: identificació de moviments i autoria a l’historial.
   - Cada correcció té proves de PostgreSQL i del frontend.
   - Regularització manual i auditada de les quotes A1 des de Rebuts emesos, amb motiu, confirmació, historial i bloqueig per lots actius, cobraments o exercici tancat.
+  - Terminis versionats per compte bancari: antelació, marge intern, hora límit, zona horària, calendari i signatures. La previsualització en mostra la simulació sense bloquejar el lot.
   - Pendent:
     - Repetir les proves amb el banc abans del pilot.
+    - Confirmar per escrit el termini i l’hora límit del BBVA i decidir si un lot fora de termini s’ha de bloquejar.
 - [ ] Auditar el circuit complet abans de producció. La sincronització bancària queda pendent.
 
 ## Fase 4 — Operativa

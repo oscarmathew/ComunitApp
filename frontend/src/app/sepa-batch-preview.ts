@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  LOCALE_ID,
   output,
   signal,
   untracked,
@@ -21,10 +22,12 @@ import { apiErrorMessage } from './api-error';
 import { AppNavigation } from './app-navigation';
 import { cents } from './budget-execution';
 import { money } from './finance-overview';
+import { CollectionScheduleView } from './sepa-bank-schedule';
 import { SepaSettingsState } from './sepa-settings';
 import { SessionService } from './session.service';
 import { SepaBatchDetail } from './sepa-batches';
 import { CivilDatePipe } from './shared/civil-date.pipe';
+import { communityClock } from './shared/community-clock';
 import { ZardCheckboxComponent } from './shared/checkbox';
 import { TablePager } from './shared/list-controls';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -78,6 +81,7 @@ export class SepaBatchPreview {
   private readonly session = inject(SessionService);
   private readonly destroy = inject(DestroyRef);
   private readonly navigation = inject(AppNavigation, { optional: true });
+  private readonly locale = inject(LOCALE_ID);
   protected readonly profile = signal<SepaSettingsState | null>(null);
   private profileRequest = 0;
   protected readonly filters = inject(FormBuilder).nonNullable.group({
@@ -90,6 +94,7 @@ export class SepaBatchPreview {
     collectionDate: ['', Validators.required],
   });
   protected readonly preview = signal<BatchPreview | null>(null);
+  protected readonly schedule = signal<CollectionScheduleView | null>(null);
   protected readonly busy = signal(false);
   protected readonly error = signal('');
   protected readonly page = signal(1);
@@ -137,6 +142,7 @@ export class SepaBatchPreview {
   constructor() {
     this.filters.valueChanges.subscribe(() => {
       this.preview.set(null);
+      this.schedule.set(null);
       this.reviewing.set(null);
       this.confirming.set(false);
       this.error.set('');
@@ -180,6 +186,27 @@ export class SepaBatchPreview {
 
   protected configureCreditor() {
     this.navigation?.open('settings', this.communityId(), 'sepa');
+  }
+
+  // Bank terms are informative until the bank confirms them, so a failure never blocks the preview.
+  private async loadSchedule(community: string, collectionDate: string) {
+    const account = this.profile()?.bankAccountId;
+    if (!account) return null;
+    try {
+      const view = await this.session.get<CollectionScheduleView>(
+        `/api/communities/${community}/sepa-settings/schedules/${account}?${new URLSearchParams({ collectionDate })}`,
+      );
+      return view.terms ? view : null;
+    } catch {
+      return null;
+    }
+  }
+
+  protected deadlineLabel(view: CollectionScheduleView) {
+    const deadline = view.check?.deadline;
+    if (!deadline || !view.terms) return '';
+    const clock = communityClock(this.locale, view.terms.timeZoneId);
+    return `${clock.formatter.format(new Date(deadline))} · ${clock.zone}`;
   }
 
   protected eur(value: string) {
@@ -321,10 +348,13 @@ export class SepaBatchPreview {
     const community = this.communityId();
     const request = ++this.request;
     this.busy.set(true);
+    this.schedule.set(null);
+    const schedule = this.loadSchedule(community, values.collectionDate);
     try {
       const result = await this.session.get<BatchPreview>(
         `/api/communities/${community}/sepa-batches/preview?${query}`,
       );
+      const terms = await schedule;
       if (!this.destroy.destroyed && request === this.request && community === this.communityId()) {
         this.page.set(1);
         this.checks = new Map(
@@ -334,6 +364,7 @@ export class SepaBatchPreview {
         );
         this.excluded.set(new Set());
         this.preview.set(result);
+        this.schedule.set(terms);
       }
     } catch (error) {
       if (!this.destroy.destroyed && request === this.request && community === this.communityId())

@@ -1,0 +1,221 @@
+<z-card class="max-w-2xl"
+  ><z-card-header
+    ><div class="flex flex-wrap items-center justify-between gap-3">
+      <h3 class="font-semibold" i18n>Terminis del banc</h3>
+      @if (view(); as view) {
+        @if (!view.terms) {
+          <z-badge zType="secondary" i18n>Pendent de configurar</z-badge>
+        } @else if (view.terms.confirmed) {
+          <z-badge zType="outline"><span i18n>Confirmat · versió</span> {{ view.version }}</z-badge>
+        } @else {
+          <z-badge zType="secondary"
+            ><span i18n>Simulació · versió</span> {{ view.version }}</z-badge
+          >
+        }
+      }
+    </div>
+    <p class="text-sm text-muted-foreground" i18n>
+      Antelació i hora límit per presentar remeses en aquest compte. Mentre no hi hagi confirmació
+      escrita de l’entitat, els càlculs són una simulació orientativa.
+    </p></z-card-header
+  >
+  <z-card-content>
+    @if (message() && !editing()) {
+      <z-alert zRole="status" [zDescription]="message()" />
+    }
+    @if (loading()) {
+      <p role="status" class="py-4 text-sm text-muted-foreground" i18n>Carregant…</p>
+    } @else if (view(); as view) {
+      @if (view.terms; as terms) {
+        <dl class="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+          <div class="min-w-0">
+            <dt class="text-muted-foreground" i18n>Antelació</dt>
+            <dd>
+              {{ terms.leadBusinessDays }} <span i18n>dies hàbils</span> +
+              {{ terms.safetyBusinessDays }} <span i18n>de marge intern</span>
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted-foreground" i18n>Hora límit</dt>
+            <dd class="break-words tabular-nums">
+              {{ cutoffLabel(terms.cutoff) }} · {{ terms.timeZoneId }}
+            </dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted-foreground" i18n>Calendari</dt>
+            <dd class="break-words">{{ calendarLabel(terms.calendar) }}</dd>
+          </div>
+          <div class="min-w-0">
+            <dt class="text-muted-foreground" i18n>Signatures necessàries</dt>
+            <dd>{{ terms.signatures }}</dd>
+          </div>
+          <div class="min-w-0 sm:col-span-2">
+            <dt class="text-muted-foreground" i18n>Confirmació de l’entitat</dt>
+            <dd class="break-words">
+              @if (terms.confirmationReference) {
+                {{ terms.confirmationReference }}
+              } @else {
+                <span i18n>Pendent. No s’ha de presentar cap remesa real amb aquests valors.</span>
+              }
+            </dd>
+          </div>
+          @if (view.check; as check) {
+            <div class="min-w-0 sm:col-span-2">
+              <dt class="text-muted-foreground" i18n>Primera data de cobrament possible avui</dt>
+              <dd class="tabular-nums">{{ check.earliestCollectionDate | civilDate }}</dd>
+            </div>
+          }
+        </dl>
+        <p class="mt-4 text-sm text-muted-foreground">
+          <span i18n>Actualitzat</span> {{ formatInstant(terms.updatedAt) }} · {{ clock().zone }}
+          @if (terms.updatedByName) {
+            · {{ terms.updatedByName }}
+          }
+        </p>
+      } @else {
+        <p class="text-sm" i18n>
+          Encara no s’han indicat els terminis d’aquest banc. La vista prèvia no podrà avisar de
+          remeses fora de termini.
+        </p>
+      }
+    } @else {
+      <button z-button zType="outline" type="button" (click)="reload()" i18n>Recarrega</button>
+    }
+  </z-card-content>
+  @if (view(); as view) {
+    <z-card-footer class="flex flex-wrap gap-2">
+      <button z-button type="button" [zDisabled]="busy()" (click)="edit()">
+        @if (view.terms) {
+          <span i18n>Modifica els terminis</span>
+        } @else {
+          <span i18n>Configura els terminis</span>
+        }
+      </button>
+    </z-card-footer>
+  }
+</z-card>
+@if (editing()) {
+  <app-form-modal
+    [open]="true"
+    title="Terminis del banc"
+    i18n-title
+    (closed)="cancel()"
+    [busy]="busy()"
+  >
+    <p class="text-sm text-muted-foreground" i18n>
+      Indica els terminis pactats amb l’entitat. Si encara no els ha confirmat per escrit, deixa la
+      referència en blanc: es tractaran com una simulació.
+    </p>
+    @if (message()) {
+      <z-alert zRole="status" [zDescription]="message()" />
+    }
+    <form [formGroup]="form" (ngSubmit)="save()" class="space-y-5">
+      <div class="grid gap-4 sm:grid-cols-2">
+        <z-field class="min-w-0"
+          ><label z-field-label for="sepa-schedule-lead" i18n>Dies hàbils d’antelació</label
+          ><input
+            z-input
+            id="sepa-schedule-lead"
+            type="number"
+            min="0"
+            max="15"
+            step="1"
+            formControlName="leadBusinessDays"
+            required
+        /></z-field>
+        <z-field class="min-w-0"
+          ><label z-field-label for="sepa-schedule-safety" i18n>Marge intern (dies hàbils)</label
+          ><input
+            z-input
+            id="sepa-schedule-safety"
+            type="number"
+            min="0"
+            max="10"
+            step="1"
+            formControlName="safetyBusinessDays"
+            required
+        /></z-field>
+        <z-field class="min-w-0"
+          ><label z-field-label for="sepa-schedule-cutoff" i18n>Hora límit de presentació</label
+          ><input
+            z-input
+            id="sepa-schedule-cutoff"
+            type="time"
+            step="60"
+            formControlName="cutoff"
+            required
+        /></z-field>
+        <z-field class="min-w-0"
+          ><label z-field-label for="sepa-schedule-zone" i18n>Zona horària</label
+          ><input
+            z-input
+            id="sepa-schedule-zone"
+            formControlName="timeZoneId"
+            maxlength="64"
+            autocomplete="off"
+            spellcheck="false"
+            required
+            aria-describedby="sepa-schedule-zone-help"
+          />
+          <p z-field-description id="sepa-schedule-zone-help" i18n>
+            Identificador IANA, per exemple Europe/Madrid.
+          </p></z-field
+        >
+        <z-field class="min-w-0"
+          ><label z-field-label for="sepa-schedule-calendar" i18n>Calendari bancari</label
+          ><select
+            z-native-select
+            id="sepa-schedule-calendar"
+            formControlName="calendar"
+            class="w-full"
+          >
+            <option value="Target">{{ calendarLabel('Target') }}</option>
+            <option value="Weekdays">{{ calendarLabel('Weekdays') }}</option>
+          </select></z-field
+        >
+        <z-field class="min-w-0"
+          ><label z-field-label for="sepa-schedule-signatures" i18n>Signatures necessàries</label
+          ><input
+            z-input
+            id="sepa-schedule-signatures"
+            type="number"
+            min="1"
+            max="5"
+            step="1"
+            formControlName="signatures"
+            required
+        /></z-field>
+      </div>
+      <z-field
+        ><label z-field-label for="sepa-schedule-confirmation" i18n
+          >Referència de la confirmació de l’entitat (opcional)</label
+        ><input
+          z-input
+          id="sepa-schedule-confirmation"
+          formControlName="confirmationReference"
+          maxlength="200"
+          autocomplete="off"
+          aria-describedby="sepa-schedule-confirmation-help"
+        />
+        <p z-field-description id="sepa-schedule-confirmation-help" i18n>
+          Per exemple, la data i el número del correu o del contracte on el banc fixa aquests
+          terminis.
+        </p></z-field
+      >
+      <div class="flex flex-wrap gap-2">
+        <button z-button type="submit" [zLoading]="busy()" [zDisabled]="busy() || invalid" i18n>
+          Desa els terminis</button
+        ><button
+          z-button
+          zType="outline"
+          type="button"
+          [zDisabled]="busy()"
+          (click)="cancel()"
+          i18n
+        >
+          Cancel·la
+        </button>
+      </div>
+    </form>
+  </app-form-modal>
+}

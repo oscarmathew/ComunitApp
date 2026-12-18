@@ -52,6 +52,20 @@ export function apiErrorMessage(error: unknown, fallback: string): string {
       return $localize`La quota és reservada en un lot SEPA. Cancel·la el lot abans de canviar el compte.`;
     if (codes.includes('receipt.account.paid'))
       return $localize`La quota té cobraments o devolucions. Revisa’ls abans de canviar el compte.`;
+    if (codes.includes('sepa.schedule.lead.invalid'))
+      return $localize`L’antelació ha d’estar entre 0 i 15 dies hàbils.`;
+    if (codes.includes('sepa.schedule.safety.invalid'))
+      return $localize`El marge intern ha d’estar entre 0 i 10 dies hàbils.`;
+    if (codes.includes('sepa.schedule.cutoff.invalid'))
+      return $localize`Indica l’hora límit en hores i minuts.`;
+    if (codes.includes('sepa.schedule.timeZone.invalid'))
+      return $localize`Indica una zona horària IANA vàlida, per exemple Europe/Madrid.`;
+    if (codes.includes('sepa.schedule.calendar.invalid'))
+      return $localize`Tria un calendari bancari de la llista.`;
+    if (codes.includes('sepa.schedule.signatures.invalid'))
+      return $localize`Les signatures necessàries han d’estar entre 1 i 5.`;
+    if (codes.includes('sepa.schedule.confirmation.invalid'))
+      return $localize`La referència de confirmació no pot superar els 200 caràcters.`;
     if (codes.includes('sepa.batch.dates.invalid'))
       return $localize`Revisa el període i la data prevista de cobrament.`;
     if (codes.includes('sepa.batch.collectionDate.invalid'))

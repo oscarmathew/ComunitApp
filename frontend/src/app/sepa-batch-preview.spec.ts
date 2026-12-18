@@ -63,6 +63,14 @@ function configured(creditorIdentifier: string, creditorName: string): SepaSetti
 
 async function setup(
   profile: (url: string) => Promise<SepaSettingsState> = () => Promise.resolve(unconfigured),
+  scheduleView: (url: string) => Promise<unknown> = () =>
+    Promise.resolve({
+      accountId: 'account-1',
+      accountName: 'Compte',
+      version: 0,
+      terms: null,
+      check: null,
+    }),
 ) {
   const pending: Deferred[] = [];
   const get = vi.fn(
@@ -72,6 +80,7 @@ async function setup(
       }),
   );
   const settings = vi.fn(profile);
+  const schedule = vi.fn(scheduleView);
   const open = vi.fn();
   const detail = vi.fn();
   const post = vi.fn((_url: string, _body: object): Promise<unknown> => Promise.resolve({}));
@@ -81,7 +90,12 @@ async function setup(
       {
         provide: SessionService,
         useValue: {
-          get: (url: string) => (url.endsWith('/sepa-settings') ? settings(url) : get(url)),
+          get: (url: string) =>
+            url.endsWith('/sepa-settings')
+              ? settings(url)
+              : url.includes('/sepa-settings/schedules/')
+                ? schedule(url)
+                : get(url),
           post,
         },
       },
@@ -129,6 +143,7 @@ async function setup(
     submit,
     switchTo,
     settings,
+    schedule,
     open,
     detail,
     post,
@@ -634,4 +649,74 @@ it('only saves a preview made with the configured creditor', async () => {
 
   expect(save.disabled).toBe(true);
   expect(root.textContent).toContain('cal fer servir l’identificador del creditor configurat');
+});
+
+const simulatedTerms = {
+  leadBusinessDays: 2,
+  safetyBusinessDays: 1,
+  cutoff: '12:00:00',
+  timeZoneId: 'Europe/Madrid',
+  calendar: 'Target',
+  signatures: 2,
+  confirmationReference: null,
+  confirmed: false,
+  updatedBy: 'admin-a',
+  updatedByName: 'Admin',
+  updatedAt: '2027-01-10T09:00:00Z',
+};
+
+it('shows simulated bank terms for the collection date without blocking the batch', async () => {
+  const context = await setup(
+    () => Promise.resolve(configured('ES37000A00000000', 'Comunitat fictícia')),
+    () =>
+      Promise.resolve({
+        accountId: 'account-1',
+        accountName: 'Compte de cobrament',
+        version: 1,
+        terms: simulatedTerms,
+        check: {
+          earliestCollectionDate: '2027-03-04',
+          collectionDate: '2027-03-01',
+          deadline: '2027-02-24T11:00:00Z',
+          businessDay: true,
+          late: true,
+        },
+      }),
+  );
+  await context.settle();
+  await context.fill();
+  await context.submit();
+  context.pending[0].resolve({ ...preview([row(1)]), profileVersion: 2 });
+  await context.settle();
+
+  expect(context.schedule).toHaveBeenCalledExactlyOnceWith(
+    '/api/communities/community-a/sepa-settings/schedules/account-1?collectionDate=2027-03-01',
+  );
+  const notice = context.root.querySelector('[data-testid="sepa-schedule-check"]')!;
+  expect(notice.textContent).toContain('Simulació, pendent de confirmar amb l’entitat');
+  expect(notice.textContent).toContain('04/03/2027');
+  expect(notice.textContent).toContain('24/02/2027');
+  expect(notice.textContent).toContain('12:00');
+  expect(notice.textContent).toContain('Europe/Madrid');
+  expect(notice.textContent).toContain('ja no hi ha temps de presentar el lot');
+  expect(notice.textContent).toMatch(/Signatures necessàries\s*2/);
+  const save = [...context.root.querySelectorAll<HTMLButtonElement>('button')].find((item) =>
+    item.textContent!.includes('Desa l’esborrany del lot'),
+  )!;
+  expect(save.disabled).toBe(false);
+});
+
+it('keeps the preview when the bank terms cannot be loaded', async () => {
+  const context = await setup(
+    () => Promise.resolve(configured('ES37000A00000000', 'Comunitat fictícia')),
+    () => Promise.reject(new HttpErrorResponse({ status: 500 })),
+  );
+  await context.settle();
+  await context.fill();
+  await context.submit();
+  context.pending[0].resolve({ ...preview([row(1)]), profileVersion: 2 });
+  await context.settle();
+
+  expect(context.root.querySelector('[data-testid="sepa-schedule-check"]')).toBeNull();
+  expect(context.root.textContent).toMatch(/Amb mandat vigent\s*1/);
 });

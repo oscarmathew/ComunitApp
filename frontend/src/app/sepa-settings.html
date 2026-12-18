@@ -80,6 +80,13 @@
         }
       </z-card-footer>
     </z-card>
+    @if (state.bankAccountId; as account) {
+      <app-sepa-bank-schedule
+        [communityId]="communityId()"
+        [accountId]="account"
+        [timeZone]="timeZone()"
+      />
+    }
   } @else if (!loading()) {
     <button z-button zType="outline" type="button" (click)="reload()" i18n>Recarrega</button>
   }

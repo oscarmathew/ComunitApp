@@ -14,6 +14,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { distinctUntilChanged } from 'rxjs';
 import { apiErrorMessage } from './api-error';
+import { SepaBankSchedule } from './sepa-bank-schedule';
 import { SessionService } from './session.service';
 import { communityClock } from './shared/community-clock';
 import { UI_IMPORTS } from './shared/ui-imports';
@@ -38,7 +39,7 @@ interface AccountOption {
 
 @Component({
   selector: 'app-sepa-settings',
-  imports: [ReactiveFormsModule, ...UI_IMPORTS],
+  imports: [ReactiveFormsModule, SepaBankSchedule, ...UI_IMPORTS],
   templateUrl: './sepa-settings.html',
 })
 export class SepaSettings {
