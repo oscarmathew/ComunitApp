@@ -2,6 +2,25 @@ import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
+// Only plain names are accepted so a header can never choose a path or a hidden file.
+export function attachmentName(header: string | null): string | null {
+  if (!header) return null;
+  let name: string | null = null;
+  const encoded = /filename\*\s*=\s*UTF-8''([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      name = decodeURIComponent(encoded[1].trim());
+    } catch {
+      name = null;
+    }
+  }
+  if (!name) {
+    const plain = /filename\s*=\s*(?:"([^"]*)"|([^;]+))/i.exec(header);
+    name = plain ? (plain[1] ?? plain[2]).trim() : null;
+  }
+  return name && /^[\w-][\w.-]*$/.test(name) ? name : null;
+}
+
 export interface CommunitySummary {
   id: string;
   name: string;
@@ -21,6 +40,16 @@ export class SessionService {
 
   download(path: string): Promise<Blob> {
     return firstValueFrom(this.http.get(path, { responseType: 'blob' }));
+  }
+
+  async downloadNamed(path: string): Promise<{ file: Blob; name: string | null }> {
+    const response = await firstValueFrom(
+      this.http.get(path, { responseType: 'blob', observe: 'response' }),
+    );
+    return {
+      file: response.body ?? new Blob(),
+      name: attachmentName(response.headers.get('Content-Disposition')),
+    };
   }
 
   communities(page = 1, search = ''): Promise<CommunitySummary[]> {

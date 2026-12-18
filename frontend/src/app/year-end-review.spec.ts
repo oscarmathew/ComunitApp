@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { SessionService } from './session.service';
+import { attachmentName, SessionService } from './session.service';
 import { YearEndReview } from './year-end-review';
 
 const result = {
@@ -28,11 +28,11 @@ const result = {
 async function setup(
   get: ReturnType<typeof vi.fn>,
   post = vi.fn(),
-  download = vi.fn(async () => new Blob(['zip'])),
+  downloadNamed = vi.fn(async () => ({ file: new Blob(['zip']), name: null as string | null })),
 ) {
   await TestBed.configureTestingModule({
     imports: [YearEndReview],
-    providers: [{ provide: SessionService, useValue: { get, post, download } }],
+    providers: [{ provide: SessionService, useValue: { get, post, downloadNamed } }],
   }).compileComponents();
   const fixture = TestBed.createComponent(YearEndReview);
   fixture.componentRef.setInput('communityId', 'a');
@@ -124,7 +124,7 @@ it('labels an open year export as provisional and reports a failed download', as
   const download = vi
     .fn()
     .mockRejectedValueOnce(new Error())
-    .mockResolvedValue(new Blob(['zip']));
+    .mockResolvedValue({ file: new Blob(['zip']), name: null });
   const fixture = await setup(vi.fn().mockResolvedValue(result), vi.fn(), download);
   await fixture.whenStable();
   fixture.detectChanges();
@@ -150,15 +150,69 @@ it('exports a closed year without the provisional label', async () => {
     ...result,
     closure: { agreement: 'Acta 1', recordedAt: '2026-05-01T10:00:00Z' },
   };
-  const download = vi.fn(async () => new Blob(['zip']));
+  const download = vi.fn(async () => ({ file: new Blob(['zip']), name: null }));
   const fixture = await setup(vi.fn().mockResolvedValue(closed), vi.fn(), download);
   await fixture.whenStable();
   fixture.detectChanges();
   const root: HTMLElement = fixture.nativeElement;
   expect(root.textContent).toContain('Exporta l’exercici');
   expect(root.textContent).not.toContain('provisional');
+  const saved = savedNames();
   await fixture.componentInstance['download']();
   expect(download).toHaveBeenCalledExactlyOnceWith(
     '/api/communities/a/financial-years/2025-04-01/export',
   );
+  expect(saved).toEqual(['comunitapp-exercici-2025-04-01.zip']);
+});
+
+function savedNames() {
+  const names: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    names.push(this.download);
+  });
+  return names;
+}
+
+it('saves the name chosen by the server when another session closed the year meanwhile', async () => {
+  const download = vi.fn(async () => ({
+    file: new Blob(['zip']),
+    name: 'comunitapp-exercici-2025-04-01.zip',
+  }));
+  const fixture = await setup(vi.fn().mockResolvedValue(result), vi.fn(), download);
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(fixture.nativeElement.textContent).toContain('Exporta (provisional)');
+  const saved = savedNames();
+  await fixture.componentInstance['download']();
+  expect(saved).toEqual(['comunitapp-exercici-2025-04-01.zip']);
+});
+
+it('falls back to the name from the screen when the server sends none', async () => {
+  const fixture = await setup(vi.fn().mockResolvedValue(result));
+  await fixture.whenStable();
+  const saved = savedNames();
+  await fixture.componentInstance['download']();
+  expect(saved).toEqual(['comunitapp-exercici-2025-04-01-provisional.zip']);
+});
+
+it.each([
+  [
+    "attachment; filename=a.zip; filename*=UTF-8''comunitapp-exercici-2025-04-01.zip",
+    'comunitapp-exercici-2025-04-01.zip',
+  ],
+  [
+    'attachment; filename="comunitapp-exercici-2025-04-01-provisional.zip"',
+    'comunitapp-exercici-2025-04-01-provisional.zip',
+  ],
+  ['attachment; filename=plain.zip', 'plain.zip'],
+  ["attachment; filename*=UTF-8''..%2Fescape.zip", null],
+  ['attachment; filename=".hidden"', null],
+  ['attachment; filename="a b.zip"', null],
+  ["attachment; filename*=UTF-8''%E0%A4%A", null],
+  ['attachment', null],
+  [null, null],
+])('reads only a plain attachment name from %s', (header, expected) => {
+  expect(attachmentName(header)).toBe(expected);
 });

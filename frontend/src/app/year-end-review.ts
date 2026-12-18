@@ -112,13 +112,15 @@ export class YearEndReview implements OnChanges {
     this.downloading.set(true);
     this.downloadError.set(false);
     try {
-      const file = await this.session.download(
+      const { file, name } = await this.session.downloadNamed(
         `/api/communities/${this.communityId()}/financial-years/${data.start}/export`,
       );
+      // The server decides whether the year was closed when it built the file; another
+      // administrator may have closed it after this screen loaded.
       if (current === this.request)
         downloadFile(
           file,
-          `comunitapp-exercici-${data.start}${data.closure ? '' : '-provisional'}.zip`,
+          name ?? `comunitapp-exercici-${data.start}${data.closure ? '' : '-provisional'}.zip`,
         );
     } catch {
       if (current === this.request) this.downloadError.set(true);
