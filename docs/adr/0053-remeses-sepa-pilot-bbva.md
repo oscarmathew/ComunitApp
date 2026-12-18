@@ -82,6 +82,28 @@ mandat sigui en un lot generat o descarregat, el canvi es rebutja
 presentat, el fitxer conserva el nom que s’hi va enviar i el canvi s’aplica als
 lots següents.
 
+**Titular revisat (A3).** El detall del lot exposa per línia la versió del
+titular (`holderVersion`). La confirmació de generació envia, en l’ordre del
+detall, els conceptes i les versions revisades. Si alguna versió ha canviat des
+de la revisió, l’API respon 409 sense crear cap fitxer i la interfície recarrega
+el lot per revisar-lo de nou. Una confirmació sense versions o amb un nombre
+diferent de línies es rebutja amb 400.
+
+**Instàntania del deutor (A4).** En generar, cada ordre desa a
+`sepa_file_debtors` el mandat, la versió del titular i el nom exacte escrit a
+l’XML, dins la mateixa transacció que el fitxer. La taula és immutable
+(`comunitapp_preserve_audit_evidence`). El detall d’una línia inclosa en un
+fitxer mostra sempre aquest deutor, encara que després el titular canviï o el
+lot es cancel·li. Les línies d’esborranys mostren el titular vigent.
+
+Les remeses generades abans d’aquest canvi es preserven: la migració reconstrueix
+la instàntania (`reconstructed`) amb la darrera versió del titular registrada
+fins a l’instant de verificació del fitxer, que és la que va usar el generador.
+El nom es deriva d’aquesta versió amb la mateixa normalització. Si el fitxer és
+anterior als titulars, no hi ha versió: la línia queda marcada `holder` i la
+descàrrega es bloqueja fins que el lot es cancel·la i es torna a desar. Encara
+no s’ha presentat cap remesa real, de manera que cap fitxer pujat no hi queda afectat.
+
 ## Previsualització del lot
 
 Des de Rebuts emesos, l’administrador indica el creditor, el període de
@@ -338,6 +360,15 @@ generar lots: fer-ho seria una regla econòmica nova que requereix confirmar
 primer els terminis amb l’entitat. Els festius autonòmics i locals no
 hi són inclosos. El termini contractual i l’hora límit del BBVA estan
 pendents de confirmació i no s’han introduït valors reals.
+
+**Confirmació no heretable (M4).** Una confirmació del banc només cobreix els
+termes amb què es va donar. Si una versió nova canvia l’antelació, l’hora
+límit, la zona horària, el calendari o les signatures i manté la mateixa
+referència, el servidor la rebutja (`sepa.schedule.confirmation.inherited`).
+Cal indicar una confirmació nova o desar-la sense referència, com a simulació.
+El formulari esborra la referència anterior quan es modifica un d’aquests
+termes i ho explica. El marge de seguretat és intern i no forma part del
+contracte: canviar-lo conserva la confirmació.
 
 ## Registre manual de presentació (5.1)
 

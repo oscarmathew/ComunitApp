@@ -163,6 +163,10 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [x] API de mandats per a administració de la comunitat. Alta i revocació idempotents, titular de la mateixa comunitat, evidència referenciada, historial i IBAN xifrat amb clau externa. Les respostes només inclouen els quatre darrers dígits.
 - [x] Gestionar mandats des de Persones amb consulta, alta, revocació i IBAN emmascarat.
 - [x] Titular del compte del mandat independent del propietari i del pagador. Obligatori a l’alta (proposat a partir de la persona), canvis verificats amb evidència i motiu, historial de només addició i nom del deutor a l’XML. Un mandat sense titular bloqueja el cobrament (`holder`) i no es pot canviar mentre sigui en un fitxer generat o descarregat i no pujat.
+  - [x] Correccions A3, A4 i M4 ([ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md#titular-del-compte-del-mandat)):
+    - A3: la generació envia la versió del titular revisada per línia; si ha canviat, 409 i nova revisió.
+    - A4: instàntania immutable del deutor de cada ordre (`sepa_file_debtors`). El detall històric coincideix amb l’XML encara que el titular canviï. Els fitxers anteriors es reconstrueixen amb la versió vigent en generar-los; sense versió, la descàrrega queda bloquejada.
+    - M4: una referència de confirmació del banc no s’hereta si canvien l’antelació, l’hora límit, la zona, el calendari o les signatures. El marge intern no compta com a terme contractual.
 - [ ] Configurar el creditor i el compte de cobrament per comunitat, recuperar les referències i dates dels mandats vigents de la gestoria i comprovar que corresponen al creditor del pilot. Incorporar el document acreditatiu privat.
   - [x] Perfil creditor versionat a Configuració → Remeses SEPA amb compte de tresoreria, IBAN xifrat i emmascarat, i emplenament del creditor a Rebuts (increment 2 de la guia). Un sol perfil per ara, amb un model que en permeti més per a administradors de finques. El presentador és la mateixa comunitat.
   - [x] Compte preferit amb estrella, únic per comunitat, proposat per defecte com a compte de cobrament. Els contactes preferits fan servir la mateixa estrella.
