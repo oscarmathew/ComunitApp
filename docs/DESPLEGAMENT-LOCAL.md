@@ -153,6 +153,23 @@ La identitat privada es munta només en el procés aïllat de desxifrat.
 
 ## Aturada i límits
 
+`bash deploy/clean-lab.sh` atura i elimina només els contenidors dels dos
+projectes de laboratori, conservant els volums, les còpies i les claus.
+Les opcions següents permeten recuperar més espai de manera expressa.
+
+```bash
+bash deploy/clean-lab.sh --host-cache --images --build-cache
+```
+
+`--host-cache` elimina node_modules, .angular i dist del frontend; caldrà
+fer `npm ci` i tornar a construir-lo quan es reprengui la UI. `--images`
+retira les tres etiquetes d'imatges del laboratori. `--build-cache` elimina
+la memòria cau de construcció de tot el motor Docker i pot obligar a
+reconstruir altres projectes del mateix motor. Cap opció elimina volums.
+Si Docker no respon, només es pot fer la neteja host i el procés acaba
+amb codi 2. Cal recuperar el servei gestionat abans de retirar els
+contenidors i les imatges; no esborreu manualment el seu magatzem intern.
+
 `dc down` i `dr down` aturen els serveis conservant volums. Les variables
 `LAB_*` continuen exportades: abans de reprendre el projecte original,
 fer `unset LAB_STATE_DIR LAB_SUBNET LAB_PROXY_IP LAB_HTTPS_PORT`.
@@ -227,3 +244,11 @@ de Docker no està disponible. La validació completa anterior de TLS,
 MFA, còpia i restauració continua registrada; cal repetir el conjunt final
 en un entorn amb prou espai i Docker operatiu. No s'han eliminat els volums
 de dades ni les còpies fictícies per resoldre aquesta limitació.
+
+En la neteja posterior s'han retirat únicament les dependències i els
+fitxers generats del frontend. L'espai disponible ha passat de 176 a
+538 MiB. S'han conservat el codi, SDK .NET, claus, còpies i volums. Docker
+continua sense socket; la retirada dels seus artefactes resta pendent de
+la recuperació del servei gestionat. clean-lab.sh s'ha validat amb Bash
+i s'ha executat la branca host amb sortida 2 en absència de Docker. La
+branca de neteja de contenidors i imatges queda pendent de comprovació real.
