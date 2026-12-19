@@ -131,6 +131,11 @@ Interfície responsive amb menú lateral, selector de comunitat, taules filtrabl
 ## Infraestructura proposada
 VPS Linux, Docker Compose, Caddy, frontend Angular estàtic, API ASP.NET Core i PostgreSQL privat. Documents en emmagatzematge privat, preferiblement S3 compatible quan calgui. Entorns separats, CI amb build/tests, migracions controlades i backups externs. Proveïdor, domini, correu transaccional i pressupost pendents de decidir.
 
+Hi ha un [laboratori local de desplegament](docs/DESPLEGAMENT-LOCAL.md)
+amb còpia xifrada i restauració assajades amb dades fictícies. Coolify
+continua com a opció de servidor. L'[ADR 0056](docs/adr/0056-preparacio-desplegament-i-rag.md)
+conserva l'ampliació futura a LLM amb RAG sense activar-ne serveis ara.
+
 ## Fora de l'MVP
 OCR/IA, actes automàtiques, conciliació intel·ligent, connexió bancària directa, votació remota amb efectes jurídics, app nativa i comercialització. No comprometre aquestes funcionalitats fins a validar el pilot.
 

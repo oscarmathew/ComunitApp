@@ -6,6 +6,12 @@ namespace ComunitApp.Infrastructure.Services;
 public sealed class PostgresHealthCheck(CommunityDbContext db) : IHealthCheck
 {
     public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context,
-        CancellationToken cancellationToken = default) =>
-        await db.Database.CanConnectAsync(cancellationToken) ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy();
+        CancellationToken cancellationToken = default)
+    {
+        if (!await db.Database.CanConnectAsync(cancellationToken)) return HealthCheckResult.Unhealthy();
+        var pending = await db.Database.GetPendingMigrationsAsync(cancellationToken);
+        return pending.Any()
+            ? HealthCheckResult.Unhealthy("Database schema has pending migrations.")
+            : HealthCheckResult.Healthy();
+    }
 }

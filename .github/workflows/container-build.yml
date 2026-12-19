@@ -1,0 +1,30 @@
+name: Container build (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Image to build without publishing or deploying
+        required: true
+        default: api
+        type: choice
+        options: [api, web, operations]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      IMAGE_TARGET: ${{ inputs.target }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate source image build
+        run: |
+          case "$IMAGE_TARGET" in
+            api|web|operations) ;;
+            *) exit 1 ;;
+          esac
+          docker build --file "deploy/$IMAGE_TARGET.Dockerfile" --tag "comunitapp-validation:$IMAGE_TARGET" .

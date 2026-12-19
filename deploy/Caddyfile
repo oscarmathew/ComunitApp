@@ -1,0 +1,34 @@
+# Coolify terminates public TLS. Only this web service is routed publicly.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static {$COOLIFY_TRUSTED_PROXIES}
+		trusted_proxies_strict
+	}
+}
+
+:8080 {
+	encode zstd gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+	@api path /api /api/* /health /health/* /openapi /openapi/*
+	handle @api {
+		# Coolify is the only permitted peer of this internal listener.
+		# Its proxy must remove client-supplied forwarding headers.
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-Proto https
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		header Cache-Control no-cache
+		file_server
+	}
+}

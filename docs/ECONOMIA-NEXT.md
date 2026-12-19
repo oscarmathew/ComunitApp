@@ -1,5 +1,11 @@
 # P1.3 · Continuïtat econòmica
 
+Prioritat revisada per al [pilot de gener de 2027](PILOT-GENER.md).
+El primer increment està implementat. Els traspassos entre comptes propis
+formen part de l'abast de gener perquè el pilot obrirà un compte de reserva.
+Entorn de proves a mitjan gener i producció preparada a finals de gener.
+Les altres ampliacions ajornables es reprenen a partir del febrer.
+
 La correcció dels titulars reconstruïts es desenvolupa abans d’afegir noves operacions. La proposta de connector de lectura és a l’[ADR 0054](adr/0054-sincronitzacio-bancaria-lectura.md). La sincronització aporta moviments, però no resol per si mateixa la classificació dels ingressos.
 
 ## Ingressos sense rebut · primer increment implementat
@@ -43,6 +49,13 @@ auditades, tresoreria, tancament i ZIP anual.
 - Totes les dades utilitzades són fictícies. Cap desplegament ni connexió
   bancària real. La migració s’ha validat en una base PostgreSQL dedicada.
 
-El següent increment són els traspassos entre comptes propis. Abans
-d’implementar-lo cal concretar la vinculació de les dues potes, el tractament
-de dates diferents i la separació de comissions.
+El següent increment econòmic són els traspassos entre comptes propis,
+inclosos a l'abast de gener. Abans d’implementar-los cal concretar la
+vinculació de les dues potes, el tractament de dates diferents, les
+anul·lacions i la separació de comissions. El principal no ha d'inflar
+ingressos ni despeses globals. Preparar també el desplegament local
+reproduïble i identificar els bloquejos de producció.
+
+La [proposta de primer increment](TRASPASSOS-NEXT.md) concreta regles i
+encàrrec revisables. El [desplegament local](DESPLEGAMENT-LOCAL.md) ja s'ha
+assajat amb dades fictícies, incloent-hi còpia i restauració de claus.

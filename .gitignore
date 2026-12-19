@@ -8,3 +8,7 @@
 
 # Visual Studio
 .vs/
+
+# Local deployment rehearsal credentials and certificates
+deploy/local/
+**/__pycache__/

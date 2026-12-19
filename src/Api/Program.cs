@@ -8,6 +8,10 @@ using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+if (builder.Configuration["Secrets:Directory"] is { Length: > 0 } secretsDirectory)
+    builder.Configuration.AddKeyPerFile(secretsDirectory, optional: false, reloadOnChange: false);
+
+builder.Services.AddTrustedReverseProxy(builder.Configuration);
 
 builder.Services.AddSerilog((_, logger) => logger.WriteTo.Console());
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
@@ -134,12 +138,15 @@ builder.Services.AddExceptionHandler<SepaKeyExceptionHandler>();
 
 var app = builder.Build();
 
-if (app.Configuration.GetValue(DatabaseMigrations.StartupSetting, false))
+var migrateOnly = args.Contains("--migrate-only", StringComparer.Ordinal);
+if (migrateOnly || app.Configuration.GetValue(DatabaseMigrations.StartupSetting, false))
 {
     await DatabaseMigrations.ApplyPendingAsync(app.Services,
         app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("ComunitApp.DatabaseMigrations"),
         app.Lifetime.ApplicationStopping);
 }
+
+if (migrateOnly) return;
 
 if (args.Contains("--setup-administrator"))
 {
@@ -147,6 +154,7 @@ if (args.Contains("--setup-administrator"))
     return;
 }
 
+app.UseTrustedReverseProxy();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.Use(async (context, next) =>

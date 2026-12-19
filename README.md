@@ -39,6 +39,12 @@ npm start
 
 ## Compilació i proves
 
+L'[assaig local de desplegament](docs/DESPLEGAMENT-LOCAL.md) arrenca el
+portal, API, PostgreSQL privat i Mailpit amb Compose, dades fictícies i TLS
+local. Inclou migració separada, comprovació del rol SQL i còpia xifrada
+amb restauració aïllada. La [preparació per a Coolify i futur RAG](docs/adr/0056-preparacio-desplegament-i-rag.md)
+descriu els límits d'aquest increment.
+
 ```sh
 dotnet build ComunitApp.slnx --configuration Release
 dotnet test ComunitApp.slnx --configuration Release

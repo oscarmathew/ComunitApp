@@ -1,5 +1,11 @@
 # ComunitAPP — Full de ruta proposat
 
+Prioritat actual: [portal en proves a mitjan gener de 2027 i producció preparada a finals de gener, amb cost contingut](docs/PILOT-GENER.md).
+Estabilitzar el circuit econòmic existent, incloure traspassos entre comptes
+propis per al compte de reserva i preparar l'operació. Les ampliacions
+ajornables es reprenen a partir del febrer.
+La primera remesa real continua prevista com a molt aviat per al febrer de 2027.
+
 Vegeu l’[auditoria global i els increments prioritzats](docs/AUDITORIA-ARQUITECTURA.md) per reprendre el treball després del 5.4.
 
 La fase 0 està implementada, verificada localment i aprovada el 3 de desembre de 2026.
@@ -223,6 +229,7 @@ Vegeu l’[ADR 0053](docs/adr/0053-remeses-sepa-pilot-bbva.md).
 - [ ] Comunicacions i correu transaccional.
 
 ## Fase 5 — Pilot de producció
+- [x] Laboratori local amb portal/API, TLS, PostgreSQL privat, migrador separat, rol SQL restringit i còpia age restaurada en un projecte aïllat ([guia i verificacions](docs/DESPLEGAMENT-LOCAL.md), [ADR 0056](docs/adr/0056-preparacio-desplegament-i-rag.md)). La validació local no substitueix els requisits de producció de sota.
 - [ ] Confirmar proveïdor, domini i cost del pilot segons la [proposta ADR 0050](docs/adr/0050-desplegament-pilot.md) i validar primer el desplegament amb dades fictícies.
 - [ ] Verificar que el rol PostgreSQL de l’aplicació no pugui truncar taules, desactivar proteccions ni executar migracions. Restaurar una còpia i comprovar els historials.
 - [ ] Revisió de seguretat i RGPD, MFA, backups i restauració, monitoratge.

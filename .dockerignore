@@ -1,0 +1,14 @@
+.git
+.vs
+**/bin
+**/obj
+**/node_modules
+**/.angular
+**/dist
+**/TestResults
+**/.env*
+**/*.pfx
+**/*.key
+**/*.pem
+deploy/local
+**/__pycache__

@@ -1,0 +1,208 @@
+# Local rehearsal with fictitious data. No production service or public ports.
+x-api: &api
+  image: comunitapp-api:lab
+  build:
+    context: ..
+    dockerfile: deploy/api.Dockerfile
+  environment: &api-environment
+    ASPNETCORE_ENVIRONMENT: Staging
+    Secrets__Directory: /run/secrets
+    DataProtection__CertificatePath: /run/certificates/data-protection.pfx
+    Email__Host: mailpit
+    Email__Port: 1025
+    Email__PublicBaseUrl: https://localhost:${LAB_HTTPS_PORT:-8443}
+    ReverseProxy__KnownProxies__0: ${LAB_PROXY_IP:-172.29.114.10}
+    AllowedHosts: localhost
+  volumes:
+    - ${LAB_STATE_DIR:-./local}/data-protection.pfx:/run/certificates/data-protection.pfx:ro
+  networks:
+    - backend
+  read_only: true
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: comunitapp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/admin-password
+    secrets:
+      - source: admin-password
+        target: admin-password
+      - source: migrator-password
+        target: migrator-password
+      - source: app-password
+        target: app-password
+    volumes:
+      - database:/var/lib/postgresql/data
+      - ./postgres/initialize.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    networks:
+      - backend
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -U postgres -d comunitapp]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *api
+    profiles: [tools]
+    command: [--migrate-only]
+    secrets:
+      - source: migrator-connection
+        target: ConnectionStrings__Postgres
+      - source: certificate-password
+        target: DataProtection__CertificatePassword
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  permissions:
+    image: postgres:17-alpine
+    profiles: [tools]
+    entrypoint: [sh, /tasks/grant-runtime.sh]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: comunitapp
+      PGUSER: comunitapp_migrator
+    secrets: [migrator-password]
+    volumes:
+      - ./postgres:/tasks:ro
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    <<: *api
+    environment:
+      <<: *api-environment
+      Database__MigrateOnStartup: 'false'
+    secrets:
+      - source: app-connection
+        target: ConnectionStrings__Postgres
+      - source: certificate-password
+        target: DataProtection__CertificatePassword
+      - source: sepa-key
+        target: Sepa__IbanEncryptionKey
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    image: comunitapp-web:lab
+    environment:
+      # Container clients can inherit an environment proxy. Internal API traffic stays local.
+      HTTP_PROXY: ''
+      HTTPS_PROXY: ''
+      ALL_PROXY: ''
+      http_proxy: ''
+      https_proxy: ''
+      all_proxy: ''
+      NO_PROXY: api,localhost,127.0.0.1
+    build:
+      context: ..
+      dockerfile: deploy/web.Dockerfile
+    ports:
+      - 127.0.0.1:${LAB_HTTPS_PORT:-8443}:8443
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      edge:
+      backend:
+        ipv4_address: ${LAB_PROXY_IP:-172.29.114.10}
+    depends_on:
+      api:
+        condition: service_healthy
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+  mailpit:
+    image: axllent/mailpit:v1.27
+    networks:
+      - backend
+
+  backup:
+    image: comunitapp-operations:lab
+    build:
+      context: ..
+      dockerfile: deploy/operations.Dockerfile
+    profiles: [tools]
+    user: ${LAB_UID:-1000}:${LAB_GID:-1000}
+    command: [/tasks/backup.sh]
+    volumes:
+      # The encryption task receives the recipient, never the private age identity.
+      - ${LAB_STATE_DIR:-./local}/admin-password:/state/admin-password:ro
+      - ${LAB_STATE_DIR:-./local}/migrator-password:/state/migrator-password:ro
+      - ${LAB_STATE_DIR:-./local}/app-password:/state/app-password:ro
+      - ${LAB_STATE_DIR:-./local}/app-connection:/state/app-connection:ro
+      - ${LAB_STATE_DIR:-./local}/migrator-connection:/state/migrator-connection:ro
+      - ${LAB_STATE_DIR:-./local}/certificate-password:/state/certificate-password:ro
+      - ${LAB_STATE_DIR:-./local}/sepa-key:/state/sepa-key:ro
+      - ${LAB_STATE_DIR:-./local}/data-protection.pfx:/state/data-protection.pfx:ro
+      - ${LAB_STATE_DIR:-./local}/backup-recipient:/state/backup-recipient:ro
+      - ${LAB_BACKUP_DIR:-./local/backups}:/backup
+    networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp:size=768m,mode=1777
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  restore:
+    image: comunitapp-operations:lab
+    profiles: [tools]
+    user: ${LAB_UID:-1000}:${LAB_GID:-1000}
+    command: [/tasks/restore-database.sh]
+    volumes:
+      - ${LAB_STATE_DIR:-./local}:/state:ro
+    networks: [backend]
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  edge:
+  backend:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${LAB_SUBNET:-172.29.114.0/24}
+
+volumes:
+  database:
+  caddy-data:
+  caddy-config:
+
+secrets:
+  admin-password:
+    file: ${LAB_STATE_DIR:-./local}/admin-password
+  migrator-password:
+    file: ${LAB_STATE_DIR:-./local}/migrator-password
+  app-password:
+    file: ${LAB_STATE_DIR:-./local}/app-password
+  migrator-connection:
+    file: ${LAB_STATE_DIR:-./local}/migrator-connection
+  app-connection:
+    file: ${LAB_STATE_DIR:-./local}/app-connection
+  certificate-password:
+    file: ${LAB_STATE_DIR:-./local}/certificate-password
+  sepa-key:
+    file: ${LAB_STATE_DIR:-./local}/sepa-key

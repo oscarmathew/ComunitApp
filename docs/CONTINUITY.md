@@ -1,5 +1,24 @@
 # Continuïtat del desenvolupament
 
+Prioritat actual: [portal en proves a mitjan gener de 2027 i producció preparada a finals de gener](PILOT-GENER.md), amb cost contingut.
+Els traspassos entre comptes propis estan inclosos per al compte de reserva.
+El següent increment econòmic és concretar-ne les decisions financeres i
+implementar-los. Preparar també el desplegament local reproduïble amb dades
+fictícies. Les altres ampliacions ajornables es reprenen a partir del febrer.
+La remesa real continua prevista com a molt aviat per al febrer de 2027.
+
+El laboratori local ja està implementat i assajat, incloent-hi la
+restauració de la base i claus, cookie anterior i perfil SEPA protegit.
+Vegeu [guia i resultats](DESPLEGAMENT-LOCAL.md) i [ADR 0056](adr/0056-preparacio-desplegament-i-rag.md).
+Coolify es manté com a opció de desplegament. El LLM amb RAG continua futur,
+sense serveis d'inferència ni emmagatzematge vectorial contractats.
+La [proposta concreta de traspassos](TRASPASSOS-NEXT.md) requereix confirmar
+les regles financeres pendents abans d'implementar-ne els efectes.
+Readiness ara exigeix també les migracions aplicades. Han passat 21 proves
+.NET dirigides i 6 Python. La darrera arrencada completa està limitada pel
+disc de 8 GB amb Docker vfs del Cloud; en reprendre'l no hi ha socket
+Docker gestionat. Vegeu el registre de la guia abans de repetir l'assaig.
+
 Consulteu l’[auditoria global](AUDITORIA-ARQUITECTURA.md). Per a economia, continueu amb [P1.3](ECONOMIA-NEXT.md), amb els altres ingressos implementats i els traspassos encara pendents. Per a SEPA, la descàrrega contrasta els titulars reconstruïts amb l’XML. Consulteu la [guia de lots](SEPA-NEXT.md) i la proposta de [lectura bancària](adr/0054-sincronitzacio-bancaria-lectura.md).
 
 ## Context històric del 4 de desembre de 2026
